@@ -124,7 +124,7 @@
 
         <template #default="{ item }">
           <div class="online-device">
-            <span class="online-device__icon"><FaSvgIcon :icon="browserIcon(item.browser)" /></span>
+            <span class="online-device__icon"><FaDeviceIcon :browser="item.browser" /></span>
             <div class="online-device__copy">
               <strong>{{ item.browser || "未知浏览器" }}</strong>
               <span>{{ item.os || "未知系统" }} · {{ item.login_type || "Web" }}</span>
@@ -210,15 +210,6 @@ type OnlineSearchForm = {
   ipaddr?: string;
   name?: string;
   login_location?: string;
-};
-
-const BROWSER_ICONS: Record<string, string> = {
-  chrome: "ri:chrome-line",
-  edge: "ri:edge-line",
-  firefox: "ri:firefox-line",
-  safari: "ri:safari-line",
-  wechat: "ri:wechat-line",
-  微信: "ri:wechat-line",
 };
 
 const searchForm = ref<OnlineSearchForm>({
@@ -329,11 +320,6 @@ function avatarStyle(row: OnlineUserTable) {
   return {
     background: `linear-gradient(135deg, hsl(${hash} 62% 54%), hsl(${(hash + 38) % 360} 68% 46%))`,
   };
-}
-
-function browserIcon(browser?: string) {
-  const key = (browser || "").toLowerCase();
-  return BROWSER_ICONS[key] || "ri:global-line";
 }
 
 function openDetail(row: OnlineUserTable) {

@@ -215,14 +215,14 @@ function formatTime(value?: string | null) {
 function previewNodes(card: CardItem): GraphNodeLike[] {
   return (card.graph?.nodes || [])
     .filter((node) => node.type !== "start" && node.type !== "end")
-    .slice(0, 4) as GraphNodeLike[];
+    .slice(0, 2) as GraphNodeLike[];
 }
 
 function previewRest(card: CardItem) {
   const count = (card.graph?.nodes || []).filter(
     (node) => node.type !== "start" && node.type !== "end"
   ).length;
-  return Math.max(0, count - 4);
+  return Math.max(0, count - 2);
 }
 
 async function load() {

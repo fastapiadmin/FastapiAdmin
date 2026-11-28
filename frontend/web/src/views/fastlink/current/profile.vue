@@ -314,10 +314,12 @@
               <FaEmptyState icon="ri:computer-line" title="暂无活跃会话" compact />
             </template>
             <template #browser="{ row }">
-              <FaSvgIcon :icon="getBrowserIcon(row.browser)" class="mr-1" />{{ row.browser || "—" }}
+              <FaDeviceIcon :browser="row.browser" variant="fill" class="mr-1" />{{
+                row.browser || "—"
+              }}
             </template>
             <template #os="{ row }">
-              <FaSvgIcon :icon="getOsIcon(row.os)" class="mr-1" />{{ row.os || "—" }}
+              <FaDeviceIcon :os="row.os" variant="fill" class="mr-1" />{{ row.os || "—" }}
             </template>
             <template #login_time="{ row }">
               {{ row.login_time ? formatDate(row.login_time) : "—" }}
@@ -377,28 +379,6 @@ const sessionColumns: ColumnOption[] = [
   { prop: "login_time", label: "登录时间", minWidth: 160, useSlot: true },
 ];
 const loadingSessions = ref(false);
-
-function getBrowserIcon(browser?: string): string {
-  if (!browser) return "ri:question-line";
-  const lower = browser.toLowerCase();
-  if (lower.includes("chrome")) return "ri:chrome-fill";
-  if (lower.includes("firefox") || lower.includes("mozilla")) return "ri:firefox-fill";
-  if (lower.includes("safari")) return "ri:safari-fill";
-  if (lower.includes("edge")) return "ri:edge-fill";
-  if (lower.includes("opera")) return "ri:opera-fill";
-  return "ri:earth-line";
-}
-
-function getOsIcon(os?: string): string {
-  if (!os) return "ri:question-line";
-  const lower = os.toLowerCase();
-  if (lower.includes("windows")) return "ri:windows-fill";
-  if (lower.includes("mac") || lower.includes("darwin")) return "ri:apple-fill";
-  if (lower.includes("linux")) return "ri:linux-fill";
-  if (lower.includes("android")) return "ri:android-fill";
-  if (lower.includes("ios")) return "ri:apple-fill";
-  return "ri:computer-line";
-}
 
 async function fetchCurrentSessions() {
   loadingSessions.value = true;
