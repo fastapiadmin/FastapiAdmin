@@ -1,330 +1,334 @@
 <!-- 菜单管理：Art + 树形表格；操作列最多 3 个外露，其余「更多」 -->
 <template>
-  <div class="fa-full-height">
-    <FaSearchBar
-      v-show="showSearchBar"
-      ref="searchBarRef"
-      v-model="searchForm"
-      :items="menuSearchItems"
-      :rules="searchBarRules"
-      :is-expand="false"
-      :show-expand="true"
-      :show-reset="true"
-      :show-search="true"
-      :disabled-search="false"
-      :default-expanded="false"
-      include-audit
-      :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
-      @search="handleSearchBarSearch"
-      @reset="onResetSearch"
-    />
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    @refresh="loadMenuData"
+  >
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="menuSearchItems"
+        :rules="searchBarRules"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        :default-expanded="false"
+        include-audit
+        :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
+        @search="handleSearchBarSearch"
+        @reset="onResetSearch"
+      />
+    </template>
 
-    <ElSegmented
-      class="mt-3 self-start"
-      v-model="menuClientTab"
-      :options="menuSegmentedOptions"
-      @change="handleMenuClientTabChange"
-    />
+    <template #subheader>
+      <ElSegmented
+        class="mt-3 self-start"
+        v-model="menuClientTab"
+        :options="menuSegmentedOptions"
+        @change="handleMenuClientTabChange"
+      />
+    </template>
 
-    <ElCard
-      class="fa-table-card"
-      :style="{ 'margin-top': showSearchBar ? '12px' : '0', transition: 'margin-top 0.2s ease' }"
+    <template #header-left>
+      <div class="inline-flex flex-wrap items-center gap-2">
+        <FaTableHeaderLeft
+          :remove-ids="selectedIds"
+          :perm-create="['module_system:menu:create']"
+          :perm-delete="['module_system:menu:delete']"
+          :perm-patch="['module_system:menu:patch']"
+          :delete-loading="batchDeleting"
+          :create-loading="createLoading"
+          :more-loading="moreLoading"
+          @add="handleAdd"
+          @delete="handleBatchDelete"
+          @more="handleMoreClick"
+        />
+        <ElButton @click="toggleExpand" v-ripple>{{ isExpanded ? "收起" : "展开" }}</ElButton>
+      </div>
+    </template>
+
+    <FaTable
+      mobile-cards
+      :mobile-rows="mobileMenuRows"
+      ref="tableRef"
+      row-key="id"
+      :loading="loading"
+      :columns="columns"
+      :data="tableData"
+      :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
+      :default-expand-all="false"
+      @selection-change="onTableSelectionChange"
+      @row-click="handleRowClick"
     >
-      <FaTableHeader
-        v-model:columns="columnChecks"
-        v-model:showSearchBar="showSearchBar"
-        :loading="loading"
-        @refresh="loadMenuData"
-      >
-        <template #left>
-          <div class="inline-flex flex-wrap items-center gap-2">
-            <FaTableHeaderLeft
-              :remove-ids="selectedIds"
-              :perm-create="['module_system:menu:create']"
-              :perm-delete="['module_system:menu:delete']"
-              :perm-patch="['module_system:menu:patch']"
-              :delete-loading="batchDeleting"
-              :create-loading="createLoading"
-              :more-loading="moreLoading"
-              @add="handleAdd"
-              @delete="handleBatchDelete"
-              @more="handleMoreClick"
-            />
-            <ElButton @click="toggleExpand" v-ripple>{{ isExpanded ? "收起" : "展开" }}</ElButton>
-          </div>
-        </template>
-      </FaTableHeader>
-
-      <FaTable
-        mobile-cards
-        :mobile-rows="mobileMenuRows"
-        ref="tableRef"
-        row-key="id"
-        :loading="loading"
-        :columns="columns"
-        :data="tableData"
-        :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
-        :default-expand-all="false"
-        @selection-change="onTableSelectionChange"
-        @row-click="handleRowClick"
-      >
-        <template #empty>
-          <FaEmptyState
-            icon="ri:menu-line"
-            title="暂无菜单"
-            description="新增第一个菜单后在这里展示"
-          />
-        </template>
-        <template #mobile-card="{ row, selected, toggle }">
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex items-center gap-1 min-w-0">
-              <ElCheckbox class="shrink-0" :model-value="selected" @change="toggle" />
-              <button
-                v-if="row.children?.length"
-                type="button"
-                class="flex items-center justify-center shrink-0 size-5 text-g-600"
-                @click="toggleMobileMenu(row.id!)"
-              >
-                <FaSvgIcon
-                  :icon="
-                    expandedMenuIds.has(row.id!) ? 'ri:arrow-down-s-line' : 'ri:arrow-right-s-line'
-                  "
-                />
-              </button>
-              <span class="text-sm font-medium truncate">{{ row.title || row.name }}</span>
-            </div>
-            <div class="flex gap-1 shrink-0">
-              <FaStatusTag :type="menuTypeTag(row.type)" :label="menuTypeText(row.type)" />
-              <FaStatusTag
-                :type="row.status === 0 ? 'success' : 'danger'"
-                :label="row.status === 0 ? $t('common.enabled') : $t('common.disabled')"
-              />
-            </div>
-          </div>
-          <div class="mt-1 text-xs text-g-600 truncate">
-            {{ row.route_path || row.component_path || "—" }}
-          </div>
-          <div class="mobile-card-actions">
-            <ElButton
-              v-if="row.type === 1 || row.type === 2"
-              link
-              type="primary"
-              size="small"
-              @click="opCtx.onAdd(row)"
-            >
-              {{ $t("common.addChild") }}
-            </ElButton>
-            <ElButton link type="primary" size="small" @click="opCtx.onDetail(row.id!)">
-              {{ $t("common.detail") }}
-            </ElButton>
-            <ElButton link type="primary" size="small" @click="opCtx.onEdit(row.id!)">
-              {{ $t("common.edit") }}
-            </ElButton>
-            <ElButton
-              link
-              type="danger"
-              size="small"
-              @click="opCtx.onDelete(row.id!, row.title ?? row.name ?? '')"
-            >
-              {{ $t("common.delete") }}
-            </ElButton>
-          </div>
-        </template>
-      </FaTable>
-    </ElCard>
-
-    <FaDrawer
-      v-model="dialogVisible.visible"
-      :title="dialogVisible.title"
-      :size="drawerSize"
-      :form-mode="dialogVisible.type"
-      :confirm-loading="submitLoading"
-      @cancel="handleCloseDialog"
-      @close="handleCloseDialog"
-      @confirm="handleSubmit()"
-    >
-      <!-- 详情 -->
-      <template v-if="dialogVisible.type === 'detail'">
-        <FaDescriptions :column="4" :data="detailFormData" :items="menuDetailItems">
-          <template #type="{ row }">
-            <FaStatusTag v-if="row?.type === MenuTypeEnum.CATALOG" type="primary" label="目录" />
-            <FaStatusTag v-if="row?.type === MenuTypeEnum.MENU" type="success" label="菜单" />
-            <FaStatusTag v-if="row?.type === MenuTypeEnum.BUTTON" type="info" label="按钮" />
-            <FaStatusTag v-if="row?.type === MenuTypeEnum.EXTLINK" type="warning" label="外链" />
-          </template>
-          <template #scope="{ row }">
-            <FaStatusTag v-if="row?.scope === MenuClientEnum.PC" type="primary" label="PC" />
-            <FaStatusTag v-else-if="row?.scope === MenuClientEnum.APP" type="success" label="APP" />
-            <FaStatusTag v-else type="info" :label="(row?.scope as string) || '—'" />
-          </template>
-          <template #icon="{ row }">
-            <template v-if="row?.icon">
-              <FaMenuRouteIcon :icon="row?.icon as string" :style="'vertical-align: -0.15em'" />
-            </template>
-          </template>
-        </FaDescriptions>
+      <template #empty>
+        <FaEmptyState
+          icon="ri:menu-line"
+          title="暂无菜单"
+          description="新增第一个菜单后在这里展示"
+        />
       </template>
-
-      <!-- 新增、编辑表单 -->
-      <template v-else>
-        <FaForm
-          :key="menuFormRenderKey"
-          ref="dataFormRef"
-          v-model="formData"
-          :items="menuDialogFormItems"
-          :rules="rules"
-          label-suffix=":"
-          :label-width="96"
-          label-position="right"
-          :span="12"
-          :gutter="16"
-          :show-reset="false"
-          :show-submit="false"
-          class="crud-dialog-art-form"
-        >
-          <!-- 父级菜单(条件显示) -->
-          <template #parent_id>
-            <ElTreeSelect
-              v-model="formData.parent_id"
-              placeholder="选择上级菜单"
-              :data="menuOptions"
-              node-key="value"
-              filterable
-              check-strictly
-              :render-after-expand="false"
-              :disabled="createParentLocked"
+      <template #mobile-card="{ row, selected, toggle }">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-1 min-w-0">
+            <ElCheckbox class="shrink-0" :model-value="selected" @change="toggle" />
+            <button
+              v-if="row.children?.length"
+              type="button"
+              class="flex items-center justify-center shrink-0 size-5 text-g-600"
+              @click="toggleMobileMenu(row.id!)"
+            >
+              <FaSvgIcon
+                :icon="
+                  expandedMenuIds.has(row.id!) ? 'ri:arrow-down-s-line' : 'ri:arrow-right-s-line'
+                "
+              />
+            </button>
+            <span class="text-sm font-medium truncate">{{ row.title || row.name }}</span>
+          </div>
+          <div class="flex gap-1 shrink-0">
+            <FaStatusTag :type="menuTypeTag(row.type)" :label="menuTypeText(row.type)" />
+            <FaStatusTag
+              :type="row.status === 0 ? 'success' : 'danger'"
+              :label="row.status === 0 ? $t('common.enabled') : $t('common.disabled')"
             />
-            <ElText v-if="createParentLocked" type="info" size="small" class="block mt-1">
-              在菜单下仅可新增按钮，父级已固定
-            </ElText>
-          </template>
+          </div>
+        </div>
+        <div class="mt-1 text-xs text-g-600 truncate">
+          {{ row.route_path || row.component_path || "—" }}
+        </div>
+        <div class="mobile-card-actions">
+          <ElButton
+            v-if="row.type === 1 || row.type === 2"
+            link
+            type="primary"
+            size="small"
+            @click="opCtx.onAdd(row)"
+          >
+            {{ $t("common.addChild") }}
+          </ElButton>
+          <ElButton link type="primary" size="small" @click="opCtx.onDetail(row.id!)">
+            {{ $t("common.detail") }}
+          </ElButton>
+          <ElButton link type="primary" size="small" @click="opCtx.onEdit(row.id!)">
+            {{ $t("common.edit") }}
+          </ElButton>
+          <ElButton
+            link
+            type="danger"
+            size="small"
+            @click="opCtx.onDelete(row.id!, row.title ?? row.name ?? '')"
+          >
+            {{ $t("common.delete") }}
+          </ElButton>
+        </div>
+      </template>
+    </FaTable>
 
-          <!-- 菜单类型(动态枚举按钮组) -->
-          <template #type>
-            <ElRadioGroup v-model="formData.type" @change="handleMenuTypeChange">
-              <ElRadio
-                v-if="allowedMenuTypeValues.includes(MenuTypeEnum.CATALOG)"
-                :value="MenuTypeEnum.CATALOG"
-              >
-                目录
-              </ElRadio>
-              <ElRadio
-                v-if="allowedMenuTypeValues.includes(MenuTypeEnum.MENU)"
-                :value="MenuTypeEnum.MENU"
-              >
-                菜单
-              </ElRadio>
-              <ElRadio
-                v-if="allowedMenuTypeValues.includes(MenuTypeEnum.BUTTON)"
-                :value="MenuTypeEnum.BUTTON"
-              >
-                按钮
-              </ElRadio>
-              <ElRadio
-                v-if="allowedMenuTypeValues.includes(MenuTypeEnum.EXTLINK)"
-                :value="MenuTypeEnum.EXTLINK"
-              >
-                外链
-              </ElRadio>
-            </ElRadioGroup>
-          </template>
-
-          <!-- 终端(禁用态+提示) -->
-          <template #scope>
-            <ElSelect
-              v-model="formData.scope"
-              :disabled="createParentLocked"
-              placeholder="请选择终端"
-              style="width: 100%"
-            >
-              <ElOption :value="MenuClientEnum.PC" label="PC 桌面" />
-              <ElOption :value="MenuClientEnum.APP" label="APP 移动" />
-            </ElSelect>
-            <ElText v-if="createParentLocked" type="info" size="small" class="block mt-1">
-              子级终端与父菜单一致
-            </ElText>
-          </template>
-
-          <!-- 组件路径 -->
-          <template #component_path>
-            <ElInput
-              v-model="formData.component_path"
-              placeholder="请输入组件路径，如system/user/index"
-              :style="'width: 95%'"
-              aria-label="组件路径，如system/user/index"
-            >
-              <template #prepend>src/views/</template>
-              <template #append>.vue</template>
-            </ElInput>
-          </template>
-
-          <!-- 路由参数(动态键值编辑器) -->
-          <template #params>
-            <template
-              v-if="
-                !formData.params || (Array.isArray(formData.params) && formData.params.length === 0)
-              "
-            >
-              <ElButton type="success" plain @click="formData.params = [{ key: '', value: '' }]">
-                添加路由参数
-              </ElButton>
+    <template #dialogs>
+      <FaDrawer
+        v-model="dialogVisible.visible"
+        :title="dialogVisible.title"
+        :size="drawerSize"
+        :form-mode="dialogVisible.type"
+        :confirm-loading="submitLoading"
+        @cancel="handleCloseDialog"
+        @close="handleCloseDialog"
+        @confirm="handleSubmit()"
+      >
+        <!-- 详情 -->
+        <template v-if="dialogVisible.type === 'detail'">
+          <FaDescriptions :column="4" :data="detailFormData" :items="menuDetailItems">
+            <template #type="{ row }">
+              <FaStatusTag v-if="row?.type === MenuTypeEnum.CATALOG" type="primary" label="目录" />
+              <FaStatusTag v-if="row?.type === MenuTypeEnum.MENU" type="success" label="菜单" />
+              <FaStatusTag v-if="row?.type === MenuTypeEnum.BUTTON" type="info" label="按钮" />
+              <FaStatusTag v-if="row?.type === MenuTypeEnum.EXTLINK" type="warning" label="外链" />
             </template>
-            <template v-else>
-              <div v-for="item in formData.params" :key="item.key">
-                <ElInput
-                  v-model="item.key"
-                  placeholder="参数名"
-                  :style="'width: 100px'"
-                  aria-label="参数名"
-                />
-                <span class="mx-1">=</span>
-                <ElInput
-                  v-model="item.value"
-                  placeholder="参数值"
-                  :style="'width: 100px'"
-                  aria-label="参数值"
-                />
-                <ElIcon
-                  v-if="formData.params.indexOf(item) === formData.params.length - 1"
-                  class="ml-2 cursor-pointer color-[var(--el-color-success)]"
-                  :style="'vertical-align: -0.15em'"
-                  @click="formData.params.push({ key: '', value: '' })"
-                >
-                  <CirclePlusFilled />
-                </ElIcon>
-                <ElIcon
-                  class="ml-2 cursor-pointer color-[var(--el-color-danger)]"
-                  :style="'vertical-align: -0.15em'"
-                  @click="formData.params.splice(formData.params.indexOf(item), 1)"
-                >
-                  <DeleteFilled />
-                </ElIcon>
-              </div>
+            <template #scope="{ row }">
+              <FaStatusTag v-if="row?.scope === MenuClientEnum.PC" type="primary" label="PC" />
+              <FaStatusTag
+                v-else-if="row?.scope === MenuClientEnum.APP"
+                type="success"
+                label="APP"
+              />
+              <FaStatusTag v-else type="info" :label="(row?.scope as string) || '—'" />
             </template>
-          </template>
-          <!-- 图标 -->
-          <template #icon>
-            <FaIconSelect v-model="formData.icon" />
-          </template>
+            <template #icon="{ row }">
+              <template v-if="row?.icon">
+                <FaMenuRouteIcon :icon="row?.icon as string" :style="'vertical-align: -0.15em'" />
+              </template>
+            </template>
+          </FaDescriptions>
+        </template>
 
-          <!-- 重定向(动态placeholder) -->
-          <template #redirect>
-            <ElInput
-              v-model="formData.redirect"
-              :placeholder="
-                formData.type === MenuTypeEnum.CATALOG
-                  ? '目录必填，一般为默认子路由 path，如 /system/user'
-                  : '可选，请输入重定向路由'
-              "
-              aria-label="formData.type === MenuTypeEnum.CATALOG
+        <!-- 新增、编辑表单 -->
+        <template v-else>
+          <FaForm
+            :key="menuFormRenderKey"
+            ref="dataFormRef"
+            v-model="formData"
+            :items="menuDialogFormItems"
+            :rules="rules"
+            label-suffix=":"
+            :label-width="96"
+            label-position="right"
+            :span="12"
+            :gutter="16"
+            :show-reset="false"
+            :show-submit="false"
+            class="crud-dialog-art-form"
+          >
+            <!-- 父级菜单(条件显示) -->
+            <template #parent_id>
+              <ElTreeSelect
+                v-model="formData.parent_id"
+                placeholder="选择上级菜单"
+                :data="menuOptions"
+                node-key="value"
+                filterable
+                check-strictly
+                :render-after-expand="false"
+                :disabled="createParentLocked"
+              />
+              <ElText v-if="createParentLocked" type="info" size="small" class="block mt-1">
+                在菜单下仅可新增按钮，父级已固定
+              </ElText>
+            </template>
+
+            <!-- 菜单类型(动态枚举按钮组) -->
+            <template #type>
+              <ElRadioGroup v-model="formData.type" @change="handleMenuTypeChange">
+                <ElRadio
+                  v-if="allowedMenuTypeValues.includes(MenuTypeEnum.CATALOG)"
+                  :value="MenuTypeEnum.CATALOG"
+                >
+                  目录
+                </ElRadio>
+                <ElRadio
+                  v-if="allowedMenuTypeValues.includes(MenuTypeEnum.MENU)"
+                  :value="MenuTypeEnum.MENU"
+                >
+                  菜单
+                </ElRadio>
+                <ElRadio
+                  v-if="allowedMenuTypeValues.includes(MenuTypeEnum.BUTTON)"
+                  :value="MenuTypeEnum.BUTTON"
+                >
+                  按钮
+                </ElRadio>
+                <ElRadio
+                  v-if="allowedMenuTypeValues.includes(MenuTypeEnum.EXTLINK)"
+                  :value="MenuTypeEnum.EXTLINK"
+                >
+                  外链
+                </ElRadio>
+              </ElRadioGroup>
+            </template>
+
+            <!-- 终端(禁用态+提示) -->
+            <template #scope>
+              <ElSelect
+                v-model="formData.scope"
+                :disabled="createParentLocked"
+                placeholder="请选择终端"
+                style="width: 100%"
+              >
+                <ElOption :value="MenuClientEnum.PC" label="PC 桌面" />
+                <ElOption :value="MenuClientEnum.APP" label="APP 移动" />
+              </ElSelect>
+              <ElText v-if="createParentLocked" type="info" size="small" class="block mt-1">
+                子级终端与父菜单一致
+              </ElText>
+            </template>
+
+            <!-- 组件路径 -->
+            <template #component_path>
+              <ElInput
+                v-model="formData.component_path"
+                placeholder="请输入组件路径，如system/user/index"
+                :style="'width: 95%'"
+                aria-label="组件路径，如system/user/index"
+              >
+                <template #prepend>src/views/</template>
+                <template #append>.vue</template>
+              </ElInput>
+            </template>
+
+            <!-- 路由参数(动态键值编辑器) -->
+            <template #params>
+              <template
+                v-if="
+                  !formData.params ||
+                  (Array.isArray(formData.params) && formData.params.length === 0)
+                "
+              >
+                <ElButton type="success" plain @click="formData.params = [{ key: '', value: '' }]">
+                  添加路由参数
+                </ElButton>
+              </template>
+              <template v-else>
+                <div v-for="item in formData.params" :key="item.key">
+                  <ElInput
+                    v-model="item.key"
+                    placeholder="参数名"
+                    :style="'width: 100px'"
+                    aria-label="参数名"
+                  />
+                  <span class="mx-1">=</span>
+                  <ElInput
+                    v-model="item.value"
+                    placeholder="参数值"
+                    :style="'width: 100px'"
+                    aria-label="参数值"
+                  />
+                  <ElIcon
+                    v-if="formData.params.indexOf(item) === formData.params.length - 1"
+                    class="ml-2 cursor-pointer color-[var(--el-color-success)]"
+                    :style="'vertical-align: -0.15em'"
+                    @click="formData.params.push({ key: '', value: '' })"
+                  >
+                    <CirclePlusFilled />
+                  </ElIcon>
+                  <ElIcon
+                    class="ml-2 cursor-pointer color-[var(--el-color-danger)]"
+                    :style="'vertical-align: -0.15em'"
+                    @click="formData.params.splice(formData.params.indexOf(item), 1)"
+                  >
+                    <DeleteFilled />
+                  </ElIcon>
+                </div>
+              </template>
+            </template>
+            <!-- 图标 -->
+            <template #icon>
+              <FaIconSelect v-model="formData.icon" />
+            </template>
+
+            <!-- 重定向(动态placeholder) -->
+            <template #redirect>
+              <ElInput
+                v-model="formData.redirect"
+                :placeholder="
+                  formData.type === MenuTypeEnum.CATALOG
+                    ? '目录必填，一般为默认子路由 path，如 /system/user'
+                    : '可选，请输入重定向路由'
+                "
+                aria-label="formData.type === MenuTypeEnum.CATALOG
                   ? '目录必填，一般为默认子路由 path，如 /system/user'
                   : '可选，重定向路由'"
-            />
-          </template>
-        </FaForm>
-      </template>
-    </FaDrawer>
-  </div>
+              />
+            </template>
+          </FaForm>
+        </template>
+      </FaDrawer>
+    </template>
+  </FaTablePage>
 </template>
 
 <script setup lang="ts">
@@ -359,7 +363,6 @@ import FaForm from "@/components/forms/fa-form/index.vue";
 import FaMenuRouteIcon from "@/components/navigation/fa-menu-route-icon/index.vue";
 import { ElMessage } from "element-plus";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
 
 const userStore = useUserStore();
 

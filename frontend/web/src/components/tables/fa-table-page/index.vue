@@ -1,6 +1,7 @@
 <template>
   <div class="fa-full-height">
     <slot name="search" />
+    <slot name="subheader" />
 
     <ElCard class="fa-table-card" :style="{ marginTop: showSearchBar ? '12px' : '0' }">
       <FaTableHeader
@@ -48,6 +49,7 @@ const emit = defineEmits<{ refresh: [] }>();
 
 defineSlots<{
   search?: () => unknown;
+  subheader?: () => unknown;
   "header-left"?: () => unknown;
   "header-right"?: () => unknown;
   default?: () => unknown;
