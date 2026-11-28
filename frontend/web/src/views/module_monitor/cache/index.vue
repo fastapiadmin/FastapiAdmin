@@ -47,19 +47,16 @@
           />
 
           <section class="monitor-kpis">
-            <div v-for="kpi in cacheKpis" :key="kpi.key" class="monitor-kpi">
-              <div class="monitor-kpi__head">
-                <span class="monitor-kpi__icon"><FaSvgIcon :icon="kpi.icon" /></span>
-                <span>{{ kpi.label }}</span>
-              </div>
-              <div class="monitor-kpi__value">
-                {{ kpi.value }}<small v-if="kpi.suffix">{{ kpi.suffix }}</small>
-              </div>
-              <div class="monitor-kpi__foot">
-                <span>{{ kpi.detail }}</span>
-                <span class="truncate">{{ kpi.note }}</span>
-              </div>
-            </div>
+            <FaKpiCard
+              v-for="kpi in cacheKpis"
+              :key="kpi.key"
+              :label="kpi.label"
+              :value="kpi.value"
+              :suffix="kpi.suffix"
+              :icon="kpi.icon"
+              :detail="kpi.detail"
+              :note="kpi.note"
+            />
           </section>
 
           <div class="cache-grid">
@@ -1513,55 +1510,6 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-}
-
-.monitor-kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--fa-border-subtle);
-  border-radius: 12px;
-  background: var(--fa-surface);
-  min-width: 0;
-}
-
-.monitor-kpi__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--fa-text-2);
-}
-
-.monitor-kpi__icon {
-  display: inline-flex;
-  color: var(--el-color-primary);
-  font-size: 16px;
-}
-
-.monitor-kpi__value {
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--fa-text-1);
-  font-variant-numeric: tabular-nums;
-}
-
-.monitor-kpi__value small {
-  margin-left: 3px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--fa-text-3);
-}
-
-.monitor-kpi__foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--fa-text-3);
-  min-width: 0;
 }
 
 .cache-grid {
