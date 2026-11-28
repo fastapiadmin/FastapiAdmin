@@ -4,7 +4,10 @@ vi.mock("@/components/display/fa-status-tag/index.vue", () => ({ default: { name
 import { makeStatusFormatter, resolveStatusColumns } from "@/utils/table/statusFormatter";
 
 describe("status formatter", () => {
-  const map = { 0: { type: "success" as const, text: "启用" }, 1: { type: "danger" as const, text: "停用" } };
+  const map = {
+    0: { type: "success" as const, text: "启用" },
+    1: { type: "danger" as const, text: "停用" },
+  };
   it("valueGetter 命中", () => {
     const vnode = makeStatusFormatter({ valueGetter: (r: any) => r.status, map })({ status: 0 });
     expect(vnode.props?.label).toBe("启用");

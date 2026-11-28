@@ -1,5 +1,5 @@
 <template>
-  <ElCarousel height="220px" :interval="6000">
+  <FaCarousel height="220px" :interval="6000">
     <ElCarouselItem>
       <FaBasicBanner
         height="100%"
@@ -126,7 +126,7 @@
     <ElCarouselItem>
       <FaBasicBanner v-bind="PresetBanners.info" height="100%" />
     </ElCarouselItem>
-  </ElCarousel>
+  </FaCarousel>
 </template>
 
 <script setup lang="ts">

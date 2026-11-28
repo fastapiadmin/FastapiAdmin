@@ -27,7 +27,7 @@
       </ElCol>
       <ElCol :span="6">
         <ElScrollbar max-height="72vh">
-          <ElTree
+          <FaTree
             :data="filteredTreeData"
             default-expand-all
             highlight-current
@@ -51,7 +51,7 @@
                 {{ data.label }}
               </span>
             </template>
-          </ElTree>
+          </FaTree>
         </ElScrollbar>
       </ElCol>
       <ElCol :span="18">

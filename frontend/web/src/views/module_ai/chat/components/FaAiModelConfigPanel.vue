@@ -15,12 +15,12 @@
         <div class="status-bar">
           <div class="status-info">
             <span class="status-title">{{ $t("common.aiConfig.current") }}</span>
-            <ElTag :type="activeId ? 'primary' : 'info'" effect="dark" size="small">
+            <FaStatusTag :type="activeId ? 'primary' : 'info'" effect="dark" size="small">
               <ElIcon class="tag-icon"
                 ><FaSvgIcon v-if="activeId" icon="ri:checkbox-circle-line" /><Cpu v-else
               /></ElIcon>
               <span>{{ activeModelName }}</span>
-            </ElTag>
+            </FaStatusTag>
           </div>
           <ElButton
             v-if="items.length > 0"
@@ -39,9 +39,13 @@
           <div class="section-header">
             <div class="header-left">
               <span class="section-title">{{ $t("common.aiConfig.configuredModels") }}</span>
-              <ElTag v-if="items.length > 0" size="small" effect="plain" type="info">
-                {{ items.length }} {{ $t("common.aiConfig.countUnit") }}
-              </ElTag>
+              <FaStatusTag
+                v-if="items.length > 0"
+                size="small"
+                effect="plain"
+                type="info"
+                :label="`${items.length} ${$t('common.aiConfig.countUnit')}`"
+              />
             </div>
           </div>
 
@@ -81,9 +85,13 @@
                   <div class="item-content">
                     <div class="item-row1">
                       <span class="item-name">{{ item.name }}</span>
-                      <ElTag v-if="item.id === activeId" type="success" size="small" effect="light">
-                        {{ $t("common.aiConfig.inUse") }}
-                      </ElTag>
+                      <FaStatusTag
+                        v-if="item.id === activeId"
+                        type="success"
+                        size="small"
+                        effect="light"
+                        :label="$t('common.aiConfig.inUse')"
+                      />
                     </div>
                     <div class="item-model">{{ item.model_id }}</div>
                   </div>
@@ -252,15 +260,14 @@
                 }}</ElButton>
               </div>
               <div v-if="availableModels.length" class="mt-1.5 flex flex-wrap gap-1">
-                <ElTag
+                <FaStatusTag
                   v-for="m in availableModels"
                   :key="m.id"
                   size="small"
                   class="cursor-pointer"
+                  :label="m.id"
                   @click="form.model_id = m.id"
-                >
-                  {{ m.id }}
-                </ElTag>
+                />
               </div>
             </div>
           </ElFormItem>

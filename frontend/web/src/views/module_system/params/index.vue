@@ -128,16 +128,15 @@
                 @save="saveField(fieldsMap.access[1]!)"
               >
                 <div class="flex flex-wrap gap-2 mb-2">
-                  <ElTag
+                  <FaStatusTag
                     v-for="(ip, idx) in fieldsMap.access[1]!.ipList"
                     :key="idx"
                     type="danger"
                     closable
                     :disable-transitions="false"
+                    :label="ip"
                     @close="removeIp(fieldsMap.access[1]!, idx)"
-                  >
-                    {{ ip }}
-                  </ElTag>
+                  />
                   <span
                     v-if="fieldsMap.access[1]!.ipList.length === 0"
                     class="text-xs text-(--el-text-color-placeholder) leading-8"
@@ -203,16 +202,15 @@
                 @save="saveField(fieldsMap.demo[1]!)"
               >
                 <div class="flex flex-wrap gap-2 mb-2">
-                  <ElTag
+                  <FaStatusTag
                     v-for="(ip, idx) in fieldsMap.demo[1]!.ipList"
                     :key="idx"
                     type="success"
                     closable
                     :disable-transitions="false"
+                    :label="ip"
                     @close="removeIp(fieldsMap.demo[1]!, idx)"
-                  >
-                    {{ ip }}
-                  </ElTag>
+                  />
                   <span
                     v-if="fieldsMap.demo[1]!.ipList.length === 0"
                     class="text-xs text-(--el-text-color-placeholder) leading-8"

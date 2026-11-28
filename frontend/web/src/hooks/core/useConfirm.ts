@@ -42,3 +42,34 @@ export async function confirmAction(message: string, title = "警告"): Promise<
     type: "warning",
   });
 }
+
+/** 输入确认选项 */
+export interface PromptActionOptions {
+  inputType?: "text" | "textarea" | "password" | "number";
+  inputPattern?: RegExp;
+  inputErrorMessage?: string;
+  inputPlaceholder?: string;
+  inputValue?: string;
+  confirmButtonText?: string;
+  cancelButtonText?: string;
+  draggable?: boolean;
+}
+
+/** 输入确认，返回用户输入内容；取消时 reject("cancel") */
+export async function promptAction(
+  message: string,
+  title = "请输入",
+  options: PromptActionOptions = {}
+): Promise<string> {
+  const { value } = await ElMessageBox.prompt(message, title, {
+    confirmButtonText: options.confirmButtonText ?? "确定",
+    cancelButtonText: options.cancelButtonText ?? "取消",
+    inputType: options.inputType,
+    inputPattern: options.inputPattern,
+    inputErrorMessage: options.inputErrorMessage,
+    inputPlaceholder: options.inputPlaceholder,
+    inputValue: options.inputValue,
+    draggable: options.draggable,
+  });
+  return value;
+}

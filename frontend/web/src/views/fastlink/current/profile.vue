@@ -26,7 +26,7 @@
                 src="@imgs/user/avatar.webp"
                 alt=""
               />
-              <ElUpload
+              <FaUploadBase
                 ref="uploadRef"
                 v-model:file-list="fileList"
                 class="profile-avatar-upload"
@@ -47,7 +47,7 @@
                     class="upload-trigger"
                   />
                 </template>
-              </ElUpload>
+              </FaUploadBase>
             </div>
           </div>
 
@@ -64,9 +64,11 @@
             </div>
             <div class="mt-2.5 flex items-start">
               <FaSvgIcon icon="ri:checkbox-circle-line" class="text-g-700 shrink-0 mt-0.5" />
-              <ElTag :type="infoFormState.status === 0 ? 'success' : 'danger'" size="small">
-                {{ infoFormState.status === 0 ? "启用" : "停用" }}
-              </ElTag>
+              <FaStatusTag
+                :type="infoFormState.status === 0 ? 'success' : 'danger'"
+                size="small"
+                :label="infoFormState.status === 0 ? '启用' : '停用'"
+              />
             </div>
             <div class="mt-2.5 flex items-start">
               <FaSvgIcon icon="ri:mail-line" class="text-g-700 shrink-0 mt-0.5" />
@@ -298,51 +300,29 @@
         <div class="fa-card-sm mt-5">
           <h1 class="p-4 text-xl font-normal border-b border-line">登录会话</h1>
 
-          <div v-if="loadingSessions" class="flex justify-center py-6">
-            <ElIcon class="is-loading" :size="20">
-              <Loading />
-            </ElIcon>
-          </div>
-
-          <div v-else-if="currentSessions.length === 0" class="p-5 text-sm text-g-400 text-center">
-            暂无活跃会话
-          </div>
-
-          <ElTable
-            v-else
+          <FaTable
+            :loading="loadingSessions"
             :data="currentSessions"
+            :columns="sessionColumns"
             stripe
             table-layout="fixed"
             max-height="240"
             class="w-full p-4"
             size="small"
           >
-            <ElTableColumn type="index" label="序号" width="60" />
-            <ElTableColumn label="浏览器" min-width="110" show-overflow-tooltip>
-              <template #default="{ row }">
-                <FaSvgIcon :icon="getBrowserIcon(row.browser)" class="mr-1" />{{
-                  row.browser || "—"
-                }}
-              </template>
-            </ElTableColumn>
-            <ElTableColumn label="操作系统" min-width="110" show-overflow-tooltip>
-              <template #default="{ row }">
-                <FaSvgIcon :icon="getOsIcon(row.os)" class="mr-1" />{{ row.os || "—" }}
-              </template>
-            </ElTableColumn>
-            <ElTableColumn prop="ipaddr" label="IP 地址" min-width="120" show-overflow-tooltip />
-            <ElTableColumn
-              prop="login_location"
-              label="登录位置"
-              min-width="110"
-              show-overflow-tooltip
-            />
-            <ElTableColumn label="登录时间" min-width="160" show-overflow-tooltip>
-              <template #default="{ row }">
-                {{ row.login_time ? formatDate(row.login_time) : "—" }}
-              </template>
-            </ElTableColumn>
-          </ElTable>
+            <template #empty>
+              <FaEmptyState icon="ri:computer-line" title="暂无活跃会话" compact />
+            </template>
+            <template #browser="{ row }">
+              <FaSvgIcon :icon="getBrowserIcon(row.browser)" class="mr-1" />{{ row.browser || "—" }}
+            </template>
+            <template #os="{ row }">
+              <FaSvgIcon :icon="getOsIcon(row.os)" class="mr-1" />{{ row.os || "—" }}
+            </template>
+            <template #login_time="{ row }">
+              {{ row.login_time ? formatDate(row.login_time) : "—" }}
+            </template>
+          </FaTable>
         </div>
       </div>
     </div>
@@ -356,10 +336,11 @@ import UserAPI, { type InfoFormState, type PasswordFormState } from "@/api/modul
 import OnlineAPI from "@/api/module_monitor/online";
 import type { OnlineUserTable } from "@/api/module_monitor/online";
 import { useUserStore, useDictStore } from "@stores";
-import { Camera, Loading } from "@element-plus/icons-vue";
+import { Camera } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { redirectToLogin, dataURLToFile, formatToDateTime } from "@utils";
+import type { ColumnOption } from "@/types/component";
 
 // 与路由 name 一致：KeepAlive 的 include/exclude 按组件 name 匹配
 defineOptions({ name: "FastlinkProfile" });
@@ -387,6 +368,14 @@ const roleTagList = computed(() =>
 );
 
 const currentSessions = ref<OnlineUserTable[]>([]);
+const sessionColumns: ColumnOption[] = [
+  { type: "globalIndex", label: "序号", width: 60 },
+  { prop: "browser", label: "浏览器", minWidth: 110, useSlot: true },
+  { prop: "os", label: "操作系统", minWidth: 110, useSlot: true },
+  { prop: "ipaddr", label: "IP 地址", minWidth: 120, showOverflowTooltip: true },
+  { prop: "login_location", label: "登录位置", minWidth: 110, showOverflowTooltip: true },
+  { prop: "login_time", label: "登录时间", minWidth: 160, useSlot: true },
+];
 const loadingSessions = ref(false);
 
 function getBrowserIcon(browser?: string): string {
@@ -470,7 +459,7 @@ const passwordFormState = reactive<PasswordFormState>({
 });
 
 const fileList = ref<any[]>([]);
-const uploadRef = ref<InstanceType<typeof ElUpload>>();
+const uploadRef = ref<{ elUploadRef?: InstanceType<typeof ElUpload> }>();
 
 /** 远程头像加载失败时回退到本地默认头像 */
 const avatarLoadFailed = ref(false);
@@ -511,7 +500,7 @@ async function onAvatarCropConfirm(dataURL: string) {
     if (response.data.code === 0 && response.data.data) {
       const fileUrl = response.data.data.file_url;
       updateAvatar(fileUrl);
-      uploadRef.value?.clearFiles();
+      uploadRef.value?.elUploadRef?.clearFiles();
       fileList.value = [];
       ElMessage.success("头像已更新，请保存基本设置以同步资料（如需）");
       avatarCropVisible.value = false;
@@ -653,7 +642,7 @@ const handleUpload = async (options: UploadRequestOptions) => {
       const fileUrl = response.data.data.file_url;
       updateAvatar(fileUrl);
       options.onSuccess(response);
-      uploadRef.value?.clearFiles();
+      uploadRef.value?.elUploadRef?.clearFiles();
       fileList.value = [];
       ElMessage.success("头像已更新，请保存基本设置以同步资料（如需）");
     } else {
@@ -683,7 +672,7 @@ const handleAvatarFileChange = (file: UploadFile) => {
     return;
   }
   if (!handleBeforeUpload(file.raw)) {
-    uploadRef.value?.clearFiles();
+    uploadRef.value?.elUploadRef?.clearFiles();
     fileList.value = [];
     return;
   }
@@ -693,14 +682,14 @@ const handleAvatarFileChange = (file: UploadFile) => {
 
   // 非 canvas 兼容格式（如 svg），跳过裁剪直接上传原文件
   if (raw.type !== "image/png" && raw.type !== "image/jpeg" && raw.type !== "image/webp") {
-    uploadRef.value?.submit();
+    uploadRef.value?.elUploadRef?.submit();
     return;
   }
 
   revokeAvatarCropSrc();
   avatarCropSrc.value = URL.createObjectURL(raw);
   avatarCropVisible.value = true;
-  uploadRef.value?.clearFiles();
+  uploadRef.value?.elUploadRef?.clearFiles();
   fileList.value = [];
 };
 

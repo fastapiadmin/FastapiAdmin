@@ -43,35 +43,29 @@
         </template>
       </FaTableHeader>
 
-      <div v-if="isNarrow" class="mobile-card-list mt-4 flex flex-col gap-4">
-        <div v-if="data.length" class="flex items-center gap-2 px-1">
-          <ElCheckbox
-            :model-value="allCardsSelected"
-            :indeterminate="selectedRows.length > 0 && !allCardsSelected"
-            @change="toggleAllCards"
-          >
-            {{ $t("common.selectAll") }}
-          </ElCheckbox>
-        </div>
-        <div v-if="!data.length" class="py-12">
+      <FaTable
+        mobile-cards
+        ref="faTableRef"
+        :loading="loading"
+        :error="error"
+        :data="data"
+        :columns="columns"
+        :pagination="pagination"
+        @retry="getData"
+        @selection-change="onTableSelectionChange"
+        @pagination:size-change="handleSizeChange"
+        @pagination:current-change="handleCurrentChange"
+      >
+        <template #empty>
           <FaEmptyState
             icon="ri:shield-user-line"
             title="暂无角色"
             description="新增第一个角色后在这里展示"
           />
-        </div>
-
-        <div
-          v-for="row in data"
-          :key="row.id"
-          class="p-4 rounded-lg bg-(--default-box-color) border border-(--default-border)"
-        >
+        </template>
+        <template #mobile-card="{ row, selected, toggle }">
           <div class="flex items-start justify-between gap-3">
-            <ElCheckbox
-              class="mt-0.5 shrink-0"
-              :model-value="isCardSelected(row)"
-              @change="(val) => toggleCardRow(row, val)"
-            />
+            <ElCheckbox class="mt-0.5 shrink-0" :model-value="selected" @change="toggle" />
             <div class="min-w-0 flex-1">
               <div class="text-sm font-medium truncate">{{ row.name }}</div>
               <div class="mt-0.5 text-xs text-g-600">{{ row.code }}</div>
@@ -114,30 +108,8 @@
               {{ $t("common.delete") }}
             </ElButton>
           </div>
-        </div>
-        <ElPagination
-          v-if="data.length"
-          class="justify-center mt-1"
-          layout="prev, pager, next"
-          :current-page="pagination.current"
-          :page-size="pagination.size"
-          :total="pagination.total"
-          @current-change="handleCurrentChange"
-        />
-      </div>
-      <FaTable
-        v-else
-        ref="faTableRef"
-        :loading="loading"
-        :error="error"
-        :data="data"
-        :columns="columns"
-        :pagination="pagination"
-        @retry="getData"
-        @selection-change="onTableSelectionChange"
-        @pagination:size-change="handleSizeChange"
-        @pagination:current-change="handleCurrentChange"
-      />
+        </template>
+      </FaTable>
     </ElCard>
 
     <FaDialog
@@ -174,14 +146,13 @@
                 (row as unknown as RoleTable).depts!.length > 0
               "
             >
-              <ElTag
+              <FaStatusTag
                 v-for="dept in (row as unknown as RoleTable).depts!"
                 :key="dept.id"
                 type="info"
                 :style="'margin-right: 4px; margin-bottom: 4px'"
-              >
-                {{ dept.name }}
-              </ElTag>
+                :label="dept.name"
+              />
             </template>
             <span v-else :style="'color: var(--el-text-color-placeholder)'">-</span>
           </template>
@@ -229,7 +200,6 @@
 
 <script setup lang="ts">
 import { computed, h } from "vue";
-import { useWindowSize } from "@vueuse/core";
 import { useCrudForm } from "@/hooks/core/useCrudForm";
 import { confirmToggleStatus } from "@/hooks/core/useConfirm";
 
@@ -554,29 +524,6 @@ async function handleAdd() {
     createLoading.value = false;
   }
 }
-
-const { width: viewportWidth } = useWindowSize();
-
-const allCardsSelected = computed(
-  () => data.value.length > 0 && selectedRows.value.length === data.value.length
-);
-
-function isCardSelected(row: RoleTable) {
-  return selectedRows.value.some((item) => item.id === row.id);
-}
-
-function toggleCardRow(row: RoleTable, checked: boolean | string | number) {
-  const next = checked
-    ? [...selectedRows.value.filter((item) => item.id !== row.id), row]
-    : selectedRows.value.filter((item) => item.id !== row.id);
-  onTableSelectionChange(next);
-}
-
-function toggleAllCards(checked: boolean | string | number) {
-  onTableSelectionChange(checked ? [...data.value] : []);
-}
-
-const isNarrow = computed(() => viewportWidth.value < 1025);
 
 function scopeText(scope?: number | null) {
   return (

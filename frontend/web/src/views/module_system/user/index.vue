@@ -59,36 +59,30 @@
               </template>
             </FaTableHeader>
 
-            <div v-if="isNarrow" class="mobile-card-list mt-4 flex flex-col gap-4">
-              <div v-if="data.length" class="flex items-center gap-2 px-1">
-                <ElCheckbox
-                  :model-value="allCardsSelected"
-                  :indeterminate="selectedRows.length > 0 && !allCardsSelected"
-                  @change="toggleAllCards"
-                >
-                  {{ $t("common.selectAll") }}
-                </ElCheckbox>
-              </div>
-
-              <div v-if="!data.length" class="py-12">
+            <FaTable
+              mobile-cards
+              ref="faTableRef"
+              row-key="id"
+              :loading="loading"
+              :error="error"
+              :data="data"
+              :columns="columns"
+              :pagination="pagination"
+              @retry="getData"
+              @selection-change="onTableSelectionChange"
+              @pagination:size-change="handleSizeChange"
+              @pagination:current-change="handleCurrentChange"
+            >
+              <template #empty>
                 <FaEmptyState
                   icon="ri:user-3-line"
                   title="暂无用户"
                   description="新增用户或调整筛选条件后重试"
                 />
-              </div>
-
-              <div
-                v-for="row in data"
-                :key="row.id"
-                class="p-4 rounded-lg bg-(--default-box-color) border border-(--default-border)"
-              >
+              </template>
+              <template #mobile-card="{ row, selected, toggle }">
                 <div class="flex items-center gap-3">
-                  <ElCheckbox
-                    class="shrink-0"
-                    :model-value="isCardSelected(row)"
-                    @change="(val) => toggleCardRow(row, val)"
-                  />
+                  <ElCheckbox class="shrink-0" :model-value="selected" @change="toggle" />
                   <ElAvatar :size="40" :src="row.avatar || undefined" />
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center justify-between gap-2">
@@ -149,30 +143,8 @@
                     {{ $t("common.delete") }}
                   </ElButton>
                 </div>
-              </div>
-              <ElPagination
-                class="justify-center mt-1"
-                layout="prev, pager, next"
-                :current-page="pagination.current"
-                :page-size="pagination.size"
-                :total="pagination.total"
-                @current-change="handleCurrentChange"
-              />
-            </div>
-            <FaTable
-              v-else
-              ref="faTableRef"
-              row-key="id"
-              :loading="loading"
-              :error="error"
-              :data="data"
-              :columns="columns"
-              :pagination="pagination"
-              @retry="getData"
-              @selection-change="onTableSelectionChange"
-              @pagination:size-change="handleSizeChange"
-              @pagination:current-change="handleCurrentChange"
-            />
+              </template>
+            </FaTable>
           </ElCard>
         </div>
       </div>
@@ -291,10 +263,9 @@ defineOptions({
 
 import { UserFilled } from "@element-plus/icons-vue";
 
-import { useWindowSize } from "@vueuse/core";
 import { useAppStore } from "@stores";
 import { DeviceEnum } from "@/enums/settings/device.enum";
-import { confirmToggleStatus } from "@/hooks/core/useConfirm";
+import { confirmToggleStatus, promptAction } from "@/hooks/core/useConfirm";
 
 import UserAPI, {
   type UserForm,
@@ -326,7 +297,7 @@ import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
 import type { IContentConfig, IObject } from "@/components/modal/types";
 import FaDeptTree from "./components/FaDeptTree.vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 
 const userStore = useUserStore();
 
@@ -439,28 +410,6 @@ const moreLoading = ref(false);
 const deptFilterId = ref<string | number | undefined>(undefined);
 
 const appStore = useAppStore();
-const { width: viewportWidth } = useWindowSize();
-
-const allCardsSelected = computed(
-  () => data.value.length > 0 && selectedRows.value.length === data.value.length
-);
-
-function isCardSelected(row: UserInfo) {
-  return selectedRows.value.some((item) => item.id === row.id);
-}
-
-function toggleCardRow(row: UserInfo, checked: boolean | string | number) {
-  const next = checked
-    ? [...selectedRows.value.filter((item) => item.id !== row.id), row]
-    : selectedRows.value.filter((item) => item.id !== row.id);
-  onTableSelectionChange(next);
-}
-
-function toggleAllCards(checked: boolean | string | number) {
-  onTableSelectionChange(checked ? [...data.value] : []);
-}
-
-const isNarrow = computed(() => viewportWidth.value < 1025);
 
 const drawerSize = computed(() => (appStore.device === DeviceEnum.DESKTOP ? "450px" : "90%"));
 const deptOptions = ref<OptionType[]>();
@@ -656,17 +605,11 @@ const { selectedRows, selectedIds, batchDeleting, onTableSelectionChange } =
 
 async function handleResetPassword(row: UserInfo) {
   try {
-    const { value } = await ElMessageBox.prompt(
-      `请输入用户【${row.username ?? ""}】的新密码`,
-      "重置密码",
-      {
-        confirmButtonText: "确定",
-        cancelButtonText: "取消",
-        inputType: "password",
-        inputErrorMessage: "请输入密码",
-        draggable: true,
-      }
-    );
+    const value = await promptAction(`请输入用户【${row.username ?? ""}】的新密码`, "重置密码", {
+      inputType: "password",
+      inputErrorMessage: "请输入密码",
+      draggable: true,
+    });
     if (!value || value.length < 6) {
       ElMessage.warning("密码至少需要6位字符，请重新输入");
       return;

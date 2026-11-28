@@ -4,9 +4,12 @@
       <div class="fa-card relative flex flex-col justify-center h-30 px-5">
         <div class="flex items-center justify-between">
           <span class="text-sm text-g-600">{{ item.des }}</span>
-          <ElTag v-if="item.tag" :type="item.tagType || 'danger'" size="small">
-            {{ item.tag }}
-          </ElTag>
+          <FaStatusTag
+            v-if="item.tag"
+            :type="item.tagType || 'danger'"
+            size="small"
+            :label="item.tag"
+          />
         </div>
 
         <div class="flex items-center justify-between mt-2">

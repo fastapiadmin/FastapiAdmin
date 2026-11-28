@@ -73,10 +73,11 @@
       </ElSpace>
     </div>
     <div class="data-table__content">
-      <ElTable
+      <FaTable
         ref="dragTable"
         v-loading="loading"
         :data="displayColumns"
+        :columns="tableColumns"
         row-key="id"
         :height="tableHeight"
         highlight-current-row
@@ -86,161 +87,109 @@
         <template #empty>
           <FaEmptyState icon="ri:inbox-line" :title="$t('common.noData')" compact />
         </template>
-        <ElTableColumn label="拖拽" width="56" fixed align="center">
-          <template #default>
-            <span
-              class="gencode-drag-handle inline-flex items-center justify-center w-7 h-5.5 text-sm leading-none text-(--el-text-color-secondary) cursor-grab select-none"
-              :class="{
-                disabled: !!columnKeyword.trim(),
-                'cursor-not-allowed opacity-35': !!columnKeyword.trim(),
-              }"
-              title="拖拽排序（筛选时禁用）"
+        <template #drag>
+          <span
+            class="gencode-drag-handle inline-flex items-center justify-center w-7 h-5.5 text-sm leading-none text-(--el-text-color-secondary) cursor-grab select-none"
+            :class="{
+              disabled: !!columnKeyword.trim(),
+              'cursor-not-allowed opacity-35': !!columnKeyword.trim(),
+            }"
+            title="拖拽排序（筛选时禁用）"
+          >
+            <ElIcon><Rank /></ElIcon>
+          </span>
+        </template>
+        <template #column_length="{ row }">
+          <ElInput v-model="row.column_length" :disabled="!!row.is_pk" />
+        </template>
+        <template #column_comment="{ row }">
+          <ElInput v-model="row.column_comment" />
+        </template>
+        <template #python_type="{ row }">
+          <ElSelect v-model="row.python_type">
+            <ElOption label="str" value="str" />
+            <ElOption label="int" value="int" />
+            <ElOption label="float" value="float" />
+            <ElOption label="Decimal" value="Decimal" />
+            <ElOption label="date" value="date" />
+            <ElOption label="time" value="time" />
+            <ElOption label="datetime" value="datetime" />
+            <ElOption label="bytes" value="bytes" />
+            <ElOption label="dict" value="dict" />
+            <ElOption label="list" value="list" />
+          </ElSelect>
+        </template>
+        <template #python_field="{ row }">
+          <ElInput v-model="row.python_field" />
+        </template>
+        <template #is_insert="{ row }">
+          <ElCheckbox v-model="row.is_insert" />
+        </template>
+        <template #is_edit="{ row }">
+          <ElCheckbox v-model="row.is_edit" />
+        </template>
+        <template #is_list="{ row }">
+          <ElCheckbox v-model="row.is_list" />
+        </template>
+        <template #is_query="{ row }">
+          <ElCheckbox v-model="row.is_query" />
+        </template>
+        <template #query_type="{ row }">
+          <ElSelect v-model="row.query_type">
+            <ElOption label="=" value="EQ" />
+            <ElOption label="!=" value="NE" />
+            <ElOption label=">" value="GT" />
+            <ElOption label=">=" value="GTE" />
+            <ElOption label="<" value="LT" />
+            <ElOption label="<=" value="LTE" />
+            <ElOption label="LIKE" value="LIKE" />
+            <ElOption label="BETWEEN" value="BETWEEN" />
+          </ElSelect>
+        </template>
+        <template #column_default="{ row }">
+          <ElInput v-model="row.column_default" :disabled="!!row.is_pk" />
+        </template>
+        <template #is_increment="{ row }">
+          <ElCheckbox v-model="row.is_increment" />
+        </template>
+        <template #is_nullable="{ row }">
+          <ElCheckbox v-model="row.is_nullable" />
+        </template>
+        <template #is_unique="{ row }">
+          <ElCheckbox v-model="row.is_unique" />
+        </template>
+        <template #is_pk="{ row }">
+          <ElCheckbox v-model="row.is_pk" />
+        </template>
+        <template #html_type="{ row }">
+          <ElSelect v-model="row.html_type">
+            <ElOption label="文本框" value="input" />
+            <ElOption label="文本域" value="textarea" />
+            <ElOption label="下拉框" value="select" />
+            <ElOption label="单选框" value="radio" />
+            <ElOption label="复选框" value="checkbox" />
+            <ElOption label="日期控件" value="datetime" />
+            <ElOption label="图片上传" value="imageUpload" />
+            <ElOption label="文件上传" value="fileUpload" />
+            <ElOption label="富文本控件" value="editor" />
+          </ElSelect>
+        </template>
+        <template #dict_type="{ row }">
+          <ElSelect v-model="row.dict_type" clearable filterable placeholder="请选择">
+            <ElOption
+              v-for="dict in dictOptions"
+              :key="dict.dict_type"
+              :label="dict.dict_name"
+              :value="dict.dict_type || ''"
             >
-              <ElIcon><Rank /></ElIcon>
-            </span>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="序号" type="index" width="60" fixed />
-        <ElTableColumn
-          label="列名"
-          prop="column_name"
-          min-width="60"
-          :show-overflow-tooltip="true"
-        />
-        <ElTableColumn
-          label="类型"
-          prop="column_type"
-          min-width="60"
-          :show-overflow-tooltip="true"
-        />
-        <ElTableColumn label="长度" prop="column_length" width="80" :show-overflow-tooltip="true">
-          <template #default="scope">
-            <ElInput v-model="scope.row.column_length" :disabled="!!scope.row.is_pk" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="注释" min-width="60">
-          <template #default="scope">
-            <ElInput v-model="scope.row.column_comment"></ElInput>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="后端类型" min-width="60">
-          <template #default="scope">
-            <ElSelect v-model="scope.row.python_type">
-              <ElOption label="str" value="str" />
-              <ElOption label="int" value="int" />
-              <ElOption label="float" value="float" />
-              <ElOption label="Decimal" value="Decimal" />
-              <ElOption label="date" value="date" />
-              <ElOption label="time" value="time" />
-              <ElOption label="datetime" value="datetime" />
-              <ElOption label="bytes" value="bytes" />
-              <ElOption label="dict" value="dict" />
-              <ElOption label="list" value="list" />
-            </ElSelect>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="后端属性" min-width="60">
-          <template #default="scope">
-            <ElInput v-model="scope.row.python_field"></ElInput>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="新增" width="60">
-          <template #default="scope">
-            <ElCheckbox v-model="scope.row.is_insert" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="编辑" width="60">
-          <template #default="scope">
-            <ElCheckbox v-model="scope.row.is_edit" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="列表" width="60">
-          <template #default="scope">
-            <ElCheckbox v-model="scope.row.is_list" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="查询" width="60">
-          <template #default="scope">
-            <ElCheckbox v-model="scope.row.is_query" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="查询方式" min-width="60">
-          <template #default="scope">
-            <ElSelect v-model="scope.row.query_type">
-              <ElOption label="=" value="EQ" />
-              <ElOption label="!=" value="NE" />
-              <ElOption label=">" value="GT" />
-              <ElOption label=">=" value="GTE" />
-              <ElOption label="<" value="LT" />
-              <ElOption label="<=" value="LTE" />
-              <ElOption label="LIKE" value="LIKE" />
-              <ElOption label="BETWEEN" value="BETWEEN" />
-            </ElSelect>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn
-          label="默认值"
-          prop="column_default"
-          min-width="60"
-          :show-overflow-tooltip="true"
-        >
-          <template #default="scope">
-            <ElInput v-model="scope.row.column_default" :disabled="!!scope.row.is_pk" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="自增" width="60">
-          <template #default="scope">
-            <ElCheckbox v-model="scope.row.is_increment" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="可空" width="60">
-          <template #default="scope">
-            <ElCheckbox v-model="scope.row.is_nullable" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="唯一" width="60">
-          <template #default="scope">
-            <ElCheckbox v-model="scope.row.is_unique" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="主键" width="60">
-          <template #default="scope">
-            <ElCheckbox v-model="scope.row.is_pk" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="表单类型">
-          <template #default="scope">
-            <ElSelect v-model="scope.row.html_type">
-              <ElOption label="文本框" value="input" />
-              <ElOption label="文本域" value="textarea" />
-              <ElOption label="下拉框" value="select" />
-              <ElOption label="单选框" value="radio" />
-              <ElOption label="复选框" value="checkbox" />
-              <ElOption label="日期控件" value="datetime" />
-              <ElOption label="图片上传" value="imageUpload" />
-              <ElOption label="文件上传" value="fileUpload" />
-              <ElOption label="富文本控件" value="editor" />
-            </ElSelect>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="字典类型" fixed="right">
-          <template #default="scope">
-            <ElSelect v-model="scope.row.dict_type" clearable filterable placeholder="请选择">
-              <ElOption
-                v-for="dict in dictOptions"
-                :key="dict.dict_type"
-                :label="dict.dict_name"
-                :value="dict.dict_type || ''"
-              >
-                <span :style="'float: left'">{{ dict.dict_name }}</span>
-                <span :style="'float: right; font-size: 13px; color: #8492a6'">
-                  {{ dict.dict_type }}
-                </span>
-              </ElOption>
-            </ElSelect>
-          </template>
-        </ElTableColumn>
-      </ElTable>
+              <span :style="'float: left'">{{ dict.dict_name }}</span>
+              <span :style="'float: right; font-size: 13px; color: #8492a6'">
+                {{ dict.dict_type }}
+              </span>
+            </ElOption>
+          </ElSelect>
+        </template>
+      </FaTable>
     </div>
   </div>
 </template>
@@ -250,6 +199,7 @@ import { Rank, Search } from "@element-plus/icons-vue";
 import { useDraggable } from "vue-draggable-plus";
 import type { GenTableSchema, GenTableColumnSchema } from "@/api/module_generator/gencode";
 import type { DictTable } from "@/api/module_system/dict";
+import type { ColumnOption } from "@/types/component";
 
 defineOptions({ name: "GenColumnsStep" });
 
@@ -262,7 +212,36 @@ defineProps<{
 }>();
 
 const columnKeyword = ref("");
-const dragTable = ref<any>(null);
+const dragTable = ref<{ elTableRef?: { $el?: HTMLElement } } | null>(null);
+
+const tableColumns: ColumnOption[] = [
+  { prop: "drag", label: "拖拽", width: 56, fixed: true, align: "center", useSlot: true },
+  { type: "index", label: "序号", width: 60, fixed: true },
+  { prop: "column_name", label: "列名", minWidth: 60, showOverflowTooltip: true },
+  { prop: "column_type", label: "类型", minWidth: 60, showOverflowTooltip: true },
+  { prop: "column_length", label: "长度", width: 80, showOverflowTooltip: true, useSlot: true },
+  { prop: "column_comment", label: "注释", minWidth: 60, useSlot: true },
+  { prop: "python_type", label: "后端类型", minWidth: 60, useSlot: true },
+  { prop: "python_field", label: "后端属性", minWidth: 60, useSlot: true },
+  { prop: "is_insert", label: "新增", width: 60, useSlot: true },
+  { prop: "is_edit", label: "编辑", width: 60, useSlot: true },
+  { prop: "is_list", label: "列表", width: 60, useSlot: true },
+  { prop: "is_query", label: "查询", width: 60, useSlot: true },
+  { prop: "query_type", label: "查询方式", minWidth: 60, useSlot: true },
+  {
+    prop: "column_default",
+    label: "默认值",
+    minWidth: 60,
+    showOverflowTooltip: true,
+    useSlot: true,
+  },
+  { prop: "is_increment", label: "自增", width: 60, useSlot: true },
+  { prop: "is_nullable", label: "可空", width: 60, useSlot: true },
+  { prop: "is_unique", label: "唯一", width: 60, useSlot: true },
+  { prop: "is_pk", label: "主键", width: 60, useSlot: true },
+  { prop: "html_type", label: "表单类型", useSlot: true },
+  { prop: "dict_type", label: "字典类型", fixed: "right", minWidth: 160, useSlot: true },
+];
 const dragContainer = ref<HTMLElement | null>(null);
 let draggableApi: { destroy?: () => void; pause?: () => void; start?: () => void } | null = null;
 
@@ -307,7 +286,7 @@ async function setupRowDraggable() {
   }
 
   await nextTick();
-  const el = dragTable.value?.$el as HTMLElement | undefined;
+  const el = dragTable.value?.elTableRef?.$el as HTMLElement | undefined;
   const tbody = el?.querySelector?.(".el-table__body-wrapper tbody") as HTMLElement | null;
   if (!tbody) return;
   dragContainer.value = tbody;

@@ -10,12 +10,13 @@
           菜单、页面路由与接口路径对照（写入本地时）
         </span>
       </template>
-      <ElTable :data="rows" border size="small" class="gencode-rules-table">
-        <ElTableColumn prop="parent" label="上级目录" min-width="88" />
-        <ElTableColumn prop="sidebar" label="侧栏结构（目录→菜单→按钮）" min-width="200" />
-        <ElTableColumn prop="page" label="浏览器地址（页面路由）" min-width="160" />
-        <ElTableColumn prop="api" label="前端请求的 HTTP 路径" min-width="160" />
-      </ElTable>
+      <FaTable
+        :data="rows"
+        :columns="helpColumns"
+        border
+        size="small"
+        class="gencode-rules-table"
+      />
       <p
         class="gencode-help-footnote mt-2.5 text-xs leading-relaxed text-(--el-text-color-secondary)"
       >
@@ -44,7 +45,16 @@
 </template>
 
 <script setup lang="ts">
+import type { ColumnOption } from "@/types/component";
+
 defineOptions({ name: "GencodeHelpPanel" });
+
+const helpColumns: ColumnOption[] = [
+  { prop: "parent", label: "上级目录", minWidth: 88 },
+  { prop: "sidebar", label: "侧栏结构（目录→菜单→按钮）", minWidth: 200 },
+  { prop: "page", label: "浏览器地址（页面路由）", minWidth: 160 },
+  { prop: "api", label: "前端请求的 HTTP 路径", minWidth: 160 },
+];
 
 const rows = [
   {

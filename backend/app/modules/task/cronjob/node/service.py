@@ -182,7 +182,8 @@ class NodeService:
             node_id = str(item.id) if item.id is not None else ""
             job = jobs.get(node_id)
             if job:
-                item.next_run_time = str(job.next_run_time) if getattr(job, "next_run_time", None) else None
+                next_run = getattr(job, "next_run_time", None)
+                item.next_run_time = next_run.strftime("%Y-%m-%d %H:%M:%S") if next_run else None
 
             # 可调度状态（t15）：区分「已启用且可执行」与「已启用但当前不会执行」，
             # 并把后者以 WARN 打出（带节点标识），避免升级/开关调整后的静默失效

@@ -123,11 +123,12 @@
 
 <script setup lang="ts">
 import { useRouter } from "vue-router";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { ChatDotRound, ChatLineRound, Setting, Search, ArrowDown } from "@element-plus/icons-vue";
 import { useUserStoreHook } from "@stores";
 import { ChatSession, SessionGroup, UserInfo } from "@/api/module_ai/chat";
 import AiChatAPI from "@/api/module_ai/chat";
+import { confirmDelete, promptAction } from "@/hooks/core/useConfirm";
 
 interface Props {
   currentSessionId?: string | null;
@@ -240,9 +241,7 @@ const handleNewSession = () => {
 const handleSessionCommand = async (command: string, session: ChatSession) => {
   if (command === "rename") {
     try {
-      const { value } = await ElMessageBox.prompt("请输入新的会话名称", "重命名", {
-        confirmButtonText: "确定",
-        cancelButtonText: "取消",
+      const value = await promptAction("请输入新的会话名称", "重命名", {
         inputPattern: /.+/,
         inputErrorMessage: "会话名称不能为空",
       });

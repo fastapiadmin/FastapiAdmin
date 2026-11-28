@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("@utils", () => ({ Auth: { getAccessToken: () => "" }, StorageConfig: { appName: "app", CURRENT_VERSION: "1.0" } }));
+vi.mock("@utils", () => ({
+  Auth: { getAccessToken: () => "" },
+  StorageConfig: { appName: "app", CURRENT_VERSION: "1.0" },
+}));
 vi.mock("@stores", () => ({ useUserStore: () => ({}) }));
 import { scriptErrorHandler, vueErrorHandler } from "@/utils/sys";
 
@@ -24,7 +27,11 @@ describe("sys error handler", () => {
   });
   it("Event 的 message 被读取", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(scriptErrorHandler({ message: "ResizeObserver loop completed with undelivered notifications." } as any)).toBe(true);
+    expect(
+      scriptErrorHandler({
+        message: "ResizeObserver loop completed with undelivered notifications.",
+      } as any)
+    ).toBe(true);
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   });

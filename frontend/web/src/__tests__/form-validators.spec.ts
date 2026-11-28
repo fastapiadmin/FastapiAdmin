@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  PasswordStrength, getPasswordStrength, trimSpaces, validateAccount, validateBankCard,
-  validateChineseIDCard, validateEmail, validateIPv4Address, validatePassword,
-  validatePhone, validateStrongPassword, validateTelPhone, validateURL,
+  PasswordStrength,
+  getPasswordStrength,
+  trimSpaces,
+  validateAccount,
+  validateBankCard,
+  validateChineseIDCard,
+  validateEmail,
+  validateIPv4Address,
+  validatePassword,
+  validatePhone,
+  validateStrongPassword,
+  validateTelPhone,
+  validateURL,
 } from "@/utils/form";
 
 describe("form validators", () => {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { checkStorageInvalidated, markStorageInvalidated, resetStorageInvalidated, StorageConfig } from "@/utils/storage";
+import {
+  checkStorageInvalidated,
+  markStorageInvalidated,
+  resetStorageInvalidated,
+  StorageConfig,
+} from "@/utils/storage";
 
 describe("storage config", () => {
   it("失效标志位可设置/重置", () => {

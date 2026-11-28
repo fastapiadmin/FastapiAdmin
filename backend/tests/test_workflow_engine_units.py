@@ -18,3 +18,14 @@ def test_condition_operators() -> None:
     assert not _condition_matches(ctx, {"field": "amount", "operator": "lt", "value": 120})
     assert not _condition_matches(ctx, {"field": "amount", "operator": "unknown", "value": 120})
     assert not _condition_matches(ctx, {"field": "", "operator": "eq", "value": None})
+
+
+def test_condition_values_from_text_input() -> None:
+    """画布/表单的条件值来自文本输入，数字/布尔比较不能被静默判为不满足。"""
+    ctx = {"amount": 1000, "active": True, "name": "Alice"}
+    assert _condition_matches(ctx, {"field": "amount", "operator": "gte", "value": "1000"})
+    assert _condition_matches(ctx, {"field": "amount", "operator": "eq", "value": "1000"})
+    assert _condition_matches(ctx, {"field": "amount", "operator": "gt", "value": "999.5"})
+    assert _condition_matches(ctx, {"field": "active", "operator": "eq", "value": "true"})
+    assert not _condition_matches(ctx, {"field": "amount", "operator": "gt", "value": "2000"})
+    assert _condition_matches(ctx, {"field": "name", "operator": "eq", "value": "Alice"})

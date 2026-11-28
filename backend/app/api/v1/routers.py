@@ -23,6 +23,7 @@ from app.modules.system.user.controller import UserRouter
 from app.modules.system.versions.controller import VersionRouter
 from app.modules.task.cronjob.job.controller import CronJobRouter
 from app.modules.task.cronjob.node.controller import CronJobNodeRouter
+from app.modules.task.orchestration.controller import OrchestrationRouter
 from app.modules.task.workflow.controller import WorkflowRouter
 
 # 域前缀 → 该域 controller 清单（唯一路由事实来源）
@@ -51,6 +52,7 @@ DOMAIN_CONTROLLERS: dict[str, list[APIRouter]] = {
         CronJobRouter,
         CronJobNodeRouter,
         WorkflowRouter,
+        OrchestrationRouter,
     ],
     "/ai": [ChatRouter],
     "/generator": [GenRouter],

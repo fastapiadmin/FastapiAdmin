@@ -71,19 +71,26 @@
           </template>
         </FaTableHeader>
 
-        <div v-if="isNarrow" class="mobile-card-list mt-4 flex flex-col gap-4">
-          <div v-if="!data.length" class="py-12">
+        <FaTable
+          mobile-cards
+          ref="faTableRef"
+          :loading="loading"
+          :error="error"
+          :data="data"
+          :columns="columns"
+          :pagination="pagination"
+          @retry="getData"
+          @pagination:size-change="handleSizeChange"
+          @pagination:current-change="handleCurrentChange"
+        >
+          <template #empty>
             <FaEmptyState
               icon="ri:book-open-line"
               title="暂无字典数据"
               description="新增第一条字典数据后在这里展示"
             />
-          </div>
-          <div
-            v-for="row in data"
-            :key="row.id"
-            class="p-4 rounded-lg bg-(--default-box-color) border border-(--default-border)"
-          >
+          </template>
+          <template #mobile-card="{ row }">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-sm font-medium truncate">{{ row.dict_label }}</div>
@@ -129,29 +136,8 @@
                 {{ $t("common.delete") }}
               </ElButton>
             </div>
-          </div>
-          <ElPagination
-            v-if="data.length"
-            class="justify-center mt-1"
-            layout="prev, pager, next"
-            :current-page="pagination.current"
-            :page-size="pagination.size"
-            :total="pagination.total"
-            @current-change="handleCurrentChange"
-          />
-        </div>
-        <FaTable
-          v-else
-          ref="faTableRef"
-          :loading="loading"
-          :error="error"
-          :data="data"
-          :columns="columns"
-          :pagination="pagination"
-          @retry="getData"
-          @pagination:size-change="handleSizeChange"
-          @pagination:current-change="handleCurrentChange"
-        />
+          </template>
+        </FaTable>
       </ElCard>
 
       <FaDialog
@@ -268,7 +254,6 @@
 </template>
 
 <script setup lang="ts">
-import { useWindowSize } from "@vueuse/core";
 import DictAPI, {
   type DictDataForm,
   type DictDataPageQuery,
@@ -670,9 +655,6 @@ async function handleAdd() {
     dict_type_id: props.dictTypeId,
   });
 }
-
-const { width: viewportWidth } = useWindowSize();
-const isNarrow = computed(() => viewportWidth.value < 1025);
 
 function buildDictDataRowActions(row: DictDataTable): TableOperationAction[] {
   const all: TableOperationAction[] = [

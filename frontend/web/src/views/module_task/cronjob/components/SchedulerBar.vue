@@ -3,13 +3,28 @@
   <div class="scheduler-bar">
     <div class="scheduler-bar__status">
       <span class="scheduler-bar__caption">调度器</span>
-      <ElTag :type="statusType" size="small" effect="dark">{{ statusLabel }}</ElTag>
+      <FaStatusTag :type="statusType" size="small" effect="dark" :label="statusLabel" />
+      <span v-if="status.status === '暂停'" class="scheduler-bar__paused">
+        暂停期间所有任务不会执行
+      </span>
       <span class="scheduler-bar__caption">运行中</span>
-      <ElTag :type="status.is_running ? 'success' : 'info'" size="small" effect="dark">
-        {{ status.is_running ? "是" : "否" }}
-      </ElTag>
+      <FaStatusTag
+        :type="status.is_running ? 'success' : 'info'"
+        size="small"
+        effect="dark"
+        :label="status.is_running ? '是' : '否'"
+      />
       <span class="scheduler-bar__caption">任务</span>
       <span class="scheduler-bar__count">{{ status.job_count }}</span>
+      <template v-if="status.unschedulable_count">
+        <span class="scheduler-bar__caption">配置异常</span>
+        <ElTooltip
+          content="已启用但当前不会执行，请在列表的「运行状态」列查看具体原因"
+          placement="top"
+        >
+          <span class="scheduler-bar__alert">{{ status.unschedulable_count }}</span>
+        </ElTooltip>
+      </template>
     </div>
 
     <div class="scheduler-bar__actions">
@@ -50,15 +65,23 @@
         size="small"
         @click="handleShutdown"
       >
-        关闭
+        停止
       </ElButton>
-      <ElButton :icon="Refresh" size="small" :loading="loading" @click="loadStatus">刷新</ElButton>
+      <ElButton :icon="Refresh" size="small" :loading="loading" @click="handleRefresh">
+        刷新
+      </ElButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Refresh, RefreshRight, SwitchButton, VideoPause, VideoPlay } from "@element-plus/icons-vue";
+import {
+  Refresh,
+  RefreshRight,
+  SwitchButton,
+  VideoPause,
+  VideoPlay,
+} from "@element-plus/icons-vue";
 import JobAPI, { type SchedulerStatus } from "@/api/module_task/cronjob/job";
 import { confirmDelete } from "@/hooks/core/useConfirm";
 
@@ -69,6 +92,7 @@ const status = ref<SchedulerStatus>({
   status: "停止",
   is_running: false,
   job_count: 0,
+  unschedulable_count: 0,
 });
 
 const statusLabel = computed(() => status.value.status || "未知");
@@ -103,12 +127,17 @@ const handlePause = () => runAction(() => JobAPI.pauseScheduler());
 const handleResume = () => runAction(() => JobAPI.resumeScheduler());
 const handleShutdown = async () => {
   try {
-    await confirmDelete("确定要关闭调度器吗？关闭后所有定时任务将停止执行。");
+    await confirmDelete("确定要停止调度器吗？停止后所有定时任务将不再执行，可再次启动恢复。");
     await runAction(() => JobAPI.shutdownScheduler());
   } catch {
     // 用户取消
   }
 };
+
+async function handleRefresh() {
+  await loadStatus();
+  emit("refresh");
+}
 
 let statusTimer: number | undefined;
 
@@ -129,8 +158,8 @@ onUnmounted(() => {
   gap: 10px 16px;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
   padding: 12px 16px;
+  margin-bottom: 12px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--custom-radius);
@@ -156,6 +185,18 @@ onUnmounted(() => {
   color: var(--el-color-warning);
 }
 
+.scheduler-bar__alert {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--el-color-danger);
+}
+
+.scheduler-bar__paused {
+  font-size: 12px;
+  color: var(--el-color-warning);
+}
+
 .scheduler-bar__actions {
   display: flex;
   flex-wrap: wrap;
@@ -178,8 +219,8 @@ onUnmounted(() => {
   }
 
   .scheduler-bar__actions :deep(.el-button) {
-    margin-left: 0;
     padding: 5px 8px;
+    margin-left: 0;
     font-size: 12px;
   }
 }

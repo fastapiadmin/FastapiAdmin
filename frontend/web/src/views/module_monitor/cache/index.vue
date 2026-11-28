@@ -199,7 +199,12 @@
                   <div class="flex items-center gap-2">
                     <FaSvgIcon icon="ri:list-unordered" class="text-lg" />
                     <span class="font-medium">缓存列表</span>
-                    <ElTag size="small" type="info" effect="plain">{{ cacheNames.length }}</ElTag>
+                    <FaStatusTag
+                      size="small"
+                      type="info"
+                      effect="plain"
+                      :label="String(cacheNames.length)"
+                    />
                   </div>
                   <ElButton
                     v-hasPerm="['module_monitor:cache:query']"
@@ -270,15 +275,14 @@
                   <div class="flex items-center gap-2">
                     <FaSvgIcon icon="ri:key-2-line" class="text-lg" />
                     <span class="font-medium">键名列表</span>
-                    <ElTag
+                    <FaStatusTag
                       v-if="nowCacheName"
                       size="small"
                       type="info"
                       effect="plain"
                       class="cache-scope-tag"
-                    >
-                      {{ nowCacheName }}
-                    </ElTag>
+                      :label="nowCacheName"
+                    />
                   </div>
                   <ElButton
                     v-hasPerm="['module_monitor:cache:query']"
@@ -409,7 +413,7 @@
             </ElCard>
           </div>
 
-          <ElDrawer
+          <FaDrawer
             v-model="keyspaceVisible"
             title="键空间浏览"
             size="80%"
@@ -450,9 +454,10 @@
                     只读浏览 · 敏感键自动脱敏 · 已加载 {{ redisKeys.length }} 个键
                   </span>
                 </div>
-                <ElTable
-                  v-loading="redisLoading"
+                <FaTable
+                  :loading="redisLoading"
                   :data="redisKeys"
+                  :columns="redisKeyColumns"
                   class="mt-3 flex-1 min-h-0"
                   height="100%"
                   @row-click="openRedisValue"
@@ -464,33 +469,25 @@
                       compact
                     />
                   </template>
-                  <ElTableColumn prop="key" label="键名" min-width="320" show-overflow-tooltip />
-                  <ElTableColumn prop="type" label="类型" width="110" />
-                  <ElTableColumn label="TTL" width="120">
-                    <template #default="{ row }">
-                      {{ row.ttl === -1 ? "永不过期" : row.ttl === -2 ? "不存在" : `${row.ttl}s` }}
-                    </template>
-                  </ElTableColumn>
-                  <ElTableColumn label="操作" width="90" align="center" fixed="right">
-                    <template #default="{ row }">
-                      <ElButton link type="primary" @click.stop="openRedisValue(row)"
-                        >查看</ElButton
-                      >
-                    </template>
-                  </ElTableColumn>
-                </ElTable>
+                  <template #operation="{ row }">
+                    <ElButton link type="primary" @click.stop="openRedisValue(row)">查看</ElButton>
+                  </template>
+                </FaTable>
               </ElCard>
 
-              <ElDialog
+              <FaDialog
                 v-model="redisValueVisible"
                 :title="`键详情：${redisValue?.key ?? ''}`"
                 width="760px"
               >
-                <ElDescriptions :column="3" border size="small">
-                  <ElDescriptionsItem label="类型">{{
-                    redisValue?.type ?? "-"
-                  }}</ElDescriptionsItem>
-                  <ElDescriptionsItem label="TTL">
+                <FaDescriptions
+                  :column="3"
+                  border
+                  size="small"
+                  :data="redisValueDescription"
+                  :items="redisValueDescriptionItems"
+                >
+                  <template #ttl>
                     {{
                       redisValue?.ttl === -1
                         ? "永不过期"
@@ -498,11 +495,11 @@
                           ? "不存在"
                           : `${redisValue?.ttl ?? "-"}s`
                     }}
-                  </ElDescriptionsItem>
-                  <ElDescriptionsItem label="大小">
+                  </template>
+                  <template #size>
                     {{ redisValue?.size == null ? "-" : `${redisValue.size} B` }}
-                  </ElDescriptionsItem>
-                </ElDescriptions>
+                  </template>
+                </FaDescriptions>
                 <ElAlert
                   v-if="redisValue?.masked"
                   class="mt-3"
@@ -556,9 +553,9 @@
                     <pre v-else>{{ redisValueNormalized.pretty }}</pre>
                   </div>
                 </div>
-              </ElDialog>
+              </FaDialog>
             </div>
-          </ElDrawer>
+          </FaDrawer>
         </div>
       </ElTabPane>
     </ElTabs>
@@ -581,6 +578,7 @@ import { echarts } from "@/plugins/echarts";
 import VueJsonPretty from "vue-json-pretty";
 import "vue-json-pretty/lib/styles.css";
 import { useUserStore } from "@/store/modules/user.store";
+import type { ColumnOption } from "@/types/component";
 
 // 与菜单 route_name 一致：KeepAlive 的 include/exclude 按组件 name 匹配
 defineOptions({ name: "MonitorCache" });
@@ -606,6 +604,29 @@ const redisLoading = ref(false);
 const redisValueVisible = ref(false);
 const redisValue = ref<RedisValue | null>(null);
 const redisValueNormalized = computed(() => normalizeCacheValue(redisValue.value?.value));
+const redisValueDescription = computed<Record<string, unknown> | null>(() =>
+  redisValue.value ? { ...redisValue.value } : null
+);
+const redisValueDescriptionItems = [
+  { label: "类型", prop: "type" },
+  { label: "TTL", prop: "ttl", slot: "ttl" },
+  { label: "大小", prop: "size", slot: "size" },
+];
+
+const redisKeyColumns: ColumnOption[] = [
+  { prop: "key", label: "键名", minWidth: 320, showOverflowTooltip: true },
+  { prop: "type", label: "类型", width: 110 },
+  {
+    prop: "ttl",
+    label: "TTL",
+    width: 120,
+    formatter: (row: Record<string, unknown>) => {
+      const ttl = Number(row.ttl);
+      return ttl === -1 ? "永不过期" : ttl === -2 ? "不存在" : `${ttl}s`;
+    },
+  },
+  { prop: "operation", label: "操作", width: 90, align: "center", fixed: "right", useSlot: true },
+];
 
 async function loadRedisDatabases() {
   const res = await CacheAPI.getRedisDatabases();

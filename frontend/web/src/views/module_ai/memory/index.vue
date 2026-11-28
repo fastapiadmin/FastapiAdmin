@@ -108,9 +108,11 @@
               >
                 <div class="message-item">
                   <div class="message-header">
-                    <ElTag size="small" :type="msg.role === 'user' ? 'primary' : 'success'">
-                      {{ msg.role === "user" ? "用户" : "助手" }}
-                    </ElTag>
+                    <FaStatusTag
+                      size="small"
+                      :type="msg.role === 'user' ? 'primary' : 'success'"
+                      :label="msg.role === 'user' ? '用户' : '助手'"
+                    />
                     <span v-if="msg.created_at" class="message-time">
                       {{ formatMsgTime(msg.created_at) }}
                     </span>

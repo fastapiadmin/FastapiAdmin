@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import json
 import re
 from collections.abc import Callable
@@ -59,6 +60,19 @@ def _humanize_job_error(detail: Any) -> str:
             return f"{hint}｜原始信息: {text}"[:4000]
     return text
 
+
+def _format_run_time(value: Any) -> str | None:
+    """统一运行时间文本为本地 ``YYYY-MM-DD HH:MM:SS``（无时区后缀，便于表格展示）。"""
+    if value is None:
+        return None
+    strftime = getattr(value, "strftime", None)
+    if callable(strftime):
+        try:
+            return strftime("%Y-%m-%d %H:%M:%S")
+        except (ValueError, TypeError):
+            pass
+    return str(value)
+
 # 多 worker 下单实例调度锁：所有进程共享同一个 RedisJobStore，若每个进程都自行
 # start，同一任务会被重复调度执行。仅持有锁的进程运行调度器并周期续期，其余进程
 # 周期争抢——持有者崩溃（锁过期）后自动接管。
@@ -88,6 +102,10 @@ scheduler.configure(
     job_defaults={
         "coalesce": True,
         "max_instances": 5,
+        # APScheduler 默认只有 1 秒宽限：事件循环稍有阻塞（GC、发布重启）就会把
+        # 整次执行判为 missed 并静默跳过。定时的最小粒度是分钟，给 5 分钟宽限，
+        # 让短暂抖动后的任务仍能补跑一次；超过宽限的错过会写入执行日志（见 _dispatch_job_event）。
+        "misfire_grace_time": 300,
     },
     timezone="Asia/Shanghai",
 )
@@ -112,6 +130,7 @@ class SchedulerUtil:
     _leader_token: str | None = None
     _maintain_task: asyncio.Task | None = None
     _reconcile_task: asyncio.Task | None = None
+    _event_listener_registered: bool = False
 
     # ------------------------------------------------------------------ #
     # 生命周期（多 worker 下仅持有分布式锁的进程真正运行调度器）
@@ -294,7 +313,11 @@ class SchedulerUtil:
         if scheduler.running:
             return
         scheduler.start()
-        scheduler.add_listener(cls._dispatch_job_event, EVENT_ALL)
+        # 失去分布式锁后会 stop/start；APScheduler 的 shutdown 不会清空监听器，
+        # 重复注册会让同一次执行写入多条执行日志。
+        if not cls._event_listener_registered:
+            scheduler.add_listener(cls._dispatch_job_event, EVENT_ALL)
+            cls._event_listener_registered = True
         scheduler.resume()
 
     @classmethod
@@ -417,7 +440,18 @@ class SchedulerUtil:
             logger.error(f"任务 {job_id} 执行失败: {exception!s}")
             cls._finish_job_record(job_id=job_id, status=JOB_STATUS_FAILED, detail=exception)
         elif event.code == EVENT_JOB_MISSED:
-            logger.warning(f"任务 {job_id} 错过执行时间")
+            scheduled = getattr(event, "scheduled_run_time", None)
+            when = _format_run_time(scheduled) or "计划时间"
+            logger.warning(f"任务 {job_id} 错过执行时间: {when}")
+            # 错过也是一次「没有执行」的失败，必须进入执行记录，否则运维在历史里看不到。
+            cls._finish_job_record(
+                job_id=job_id,
+                status=JOB_STATUS_FAILED,
+                detail=RuntimeError(
+                    f"错过计划执行时间（{when}），可能因调度器暂停、进程重启或执行器繁忙导致。"
+                    "超过 misfire_grace_time 的计划不会补跑。"
+                ),
+            )
         elif event.code == EVENT_JOB_SUBMITTED:
             logger.info(f"任务 {job_id} 已提交执行")
         elif event.code == EVENT_JOB_REMOVED:
@@ -444,7 +478,7 @@ class SchedulerUtil:
                 "status": status,
                 "error": _humanize_job_error(detail) if status == JOB_STATUS_FAILED else None,
                 "result": None if status == JOB_STATUS_FAILED else (str(detail)[:4000] if detail is not None else None),
-                "next_run_time": str(getattr(job, "next_run_time", None)) if getattr(job, "next_run_time", None) else None,
+                "next_run_time": _format_run_time(getattr(job, "next_run_time", None)),
                 "job_state": SchedulerUtil._get_job_state(job) if job else None,
             }
             cls._record_job_log(record)
@@ -787,7 +821,20 @@ class SchedulerUtil:
         if raw_code.startswith(cls.BUILTIN_PREFIX):
             handler = cls.resolve_builtin_handler(raw_code)
             logger.info(f"任务 {job_id} 以内置处理器执行（不经 exec）: {raw_code}")
-            return handler(*args, **kwargs) if handler else None
+            if not handler:
+                return None
+            result = handler(*args, **kwargs)
+            # APScheduler 的线程池执行器没有当前事件循环；async handler 返回的 coroutine
+            # 如果直接返回，会被线程池丢弃并在内部触发 "Future attached to a different loop"。
+            # 内置处理器必须同步；这里显式拒绝并给出可定位的错误。
+            if inspect.isawaitable(result):
+                if inspect.iscoroutine(result):
+                    result.close()
+                raise RuntimeError(
+                    f"内置处理器 {raw_code} 是异步函数；定时任务在线程池执行，必须是同步函数 "
+                    f"（如 cleanup_expired_logs 应使用同步 Session）"
+                )
+            return result
 
         if raw_code and not settings.SCHEDULER_ALLOW_CODE_EXEC:
             message = (

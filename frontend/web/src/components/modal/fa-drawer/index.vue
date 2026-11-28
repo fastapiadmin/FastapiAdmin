@@ -6,6 +6,7 @@
     :show-close="false"
     :class="drawerClassMerged"
     destroy-on-close
+    :before-close="beforeClose"
     v-bind="drawerAttrs"
     @close="emit('close')"
     @opened="emit('opened')"
@@ -18,7 +19,7 @@
             <FaIconButton
               class="core-overlay-icon-btn"
               icon="ri:close-line"
-              @click="visible = false"
+              @click="handleHeaderClose"
             />
           </ElTooltip>
         </div>
@@ -80,6 +81,8 @@ interface Props {
   cancelText?: string;
   /** 是否显示"提交并继续添加"按钮（仅 create 模式有效） */
   showSubmitAndContinue?: boolean;
+  /** 关闭前拦截（标题关闭、遮罩点击、Esc 都会走这里） */
+  beforeClose?: (done: () => void) => void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -122,6 +125,16 @@ function onKeydown(e: KeyboardEvent) {
 
 onMounted(() => window.addEventListener("keydown", onKeydown));
 onUnmounted(() => window.removeEventListener("keydown", onKeydown));
+
+function handleHeaderClose() {
+  if (props.beforeClose) {
+    props.beforeClose(() => {
+      visible.value = false;
+    });
+    return;
+  }
+  visible.value = false;
+}
 
 const drawerClassMerged = computed(() => {
   const a = attrs.class;

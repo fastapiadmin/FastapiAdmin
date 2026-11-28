@@ -62,26 +62,10 @@
               <div class="dict-type-name">{{ row.dict_name }}</div>
               <div class="dict-type-code">{{ row.dict_type }}</div>
             </div>
-            <ElDropdown
-              trigger="click"
-              @command="(cmd) => runDictTypeAction(row, String(cmd))"
-              @click.stop
-            >
-              <button type="button" class="dict-type-more" aria-label="更多操作">
-                <ElIcon><FaSvgIcon icon="ri:more-2-fill" /></ElIcon>
-              </button>
-              <template #dropdown>
-                <ElDropdownMenu>
-                  <ElDropdownItem
-                    v-for="act in buildDictRowActions(row)"
-                    :key="act.key"
-                    :command="act.key"
-                  >
-                    {{ act.label }}
-                  </ElDropdownItem>
-                </ElDropdownMenu>
-              </template>
-            </ElDropdown>
+            <FaButtonMore
+              :list="buildDictMoreItems(row)"
+              @click.stop="(entry: ButtonMoreItem) => runDictTypeAction(row, String(entry.key))"
+            />
           </div>
         </FaSidePanel>
       </template>
@@ -151,6 +135,7 @@ import DictAPI, { type DictForm, type DictTable } from "@/api/module_system/dict
 import { useDictStore } from "@stores";
 import { renderTableOperationCell, resolveStatusColumns, type TableOperationAction } from "@utils";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
+import type { ButtonMoreItem } from "@/components/forms/fa-button-more/types";
 import FaForm from "@/components/forms/fa-form/index.vue";
 import DictDataPanel from "./components/DictDataPanel.vue";
 import FaStatusTag from "@/components/display/fa-status-tag/index.vue";
@@ -423,6 +408,15 @@ function buildDictRowActions(row: DictTable): TableOperationAction[] {
     },
   ];
   return all;
+}
+
+function buildDictMoreItems(row: DictTable): ButtonMoreItem[] {
+  return buildDictRowActions(row).map((action) => ({
+    key: action.key,
+    label: action.label,
+    icon: action.icon,
+    auth: action.perm,
+  }));
 }
 
 function runDictTypeAction(row: DictTable, key: string): void {

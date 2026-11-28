@@ -125,6 +125,10 @@ export interface SchedulerStatus {
   status: string;
   is_running: boolean;
   job_count: number;
+  /** 是否允许执行用户提交的代码块 */
+  code_exec_enabled?: boolean;
+  /** 已注册但当前不会执行的任务数 */
+  unschedulable_count?: number;
 }
 
 export interface SchedulerJob {

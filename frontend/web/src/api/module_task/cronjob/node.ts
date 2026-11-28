@@ -115,6 +115,10 @@ export interface NodeTable extends BaseType {
   next_run_time?: string;
   last_run_time?: string;
   last_run_status?: number;
+  /** 当前是否可调度；false 表示「已启用但不会执行」 */
+  schedulable?: boolean;
+  /** 不可调度原因（含修复建议） */
+  unschedulable_reason?: string | null;
 }
 
 export interface NodeForm extends BaseFormType {
@@ -142,7 +146,6 @@ export interface NodeType {
   args?: string;
   kwargs?: string;
 }
-
 
 export interface HandlerParam {
   name: string;

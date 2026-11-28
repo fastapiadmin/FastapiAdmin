@@ -1,5 +1,5 @@
 <template>
-  <ElCarousel height="400px">
+  <FaCarousel height="400px">
     <ElCarouselItem>
       <FaCardBanner
         title="系统运行正常"
@@ -56,7 +56,7 @@
         @cancel="handleCancel"
       />
     </ElCarouselItem>
-  </ElCarousel>
+  </FaCarousel>
 </template>
 
 <script setup lang="ts">

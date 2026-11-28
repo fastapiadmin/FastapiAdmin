@@ -51,45 +51,22 @@
         </template>
       </FaTableHeader>
 
-      <div v-if="isNarrow" class="mobile-card-list mt-4 flex flex-col gap-4">
-        <div v-if="data.length" class="flex items-center gap-2 px-1">
-          <ElCheckbox
-            :model-value="allCardsSelected"
-            :indeterminate="selectedRows.length > 0 && !allCardsSelected"
-            @change="toggleAllCards"
-          >
-            {{ $t("common.selectAll") }}
-          </ElCheckbox>
-        </div>
-        <div v-if="error && !data.length" class="py-12" role="alert">
-          <FaEmptyState
-            icon="ri:error-warning-line"
-            :title="$t('common.loadFailed')"
-            :description="error.message"
-          >
-            <ElButton type="primary" plain @click="getData()">
-              {{ $t("common.retry") }}
-            </ElButton>
-          </FaEmptyState>
-        </div>
-        <div v-else-if="!data.length" class="py-12">
-          <FaEmptyState
-            icon="ri:notification-3-line"
-            title="暂无公告"
-            description="发布第一条系统公告，通知到所有用户"
-          />
-        </div>
-        <div
-          v-for="row in data"
-          :key="row.id"
-          class="p-4 rounded-lg bg-(--default-box-color) border border-(--default-border)"
-        >
+      <FaTable
+        mobile-cards
+        ref="faTableRef"
+        :loading="loading"
+        :error="error"
+        :data="data"
+        :columns="columns"
+        :pagination="pagination"
+        @retry="getData"
+        @selection-change="onTableSelectionChange"
+        @pagination:size-change="handleSizeChange"
+        @pagination:current-change="handleCurrentChange"
+      >
+        <template #mobile-card="{ row, selected, toggle }">
           <div class="flex items-start justify-between gap-2">
-            <ElCheckbox
-              class="mt-0.5 shrink-0"
-              :model-value="isCardSelected(row)"
-              @change="(val) => toggleCardRow(row, val)"
-            />
+            <ElCheckbox class="mt-0.5 shrink-0" :model-value="selected" @change="toggle" />
             <div class="text-sm font-medium min-w-0 flex-1 truncate">{{ row.notice_title }}</div>
             <div class="flex gap-1 shrink-0">
               <FaStatusTag
@@ -127,30 +104,7 @@
               {{ $t("common.delete") }}
             </ElButton>
           </div>
-        </div>
-        <ElPagination
-          v-if="data.length"
-          class="justify-center mt-1"
-          layout="prev, pager, next"
-          :current-page="pagination.current"
-          :page-size="pagination.size"
-          :total="pagination.total"
-          @current-change="handleCurrentChange"
-        />
-      </div>
-      <FaTable
-        v-else
-        ref="faTableRef"
-        :loading="loading"
-        :error="error"
-        :data="data"
-        :columns="columns"
-        :pagination="pagination"
-        @retry="getData"
-        @selection-change="onTableSelectionChange"
-        @pagination:size-change="handleSizeChange"
-        @pagination:current-change="handleCurrentChange"
-      >
+        </template>
         <template #empty>
           <FaEmptyState
             icon="ri:notification-3-line"
@@ -239,7 +193,6 @@
 </template>
 
 <script setup lang="ts">
-import { useWindowSize } from "@vueuse/core";
 import { useCrudForm } from "@/hooks/core/useCrudForm";
 import NoticeAPI, { type NoticeForm, type NoticeTable } from "@/api/module_system/notice";
 import {
@@ -362,8 +315,7 @@ const noticeSearchItems = computed<SearchFormItem[]>(() => [
 const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(null);
 
 // ─── 表格多选 ───
-const { selectedRows, selectedIds, batchDeleting, onTableSelectionChange } =
-  useTableSelection<NoticeTable>();
+const { selectedIds, batchDeleting, onTableSelectionChange } = useTableSelection<NoticeTable>();
 
 const createLoading = ref(false);
 const moreLoading = ref(false);
@@ -645,29 +597,6 @@ async function deleteNoticeRow(id: number, name: string) {
     // 用户取消
   }
 }
-
-const { width: viewportWidth } = useWindowSize();
-
-const allCardsSelected = computed(
-  () => data.value.length > 0 && selectedRows.value.length === data.value.length
-);
-
-function isCardSelected(row: NoticeTable) {
-  return selectedRows.value.some((item) => item.id === row.id);
-}
-
-function toggleCardRow(row: NoticeTable, checked: boolean | string | number) {
-  const next = checked
-    ? [...selectedRows.value.filter((item) => item.id !== row.id), row]
-    : selectedRows.value.filter((item) => item.id !== row.id);
-  onTableSelectionChange(next);
-}
-
-function toggleAllCards(checked: boolean | string | number) {
-  onTableSelectionChange(checked ? [...data.value] : []);
-}
-
-const isNarrow = computed(() => viewportWidth.value < 1025);
 
 function buildNoticeRowActions(row: NoticeTable): TableOperationAction[] {
   const all: TableOperationAction[] = [

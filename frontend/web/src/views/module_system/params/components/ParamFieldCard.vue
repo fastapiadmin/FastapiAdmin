@@ -7,7 +7,7 @@
       class="param-field-label w-28 shrink-0 text-sm font-medium leading-9 text-right text-(--el-text-color-regular)"
     >
       {{ label }}
-      <ElTag v-if="modified" size="small" type="warning" class="ml-0.5">已修改</ElTag>
+      <FaStatusTag v-if="modified" size="small" type="warning" class="ml-0.5" label="已修改" />
     </div>
     <div class="param-field-control flex-1 min-w-0">
       <slot />

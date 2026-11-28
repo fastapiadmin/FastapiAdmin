@@ -1,5 +1,5 @@
 <template>
-  <ElCarousel height="400px">
+  <FaCarousel height="400px">
     <ElCarouselItem v-for="card in imageCards" :key="card.id" class="mb-5">
       <FaImageCard
         :imageUrl="card.imageUrl"
@@ -12,7 +12,7 @@
         @click="handleImageCardClick(card)"
       />
     </ElCarouselItem>
-  </ElCarousel>
+  </FaCarousel>
 </template>
 
 <script setup lang="ts">

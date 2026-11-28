@@ -244,7 +244,11 @@ describe("业务错误：优先展示后端 data.msg（不再按业务码白名�
 
 describe("既有分支行为不变", () => {
   it("403 优先展示后端 msg，code 仍为 403", async () => {
-    preset({ kind: "fail", status: 403, data: { code: 4030, msg: "缺少 module_system:user:delete 权限" } });
+    preset({
+      kind: "fail",
+      status: 403,
+      data: { code: 4030, msg: "缺少 module_system:user:delete 权限" },
+    });
 
     const error = await captureError(request.get("/demo"));
 

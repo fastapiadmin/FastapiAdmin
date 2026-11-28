@@ -44,36 +44,29 @@
         </template>
       </FaTableHeader>
 
-      <div v-if="isNarrow" class="mobile-card-list mt-4 flex flex-col gap-4">
-        <div v-if="mobileDeptRows.length" class="flex items-center gap-2 px-1">
-          <ElCheckbox
-            :model-value="allCardsSelected"
-            :indeterminate="selectedRows.length > 0 && !allCardsSelected"
-            @change="toggleAllCards"
-          >
-            {{ $t("common.selectAll") }}
-          </ElCheckbox>
-        </div>
-        <div v-if="!mobileDeptRows.length" class="py-12">
+      <FaTable
+        mobile-cards
+        :mobile-rows="mobileDeptRows"
+        ref="tableRef"
+        row-key="id"
+        :loading="loading"
+        :columns="columns"
+        :data="tableData"
+        :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
+        :default-expand-all="false"
+        @selection-change="onTableSelectionChange"
+      >
+        <template #empty>
           <FaEmptyState
             icon="ri:node-tree"
             title="暂无部门"
             description="新增第一个部门后在这里展示"
           />
-        </div>
-        <div
-          v-for="{ row, depth } in mobileDeptRows"
-          :key="row.id"
-          class="p-3 rounded-lg bg-(--default-box-color) border border-(--default-border)"
-          :style="{ marginLeft: `${depth * 12}px` }"
-        >
+        </template>
+        <template #mobile-card="{ row, selected, toggle }">
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-center gap-1 min-w-0">
-              <ElCheckbox
-                class="shrink-0"
-                :model-value="isCardSelected(row)"
-                @change="(val) => toggleCardRow(row, val)"
-              />
+              <ElCheckbox class="shrink-0" :model-value="selected" @change="toggle" />
               <button
                 v-if="row.children?.length"
                 type="button"
@@ -122,19 +115,8 @@
               {{ $t("common.delete") }}
             </ElButton>
           </div>
-        </div>
-      </div>
-      <FaTable
-        v-else
-        ref="tableRef"
-        row-key="id"
-        :loading="loading"
-        :columns="columns"
-        :data="tableData"
-        :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
-        :default-expand-all="false"
-        @selection-change="onTableSelectionChange"
-      />
+        </template>
+      </FaTable>
     </ElCard>
 
     <FaDialog
@@ -182,7 +164,6 @@
 </template>
 
 <script setup lang="ts">
-import { useWindowSize } from "@vueuse/core";
 import DeptAPI, {
   type DeptForm,
   type DeptPageQuery,
@@ -274,7 +255,8 @@ function buildDeptRowActions(
 function formatDeptOperationCell(row: DeptTable, ctx: Parameters<typeof buildDeptRowActions>[1]) {
   const actions = buildDeptRowActions(row, ctx);
   return renderTableOperationCell(actions, {
-    wrapperClass: "inline-flex items-center justify-center gap-1 whitespace-nowrap dept-table-actions",
+    wrapperClass:
+      "inline-flex items-center justify-center gap-1 whitespace-nowrap dept-table-actions",
   });
 }
 
@@ -469,33 +451,6 @@ async function handleOpenDeptDetail(id: number) {
   Object.assign(detailFormData.value, response.data.data ?? {});
   dialogVisible.visible = true;
 }
-
-const { width: viewportWidth } = useWindowSize();
-
-const visibleMobileRows = computed(() => mobileDeptRows.value.map((item) => item.row));
-
-const allCardsSelected = computed(
-  () =>
-    visibleMobileRows.value.length > 0 &&
-    visibleMobileRows.value.every((row) => selectedRows.value.some((item) => item.id === row.id))
-);
-
-function isCardSelected(row: DeptTable) {
-  return selectedRows.value.some((item) => item.id === row.id);
-}
-
-function toggleCardRow(row: DeptTable, checked: boolean | string | number) {
-  const next = checked
-    ? [...selectedRows.value.filter((item) => item.id !== row.id), row]
-    : selectedRows.value.filter((item) => item.id !== row.id);
-  onTableSelectionChange(next);
-}
-
-function toggleAllCards(checked: boolean | string | number) {
-  onTableSelectionChange(checked ? [...visibleMobileRows.value] : []);
-}
-
-const isNarrow = computed(() => viewportWidth.value < 1025);
 
 const expandedDeptIds = ref<Set<number>>(new Set());
 

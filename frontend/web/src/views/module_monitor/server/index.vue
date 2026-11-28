@@ -156,38 +156,31 @@
           <span class="monitor-panel__hint">按使用率从高到低</span>
         </div>
       </template>
-      <ElTable :data="sortedDisks" class="monitor-disk-table">
+      <FaTable :data="sortedDisks" :columns="diskColumns" class="monitor-disk-table">
         <template #empty>
           <FaEmptyState icon="ri:inbox-line" :title="$t('common.noData')" compact />
         </template>
-        <ElTableColumn label="盘符路径" prop="dir_name" min-width="220" show-overflow-tooltip />
-        <ElTableColumn label="文件系统" prop="sys_type_name" width="110" align="center" />
-        <ElTableColumn label="使用率" min-width="220">
-          <template #default="{ row }">
-            <div class="disk-usage">
-              <ElProgress
-                class="flex-1"
-                :percentage="Number(row.usage) || 0"
-                :status="progressStatus(levelOf(Number(row.usage) || 0))"
-                :stroke-width="8"
-                :show-text="false"
-              />
-              <span class="disk-usage__value">{{ (Number(row.usage) || 0).toFixed(1) }}%</span>
-              <FaStatusTag
-                :label="levelText(levelOf(Number(row.usage) || 0))"
-                :type="levelOf(Number(row.usage) || 0)"
-                size="small"
-              />
-            </div>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="已用 / 总量" width="170" align="right">
-          <template #default="{ row }">
-            <span class="fa-tnum">{{ row.used }} / {{ row.total }}</span>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="可用" prop="free" width="100" align="right" />
-      </ElTable>
+        <template #usage="{ row }">
+          <div class="disk-usage">
+            <ElProgress
+              class="flex-1"
+              :percentage="Number(row.usage) || 0"
+              :status="progressStatus(levelOf(Number(row.usage) || 0))"
+              :stroke-width="8"
+              :show-text="false"
+            />
+            <span class="disk-usage__value">{{ (Number(row.usage) || 0).toFixed(1) }}%</span>
+            <FaStatusTag
+              :label="levelText(levelOf(Number(row.usage) || 0))"
+              :type="levelOf(Number(row.usage) || 0)"
+              size="small"
+            />
+          </div>
+        </template>
+        <template #used="{ row }">
+          <span class="fa-tnum">{{ row.used }} / {{ row.total }}</span>
+        </template>
+      </FaTable>
     </ElCard>
 
     <ElRow :gutter="16" class="monitor-row">
@@ -235,6 +228,7 @@
 <script lang="ts" setup>
 import { Refresh } from "@element-plus/icons-vue";
 import ServerAPI, { type ServerInfo } from "@/api/module_monitor/server";
+import type { ColumnOption } from "@/types/component";
 
 // 与菜单 route_name 一致：KeepAlive 的 include/exclude 按组件 name 匹配
 defineOptions({ name: "MonitorServer" });
@@ -370,6 +364,14 @@ const memMetrics = computed(() => [
   { label: "空闲内存", value: server.value.mem?.free || "-" },
   { label: "Python 进程", value: server.value.py?.memory_used || "-" },
 ]);
+
+const diskColumns: ColumnOption[] = [
+  { prop: "dir_name", label: "盘符路径", minWidth: 220, showOverflowTooltip: true },
+  { prop: "sys_type_name", label: "文件系统", width: 110, align: "center" },
+  { prop: "usage", label: "使用率", minWidth: 220, useSlot: true },
+  { prop: "used", label: "已用 / 总量", width: 170, align: "right", useSlot: true },
+  { prop: "free", label: "可用", width: 100, align: "right" },
+];
 
 const sortedDisks = computed(() =>
   [...(server.value.disks || [])].sort((a, b) => (Number(b.usage) || 0) - (Number(a.usage) || 0))

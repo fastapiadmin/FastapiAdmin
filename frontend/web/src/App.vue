@@ -130,7 +130,6 @@ onMounted(() => {
   // 全局网络状态监听
   window.addEventListener("offline", handleOffline);
   window.addEventListener("online", handleOnline);
-
 });
 
 onUnmounted(() => {

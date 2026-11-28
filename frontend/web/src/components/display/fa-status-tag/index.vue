@@ -1,6 +1,6 @@
 <template>
   <ElTag :type="type" :size="size" :effect="effect" :round="round" :closable="closable">
-    {{ displayLabel }}
+    <slot>{{ displayLabel }}</slot>
   </ElTag>
 </template>
 

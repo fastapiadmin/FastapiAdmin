@@ -1,14 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
 if (typeof window !== "undefined" && !window.matchMedia) {
-  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  (window as any).matchMedia = () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  });
 }
-const { defaultResponseAdapter, extractTableData, updatePaginationFromResponse } = await import("@/utils/table");
+const { defaultResponseAdapter, extractTableData, updatePaginationFromResponse } =
+  await import("@/utils/table");
 
 const page = { items: [{ id: 1 }], total: 1, page_no: 1, page_size: 10, has_next: false };
 
 describe("table response adapter", () => {
   it("直接 PageResult", () => {
-    expect(defaultResponseAdapter(page)).toEqual({ records: [{ id: 1 }], total: 1, current: 1, size: 10, has_next: false });
+    expect(defaultResponseAdapter(page)).toEqual({
+      records: [{ id: 1 }],
+      total: 1,
+      current: 1,
+      size: 10,
+      has_next: false,
+    });
   });
   it("标准 data 包装", () => {
     expect(defaultResponseAdapter({ data: page }).total).toBe(1);

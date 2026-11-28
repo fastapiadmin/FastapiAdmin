@@ -1,0 +1,169 @@
+import { request } from "@utils";
+
+const API_PATH = "/task/orchestration";
+
+export type OrchestrationNodeKind = "start" | "handler" | "condition" | "end";
+export type ConditionOperator = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains";
+
+export interface HandlerParam {
+  name: string;
+  label: string;
+  type: "string" | "int" | "float" | "bool" | "json";
+  required: boolean;
+  default: unknown;
+  description: string;
+  minimum?: number | null;
+  maximum?: number | null;
+}
+
+export interface HandlerSpec {
+  key: string;
+  label: string;
+  description: string;
+  params: HandlerParam[];
+}
+
+export interface HandlerList {
+  code_exec_enabled: boolean;
+  items: HandlerSpec[];
+}
+
+export interface ConditionConfig {
+  field: string;
+  operator: ConditionOperator;
+  value: unknown;
+}
+
+export interface OrchestrationNodeData {
+  kind: OrchestrationNodeKind;
+  label: string;
+  handler?: string;
+  params: Record<string, unknown>;
+  condition?: ConditionConfig | null;
+  description?: string | null;
+  handlerLabel?: string;
+  icon?: string;
+  status?: "pending" | "running" | "success" | "failed" | "skipped";
+  output?: unknown;
+  error?: string | null;
+  durationMs?: number;
+}
+
+export interface GraphNode {
+  id: string;
+  type: OrchestrationNodeKind;
+  position: { x: number; y: number };
+  data: OrchestrationNodeData;
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string | null;
+  label?: string | null;
+}
+
+export interface OrchestrationGraph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export interface OrchestrationItem {
+  id: number;
+  name: string;
+  description?: string | null;
+  status: number;
+  node_count: number;
+  edge_count: number;
+  last_run_at?: string | null;
+  last_run_status?: string | null;
+  rev: number;
+  created_time?: string | null;
+  updated_time?: string | null;
+}
+
+export interface OrchestrationDetail extends OrchestrationItem {
+  graph: OrchestrationGraph;
+}
+
+export interface OrchestrationPayload {
+  name: string;
+  description?: string | null;
+  graph: OrchestrationGraph;
+  status?: number;
+}
+
+export interface RunNodeResult {
+  id: string;
+  label: string;
+  type: OrchestrationNodeKind;
+  status: "success" | "failed" | "skipped";
+  output: unknown;
+  error?: string | null;
+  duration_ms: number;
+}
+
+export interface RunResult {
+  run_id: number;
+  orchestration_id: number;
+  status: "success" | "failed";
+  duration_ms: number;
+  nodes: RunNodeResult[];
+  logs: string[];
+  error?: string | null;
+  started_at?: string | null;
+  ended_at?: string | null;
+}
+
+const OrchestrationAPI = {
+  page(params: Record<string, unknown>) {
+    return request<ApiResponse<PageResult<OrchestrationItem>>>({
+      url: `${API_PATH}/page`,
+      method: "get",
+      params,
+    });
+  },
+  detail(id: number) {
+    return request<ApiResponse<OrchestrationDetail>>({
+      url: `${API_PATH}/detail/${id}`,
+      method: "get",
+    });
+  },
+  handlers() {
+    return request<ApiResponse<HandlerList>>({ url: `${API_PATH}/handlers`, method: "get" });
+  },
+  create(data: OrchestrationPayload) {
+    return request<ApiResponse<OrchestrationDetail>>({
+      url: `${API_PATH}/create`,
+      method: "post",
+      data,
+    });
+  },
+  update(id: number, data: OrchestrationPayload & { rev?: number }) {
+    return request<ApiResponse<OrchestrationDetail>>({
+      url: `${API_PATH}/update/${id}`,
+      method: "put",
+      data,
+    });
+  },
+  remove(ids: number[]) {
+    return request<ApiResponse>({ url: `${API_PATH}/delete`, method: "delete", data: ids });
+  },
+  run(id: number) {
+    return request<ApiResponse<RunResult>>({
+      url: `${API_PATH}/run/${id}`,
+      method: "post",
+      timeout: 120000,
+    });
+  },
+  runs(id: number, params: Record<string, unknown>) {
+    return request<ApiResponse<PageResult<RunResult & { orchestration_name: string }>>>({
+      url: `${API_PATH}/runs/${id}`,
+      method: "get",
+      params,
+    });
+  },
+};
+
+export default OrchestrationAPI;

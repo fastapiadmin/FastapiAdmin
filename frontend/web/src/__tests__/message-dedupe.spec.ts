@@ -15,7 +15,11 @@ import { ElMessage } from "element-plus";
 import { installMessageDedupe } from "@/utils/message";
 
 describe("message dedupe", () => {
-  beforeEach(() => { vi.useFakeTimers(); mocks.success.mockClear(); mocks.error.mockClear(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mocks.success.mockClear();
+    mocks.error.mockClear();
+  });
   afterEach(() => vi.useRealTimers());
 
   it("合并同级别短时间消息并关闭上一条", () => {
@@ -24,7 +28,9 @@ describe("message dedupe", () => {
     ElMessage.success({ message: "b" });
     vi.advanceTimersByTime(1000);
     expect(mocks.success).toHaveBeenCalledTimes(1);
-    expect(mocks.success).toHaveBeenCalledWith(expect.objectContaining({ message: "a；b", grouping: true }));
+    expect(mocks.success).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "a；b", grouping: true })
+    );
   });
 
   it("error 级别同样合并", () => {

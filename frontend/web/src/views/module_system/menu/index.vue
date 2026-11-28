@@ -55,36 +55,30 @@
         </template>
       </FaTableHeader>
 
-      <div v-if="isNarrow" class="mobile-card-list mt-4 flex flex-col gap-4">
-        <div v-if="mobileMenuRows.length" class="flex items-center gap-2 px-1">
-          <ElCheckbox
-            :model-value="allCardsSelected"
-            :indeterminate="selectedRows.length > 0 && !allCardsSelected"
-            @change="toggleAllCards"
-          >
-            {{ $t("common.selectAll") }}
-          </ElCheckbox>
-        </div>
-        <div v-if="!mobileMenuRows.length" class="py-12">
+      <FaTable
+        mobile-cards
+        :mobile-rows="mobileMenuRows"
+        ref="tableRef"
+        row-key="id"
+        :loading="loading"
+        :columns="columns"
+        :data="tableData"
+        :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
+        :default-expand-all="false"
+        @selection-change="onTableSelectionChange"
+        @row-click="handleRowClick"
+      >
+        <template #empty>
           <FaEmptyState
             icon="ri:menu-line"
             title="暂无菜单"
             description="新增第一个菜单后在这里展示"
           />
-        </div>
-        <div
-          v-for="{ row, depth } in mobileMenuRows"
-          :key="row.id"
-          class="p-3 rounded-lg bg-(--default-box-color) border border-(--default-border)"
-          :style="{ marginLeft: `${depth * 12}px` }"
-        >
+        </template>
+        <template #mobile-card="{ row, selected, toggle }">
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-center gap-1 min-w-0">
-              <ElCheckbox
-                class="shrink-0"
-                :model-value="isCardSelected(row)"
-                @change="(val) => toggleCardRow(row, val)"
-              />
+              <ElCheckbox class="shrink-0" :model-value="selected" @change="toggle" />
               <button
                 v-if="row.children?.length"
                 type="button"
@@ -135,20 +129,8 @@
               {{ $t("common.delete") }}
             </ElButton>
           </div>
-        </div>
-      </div>
-      <FaTable
-        v-else
-        ref="tableRef"
-        row-key="id"
-        :loading="loading"
-        :columns="columns"
-        :data="tableData"
-        :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
-        :default-expand-all="false"
-        @selection-change="onTableSelectionChange"
-        @row-click="handleRowClick"
-      />
+        </template>
+      </FaTable>
     </ElCard>
 
     <FaDrawer
@@ -163,11 +145,7 @@
     >
       <!-- 详情 -->
       <template v-if="dialogVisible.type === 'detail'">
-        <FaDescriptions
-          :column="4"
-          :data="detailFormData"
-          :items="menuDetailItems"
-        >
+        <FaDescriptions :column="4" :data="detailFormData" :items="menuDetailItems">
           <template #type="{ row }">
             <FaStatusTag v-if="row?.type === MenuTypeEnum.CATALOG" type="primary" label="目录" />
             <FaStatusTag v-if="row?.type === MenuTypeEnum.MENU" type="success" label="菜单" />
@@ -350,7 +328,6 @@
 </template>
 
 <script setup lang="ts">
-import { useWindowSize } from "@vueuse/core";
 defineOptions({
   // 与菜单 route_name 一致：KeepAlive 的 include/exclude 按组件 name 匹配
   // eslint-disable-next-line vue/no-reserved-component-names -- 须与后端菜单 route_name 对齐；本组件仅由路由加载，不作为模板标签使用
@@ -947,33 +924,6 @@ async function handleOpenMenuDetail(id: number) {
   }
   dialogVisible.visible = true;
 }
-
-const { width: viewportWidth } = useWindowSize();
-
-const visibleMobileRows = computed(() => mobileMenuRows.value.map((item) => item.row));
-
-const allCardsSelected = computed(
-  () =>
-    visibleMobileRows.value.length > 0 &&
-    visibleMobileRows.value.every((row) => selectedRows.value.some((item) => item.id === row.id))
-);
-
-function isCardSelected(row: MenuTable) {
-  return selectedRows.value.some((item) => item.id === row.id);
-}
-
-function toggleCardRow(row: MenuTable, checked: boolean | string | number) {
-  const next = checked
-    ? [...selectedRows.value.filter((item) => item.id !== row.id), row]
-    : selectedRows.value.filter((item) => item.id !== row.id);
-  onTableSelectionChange(next);
-}
-
-function toggleAllCards(checked: boolean | string | number) {
-  onTableSelectionChange(checked ? [...visibleMobileRows.value] : []);
-}
-
-const isNarrow = computed(() => viewportWidth.value < 1025);
 
 const expandedMenuIds = ref<Set<number>>(new Set());
 

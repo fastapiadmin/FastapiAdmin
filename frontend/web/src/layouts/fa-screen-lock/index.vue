@@ -146,7 +146,6 @@
 </template>
 
 <script setup lang="ts">
-
 defineOptions({ name: "FaScreenLock" });
 import type { FormInstance, FormRules } from "element-plus";
 import FaDialog from "@/components/modal/fa-dialog/index.vue";

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { dataURLToFile } from "@/utils/file/dataUrl";
 
 describe("dataURLToFile", () => {
-  it("无效 data URL 抛错", () => expect(() => dataURLToFile("bad", "a")).toThrow("Invalid data URL"));
+  it("无效 data URL 抛错", () =>
+    expect(() => dataURLToFile("bad", "a")).toThrow("Invalid data URL"));
   it("解析 mime 与文件名", async () => {
     const f = dataURLToFile("data:image/jpeg;base64,QQ==", "a.jpg");
     expect(f.name).toBe("a.jpg");

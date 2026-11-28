@@ -35,24 +35,22 @@
             <div class="flex gap-1 items-center">
               <div class="flex items-center gap-1 whitespace-nowrap">
                 <span class="text-xs text-(--el-text-color-secondary)">调度器</span>
-                <ElTag
+                <FaStatusTag
                   :type="getSchedulerStatusType(schedulerStatus.status)"
                   size="small"
                   effect="dark"
-                >
-                  {{ getSchedulerStatusLabel(schedulerStatus.status) }}
-                </ElTag>
+                  :label="getSchedulerStatusLabel(schedulerStatus.status)"
+                />
               </div>
               <ElDivider direction="vertical" />
               <div class="flex items-center gap-1 whitespace-nowrap">
                 <span class="text-xs text-(--el-text-color-secondary)">运行中</span>
-                <ElTag
+                <FaStatusTag
                   :type="schedulerStatus.is_running ? 'success' : 'info'"
                   size="small"
                   effect="dark"
-                >
-                  {{ schedulerStatus.is_running ? "是" : "否" }}
-                </ElTag>
+                  :label="schedulerStatus.is_running ? '是' : '否'"
+                />
               </div>
               <ElDivider direction="vertical" />
               <div class="flex items-center gap-1 whitespace-nowrap">
@@ -129,7 +127,7 @@
       </FaTableHeader>
 
       <!-- 卡片骨架：初始加载时显示 -->
-      <ElSkeleton v-if="jobLoading && (!jobList || jobList.length === 0)" animated class="mt-3">
+      <FaSkeleton v-if="jobLoading && (!jobList || jobList.length === 0)" animated class="mt-3">
         <template #template>
           <div class="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
             <div v-for="i in 12" :key="i" class="h-50">
@@ -140,7 +138,7 @@
             </div>
           </div>
         </template>
-      </ElSkeleton>
+      </FaSkeleton>
 
       <ElScrollbar v-else class="job-cards-container mt-3 min-h-0 flex-1">
         <FaEmptyState
@@ -172,9 +170,12 @@
                   <ElTooltip :content="job.name" placement="top">
                     <span class="job-card-name">{{ job.name }}</span>
                   </ElTooltip>
-                  <ElTag :type="getJobStatusType(job.status)" size="small" effect="dark">
-                    {{ getJobStatusLabel(job.status) }}
-                  </ElTag>
+                  <FaStatusTag
+                    :type="getJobStatusType(job.status)"
+                    size="small"
+                    effect="dark"
+                    :label="getJobStatusLabel(job.status)"
+                  />
                 </div>
               </template>
 

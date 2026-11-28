@@ -381,9 +381,13 @@
                       <div class="module" id="mod-system">
                         <h2>
                           一、系统管理
-                          <ElTag type="primary" effect="dark" size="small" class="shrink-0">
-                            module_system
-                          </ElTag>
+                          <FaStatusTag
+                            type="primary"
+                            effect="dark"
+                            size="small"
+                            class="shrink-0"
+                            label="module_system"
+                          />
                         </h2>
 
                         <!-- 用户管理 -->
@@ -400,31 +404,63 @@
                               >API 权限标识</ElDivider
                             >
                             <p>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                module_system:user
-                              </ElTag>
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="module_system:user"
+                              />
                               — 含
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                create
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                delete
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                update
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                detail
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                import
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                export
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                patch
-                              </ElTag>
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="create"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="delete"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="update"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="detail"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="import"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="export"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="patch"
+                              />
                             </p>
                           </div>
 
@@ -612,31 +648,63 @@
                               >API 权限标识</ElDivider
                             >
                             <p>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                module_system:role
-                              </ElTag>
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="module_system:role"
+                              />
                               — 含
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                create
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                delete
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                update
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                detail
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                export
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                patch
-                              </ElTag>
-                              <ElTag effect="plain" type="info" size="small" class="mr-1 font-mono">
-                                permission
-                              </ElTag>
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="create"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="delete"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="update"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="detail"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="export"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="patch"
+                              />
+                              <FaStatusTag
+                                effect="plain"
+                                type="info"
+                                size="small"
+                                class="mr-1 font-mono"
+                                label="permission"
+                              />
                             </p>
                           </div>
 
@@ -790,15 +858,14 @@
                       >
                         <h2>
                           {{ mod.heading }}
-                          <ElTag
+                          <FaStatusTag
                             v-if="mod.pkgTag"
                             type="primary"
                             effect="dark"
                             size="small"
                             class="shrink-0"
-                          >
-                            {{ mod.pkgTag }}
-                          </ElTag>
+                            label="{{ mod.pkgTag }}"
+                          />
                         </h2>
                         <div v-for="p in mod.pages" :key="p.anchor" class="page" :id="p.anchor">
                           <h3>

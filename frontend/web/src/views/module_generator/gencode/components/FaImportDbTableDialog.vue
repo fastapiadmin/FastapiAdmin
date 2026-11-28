@@ -37,38 +37,22 @@
         </ElButton>
       </ElFormItem>
     </ElForm>
-    <ElTable
+    <FaTable
       ref="tableRef"
       :data="data"
+      :columns="tableColumns"
       height="calc(100vh - 400px)"
+      class="mb-5"
       @row-click="onRowClick"
       @selection-change="onSelectionChange"
-      class="mb-5"
     >
       <template #empty>
         <FaEmptyState icon="ri:inbox-line" :title="$t('common.noData')" compact />
       </template>
-      <ElTableColumn type="selection" width="55"></ElTableColumn>
-      <ElTableColumn label="序号" type="index" min-width="30" align="center" fixed>
-        <template #default="scope">
-          <span>
-            {{ ((query.page_no ?? 1) - 1) * (query.page_size ?? 10) + scope.$index + 1 }}
-          </span>
-        </template>
-      </ElTableColumn>
-      <ElTableColumn
-        prop="database_name"
-        label="数据库名称"
-        :show-overflow-tooltip="true"
-      ></ElTableColumn>
-      <ElTableColumn prop="table_name" label="表名称" :show-overflow-tooltip="true"></ElTableColumn>
-      <ElTableColumn
-        prop="table_comment"
-        label="表描述"
-        :show-overflow-tooltip="true"
-      ></ElTableColumn>
-      <ElTableColumn prop="table_type" label="表类型"></ElTableColumn>
-    </ElTable>
+      <template #__index="{ $index }">
+        {{ ((query.page_no ?? 1) - 1) * (query.page_size ?? 10) + $index + 1 }}
+      </template>
+    </FaTable>
     <FaPagination
       v-model:page="query.page_no"
       v-model:limit="query.page_size"
@@ -89,6 +73,7 @@ import type { FormInstance, TableInstance } from "element-plus";
 import { Search, Refresh } from "@element-plus/icons-vue";
 import type { DBTableSchema, GenTablePageQuery } from "@/api/module_generator/gencode";
 import FaDialog from "@/components/modal/fa-dialog/index.vue";
+import type { ColumnOption } from "@/types/component";
 
 defineOptions({ name: "ImportDbTableDialog" });
 
@@ -112,10 +97,19 @@ interface Emits {
 const emit = defineEmits<Emits>();
 
 const importQueryRef = ref<FormInstance>();
-const tableRef = ref<TableInstance>();
+const tableRef = ref<{ elTableRef?: TableInstance }>();
+
+const tableColumns: ColumnOption[] = [
+  { type: "selection", width: 55 },
+  { prop: "__index", label: "序号", width: 60, align: "center", fixed: true, useSlot: true },
+  { prop: "database_name", label: "数据库名称", showOverflowTooltip: true },
+  { prop: "table_name", label: "表名称", showOverflowTooltip: true },
+  { prop: "table_comment", label: "表描述", showOverflowTooltip: true },
+  { prop: "table_type", label: "表类型" },
+];
 
 function onRowClick(row: DBTableSchema) {
-  tableRef.value?.toggleRowSelection(row);
+  tableRef.value?.elTableRef?.toggleRowSelection(row);
 }
 
 function onSelectionChange(selection: DBTableSchema[]) {

@@ -79,14 +79,13 @@
               <FaSvgIcon :icon="typeIcon(item.ticket_type!)" />
             </span>
             <span class="flex-1 truncate text-sm font-semibold">{{ item.title }}</span>
-            <ElTag
+            <FaStatusTag
               size="small"
               :type="statusTagType(String(item.status))"
               effect="dark"
               class="shrink-0"
-            >
-              {{ statusLabel(item.status ?? 0) }}
-            </ElTag>
+              :label="statusLabel(item.status ?? 0)"
+            />
           </div>
         </template>
 
@@ -117,9 +116,12 @@
                 <FaSvgIcon icon="ri:user-add-line" class="shrink-0" />
                 <span>{{ item.assigned_by?.name ?? "未分配" }}</span>
               </div>
-              <ElTag size="small" effect="light" :type="typeTag(item.ticket_type!)">
-                {{ typeLabel(item.ticket_type!) }}
-              </ElTag>
+              <FaStatusTag
+                size="small"
+                effect="light"
+                :type="typeTag(item.ticket_type!)"
+                :label="typeLabel(item.ticket_type!)"
+              />
             </div>
           </div>
         </template>
@@ -238,7 +240,7 @@
           <div class="flex flex-col gap-3">
             <ElScrollbar max-height="min(180px, 24vh)" class="px-1">
               <div v-if="commentsLoading" class="py-3">
-                <ElSkeleton :rows="2" animated />
+                <FaSkeleton :rows="2" animated />
               </div>
               <template v-else-if="comments.length">
                 <div
@@ -354,9 +356,12 @@
           <!-- 工单信息区 -->
           <div class="flex flex-col gap-3 py-1">
             <div class="flex gap-2.5 items-center">
-              <ElTag :type="typeTag(formData.ticket_type!)" size="small" effect="plain">
-                {{ typeLabel(formData.ticket_type!) }}
-              </ElTag>
+              <FaStatusTag
+                :type="typeTag(formData.ticket_type!)"
+                size="small"
+                effect="plain"
+                :label="typeLabel(formData.ticket_type!)"
+              />
               <span class="text-base font-semibold text-(--el-text-color-primary)">{{
                 formData.title
               }}</span>
@@ -412,7 +417,6 @@ import type { ColumnOption } from "@/types/component";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import {
-  ElTag,
   ElButton,
   ElCard,
   ElRow,

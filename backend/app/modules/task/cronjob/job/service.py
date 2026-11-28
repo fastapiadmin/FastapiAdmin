@@ -95,7 +95,11 @@ class JobService:
                     name=job.name,
                     trigger=str(job.trigger),
                     # pending/未排程任务没有 next_run_time 属性（APScheduler 只在真正排程后设置），必须 getattr 兜底
-                    next_run_time=str(job.next_run_time) if getattr(job, "next_run_time", None) else None,
+                    next_run_time=(
+                        job.next_run_time.strftime("%Y-%m-%d %H:%M:%S")
+                        if getattr(job, "next_run_time", None)
+                        else None
+                    ),
                     status=SchedulerUtil.get_job_status(job_id=job.id),
                     schedulable=schedulable,
                     unschedulable_reason=None if schedulable else reason,

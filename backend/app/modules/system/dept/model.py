@@ -21,6 +21,7 @@ class DeptModel(ModelMixin, UserMixin):
     description: Mapped[str | None] = mapped_column(Text, default=None, nullable=True, comment="备注")
     order: Mapped[int] = mapped_column(Integer, nullable=False, default=999, index=True, comment="显示排序")
     code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, comment="部门编码")
+    leader_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, comment="部门负责人ID")
     parent_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("sys_dept.id", ondelete="SET NULL", onupdate="CASCADE"),

@@ -6,6 +6,9 @@
     :draggable="draggable"
     :fullscreen="fullscreen"
     :show-close="false"
+    :close-on-click-modal="closeOnClickModal"
+    :close-on-press-escape="closeOnPressEscape"
+    :before-close="beforeClose"
     :class="dialogClass"
     :modal-class="modalClass"
     :align-center="alignCenter"
@@ -15,7 +18,7 @@
     @closed="emit('closed')"
     @opened="emit('opened')"
   >
-    <template #header="{ titleId, titleClass, close }">
+    <template #header="{ titleId, titleClass }">
       <div class="core-overlay-dialog__header">
         <span :id="titleId" :class="titleClass">{{ title }}</span>
         <div class="core-overlay-dialog__actions">
@@ -27,7 +30,11 @@
             />
           </ElTooltip>
           <ElTooltip content="关闭" placement="top">
-            <FaIconButton class="core-overlay-icon-btn" icon="ri:close-line" @click="close" />
+            <FaIconButton
+              class="core-overlay-icon-btn"
+              icon="ri:close-line"
+              @click="handleHeaderClose"
+            />
           </ElTooltip>
         </div>
       </div>
@@ -100,6 +107,8 @@ interface Props {
   closeOnPressEscape?: boolean;
   /** 是否居中显示弹窗 */
   alignCenter?: boolean;
+  /** 关闭前拦截（标题关闭、遮罩点击、Esc 都会走这里） */
+  beforeClose?: (done: () => void) => void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -168,6 +177,16 @@ const visible = computed({
   set: (v: boolean) => emit("update:modelValue", v),
 });
 
+function handleHeaderClose() {
+  if (props.beforeClose) {
+    props.beforeClose(() => {
+      visible.value = false;
+    });
+    return;
+  }
+  visible.value = false;
+}
+
 /** 透传除 modelValue 外的 el-dialog 属性（如 top、modal-class、append-to-body 等） */
 const dialogAttrs = computed(() => {
   const a = { ...attrs } as Record<string, unknown>;
@@ -179,6 +198,8 @@ const dialogAttrs = computed(() => {
   delete a["close-on-click-modal"];
   delete a.closeOnPressEscape;
   delete a["close-on-press-escape"];
+  delete a.beforeClose;
+  delete a["before-close"];
   return a as Partial<Omit<DialogProps, "modelValue" | "alignCenter">>;
 });
 

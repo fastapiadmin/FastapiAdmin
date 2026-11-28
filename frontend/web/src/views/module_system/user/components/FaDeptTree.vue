@@ -33,7 +33,7 @@
       </ElInput>
     </div>
 
-    <ElTree
+    <FaTree
       ref="deptTreeRef"
       class="mt-2.5"
       node-key="value"
@@ -47,7 +47,7 @@
       <template #empty>
         <FaEmptyState icon="ri:node-tree" title="暂无部门" compact />
       </template>
-    </ElTree>
+    </FaTree>
   </div>
 </template>
 
@@ -66,7 +66,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const deptOptions = ref<OptionType[]>([]); // 部门列表
-const deptTreeRef = ref<TreeInstance>(); // 部门树
+const deptTreeRef = ref<{ elTreeRef?: TreeInstance }>(); // 部门树
 const deptName = ref(); // 部门名称
 /** 与「全部展开」状态同步，用于按钮提示（手动展开单节点后可能不完全一致） */
 const treeExpanded = ref(true);
@@ -76,7 +76,7 @@ const emits = defineEmits(["node-click", "update:modelValue"]);
 const deptId = useVModel(props, "modelValue", emits);
 
 watch(deptName, (val) => {
-  deptTreeRef.value?.filter(val);
+  deptTreeRef.value?.elTreeRef?.filter(val);
 });
 
 type TreeStoreNode = {
@@ -86,7 +86,7 @@ type TreeStoreNode = {
 };
 
 function getTreeRoot() {
-  const tree = deptTreeRef.value as TreeInstance & { store?: { root: TreeStoreNode } };
+  const tree = deptTreeRef.value?.elTreeRef as TreeInstance & { store?: { root: TreeStoreNode } };
   return tree?.store?.root;
 }
 

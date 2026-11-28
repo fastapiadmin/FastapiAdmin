@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from apscheduler.events import EVENT_ALL_JOBS_REMOVED, EVENT_JOB_ADDED, EVENT_JOB_ERROR, EVENT_JOB_EXECUTED, EVENT_JOB_MISSED, EVENT_JOB_REMOVED, EVENT_JOB_SUBMITTED, JobEvent
+from apscheduler.events import EVENT_ALL_JOBS_REMOVED, EVENT_JOB_ADDED, EVENT_JOB_ERROR, EVENT_JOB_EXECUTED, EVENT_JOB_MISSED, EVENT_JOB_REMOVED, EVENT_JOB_SUBMITTED
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
@@ -67,3 +67,26 @@ def test_record_job_log(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(S, "Session", Ses)
     S.SchedulerUtil._record_job_log({"job_id": "1"})
     assert added and committed
+
+
+def test_dispatch_missed_records_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """错过执行必须落一条失败日志，而不是只在控制台 warning。"""
+    from datetime import datetime
+
+    done: list[dict] = []
+    monkeypatch.setattr(S.SchedulerUtil, "_finish_job_record", classmethod(lambda cls, **kw: done.append(kw)))
+    S.SchedulerUtil._dispatch_job_event(
+        SimpleNamespace(
+            code=EVENT_JOB_MISSED,
+            job_id="7",
+            scheduled_run_time=datetime(2026, 11, 29, 2, 0, 0),
+        )
+    )
+    assert done and done[0]["status"] == S.JOB_STATUS_FAILED
+    assert "2026-11-29 02:00:00" in str(done[0]["detail"])
+    assert "错过" in str(done[0]["detail"])
+
+
+def test_job_defaults_give_misfire_grace() -> None:
+    """默认 1 秒宽限会让轻微抖动直接丢执行；这里锁定为分钟级宽限。"""
+    assert S.scheduler._job_defaults["misfire_grace_time"] >= 60

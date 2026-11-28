@@ -43,7 +43,10 @@
       </div>
       <!-- 通用移动端卡片：由列配置自动渲染 -->
       <div v-else-if="mobileCardsActive" class="fa-table__mobile-cards pb-12">
-        <div v-if="data && data.length" class="flex items-center gap-2 px-1">
+        <div
+          v-if="mobileListRows.length && hasSelectionColumn"
+          class="flex items-center gap-2 px-1"
+        >
           <ElCheckbox
             :model-value="mobileAllSelected"
             :indeterminate="mobilePartiallySelected"
@@ -52,46 +55,61 @@
             {{ $t("common.selectAll") }}
           </ElCheckbox>
         </div>
-        <div v-if="!(data && data.length)" class="py-10 text-center text-sm text-g-500">
-          {{ $t("common.noData") }}
+        <div v-if="!mobileListRows.length" class="py-10 text-center text-sm text-g-500">
+          <slot name="empty">
+            <FaEmptyState icon="ri:inbox-line" :title="emptyText || $t('common.noData')" compact />
+          </slot>
         </div>
         <div
-          v-for="(row, rowIndex) in data ?? []"
-          :key="rowIndex"
+          v-for="({ row, depth }, rowIndex) in mobileListRows"
+          :key="row[props.rowKey as string] ?? rowIndex"
           class="p-4 rounded-lg bg-(--default-box-color) border border-(--default-border)"
+          :style="{ marginLeft: depth ? `${depth * 12}px` : undefined }"
         >
-          <div class="flex items-start justify-between gap-2">
-            <ElCheckbox
-              class="mt-0.5 shrink-0"
-              :model-value="isMobileRowSelected(row)"
-              @change="toggleMobileRow(row)"
-            />
-            <div class="min-w-0 flex-1 text-sm font-medium truncate">
-              <component :is="() => mobileCell(mobileTitleColumn as ColumnOption, row)" />
+          <slot
+            v-if="$slots['mobile-card']"
+            name="mobile-card"
+            :row="row"
+            :depth="depth ?? 0"
+            :index="rowIndex"
+            :selected="isMobileRowSelected(row)"
+            :toggle="() => toggleMobileRow(row)"
+          />
+          <template v-else>
+            <div class="flex items-start justify-between gap-2">
+              <ElCheckbox
+                v-if="hasSelectionColumn"
+                class="mt-0.5 shrink-0"
+                :model-value="isMobileRowSelected(row)"
+                @change="toggleMobileRow(row)"
+              />
+              <div class="min-w-0 flex-1 text-sm font-medium truncate">
+                <component :is="() => mobileCell(mobileTitleColumn as ColumnOption, row)" />
+              </div>
+              <div v-if="mobileOperationColumn" class="mobile-card-actions mt-0! shrink-0">
+                <component :is="() => mobileCell(mobileOperationColumn as ColumnOption, row)" />
+              </div>
             </div>
-            <div v-if="mobileOperationColumn" class="mobile-card-actions mt-0! shrink-0">
-              <component :is="() => mobileCell(mobileOperationColumn as ColumnOption, row)" />
+            <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-xs text-g-600">
+              <div
+                v-for="col in mobileFieldColumns"
+                :key="col.prop"
+                class="min-w-0"
+                :class="{
+                  'col-span-2': [
+                    'created_time',
+                    'updated_time',
+                    'login_time',
+                    'request_path',
+                    'description',
+                  ].includes(col.prop ?? ''),
+                }"
+              >
+                <span class="text-g-500">{{ col.label }}：</span>
+                <component :is="() => mobileCell(col, row)" />
+              </div>
             </div>
-          </div>
-          <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-xs text-g-600">
-            <div
-              v-for="col in mobileFieldColumns"
-              :key="col.prop"
-              class="min-w-0"
-              :class="{
-                'col-span-2': [
-                  'created_time',
-                  'updated_time',
-                  'login_time',
-                  'request_path',
-                  'description',
-                ].includes(col.prop ?? ''),
-              }"
-            >
-              <span class="text-g-500">{{ col.label }}：</span>
-              <component :is="() => mobileCell(col, row)" />
-            </div>
-          </div>
+          </template>
         </div>
       </div>
       <!-- 数据表格 -->
@@ -285,6 +303,8 @@ interface Props extends TableProps<Record<string, any>> {
   columns?: ColumnOption[];
   /** 窄屏使用通用卡片列表（生成页/普通表格页可开启） */
   mobileCards?: boolean;
+  /** 自定义移动端扁平行（树表展开后的 row+depth）；不传则使用 data */
+  mobileRows?: Array<{ row: Record<string, any>; depth?: number }>;
   /** 分页状态 */
   pagination?: FaPaginationConfig;
   /** 分页配置 */
@@ -302,6 +322,7 @@ interface Props extends TableProps<Record<string, any>> {
 const props = withDefaults(defineProps<Props>(), {
   columns: () => [],
   mobileCards: false,
+  mobileRows: undefined,
   fit: true,
   showHeader: true,
   stripe: undefined,
@@ -473,16 +494,29 @@ const mobileOperationColumn = computed(() =>
   displayColumns.value.find((col) => col.prop === "operation")
 );
 
+const hasSelectionColumn = computed(() =>
+  displayColumns.value.some((col) => col.type === "selection")
+);
+
+const mobileListRows = computed(
+  () =>
+    props.mobileRows ??
+    (props.data ?? []).map((row) => ({ row: row as Record<string, any>, depth: 0 }))
+);
+
 const mobileSelectedRows = ref<Record<string, unknown>[]>([]);
 
+const mobileVisibleRows = computed(() => mobileListRows.value.map((item) => item.row));
+
 const mobileAllSelected = computed(() => {
-  const rows = props.data ?? [];
-  return rows.length > 0 && mobileSelectedRows.value.length === rows.length;
+  const rows = mobileVisibleRows.value;
+  return rows.length > 0 && rows.every((row) => mobileSelectedRows.value.includes(row));
 });
 
 const mobilePartiallySelected = computed(() => {
-  const count = mobileSelectedRows.value.length;
-  return count > 0 && count < (props.data?.length ?? 0);
+  const rows = mobileVisibleRows.value;
+  const selectedCount = rows.filter((row) => mobileSelectedRows.value.includes(row)).length;
+  return selectedCount > 0 && selectedCount < rows.length;
 });
 
 function isMobileRowSelected(row: Record<string, unknown>): boolean {
@@ -501,7 +535,7 @@ function toggleMobileRow(row: Record<string, unknown>): void {
 }
 
 function toggleMobileAll(checked: boolean | string | number): void {
-  mobileSelectedRows.value = checked ? [...(props.data ?? [])] : [];
+  mobileSelectedRows.value = checked ? [...mobileVisibleRows.value] : [];
   emitMobileSelection();
 }
 

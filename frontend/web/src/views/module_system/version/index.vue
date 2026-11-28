@@ -30,19 +30,26 @@
         </template>
       </FaTableHeader>
 
-      <div v-if="isNarrow" class="mobile-card-list mt-4 flex flex-col gap-4">
-        <div v-if="!data.length" class="py-12">
+      <FaTable
+        mobile-cards
+        ref="faTableRef"
+        :loading="loading"
+        :error="error"
+        :data="data"
+        :columns="columns"
+        :pagination="pagination"
+        @retry="getData"
+        @pagination:size-change="handleSizeChange"
+        @pagination:current-change="handleCurrentChange"
+      >
+        <template #empty>
           <FaEmptyState
             icon="ri:git-branch-line"
             title="暂无版本"
             description="发布第一个版本后在这里展示"
           />
-        </div>
-        <div
-          v-for="row in data"
-          :key="row.id"
-          class="p-4 rounded-lg bg-(--default-box-color) border border-(--default-border)"
-        >
+        </template>
+        <template #mobile-card="{ row }">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="text-sm font-medium truncate">{{ row.title }}</div>
@@ -75,29 +82,8 @@
               {{ $t("common.delete") }}
             </ElButton>
           </div>
-        </div>
-        <ElPagination
-          v-if="data.length"
-          class="justify-center mt-1"
-          layout="prev, pager, next"
-          :current-page="pagination.current"
-          :page-size="pagination.size"
-          :total="pagination.total"
-          @current-change="handleCurrentChange"
-        />
-      </div>
-      <FaTable
-        v-else
-        ref="faTableRef"
-        :loading="loading"
-        :error="error"
-        :data="data"
-        :columns="columns"
-        :pagination="pagination"
-        @retry="getData"
-        @pagination:size-change="handleSizeChange"
-        @pagination:current-change="handleCurrentChange"
-      />
+        </template>
+      </FaTable>
     </ElCard>
 
     <FaDialog
@@ -121,9 +107,11 @@
           max-height="70vh"
         >
           <template #status="{ row }">
-            <ElTag :type="statusTagType(String(row?.status ?? 0))" effect="plain">
-              {{ statusLabel(String(row?.status ?? 0)) }}
-            </ElTag>
+            <FaStatusTag
+              :type="statusTagType(String(row?.status ?? 0))"
+              effect="plain"
+              :label="statusLabel(String(row?.status ?? 0))"
+            />
           </template>
           <template #content="{ row }">
             <ElScrollbar v-if="row?.content" max-height="min(260px, 32vh)">
@@ -171,10 +159,10 @@
     </FaDialog>
 
     <!-- 状态变更弹窗 -->
-    <ElDialog
+    <FaDialog
       v-model="statusDialog.visible"
       :title="`变更状态 - ${statusDialog.version}`"
-      width="380px"
+      size="sm"
       @close="statusDialog.visible = false"
     >
       <ElRadioGroup v-model="statusDialog.value">
@@ -188,12 +176,11 @@
           确定
         </ElButton>
       </template>
-    </ElDialog>
+    </FaDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { useWindowSize } from "@vueuse/core";
 import {
   formatDateTime,
   renderTableOperationCell,
@@ -340,9 +327,6 @@ const {
 });
 
 const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(null);
-
-const { width: viewportWidth } = useWindowSize();
-const isNarrow = computed(() => viewportWidth.value < 1025);
 
 function buildVersionRowActions(row: VersionTable): TableOperationAction[] {
   return [

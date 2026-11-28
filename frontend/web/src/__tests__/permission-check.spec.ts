@@ -7,7 +7,9 @@ vi.mock("@/constants", () => ({ ROLE_ROOT: "root" }));
 import { checkPerm } from "@/utils/checkPerm";
 
 describe("checkPerm", () => {
-  beforeEach(() => { mocks.user = {}; });
+  beforeEach(() => {
+    mocks.user = {};
+  });
   it("空权限视为有权限", () => expect(checkPerm()).toBe(true));
   it("未登录返回 false", () => expect(checkPerm("a:b:c")).toBe(false));
   it("超级管理员放行", () => {

@@ -1,0 +1,1812 @@
+<!-- 任务编排：Vue Flow 拖拽式画布 + 内置定时任务处理器 + 运行回显 -->
+<template>
+  <FaDrawer
+    v-model="visible"
+    :title="drawerTitle"
+    size="92%"
+    drawer-class="orch-editor-drawer"
+    append-to-body
+    :before-close="handleBeforeClose"
+    destroy-on-close
+  >
+    <div class="orch fa-full-height" v-loading="loading">
+      <OrchestrationToolbar
+        :dirty="dirty"
+        :has-flow="!!flowId"
+        :can-save="canUpdate || canCreate"
+        :can-run="canExecute"
+        :saving="saving"
+        :running="running"
+        :has-nodes="nodes.length > 0"
+        @settings="settingsVisible = true"
+        @auto-layout="autoLayout"
+        @save="save"
+        @run="run"
+      />
+
+      <div class="orch-body">
+        <OrchestrationPalette
+          v-model:search="paletteSearch"
+          :groups="paletteGroups"
+          @dragstart="onPaletteDragStart"
+          @add="addPaletteItem"
+        />
+
+        <OrchestrationCanvas
+          v-model:nodes="nodes"
+          v-model:edges="edges"
+          :store-id="flowStoreId"
+          :last-run-tag="lastRunTag"
+          @node-click="onNodeClick"
+          @pane-click="selectedId = ''"
+          @connect="onConnect"
+          @nodes-initialized="onNodesInitialized"
+          @drag-over="onCanvasDragOver"
+          @drop="onCanvasDrop"
+        />
+
+        <OrchestrationNodeConfig
+          v-if="selectedNode"
+          :node="selectedNode"
+          :spec="selectedSpec"
+          @remove="removeSelected"
+          @close="selectedId = ''"
+        />
+      </div>
+
+      <OrchestrationRunPanel
+        v-if="runOpen"
+        :running="running"
+        :result="runResult"
+        :focus="runFocus"
+        :logs="runLogs"
+        :error="runError"
+        :output="runOutput"
+        :status-meta="runStatusMeta"
+        @close="runOpen = false"
+        @focus="focusRunNode"
+        @show-logs="showRunLogs"
+      />
+
+      <OrchestrationSettingsDialog
+        v-model="settingsVisible"
+        v-model:flow-name="flowName"
+        v-model:flow-description="flowDescription"
+        :node-count="nodes.length"
+        :edge-count="edges.length"
+        :last-run-label="lastRunTag?.label || '—'"
+      />
+    </div>
+  </FaDrawer>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from "vue";
+import { ElMessage } from "element-plus";
+import { confirmAction } from "@/hooks/core/useConfirm";
+import { MarkerType, useVueFlow } from "@vue-flow/core";
+import type { Connection, NodeMouseEvent } from "@vue-flow/core";
+import OrchestrationAPI, {
+  type ConditionConfig,
+  type ConditionOperator,
+  type GraphNode,
+  type HandlerSpec,
+  type OrchestrationDetail,
+  type OrchestrationGraph,
+  type RunResult,
+} from "@/api/module_task/orchestration";
+import { useAuth } from "@/hooks/core/useAuth";
+import OrchestrationToolbar from "./OrchestrationToolbar.vue";
+import OrchestrationPalette from "./OrchestrationPalette.vue";
+import OrchestrationRunPanel from "./OrchestrationRunPanel.vue";
+import OrchestrationSettingsDialog from "./OrchestrationSettingsDialog.vue";
+import OrchestrationNodeConfig from "./OrchestrationNodeConfig.vue";
+import OrchestrationCanvas from "./OrchestrationCanvas.vue";
+import { nodeTypeLabel } from "./helpers";
+import { handlerIcon } from "./icons";
+import type { OrchEdge, OrchNode, PaletteItem } from "./types";
+
+defineOptions({ name: "OrchestrationEditorDrawer" });
+
+const props = defineProps<{
+  modelValue: boolean;
+  flowId: number | null;
+}>();
+const emit = defineEmits<{
+  "update:modelValue": [value: boolean];
+  saved: [id: number];
+}>();
+
+const visible = computed({
+  get: () => props.modelValue,
+  set: (value: boolean) => emit("update:modelValue", value),
+});
+
+const { hasAuth } = useAuth();
+const canCreate = computed(() => hasAuth("module_task:workflow:create"));
+const canUpdate = computed(() => hasAuth("module_task:workflow:update"));
+const canExecute = computed(() => hasAuth("module_task:workflow:execute"));
+
+const flowStoreId = `orchestration-flow-${Math.random().toString(36).slice(2, 8)}`;
+const flow = useVueFlow(flowStoreId);
+const loading = ref(true);
+const saving = ref(false);
+const running = ref(false);
+const dirty = ref(false);
+const nodes = ref<OrchNode[]>([]);
+const edges = ref<OrchEdge[]>([]);
+const selectedId = ref("");
+const flowId = ref<number | null>(props.flowId);
+const flowName = ref("");
+const flowDescription = ref("");
+const drawerTitle = computed(
+  () => `${flowId.value ? "编排" : "新增编排"} · ${flowName.value || "未命名编排"}`
+);
+const rev = ref(0);
+const handlers = ref<HandlerSpec[]>([]);
+const paletteSearch = ref("");
+const settingsVisible = ref(false);
+const lastSavedSignature = ref("");
+const lastRunStatus = ref<string | null>(null);
+const runOpen = ref(false);
+const runResult = ref<RunResult | null>(null);
+const runError = ref("");
+const runFocus = ref("");
+const runLogs = ref(false);
+
+const selectedNode = computed(() => nodes.value.find((node) => node.id === selectedId.value));
+const selectedSpec = computed(() =>
+  selectedNode.value?.data.handler ? handlerMap.value[selectedNode.value.data.handler] : undefined
+);
+const handlerMap = computed<Record<string, HandlerSpec>>(() =>
+  Object.fromEntries(handlers.value.map((item) => [item.key, item]))
+);
+
+const paletteGroups = computed(() => {
+  const keyword = paletteSearch.value.trim().toLowerCase();
+  const match = (item: PaletteItem) =>
+    !keyword ||
+    item.label.toLowerCase().includes(keyword) ||
+    item.description.toLowerCase().includes(keyword);
+  const groups: Array<{ key: string; label: string; items: PaletteItem[] }> = [
+    {
+      key: "trigger",
+      label: "触发器",
+      items: [
+        {
+          kind: "start",
+          label: "开始",
+          description: "手动触发入口",
+          icon: "ri:play-circle-line",
+          disabled: nodes.value.some((node) => node.data.kind === "start"),
+        },
+      ],
+    },
+    {
+      key: "tasks",
+      label: "内置任务",
+      items: handlers.value.map((spec) => ({
+        kind: "handler",
+        label: spec.label,
+        description: spec.description,
+        icon: handlerIcon(spec.key),
+        handler: spec.key,
+        params: defaultParams(spec),
+      })),
+    },
+    {
+      key: "control",
+      label: "流程控制",
+      items: [
+        {
+          kind: "condition",
+          label: "条件判断",
+          description: "按上一节点结果走是/否",
+          icon: "ri:git-branch-line",
+          condition: { field: "status", operator: "eq" as ConditionOperator, value: "200" },
+        },
+        {
+          kind: "end",
+          label: "结束",
+          description: "流程终点",
+          icon: "ri:stop-circle-line",
+          disabled: nodes.value.some((node) => node.data.kind === "end"),
+        },
+      ],
+    },
+  ];
+  return groups
+    .map((group) => ({ ...group, items: group.items.filter(match) }))
+    .filter((group) => group.items.length);
+});
+
+const lastRunTag = computed<{ label: string; type: "success" | "danger" | "info" } | null>(() => {
+  const status = runResult.value?.status || lastRunStatus.value;
+  if (!status) return null;
+  if (status === "success") return { label: "上次运行成功", type: "success" };
+  if (status === "failed") return { label: "上次运行失败", type: "danger" };
+  return { label: "已运行", type: "info" };
+});
+
+const runStatusMeta = computed(() => {
+  if (running.value) return { label: "运行中", type: "warning" as const };
+  if (runResult.value?.status === "success") return { label: "成功", type: "success" as const };
+  if (runResult.value?.status === "failed") return { label: "失败", type: "danger" as const };
+  return { label: "未运行", type: "info" as const };
+});
+
+const runOutput = computed(() => {
+  const item = runResult.value?.nodes.find((node) => node.id === runFocus.value);
+  if (!item) return "点击上方节点查看输出";
+  if (item.error) return `错误：${item.error}\n\n${pretty(item.output)}`;
+  return pretty(item.output);
+});
+
+// ── 序列化 / 脏状态 ───────────────────────────────────────────────────────
+function serializeGraph(): OrchestrationGraph {
+  return {
+    nodes: nodes.value.map((node) => ({
+      id: node.id,
+      type: node.data.kind,
+      position: {
+        x: Math.round(node.position.x),
+        y: Math.round(node.position.y),
+      },
+      data: {
+        kind: node.data.kind,
+        label: node.data.label,
+        handler: node.data.handler,
+        params: node.data.params || {},
+        condition: node.data.condition || null,
+        description: node.data.description || null,
+        handlerLabel: node.data.handlerLabel,
+        icon: node.data.icon,
+      },
+    })),
+    edges: edges.value.map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      sourceHandle: edge.sourceHandle ?? null,
+      label: edge.label ? String(edge.label) : null,
+    })),
+  };
+}
+
+function signature() {
+  return JSON.stringify({
+    name: flowName.value.trim(),
+    description: flowDescription.value.trim(),
+    graph: serializeGraph(),
+  });
+}
+
+function refreshDirty() {
+  dirty.value = signature() !== lastSavedSignature.value;
+}
+
+// ── 加载 ──────────────────────────────────────────────────────────────────
+async function loadHandlers() {
+  const res = await OrchestrationAPI.handlers();
+  handlers.value = res.data.data.items;
+}
+
+async function boot() {
+  loading.value = true;
+  try {
+    await loadHandlers();
+    if (props.flowId) await loadFlow(props.flowId);
+    else await newFlow();
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadFlow(id: number) {
+  const res = await OrchestrationAPI.detail(id);
+  applyDetail(res.data.data);
+}
+
+function applyDetail(detail: OrchestrationDetail) {
+  flowId.value = detail.id;
+  flowName.value = detail.name;
+  flowDescription.value = detail.description || "";
+  rev.value = detail.rev;
+  lastRunStatus.value = detail.last_run_status || null;
+  nodes.value = (detail.graph.nodes || []).map(normalizeNode);
+  edges.value = (detail.graph.edges || []).map(normalizeEdge);
+  selectedId.value = "";
+  runResult.value = null;
+  runOpen.value = false;
+  lastSavedSignature.value = signature();
+  refreshDirty();
+  scheduleFit();
+}
+
+function normalizeNode(raw: GraphNode): OrchNode {
+  const kind = raw.type;
+  const spec = raw.data.handler ? handlerMap.value[raw.data.handler] : undefined;
+  const params = spec
+    ? { ...defaultParams(spec), ...(raw.data.params || {}) }
+    : { ...(raw.data.params || {}) };
+  return {
+    id: raw.id,
+    type: kind,
+    position: { x: raw.position?.x ?? 0, y: raw.position?.y ?? 0 },
+    data: {
+      kind,
+      label: raw.data.label || nodeTypeLabel(kind),
+      handler: raw.data.handler,
+      params,
+      condition:
+        raw.data.condition ||
+        (kind === "condition" ? { field: "status", operator: "eq", value: "200" } : null),
+      description: raw.data.description || null,
+      handlerLabel: spec?.label,
+      icon: handlerIcon(raw.data.handler, kind),
+    },
+  };
+}
+
+function normalizeEdge(raw: {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string | null;
+  label?: string | null;
+}): OrchEdge {
+  return {
+    id: raw.id,
+    source: raw.source,
+    target: raw.target,
+    sourceHandle: raw.sourceHandle,
+    label: raw.label || undefined,
+    type: "smoothstep",
+    markerEnd: MarkerType.ArrowClosed,
+    animated: false,
+    style: edgeStyle(raw.sourceHandle),
+  };
+}
+
+// ── 节点构造 ─────────────────────────────────────────────────────────────
+let nodeSeed = 0;
+function uid(prefix: string) {
+  nodeSeed += 1;
+  return `${prefix}_${Date.now().toString(36)}_${nodeSeed}`;
+}
+
+function makeStart(position: { x: number; y: number }): OrchNode {
+  return {
+    id: uid("start"),
+    type: "start",
+    position,
+    data: {
+      kind: "start",
+      label: "开始",
+      params: {},
+      description: null,
+      icon: "ri:play-circle-line",
+    },
+  };
+}
+
+function makeEnd(position: { x: number; y: number }): OrchNode {
+  return {
+    id: uid("end"),
+    type: "end",
+    position,
+    data: {
+      kind: "end",
+      label: "结束",
+      params: {},
+      description: null,
+      icon: "ri:stop-circle-line",
+    },
+  };
+}
+
+function defaultParams(spec: HandlerSpec): Record<string, unknown> {
+  const params: Record<string, unknown> = {};
+  for (const param of spec.params) {
+    if (param.default !== null && param.default !== undefined) params[param.name] = param.default;
+  }
+  return params;
+}
+
+function makeHandlerNode(
+  spec: HandlerSpec,
+  position: { x: number; y: number },
+  label?: string,
+  overrides?: Record<string, unknown>
+): OrchNode {
+  return {
+    id: uid("handler"),
+    type: "handler",
+    position,
+    data: {
+      kind: "handler",
+      label: label || spec.label,
+      handler: spec.key,
+      params: { ...defaultParams(spec), ...(overrides || {}) },
+      description: spec.description,
+      handlerLabel: spec.label,
+      icon: handlerIcon(spec.key),
+    },
+  };
+}
+
+function makeConditionNode(
+  position: { x: number; y: number },
+  conditionValue?: ConditionConfig
+): OrchNode {
+  return {
+    id: uid("condition"),
+    type: "condition",
+    position,
+    data: {
+      kind: "condition",
+      label: "条件判断",
+      params: {},
+      condition: conditionValue || { field: "status", operator: "eq", value: "200" },
+      description: "按上一节点输出选择分支",
+      icon: "ri:git-branch-line",
+    },
+  };
+}
+
+function makeEdge(source: string, target: string, sourceHandle?: string | null): OrchEdge {
+  return {
+    id: uid("edge"),
+    source,
+    target,
+    sourceHandle: sourceHandle || undefined,
+    label: sourceHandle === "true" ? "是" : sourceHandle === "false" ? "否" : undefined,
+    type: "smoothstep",
+    markerEnd: MarkerType.ArrowClosed,
+    animated: false,
+    style: edgeStyle(sourceHandle),
+  };
+}
+
+function edgeStyle(sourceHandle?: string | null) {
+  if (sourceHandle === "true") return { stroke: "#10b981", strokeWidth: 2.2 };
+  if (sourceHandle === "false") return { stroke: "#f43f5e", strokeWidth: 2.2 };
+  return { stroke: "#94a3b8", strokeWidth: 2 };
+}
+
+// ── 拖拽 / 连线 ──────────────────────────────────────────────────────────
+function onPaletteDragStart(event: DragEvent, item: PaletteItem) {
+  if (item.disabled) {
+    event.preventDefault();
+    return;
+  }
+  event.dataTransfer?.setData("application/x-orchestration", JSON.stringify(item));
+  event.dataTransfer?.setData("text/plain", item.label);
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = "copy";
+}
+
+function onCanvasDragOver(event: DragEvent) {
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+}
+
+function onCanvasDrop(event: DragEvent) {
+  const raw = event.dataTransfer?.getData("application/x-orchestration");
+  if (!raw) return;
+  try {
+    const item = JSON.parse(raw) as PaletteItem;
+    const point = flow.screenToFlowCoordinate({ x: event.clientX, y: event.clientY });
+    addPaletteItem(item, point);
+  } catch {
+    // 非法拖拽数据忽略
+  }
+}
+
+function addPaletteItem(item: PaletteItem, position?: { x: number; y: number }) {
+  if (item.disabled) {
+    ElMessage.info(`${item.label}节点已存在，只能有一个`);
+    return;
+  }
+  const point =
+    position ||
+    flow.screenToFlowCoordinate({
+      x: window.innerWidth / 2 - 160,
+      y: window.innerHeight / 2 - 120,
+    });
+  const node = createNodeFromPalette(item, { x: Math.round(point.x), y: Math.round(point.y) });
+  if (!node) return;
+  nodes.value.push(node);
+  selectedId.value = node.id;
+}
+
+function createNodeFromPalette(
+  item: PaletteItem,
+  position: { x: number; y: number }
+): OrchNode | null {
+  if (item.kind === "start") {
+    if (nodes.value.some((node) => node.data.kind === "start")) return null;
+    return makeStart(position);
+  }
+  if (item.kind === "end") {
+    if (nodes.value.some((node) => node.data.kind === "end")) return null;
+    return makeEnd(position);
+  }
+  if (item.kind === "condition") return makeConditionNode(position, item.condition);
+  const spec = handlers.value.find((entry) => entry.key === item.handler);
+  if (!spec) return null;
+  return makeHandlerNode(spec, position, undefined, item.params);
+}
+
+function onNodeClick(event: NodeMouseEvent) {
+  selectedId.value = event.node.id;
+  const node = nodes.value.find((item) => item.id === event.node.id);
+  if (node?.data.kind === "condition" && !node.data.condition) {
+    node.data.condition = { field: "status", operator: "eq", value: "200" };
+  }
+}
+
+function onConnect(connection: Connection) {
+  const { source, target, sourceHandle } = connection;
+  if (!source || !target) return;
+  if (source === target) {
+    ElMessage.warning("不能连接到自身");
+    return;
+  }
+  const sourceNode = nodes.value.find((node) => node.id === source);
+  if (sourceNode?.data.kind === "condition" && !sourceHandle) {
+    ElMessage.warning("请从条件节点的「是/否」端点拖出连线");
+    return;
+  }
+  if (
+    edges.value.some(
+      (edge) =>
+        edge.source === source &&
+        edge.target === target &&
+        (edge.sourceHandle || null) === (sourceHandle || null)
+    )
+  ) {
+    ElMessage.warning("这条连线已存在");
+    return;
+  }
+  if (createsCycle(source, target)) {
+    ElMessage.warning("不能形成环，编排必须是有向无环图");
+    return;
+  }
+  edges.value.push(makeEdge(source, target, sourceHandle));
+}
+
+function createsCycle(source: string, target: string): boolean {
+  const adjacency = new Map<string, string[]>();
+  for (const edge of edges.value) {
+    const list = adjacency.get(edge.source) || [];
+    list.push(edge.target);
+    adjacency.set(edge.source, list);
+  }
+  const stack = [target];
+  const seen = new Set<string>();
+  while (stack.length) {
+    const current = stack.pop()!;
+    if (current === source) return true;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    stack.push(...(adjacency.get(current) || []));
+  }
+  return false;
+}
+
+// ── 删除 / 自动布局 ──────────────────────────────────────────────────────
+function removeSelected() {
+  const node = selectedNode.value;
+  if (!node) return;
+  if (node.data.kind === "start" || node.data.kind === "end") {
+    ElMessage.info("开始/结束节点不删除，可新建一条编排");
+    return;
+  }
+  nodes.value = nodes.value.filter((item) => item.id !== node.id);
+  edges.value = edges.value.filter((edge) => edge.source !== node.id && edge.target !== node.id);
+  selectedId.value = "";
+}
+
+async function newFlow() {
+  if (dirty.value) {
+    try {
+      await confirmAction("当前编排有未保存的修改，继续新建会丢失这些修改。", "新建编排");
+    } catch {
+      return;
+    }
+  }
+  const start = makeStart({ x: 120, y: 260 });
+  const end = makeEnd({ x: 760, y: 260 });
+  nodes.value = [start, end];
+  edges.value = [makeEdge(start.id, end.id)];
+  flowId.value = null;
+  flowName.value = "未命名编排";
+  flowDescription.value = "";
+  rev.value = 0;
+  lastRunStatus.value = null;
+  selectedId.value = "";
+  runResult.value = null;
+  runOpen.value = false;
+  lastSavedSignature.value = signature();
+  refreshDirty();
+  scheduleFit();
+}
+
+function autoLayout() {
+  if (!nodes.value.length) return;
+  const incoming = new Map<string, number>();
+  for (const node of nodes.value) incoming.set(node.id, 0);
+  for (const edge of edges.value) incoming.set(edge.target, (incoming.get(edge.target) || 0) + 1);
+  const start = nodes.value.find((node) => node.data.kind === "start");
+  const roots = start ? [start] : nodes.value.filter((node) => (incoming.get(node.id) || 0) === 0);
+  if (!roots.length) roots.push(nodes.value[0]!);
+  const depth = new Map<string, number>();
+  const queue = roots.map((node) => ({ id: node.id, level: 0 }));
+  while (queue.length) {
+    const current = queue.shift()!;
+    if (depth.has(current.id)) continue;
+    depth.set(current.id, current.level);
+    for (const edge of edges.value.filter((item) => item.source === current.id)) {
+      queue.push({ id: edge.target, level: current.level + 1 });
+    }
+  }
+  const buckets = new Map<number, OrchNode[]>();
+  for (const node of nodes.value) {
+    const level = depth.get(node.id) ?? Math.max(...[...buckets.keys(), 0]) + 1;
+    const list = buckets.get(level) || [];
+    list.push(node);
+    buckets.set(level, list);
+  }
+  for (const [level, list] of buckets) {
+    list.forEach((node, index) => {
+      node.position = { x: 80 + level * 280, y: 120 + index * 150 };
+    });
+  }
+  scheduleFit();
+}
+
+// ── 保存 / 运行 ──────────────────────────────────────────────────────────
+function localValidate(graph: OrchestrationGraph, strict: boolean): string[] {
+  const errors: string[] = [];
+  const ids = graph.nodes.map((node) => node.id);
+  if (new Set(ids).size !== ids.length) errors.push("节点 ID 重复");
+  const nodeMap = new Map(graph.nodes.map((node) => [node.id, node]));
+  for (const edge of graph.edges) {
+    if (!nodeMap.has(edge.source) || !nodeMap.has(edge.target))
+      errors.push("连线指向了不存在的节点");
+    if (edge.source === edge.target) errors.push("节点不能连接自身");
+  }
+  const starts = graph.nodes.filter((node) => node.type === "start");
+  const ends = graph.nodes.filter((node) => node.type === "end");
+  const handlers = graph.nodes.filter((node) => node.type === "handler");
+  if (starts.length > 1) errors.push("只能有一个开始节点");
+  if (ends.length > 1) errors.push("只能有一个结束节点");
+  if (strict) {
+    if (starts.length !== 1) errors.push("运行前必须有一个开始节点");
+    if (!ends.length) errors.push("运行前必须有结束节点");
+    if (!handlers.length) errors.push("至少需要一个内置任务节点");
+    for (const node of graph.nodes) {
+      if (node.type === "handler" && !node.data.handler)
+        errors.push(`「${node.data.label}」未选择内置任务`);
+      if (node.type === "condition" && !node.data.condition?.field) {
+        errors.push(`「${node.data.label}」未配置判断字段`);
+      }
+    }
+  }
+  return errors;
+}
+
+async function save(): Promise<boolean> {
+  if (saving.value) return false;
+  if (!flowName.value.trim()) {
+    ElMessage.warning("请填写编排名称");
+    return false;
+  }
+  const graph = serializeGraph();
+  const errors = localValidate(graph, false);
+  if (errors.length) {
+    ElMessage.warning(errors[0]);
+    return false;
+  }
+  if (!graph.nodes.length) {
+    ElMessage.warning("画布为空，先拖入节点");
+    return false;
+  }
+  saving.value = true;
+  try {
+    const payload = {
+      name: flowName.value.trim(),
+      description: flowDescription.value.trim() || null,
+      graph,
+      status: 0,
+    };
+    const res = flowId.value
+      ? await OrchestrationAPI.update(flowId.value, { ...payload, rev: rev.value })
+      : await OrchestrationAPI.create(payload);
+    const detail = res.data.data;
+    flowId.value = detail.id;
+    rev.value = detail.rev;
+    lastRunStatus.value = detail.last_run_status || lastRunStatus.value;
+    lastSavedSignature.value = signature();
+    refreshDirty();
+    emit("saved", detail.id);
+    ElMessage.success("编排已保存");
+    return true;
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function run() {
+  if (!canExecute.value) return;
+  if (!flowId.value || dirty.value) {
+    const saved = await save();
+    if (!saved || !flowId.value) return;
+  }
+  const strictErrors = localValidate(serializeGraph(), true);
+  if (strictErrors.length) {
+    ElMessage.warning(strictErrors[0]);
+    return;
+  }
+  runOpen.value = true;
+  running.value = true;
+  runResult.value = null;
+  runError.value = "";
+  runFocus.value = "";
+  runLogs.value = false;
+  for (const node of nodes.value) {
+    node.data.status = "pending";
+    node.data.output = undefined;
+    node.data.error = null;
+    node.data.durationMs = undefined;
+  }
+  for (const edge of edges.value) edge.animated = true;
+  try {
+    const res = await OrchestrationAPI.run(flowId.value);
+    runResult.value = res.data.data;
+    lastRunStatus.value = res.data.data.status;
+    applyRunResult(res.data.data);
+    const failed = res.data.data.nodes.find((node) => node.status === "failed");
+    const withOutput = res.data.data.nodes.find(
+      (node) => node.output !== null && node.output !== undefined
+    );
+    runFocus.value = failed?.id || withOutput?.id || res.data.data.nodes[0]?.id || "";
+    ElMessage.success(res.data.data.status === "success" ? "编排运行成功" : "编排运行失败");
+  } catch (error) {
+    runError.value = error instanceof Error ? error.message : "运行失败";
+  } finally {
+    running.value = false;
+    for (const edge of edges.value) edge.animated = false;
+  }
+}
+
+function applyRunResult(result: RunResult) {
+  const byId = new Map(result.nodes.map((node) => [node.id, node]));
+  for (const node of nodes.value) {
+    const item = byId.get(node.id);
+    if (!item) continue;
+    node.data.status = item.status;
+    node.data.output = item.output;
+    node.data.error = item.error;
+    node.data.durationMs = item.duration_ms;
+  }
+  for (const edge of edges.value) {
+    const source = byId.get(edge.source);
+    if (!source) continue;
+    if (source.status === "failed") edge.style = { stroke: "#ef4444", strokeWidth: 2.4 };
+    else if (source.status === "skipped") edge.style = { stroke: "#cbd5e1", strokeWidth: 2 };
+    else if (edge.sourceHandle === "false") edge.style = { stroke: "#f43f5e", strokeWidth: 2.4 };
+    else edge.style = { stroke: "#10b981", strokeWidth: 2.4 };
+  }
+}
+
+// ── 配置辅助 ─────────────────────────────────────────────────────────────
+
+function pretty(value: unknown) {
+  if (value === undefined || value === null) return "—";
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function focusRunNode(id: string) {
+  runFocus.value = id;
+  runLogs.value = false;
+  selectedId.value = id;
+}
+
+function showRunLogs() {
+  runLogs.value = true;
+}
+
+const fitPending = ref(false);
+let fitTimer: number | undefined;
+
+function scheduleFit() {
+  fitPending.value = true;
+  if (fitTimer) window.clearTimeout(fitTimer);
+  fitTimer = window.setTimeout(() => {
+    if (!fitPending.value) return;
+    flow.fitView({ padding: 0.2 });
+    fitPending.value = false;
+  }, 350);
+}
+
+function onNodesInitialized() {
+  if (!fitPending.value) return;
+  fitPending.value = false;
+  if (fitTimer) window.clearTimeout(fitTimer);
+  flow.fitView({ padding: 0.2 });
+}
+
+watch(
+  [nodes, edges, flowName, flowDescription],
+  () => {
+    refreshDirty();
+  },
+  { deep: true }
+);
+
+async function handleBeforeClose(done: () => void) {
+  // 新建草稿没有历史内容可丢失，点空白/关闭直接走；已保存流程有真实修改才拦截
+  if (!dirty.value || !flowId.value) {
+    done();
+    return;
+  }
+  try {
+    await confirmAction("当前编排有未保存的修改，确定关闭？", "关闭编排");
+    done();
+  } catch {
+    // 继续编辑
+  }
+}
+
+onMounted(() => {
+  void boot();
+});
+</script>
+
+<style scoped lang="scss">
+.orch {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  padding: 12px;
+  overflow: hidden;
+  background: #f5f7fb;
+}
+
+.orch-top {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+  background: #fff;
+  border-radius: 14px;
+}
+
+.orch-brand {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+}
+
+.orch-brand__logo {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  font-size: 21px;
+  color: #fff;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  border-radius: 11px;
+}
+
+.orch-brand__text h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+.orch-brand__text p {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.orch-flow {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 260px;
+  padding-left: 10px;
+  border-left: 1px solid #eef2f7;
+}
+
+.orch-flow__select {
+  width: 200px;
+}
+
+.orch-flow__name {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.orch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.orch-body {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-height: 0;
+}
+
+.orch-palette,
+.orch-config {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px;
+  background: #fff;
+  border-radius: 14px;
+}
+
+.orch-palette {
+  width: 264px;
+}
+
+.orch-config {
+  width: 330px;
+}
+
+.orch-panel-head {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.orch-panel-head strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  color: #0f172a;
+}
+
+.orch-panel-head span {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.orch-palette__search {
+  width: 106px;
+}
+
+.orch-config__head-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+}
+
+.orch-palette__scroll,
+.orch-config__scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.orch-palette__group {
+  margin-bottom: 12px;
+}
+
+.orch-palette__title {
+  margin: 2px 2px 6px;
+  font-size: 10px;
+  font-weight: 650;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.orch-palette__item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 9px;
+  margin-bottom: 6px;
+  cursor: grab;
+  background: #fff;
+  border: 1px solid #e7ebf3;
+  border-radius: 9px;
+  transition: border-color 0.16s ease;
+}
+
+.orch-palette__item:hover {
+  border-color: #c7d2fe;
+}
+
+.orch-palette__item:active {
+  cursor: grabbing;
+}
+
+.orch-palette__item.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+  transform: none;
+}
+
+.orch-palette__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+  color: #4f46e5;
+  background: #eef2ff;
+  border-radius: 8px;
+}
+
+.orch-palette__item.is-start .orch-palette__icon {
+  color: #059669;
+  background: #ecfdf5;
+}
+
+.orch-palette__item.is-condition .orch-palette__icon {
+  color: #d97706;
+  background: #fffbeb;
+}
+
+.orch-palette__item.is-end .orch-palette__icon {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.orch-palette__copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.orch-palette__copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+}
+
+.orch-palette__copy em {
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  font-style: normal;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.orch-palette__grip {
+  flex: none;
+  font-size: 13px;
+  color: #cbd5e1;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.orch-palette__item:hover .orch-palette__grip {
+  opacity: 1;
+}
+
+.orch-palette__tip {
+  padding: 9px 10px;
+  margin: 10px 0 0;
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: #94a3b8;
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  border-radius: 8px;
+}
+
+.orch-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: #fbfcff;
+  border-radius: 14px;
+}
+
+.orch-flow__canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.orch-canvas__meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 10px;
+  font-size: 10.5px;
+  color: #64748b;
+  background: #fff;
+  border: 1px solid #e7ebf3;
+  border-radius: 999px;
+}
+
+.orch-canvas__meta strong {
+  font-size: 11.5px;
+  color: #0f172a;
+}
+
+.orch-canvas__meta i {
+  width: 1px;
+  height: 10px;
+  background: #e2e8f0;
+}
+
+.orch-canvas__meta .is-success {
+  color: #059669;
+}
+
+.orch-canvas__meta .is-danger {
+  color: #dc2626;
+}
+
+.orch-canvas__hint {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 4px 9px;
+  font-size: 10px;
+  color: #6366f1;
+  background: #eef2ff;
+  border: 1px solid #e0e7ff;
+  border-radius: 999px;
+}
+
+.orch-canvas__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.orch-canvas__empty > span {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 3px;
+  font-size: 26px;
+  color: #6366f1;
+  background: #eef2ff;
+  border-radius: 16px;
+}
+
+.orch-canvas__empty strong {
+  font-size: 14px;
+  color: #475569;
+}
+
+.orch-canvas__empty p {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+.orch-config__node {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 10px;
+}
+
+.orch-config__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-size: 17px;
+  color: #4f46e5;
+  background: #eef2ff;
+  border-radius: 9px;
+}
+
+.orch-config__icon.is-start {
+  color: #059669;
+  background: #ecfdf5;
+}
+
+.orch-config__icon.is-condition {
+  color: #d97706;
+  background: #fffbeb;
+}
+
+.orch-config__icon.is-end {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.orch-config__node > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.orch-config__node strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 650;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.orch-config__node span {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.orch-config__form {
+  padding: 0 2px;
+}
+
+.orch-config__form :deep(.el-form-item) {
+  margin-bottom: 14px;
+}
+
+.orch-config__form :deep(.el-form-item__label) {
+  padding-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.orch-handler-card {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 10px;
+  background: #fff;
+  border: 1px solid #e7ebf3;
+  border-radius: 9px;
+}
+
+.orch-handler-card > svg {
+  flex: none;
+  font-size: 18px;
+  color: #6366f1;
+}
+
+.orch-handler-card > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.orch-handler-card strong {
+  font-size: 12px;
+  color: #1e293b;
+}
+
+.orch-handler-card span {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.orch-field-tip {
+  margin-top: 4px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.orch-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.orch-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 9px;
+}
+
+.orch-stats span {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.orch-stats strong {
+  font-size: 14px;
+  font-weight: 650;
+  color: #0f172a;
+}
+
+.orch-tips {
+  padding: 11px 12px;
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  border-radius: 10px;
+}
+
+.orch-tips > strong {
+  font-size: 11.5px;
+  color: #475569;
+}
+
+.orch-tips ol {
+  padding-left: 16px;
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: #94a3b8;
+}
+
+.orch-run {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  height: 228px;
+  min-height: 0;
+  padding: 10px 14px 12px;
+  background: #fff;
+  border-radius: 14px;
+}
+
+.orch-run__head {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.orch-run__head > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.orch-run__head strong {
+  font-size: 12.5px;
+  color: #0f172a;
+}
+
+.orch-run__head span {
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.orch-run__running {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #6366f1;
+}
+
+.orch-run__chips {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.orch-run__chip {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  color: #475569;
+  cursor: pointer;
+  background: #f8fafc;
+  border: 1px solid #e7ebf3;
+  border-radius: 999px;
+}
+
+.orch-run__chip span {
+  width: 6px;
+  height: 6px;
+  background: #cbd5e1;
+  border-radius: 50%;
+}
+
+.orch-run__chip em {
+  font-style: normal;
+  color: #94a3b8;
+}
+
+.orch-run__chip.is-success span {
+  background: #10b981;
+}
+
+.orch-run__chip.is-failed span {
+  background: #ef4444;
+}
+
+.orch-run__chip.is-skipped span {
+  background: #cbd5e1;
+}
+
+.orch-run__chip.is-active {
+  color: #4f46e5;
+  background: #eef2ff;
+  border-color: #c7d2fe;
+}
+
+.orch-run__chip.is-log {
+  margin-left: auto;
+}
+
+.orch-run__output {
+  flex: 1;
+  min-height: 0;
+  padding: 9px 11px;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--fa-font-mono);
+  font-size: 11px;
+  line-height: 1.65;
+  color: #dbeafe;
+  white-space: pre-wrap;
+  background: #0f172a;
+  border-radius: 9px;
+}
+
+.orch-run__error {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #dc2626;
+}
+
+.orch-flow__canvas :deep(.vue-flow__edge-path) {
+  transition: stroke 0.2s ease;
+}
+
+.orch-flow__canvas :deep(.vue-flow__edge-text) {
+  font-size: 10px;
+  fill: #475569;
+}
+
+.orch-flow__canvas :deep(.vue-flow__edge-textbg) {
+  fill: #fff;
+}
+
+.orch-flow__canvas :deep(.vue-flow__controls) {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e7ebf3;
+  border-radius: 10px;
+}
+
+.orch-flow__canvas :deep(.vue-flow__controls-button) {
+  width: 28px;
+  height: 28px;
+  background: #fff;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.orch-flow__canvas :deep(.vue-flow__controls-button:hover) {
+  background: #f8fafc;
+}
+
+.orch-flow__canvas :deep(.vue-flow__attribution) {
+  display: none;
+}
+
+.orch-flow__canvas :deep(.vue-flow__panel) {
+  margin: 10px;
+}
+
+.orch-flow__canvas :deep(.vue-flow__handle) {
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  border: 2px solid #94a3b8;
+}
+
+@media (width <= 1200px) {
+  .orch-palette {
+    width: 236px;
+  }
+
+  .orch-config {
+    width: 304px;
+  }
+
+  .orch-flow__select {
+    width: 170px;
+  }
+}
+
+@media (width <= 900px) {
+  .orch {
+    height: auto;
+    overflow: visible;
+  }
+
+  .orch-body {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .orch-palette,
+  .orch-config {
+    width: auto;
+  }
+
+  .orch-canvas {
+    min-height: 460px;
+  }
+
+  .orch-run {
+    height: 260px;
+  }
+}
+</style>
+
+<!-- 暗色主题：编排页所有面板/文字跟随 Element 变量，避免白页面在暗色应用里形成暗灰边距 -->
+<style lang="scss">
+html.dark {
+  .orch {
+    color: var(--el-text-color-primary);
+    background: var(--el-bg-color-page);
+  }
+
+  .orch-top,
+  .orch-palette,
+  .orch-config,
+  .orch-run {
+    background: var(--el-bg-color);
+  }
+
+  .orch-canvas {
+    background: var(--el-bg-color-page);
+  }
+
+  .orch-brand__text h1,
+  .orch-flow__name,
+  .orch-panel-head strong,
+  .orch-config__node strong,
+  .orch-palette__copy strong,
+  .orch-stats strong,
+  .orch-tips > strong,
+  .orch-handler-card strong,
+  .orch-run__head strong {
+    color: var(--el-text-color-primary);
+  }
+
+  .orch-brand__text p,
+  .orch-flow__version,
+  .orch-panel-head span,
+  .orch-palette__title,
+  .orch-palette__copy em,
+  .orch-palette__tip,
+  .orch-canvas__empty,
+  .orch-config__node span,
+  .orch-field-tip,
+  .orch-stats span,
+  .orch-tips ol,
+  .orch-handler-card span,
+  .orch-run__head span,
+  .orch-run__chip em {
+    color: var(--el-text-color-secondary);
+  }
+
+  .orch-palette__item,
+  .orch-handler-card,
+  .orch-canvas__meta {
+    background: var(--el-bg-color);
+    border-color: var(--el-border-color-lighter);
+  }
+
+  .orch-palette__item:hover {
+    border-color: var(--el-color-primary-light-5);
+  }
+
+  .orch-palette__icon,
+  .orch-config__icon,
+  .orch-handler-card > svg {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+
+  .orch-palette__item.is-start .orch-palette__icon,
+  .orch-config__icon.is-start {
+    color: var(--el-color-success);
+    background: var(--el-color-success-light-9);
+  }
+
+  .orch-palette__item.is-condition .orch-palette__icon,
+  .orch-config__icon.is-condition {
+    color: var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+  }
+
+  .orch-palette__item.is-end .orch-palette__icon,
+  .orch-config__icon.is-end {
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color);
+  }
+
+  .orch-palette__tip,
+  .orch-stats > div,
+  .orch-tips {
+    background: var(--el-fill-color-lighter);
+    border-color: var(--el-border-color-lighter);
+  }
+
+  .orch-canvas__hint {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+    border-color: var(--el-color-primary-light-8);
+  }
+
+  .orch-canvas__meta {
+    color: var(--el-text-color-secondary);
+    border-color: var(--el-border-color-lighter);
+  }
+
+  .orch-canvas__meta strong {
+    color: var(--el-text-color-primary);
+  }
+
+  .orch-canvas__meta i {
+    background: var(--el-border-color);
+  }
+
+  .orch-flow__canvas :deep(.vue-flow__controls) {
+    background: var(--el-bg-color);
+    border-color: var(--el-border-color-lighter);
+  }
+
+  .orch-flow__canvas :deep(.vue-flow__controls-button) {
+    color: var(--el-text-color-regular);
+    background: var(--el-bg-color);
+    border-bottom-color: var(--el-border-color-lighter);
+  }
+
+  .orch-flow__canvas :deep(.vue-flow__controls-button:hover) {
+    background: var(--el-fill-color-light);
+  }
+
+  .orch-flow__canvas :deep(.vue-flow__edge-text) {
+    fill: var(--el-text-color-secondary);
+  }
+
+  .orch-flow__canvas :deep(.vue-flow__edge-textbg) {
+    fill: var(--el-bg-color);
+  }
+
+  .orch-run__chip {
+    color: var(--el-text-color-regular);
+    background: var(--el-fill-color-lighter);
+    border-color: var(--el-border-color-lighter);
+  }
+
+  .orch-run__chip.is-active {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+    border-color: var(--el-color-primary-light-7);
+  }
+
+  .onode__icon {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+
+  .onode.is-start .onode__icon {
+    color: var(--el-color-success);
+    background: var(--el-color-success-light-9);
+  }
+
+  .onode.is-condition .onode__icon {
+    color: var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+  }
+
+  .onode.is-end .onode__icon {
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color);
+  }
+
+  .onode.is-condition .onode__detail {
+    color: var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+  }
+
+  .onode.status-failed {
+    background: var(--el-color-danger-light-9);
+  }
+}
+</style>
+
+<style lang="scss">
+.orch-editor-dialog {
+  height: 92vh;
+  padding: 0;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--el-bg-color-page);
+  border-radius: 16px;
+}
+
+.orch-editor-dialog .el-dialog__header {
+  display: none;
+}
+
+.orch-editor-dialog .el-dialog__body {
+  height: 100%;
+  padding: 0;
+}
+
+.orch-editor-dialog .orch {
+  height: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 0;
+}
+</style>
