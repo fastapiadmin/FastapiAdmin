@@ -27,7 +27,7 @@
       />
     </FaDialog>
 
-    <ElUpload
+    <FaUploadBase
       v-model:file-list="internalFileList"
       class="single-upload"
       list-type="picture-card"
@@ -76,7 +76,7 @@
           </ElIcon>
         </template>
       </template>
-    </ElUpload>
+    </FaUploadBase>
     <div v-if="props.showTip" class="mt-1.75 text-xs text-(--el-text-color-regular)">
       {{ props.tipText || `支持 ${props.accept} 格式，文件大小不超过 ${props.maxFileSize}MB` }}
     </div>

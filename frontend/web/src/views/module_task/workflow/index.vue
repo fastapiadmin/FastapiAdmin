@@ -1,128 +1,126 @@
 <template>
-  <div class="fa-full-height">
-    <FaSearchBar
-      v-show="showSearchBar"
-      ref="searchBarRef"
-      v-model="searchForm"
-      :items="searchItems"
-      :is-expand="false"
-      :show-expand="true"
-      :show-reset="true"
-      :show-search="true"
-      :disabled-search="false"
-      :default-expanded="false"
-      @search="handleSearch"
-      @reset="handleReset"
-    />
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    layout="search,refresh"
+    @refresh="load"
+  >
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="searchItems"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        :default-expanded="false"
+        @search="handleSearch"
+        @reset="handleReset"
+      />
+    </template>
 
-    <ElCard class="fa-table-card" :style="{ marginTop: showSearchBar ? '12px' : '0' }">
-      <FaTableHeader
-        v-model:columns="columnChecks"
-        v-model:show-search-bar="showSearchBar"
-        :loading="loading"
-        layout="search,refresh"
-        @refresh="load"
-      >
-        <template #left>
-          <ElButton v-hasPerm="['module_task:workflow:create']" type="primary" @click="openCreate">
-            <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
+    <template #header-left>
+      <ElButton v-hasPerm="['module_task:workflow:create']" type="primary" @click="openCreate">
+        <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
+        新增编排
+      </ElButton>
+    </template>
+
+    <FaCardGrid
+      :items="cards"
+      :pagination="{ current: page, size: pageSize, total }"
+      :loading="loading"
+      :xl="6"
+      :lg="6"
+      :md="8"
+      :sm="12"
+      :xs="24"
+      empty-text="暂无编排"
+      @pagination:size-change="onPageSizeChange"
+      @pagination:current-change="onPageCurrentChange"
+      @item-click="openEdit"
+    >
+      <template #empty>
+        <FaEmptyState
+          icon="ri:flow-chart"
+          :title="keyword ? '没有匹配的编排' : '还没有编排'"
+          :description="keyword ? '换个关键词试试。' : '创建第一条流程，把内置任务串成可执行流程。'"
+        >
+          <ElButton
+            v-hasPerm="['module_task:workflow:create']"
+            type="primary"
+            size="small"
+            @click="openCreate"
+          >
             新增编排
           </ElButton>
-        </template>
-      </FaTableHeader>
+        </FaEmptyState>
+      </template>
 
-      <FaCardGrid
-        :items="cards"
-        :pagination="{ current: page, size: pageSize, total }"
-        :loading="loading"
-        :xl="6"
-        :lg="6"
-        :md="8"
-        :sm="12"
-        :xs="24"
-        empty-text="暂无编排"
-        @pagination:size-change="onPageSizeChange"
-        @pagination:current-change="onPageCurrentChange"
-        @item-click="openEdit"
-      >
-        <template #empty>
-          <FaEmptyState
-            icon="ri:flow-chart"
-            :title="keyword ? '没有匹配的编排' : '还没有编排'"
-            :description="
-              keyword ? '换个关键词试试。' : '创建第一条流程，把内置任务串成可执行流程。'
-            "
-          >
-            <ElButton
-              v-hasPerm="['module_task:workflow:create']"
-              type="primary"
-              size="small"
-              @click="openCreate"
-            >
-              新增编排
-            </ElButton>
-          </FaEmptyState>
-        </template>
-
-        <template #header="{ item }">
-          <div class="orch-card__head">
-            <span class="orch-card__icon"><FaSvgIcon icon="ri:flow-chart" /></span>
-            <span class="orch-card__name">{{ item.name }}</span>
-            <div class="ol-card__more" @click.stop>
-              <FaButtonMore
-                :list="cardMoreItems"
-                @click="(entry: ButtonMoreItem) => onCardMore(entry, item)"
-              />
-            </div>
-          </div>
-        </template>
-
-        <template #default="{ item }">
-          <p class="orch-card__desc">{{ item.description || "没有填写说明" }}</p>
-          <div class="orch-card__preview">
-            <template v-if="item.graph">
-              <span class="orch-preview__dot is-start" />
-              <template v-for="node in previewNodes(item)" :key="node.id">
-                <span class="orch-preview__arrow">→</span>
-                <span class="orch-preview__node" :class="`is-${node.type}`">
-                  <FaSvgIcon :icon="nodeIcon(node.data)" />
-                  <em>{{ node.data.label }}</em>
-                </span>
-              </template>
-              <span v-if="previewRest(item) > 0" class="orch-preview__more">
-                +{{ previewRest(item) }}
-              </span>
-              <span class="orch-preview__arrow">→</span>
-              <span class="orch-preview__dot is-end" />
-            </template>
-            <span v-else class="orch-preview__placeholder">打开编辑查看流程</span>
-          </div>
-        </template>
-
-        <template #footer="{ item }">
-          <div class="orch-card__foot">
-            <span>{{ item.node_count }} 节点 · {{ item.edge_count }} 连线</span>
-            <FaStatusTag
-              v-if="item.last_run_status"
-              :type="lastRunMeta(item.last_run_status).type"
-              :label="lastRunMeta(item.last_run_status).label"
-              size="small"
-              effect="plain"
+      <template #header="{ item }">
+        <div class="orch-card__head">
+          <span class="orch-card__icon"><FaSvgIcon icon="ri:flow-chart" /></span>
+          <span class="orch-card__name">{{ item.name }}</span>
+          <div class="ol-card__more" @click.stop>
+            <FaButtonMore
+              :list="cardMoreItems"
+              @click="(entry: ButtonMoreItem) => onCardMore(entry, item)"
             />
-            <span v-else class="orch-card__muted">未运行</span>
-            <span class="orch-card__date">{{ formatTime(item.updated_time) }}</span>
           </div>
-        </template>
-      </FaCardGrid>
-    </ElCard>
+        </div>
+      </template>
 
-    <OrchestrationEditorDrawer
-      v-if="editorVisible"
-      v-model="editorVisible"
-      :flow-id="editingId"
-      @saved="onSaved"
-    />
-  </div>
+      <template #default="{ item }">
+        <p class="orch-card__desc">{{ item.description || "没有填写说明" }}</p>
+        <div class="orch-card__preview">
+          <template v-if="item.graph">
+            <span class="orch-preview__dot is-start" />
+            <template v-for="node in previewNodes(item)" :key="node.id">
+              <span class="orch-preview__arrow">→</span>
+              <span class="orch-preview__node" :class="`is-${node.type}`">
+                <FaSvgIcon :icon="nodeIcon(node.data)" />
+                <em>{{ node.data.label }}</em>
+              </span>
+            </template>
+            <span v-if="previewRest(item) > 0" class="orch-preview__more">
+              +{{ previewRest(item) }}
+            </span>
+            <span class="orch-preview__arrow">→</span>
+            <span class="orch-preview__dot is-end" />
+          </template>
+          <span v-else class="orch-preview__placeholder">打开编辑查看流程</span>
+        </div>
+      </template>
+
+      <template #footer="{ item }">
+        <div class="orch-card__foot">
+          <span>{{ item.node_count }} 节点 · {{ item.edge_count }} 连线</span>
+          <FaStatusTag
+            v-if="item.last_run_status"
+            :type="lastRunMeta(item.last_run_status).type"
+            :label="lastRunMeta(item.last_run_status).label"
+            size="small"
+            effect="plain"
+          />
+          <span v-else class="orch-card__muted">未运行</span>
+          <span class="orch-card__date">{{ formatTime(item.updated_time) }}</span>
+        </div>
+      </template>
+    </FaCardGrid>
+
+    <template #dialogs>
+      <OrchestrationEditorDrawer
+        v-if="editorVisible"
+        v-model="editorVisible"
+        :flow-id="editingId"
+        @saved="onSaved"
+      />
+    </template>
+  </FaTablePage>
 </template>
 
 <script setup lang="ts">

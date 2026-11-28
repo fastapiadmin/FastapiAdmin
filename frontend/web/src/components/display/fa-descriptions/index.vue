@@ -32,6 +32,8 @@ export interface DescriptionsItem {
   slot?: string;
   labelClassName?: string;
   className?: string;
+  /** 普通字段的展示格式化；优先于默认的 String(value) */
+  formatter?: (value: unknown, data: Record<string, unknown> | null) => string | number;
 }
 
 const TAG_TYPES: Set<string> = new Set(["primary", "success", "warning", "danger", "info"]);
@@ -124,6 +126,8 @@ const FaDescriptionsContent = defineComponent({
                 { default: () => resolveTagText(value, tag) }
               )
             );
+          } else if (item.formatter) {
+            itemChildren.push(String(item.formatter(value, props.data)));
           } else {
             const propSlot = slots[item.prop];
             if (propSlot) {

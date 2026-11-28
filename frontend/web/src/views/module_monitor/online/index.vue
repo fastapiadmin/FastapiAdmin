@@ -1,195 +1,195 @@
 <!-- 在线用户：在线会话卡片 + 详情抽屉 -->
 <template>
-  <div class="fa-full-height">
-    <FaSearchBar
-      v-show="showSearchBar"
-      ref="searchBarRef"
-      v-model="searchForm"
-      :items="onlineSearchItems"
-      :rules="searchBarRules"
-      :is-expand="false"
-      :show-expand="true"
-      :show-reset="true"
-      :show-search="true"
-      :disabled-search="false"
-      :default-expanded="false"
-      @search="handleSearchBarSearch"
-      @reset="onResetSearch"
-    />
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    layout="search,refresh"
+    @refresh="refreshData"
+  >
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="onlineSearchItems"
+        :rules="searchBarRules"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        :default-expanded="false"
+        @search="handleSearchBarSearch"
+        @reset="onResetSearch"
+      />
+    </template>
 
-    <ElCard class="fa-table-card" :style="{ 'margin-top': showSearchBar ? '12px' : '0' }">
-      <FaTableHeader
-        v-model:columns="columnChecks"
-        v-model:showSearchBar="showSearchBar"
-        :loading="loading"
-        layout="search,refresh"
-        @refresh="refreshData"
+    <template #header-left>
+      <ElButton
+        v-hasPerm="['module_monitor:online:delete']"
+        type="danger"
+        plain
+        :loading="clearAllLoading"
+        @click="handleClearAll"
       >
-        <template #left>
-          <ElButton
-            v-hasPerm="['module_monitor:online:delete']"
-            type="danger"
-            plain
-            :loading="clearAllLoading"
-            @click="handleClearAll"
-          >
-            强退所有
-          </ElButton>
-        </template>
-      </FaTableHeader>
+        强退所有
+      </ElButton>
+    </template>
 
-      <div class="online-overview">
-        <div class="online-overview__item">
-          <span class="online-overview__icon is-primary"><FaSvgIcon icon="ri:user-3-line" /></span>
-          <div>
-            <span>在线会话</span>
-            <strong>{{ pagination.total }}</strong>
-          </div>
-        </div>
-        <div class="online-overview__item">
-          <span class="online-overview__icon is-success"><FaSvgIcon icon="ri:team-line" /></span>
-          <div>
-            <span>本页用户</span>
-            <strong>{{ pageUserCount }}</strong>
-          </div>
-        </div>
-        <div class="online-overview__item">
-          <span class="online-overview__icon is-warning"
-            ><FaSvgIcon icon="ri:shield-user-line"
-          /></span>
-          <div>
-            <span>本页超管</span>
-            <strong>{{ pageAdminCount }}</strong>
-          </div>
+    <div class="online-overview">
+      <div class="online-overview__item">
+        <span class="online-overview__icon is-primary"><FaSvgIcon icon="ri:user-3-line" /></span>
+        <div>
+          <span>在线会话</span>
+          <strong>{{ pagination.total }}</strong>
         </div>
       </div>
+      <div class="online-overview__item">
+        <span class="online-overview__icon is-success"><FaSvgIcon icon="ri:team-line" /></span>
+        <div>
+          <span>本页用户</span>
+          <strong>{{ pageUserCount }}</strong>
+        </div>
+      </div>
+      <div class="online-overview__item">
+        <span class="online-overview__icon is-warning"
+          ><FaSvgIcon icon="ri:shield-user-line"
+        /></span>
+        <div>
+          <span>本页超管</span>
+          <strong>{{ pageAdminCount }}</strong>
+        </div>
+      </div>
+    </div>
 
-      <ElAlert
-        v-if="error"
-        type="error"
-        show-icon
-        :closable="false"
-        :title="error.message"
-        class="mb-3"
-      >
-        <ElButton link type="primary" @click="getData()">重试</ElButton>
-      </ElAlert>
+    <ElAlert
+      v-if="error"
+      type="error"
+      show-icon
+      :closable="false"
+      :title="error.message"
+      class="mb-3"
+    >
+      <ElButton link type="primary" @click="getData()">重试</ElButton>
+    </ElAlert>
 
-      <FaCardGrid
-        :items="data"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          size: pagination.size,
-          total: pagination.total,
-        }"
-        :xl="6"
-        :lg="6"
-        :md="8"
-        :sm="12"
-        :xs="24"
-        card-class="online-session"
-        empty-text="暂无在线用户"
-        @pagination:size-change="handleSizeChange"
-        @pagination:current-change="handleCurrentChange"
-        @item-click="openDetail"
-      >
-        <template #empty>
-          <FaEmptyState
-            icon="ri:user-3-line"
-            title="当前没有在线用户"
-            description="用户登录后会以会话卡片出现在这里"
-          />
-        </template>
+    <FaCardGrid
+      :items="data"
+      :loading="loading"
+      :pagination="{
+        current: pagination.current,
+        size: pagination.size,
+        total: pagination.total,
+      }"
+      :xl="6"
+      :lg="6"
+      :md="8"
+      :sm="12"
+      :xs="24"
+      card-class="online-session"
+      empty-text="暂无在线用户"
+      @pagination:size-change="handleSizeChange"
+      @pagination:current-change="handleCurrentChange"
+      @item-click="openDetail"
+    >
+      <template #empty>
+        <FaEmptyState
+          icon="ri:user-3-line"
+          title="当前没有在线用户"
+          description="用户登录后会以会话卡片出现在这里"
+        />
+      </template>
 
-        <template #header="{ item }">
-          <div class="online-card__head">
-            <span class="online-avatar" :style="avatarStyle(item)">
-              {{ userInitial(item) }}
-            </span>
-            <div class="online-card__identity">
-              <strong>{{ item.name || item.user_name || "未知用户" }}</strong>
-              <span>{{ item.user_name || "—" }}</span>
-            </div>
-            <FaStatusTag
-              v-if="item.is_superuser"
-              type="danger"
-              size="small"
-              effect="plain"
-              label="超管"
-            />
-            <FaStatusTag v-else type="success" size="small" effect="plain" label="在线" />
-          </div>
-        </template>
-
-        <template #default="{ item }">
-          <div class="online-device">
-            <span class="online-device__icon"><FaDeviceIcon :browser="item.browser" /></span>
-            <div class="online-device__copy">
-              <strong>{{ item.browser || "未知浏览器" }}</strong>
-              <span>{{ item.os || "未知系统" }} · {{ item.login_type || "Web" }}</span>
-            </div>
-          </div>
-
-          <div class="online-meta">
-            <span><FaSvgIcon icon="ri:map-pin-line" />{{ item.login_location || "未知位置" }}</span>
-            <span class="online-meta__ip">
-              <FaSvgIcon icon="ri:global-line" />{{ item.ipaddr || "—" }}
-              <span v-if="item.ipaddr" @click.stop>
-                <FaCopyButton :text="item.ipaddr" />
-              </span>
-            </span>
-          </div>
-        </template>
-
-        <template #footer="{ item }">
-          <div class="online-foot">
-            <span><FaSvgIcon icon="ri:time-line" />{{ formatDateTime(item.login_time) }}</span>
-            <div class="online-actions">
-              <ElButton link type="primary" size="small" @click.stop="openDetail(item)">
-                详情
-              </ElButton>
-              <ElButton link type="danger" size="small" @click.stop="kickSession(item)">
-                强退
-              </ElButton>
-            </div>
-          </div>
-        </template>
-      </FaCardGrid>
-    </ElCard>
-
-    <FaDrawer v-model="detailVisible" title="在线会话详情" size="420px">
-      <div v-if="detailSession" class="online-detail">
-        <div class="online-detail__user">
-          <span class="online-avatar" :style="avatarStyle(detailSession)">
-            {{ userInitial(detailSession) }}
+      <template #header="{ item }">
+        <div class="online-card__head">
+          <span class="online-avatar" :style="avatarStyle(item)">
+            {{ userInitial(item) }}
           </span>
-          <div>
-            <strong>{{ detailSession.name || detailSession.user_name }}</strong>
-            <span>{{ detailSession.user_name || "—" }}</span>
+          <div class="online-card__identity">
+            <strong>{{ item.name || item.user_name || "未知用户" }}</strong>
+            <span>{{ item.user_name || "—" }}</span>
           </div>
           <FaStatusTag
-            :type="detailSession.is_superuser ? 'danger' : 'success'"
+            v-if="item.is_superuser"
+            type="danger"
             size="small"
             effect="plain"
-            :label="detailSession.is_superuser ? '超级管理员' : '在线用户'"
+            label="超管"
           />
+          <FaStatusTag v-else type="success" size="small" effect="plain" label="在线" />
+        </div>
+      </template>
+
+      <template #default="{ item }">
+        <div class="online-device">
+          <span class="online-device__icon"><FaDeviceIcon :browser="item.browser" /></span>
+          <div class="online-device__copy">
+            <strong>{{ item.browser || "未知浏览器" }}</strong>
+            <span>{{ item.os || "未知系统" }} · {{ item.login_type || "Web" }}</span>
+          </div>
         </div>
 
-        <FaDescriptions :column="1" :data="detailData" :items="detailItems" />
-
-        <div class="online-detail__session">
-          <span>会话编号</span>
-          <code>{{ detailSession.session_id }}</code>
-          <FaCopyButton :text="detailSession.session_id" />
+        <div class="online-meta">
+          <span><FaSvgIcon icon="ri:map-pin-line" />{{ item.login_location || "未知位置" }}</span>
+          <span class="online-meta__ip">
+            <FaSvgIcon icon="ri:global-line" />{{ item.ipaddr || "—" }}
+            <span v-if="item.ipaddr" @click.stop>
+              <FaCopyButton :text="item.ipaddr" />
+            </span>
+          </span>
         </div>
+      </template>
 
-        <div class="online-detail__actions">
-          <ElButton type="danger" plain @click="kickSession(detailSession)">强退此会话</ElButton>
+      <template #footer="{ item }">
+        <div class="online-foot">
+          <span><FaSvgIcon icon="ri:time-line" />{{ formatDateTime(item.login_time) }}</span>
+          <div class="online-actions">
+            <ElButton link type="primary" size="small" @click.stop="openDetail(item)">
+              详情
+            </ElButton>
+            <ElButton link type="danger" size="small" @click.stop="kickSession(item)">
+              强退
+            </ElButton>
+          </div>
         </div>
-      </div>
-    </FaDrawer>
-  </div>
+      </template>
+    </FaCardGrid>
+
+    <template #dialogs>
+      <FaDrawer v-model="detailVisible" title="在线会话详情" size="420px">
+        <div v-if="detailSession" class="online-detail">
+          <div class="online-detail__user">
+            <span class="online-avatar" :style="avatarStyle(detailSession)">
+              {{ userInitial(detailSession) }}
+            </span>
+            <div>
+              <strong>{{ detailSession.name || detailSession.user_name }}</strong>
+              <span>{{ detailSession.user_name || "—" }}</span>
+            </div>
+            <FaStatusTag
+              :type="detailSession.is_superuser ? 'danger' : 'success'"
+              size="small"
+              effect="plain"
+              :label="detailSession.is_superuser ? '超级管理员' : '在线用户'"
+            />
+          </div>
+
+          <FaDescriptions :column="1" :data="detailData" :items="detailItems" />
+
+          <div class="online-detail__session">
+            <span>会话编号</span>
+            <code>{{ detailSession.session_id }}</code>
+            <FaCopyButton :text="detailSession.session_id" />
+          </div>
+
+          <div class="online-detail__actions">
+            <ElButton type="danger" plain @click="kickSession(detailSession)">强退此会话</ElButton>
+          </div>
+        </div>
+      </FaDrawer>
+    </template>
+  </FaTablePage>
 </template>
 
 <script setup lang="ts">
@@ -254,12 +254,7 @@ const detailVisible = ref(false);
 const detailSession = ref<OnlineUserTable | null>(null);
 
 const detailData = computed<Record<string, unknown> | null>(() =>
-  detailSession.value
-    ? {
-        ...detailSession.value,
-        login_time: formatDateTime(detailSession.value.login_time),
-      }
-    : null
+  detailSession.value ? { ...detailSession.value } : null
 );
 
 const detailItems: DescriptionsItem[] = [
@@ -280,7 +275,11 @@ const detailItems: DescriptionsItem[] = [
   { label: "浏览器", prop: "browser" },
   { label: "操作系统", prop: "os" },
   { label: "登录方式", prop: "login_type" },
-  { label: "登录时间", prop: "login_time" },
+  {
+    label: "登录时间",
+    prop: "login_time",
+    formatter: (value) => formatDateTime(String(value ?? "")),
+  },
 ];
 
 const {
