@@ -84,9 +84,9 @@
           total: pagination.total,
         }"
         :xl="6"
-        :lg="8"
-        :md="12"
-        :sm="24"
+        :lg="6"
+        :md="8"
+        :sm="12"
         :xs="24"
         card-class="online-session"
         empty-text="暂无在线用户"
