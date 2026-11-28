@@ -1,258 +1,256 @@
 <!-- 用户管理：左部门树 + 右 Art 表格 -->
 <template>
-  <div class="fa-full-height user-manage-page">
-    <FaWorkbench :side-width="260">
-      <template #side>
-        <FaSidePanel title="部门" class="user-dept-side">
-          <FaDeptTree
-            v-model="deptFilterId"
-            class="dept-tree-inner"
-            @node-click="handleDeptNodeClick"
-          />
-        </FaSidePanel>
-      </template>
+  <FaSidebarTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    :side-width="260"
+    @refresh="refreshData"
+  >
+    <template #side>
+      <FaSidePanel title="部门" class="user-dept-side">
+        <FaDeptTree
+          v-model="deptFilterId"
+          class="dept-tree-inner"
+          @node-click="handleDeptNodeClick"
+        />
+      </FaSidePanel>
+    </template>
 
-      <div class="fa-card user-main-card">
-        <div class="user-main-panel flex flex-col h-full min-w-0 min-h-0">
-          <FaSearchBar
-            v-show="showSearchBar"
-            ref="searchBarRef"
-            v-model="searchForm"
-            :items="userSearchItems"
-            :rules="searchBarRules"
-            :is-expand="false"
-            :show-expand="true"
-            :show-reset="true"
-            :show-search="true"
-            :disabled-search="false"
-            :default-expanded="false"
-            include-audit
-            @search="handleSearchBarSearch"
-            @reset="onResetSearch"
-          />
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="userSearchItems"
+        :rules="searchBarRules"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        :default-expanded="false"
+        include-audit
+        @search="handleSearchBarSearch"
+        @reset="onResetSearch"
+      />
+    </template>
 
-          <ElCard class="fa-table-card" :style="{ 'margin-top': showSearchBar ? '12px' : '0' }">
-            <FaTableHeader
-              v-model:columns="columnChecks"
-              v-model:showSearchBar="showSearchBar"
-              :loading="loading"
-              @refresh="refreshData"
-            >
-              <template #left>
-                <FaTableHeaderLeft
-                  :remove-ids="selectedIds"
-                  :perm-create="['module_system:user:create']"
-                  :perm-import="['module_system:user:import']"
-                  :perm-export="['module_system:user:export']"
-                  :perm-delete="['module_system:user:delete']"
-                  :perm-patch="['module_system:user:patch']"
-                  :import-loading="uploadLoading"
-                  :delete-loading="batchDeleting"
-                  :create-loading="createLoading"
-                  :more-loading="moreLoading"
-                  @add="handleAdd"
-                  @import="openImport"
-                  @export="openExport"
-                  @delete="handleBatchDelete"
-                  @more="handleMoreClick"
-                />
-              </template>
-            </FaTableHeader>
+    <template #header-left>
+      <FaTableHeaderLeft
+        :remove-ids="selectedIds"
+        :perm-create="['module_system:user:create']"
+        :perm-import="['module_system:user:import']"
+        :perm-export="['module_system:user:export']"
+        :perm-delete="['module_system:user:delete']"
+        :perm-patch="['module_system:user:patch']"
+        :import-loading="uploadLoading"
+        :delete-loading="batchDeleting"
+        :create-loading="createLoading"
+        :more-loading="moreLoading"
+        @add="handleAdd"
+        @import="openImport"
+        @export="openExport"
+        @delete="handleBatchDelete"
+        @more="handleMoreClick"
+      />
+    </template>
 
-            <FaTable
-              mobile-cards
-              ref="faTableRef"
-              row-key="id"
-              :loading="loading"
-              :error="error"
-              :data="data"
-              :columns="columns"
-              :pagination="pagination"
-              @retry="getData"
-              @selection-change="onTableSelectionChange"
-              @pagination:size-change="handleSizeChange"
-              @pagination:current-change="handleCurrentChange"
-            >
-              <template #empty>
-                <FaEmptyState
-                  icon="ri:user-3-line"
-                  title="暂无用户"
-                  description="新增用户或调整筛选条件后重试"
-                />
-              </template>
-              <template #mobile-card="{ row, selected, toggle }">
-                <div class="flex items-center gap-3">
-                  <ElCheckbox class="shrink-0" :model-value="selected" @change="toggle" />
-                  <ElAvatar :size="40" :src="row.avatar || undefined" />
-                  <div class="flex-1 min-w-0">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-medium truncate">{{ row.name || row.username }}</span>
-                      <FaStatusTag
-                        :type="row.status === 0 ? 'success' : 'danger'"
-                        :label="row.status === 0 ? $t('common.enabled') : $t('common.disabled')"
-                      />
-                    </div>
-                    <div class="mt-0.5 text-xs text-g-600">{{ row.username }}</div>
-                  </div>
-                </div>
-                <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-xs text-g-600">
-                  <span class="col-span-2"
-                    >{{ $t("common.dept") }}：{{ row.dept_name || "—" }}</span
-                  >
-                  <span class="col-span-2 truncate">
-                    {{ $t("common.role") }}：{{ resolveLabels(row.role_ids, roleOptions) || "—" }}
-                  </span>
-                  <span
-                    >{{ $t("common.gender") }}：{{
-                      row.gender === "1" ? $t("common.female") : $t("common.male")
-                    }}</span
-                  >
-                  <span class="col-span-2"
-                    >{{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}</span
-                  >
-                </div>
-                <div class="mobile-card-actions">
-                  <ElButton link type="primary" size="small" @click="opCtx.onDetail(row.id!)">
-                    {{ $t("common.detail") }}
-                  </ElButton>
-                  <ElButton
-                    link
-                    type="primary"
-                    size="small"
-                    :disabled="row.is_superuser === true"
-                    @click="opCtx.onEdit(row.id!)"
-                  >
-                    {{ $t("common.edit") }}
-                  </ElButton>
-                  <ElButton
-                    link
-                    type="primary"
-                    size="small"
-                    :disabled="row.is_superuser === true"
-                    @click="opCtx.onResetPwd(row)"
-                  >
-                    {{ $t("common.resetPassword") }}
-                  </ElButton>
-                  <ElButton
-                    link
-                    type="danger"
-                    size="small"
-                    :disabled="row.is_superuser === true"
-                    @click="opCtx.onDelete(row.id!, row.name ?? row.username ?? '')"
-                  >
-                    {{ $t("common.delete") }}
-                  </ElButton>
-                </div>
-              </template>
-            </FaTable>
-          </ElCard>
-        </div>
-      </div>
-    </FaWorkbench>
-
-    <FaDrawer
-      v-model="dialogVisible.visible"
-      :title="dialogVisible.title"
-      append-to-body
-      :size="drawerSize"
-      :form-mode="dialogVisible.type"
-      :confirm-loading="submitLoading"
-      @cancel="handleCloseDialog"
-      @close="handleCloseDialog"
-      @confirm="handleSubmit()"
+    <FaTable
+      mobile-cards
+      ref="faTableRef"
+      row-key="id"
+      :loading="loading"
+      :error="error"
+      :data="data"
+      :columns="columns"
+      :pagination="pagination"
+      @retry="getData"
+      @selection-change="onTableSelectionChange"
+      @pagination:size-change="handleSizeChange"
+      @pagination:current-change="handleCurrentChange"
     >
-      <template v-if="dialogVisible.type === 'detail'">
-        <FaDescriptions :column="4" :data="detailFormData" :items="userDetailItems">
-          <!-- 头像 → 自定义渲染 -->
-          <template #avatar="{ row }">
-            <ElAvatar v-if="row?.avatar" :src="row?.avatar as string" size="small" />
-            <ElAvatar v-else icon="UserFilled" size="small" />
-          </template>
-          <!-- 性别 → 三种状态 Tag -->
-          <template #gender="{ row }">
-            <FaStatusTag v-if="row?.gender === '0'" type="info" label="男" />
-            <FaStatusTag v-else-if="row?.gender === '1'" type="info" label="女" />
-            <FaStatusTag v-else type="info" label="未知" />
-          </template>
-          <!-- 角色 → 根据 IDs 从选项解析名称 -->
-          <template #roles="{ row }">
-            {{ resolveLabels((row as UserInfo).role_ids, roleOptions) }}
-          </template>
-          <!-- 岗位 → 根据 IDs 从选项解析名称 -->
-          <template #positions="{ row }">
-            {{ resolveLabels((row as UserInfo).position_ids, positionOptions) }}
-          </template>
-        </FaDescriptions>
+      <template #empty>
+        <FaEmptyState
+          icon="ri:user-3-line"
+          title="暂无用户"
+          description="新增用户或调整筛选条件后重试"
+        />
       </template>
-      <template v-else>
-        <FaForm
-          :key="userFormRenderKey"
-          ref="dataFormRef"
-          v-model="formData"
-          :items="userDialogFormItems"
-          :rules="rules"
-          label-suffix=":"
-          :label-width="96"
-          label-position="right"
-          :span="24"
-          :gutter="16"
-          :show-reset="false"
-          :show-submit="false"
-          class="crud-dialog-art-form"
-        >
-          <template #dept_id>
-            <ElTreeSelect
-              v-model="formData.dept_id"
-              placeholder="请选择上级部门"
-              :data="deptOptions"
-              :props="{ children: 'children', label: 'label', disabled: 'disabled' }"
-              filterable
-              check-strictly
-              :render-after-expand="false"
-            />
-          </template>
-          <template #role_ids>
-            <ElSelect v-model="formData.role_ids" multiple placeholder="请选择角色" filterable>
-              <ElOption
-                v-for="item in roleOptions"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-                :disabled="item.disabled"
+      <template #mobile-card="{ row, selected, toggle }">
+        <div class="flex items-center gap-3">
+          <ElCheckbox class="shrink-0" :model-value="selected" @change="toggle" />
+          <ElAvatar :size="40" :src="row.avatar || undefined" />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium truncate">{{ row.name || row.username }}</span>
+              <FaStatusTag
+                :type="row.status === 0 ? 'success' : 'danger'"
+                :label="row.status === 0 ? $t('common.enabled') : $t('common.disabled')"
               />
-            </ElSelect>
-          </template>
-          <template #position_ids>
-            <ElSelect v-model="formData.position_ids" multiple placeholder="请选择岗位" filterable>
-              <ElOption
-                v-for="item in positionOptions"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-                :disabled="item.disabled"
-              />
-            </ElSelect>
-          </template>
-        </FaForm>
+            </div>
+            <div class="mt-0.5 text-xs text-g-600">{{ row.username }}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-xs text-g-600">
+          <span class="col-span-2">{{ $t("common.dept") }}：{{ row.dept_name || "—" }}</span>
+          <span class="col-span-2 truncate">
+            {{ $t("common.role") }}：{{ resolveLabels(row.role_ids, roleOptions) || "—" }}
+          </span>
+          <span
+            >{{ $t("common.gender") }}：{{
+              row.gender === "1" ? $t("common.female") : $t("common.male")
+            }}</span
+          >
+          <span class="col-span-2"
+            >{{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}</span
+          >
+        </div>
+        <div class="mobile-card-actions">
+          <ElButton link type="primary" size="small" @click="opCtx.onDetail(row.id!)">
+            {{ $t("common.detail") }}
+          </ElButton>
+          <ElButton
+            link
+            type="primary"
+            size="small"
+            :disabled="row.is_superuser === true"
+            @click="opCtx.onEdit(row.id!)"
+          >
+            {{ $t("common.edit") }}
+          </ElButton>
+          <ElButton
+            link
+            type="primary"
+            size="small"
+            :disabled="row.is_superuser === true"
+            @click="opCtx.onResetPwd(row)"
+          >
+            {{ $t("common.resetPassword") }}
+          </ElButton>
+          <ElButton
+            link
+            type="danger"
+            size="small"
+            :disabled="row.is_superuser === true"
+            @click="opCtx.onDelete(row.id!, row.name ?? row.username ?? '')"
+          >
+            {{ $t("common.delete") }}
+          </ElButton>
+        </div>
       </template>
-    </FaDrawer>
+    </FaTable>
 
-    <FaImportDialog
-      v-model="importVisible"
-      :content-config="userImportContentConfig"
-      default-template-file-name="user_import_template.xlsx"
-      :loading="uploadLoading"
-      @upload="handleImportUpload"
-    />
+    <template #dialogs>
+      <FaDrawer
+        v-model="dialogVisible.visible"
+        :title="dialogVisible.title"
+        append-to-body
+        :size="drawerSize"
+        :form-mode="dialogVisible.type"
+        :confirm-loading="submitLoading"
+        @cancel="handleCloseDialog"
+        @close="handleCloseDialog"
+        @confirm="handleSubmit()"
+      >
+        <template v-if="dialogVisible.type === 'detail'">
+          <FaDescriptions :column="4" :data="detailFormData" :items="userDetailItems">
+            <!-- 头像 → 自定义渲染 -->
+            <template #avatar="{ row }">
+              <ElAvatar v-if="row?.avatar" :src="row?.avatar as string" size="small" />
+              <ElAvatar v-else icon="UserFilled" size="small" />
+            </template>
+            <!-- 性别 → 三种状态 Tag -->
+            <template #gender="{ row }">
+              <FaStatusTag v-if="row?.gender === '0'" type="info" label="男" />
+              <FaStatusTag v-else-if="row?.gender === '1'" type="info" label="女" />
+              <FaStatusTag v-else type="info" label="未知" />
+            </template>
+            <!-- 角色 → 根据 IDs 从选项解析名称 -->
+            <template #roles="{ row }">
+              {{ resolveLabels((row as UserInfo).role_ids, roleOptions) }}
+            </template>
+            <!-- 岗位 → 根据 IDs 从选项解析名称 -->
+            <template #positions="{ row }">
+              {{ resolveLabels((row as UserInfo).position_ids, positionOptions) }}
+            </template>
+          </FaDescriptions>
+        </template>
+        <template v-else>
+          <FaForm
+            :key="userFormRenderKey"
+            ref="dataFormRef"
+            v-model="formData"
+            :items="userDialogFormItems"
+            :rules="rules"
+            label-suffix=":"
+            :label-width="96"
+            label-position="right"
+            :span="24"
+            :gutter="16"
+            :show-reset="false"
+            :show-submit="false"
+            class="crud-dialog-art-form"
+          >
+            <template #dept_id>
+              <ElTreeSelect
+                v-model="formData.dept_id"
+                placeholder="请选择上级部门"
+                :data="deptOptions"
+                :props="{ children: 'children', label: 'label', disabled: 'disabled' }"
+                filterable
+                check-strictly
+                :render-after-expand="false"
+              />
+            </template>
+            <template #role_ids>
+              <ElSelect v-model="formData.role_ids" multiple placeholder="请选择角色" filterable>
+                <ElOption
+                  v-for="item in roleOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                  :disabled="item.disabled"
+                />
+              </ElSelect>
+            </template>
+            <template #position_ids>
+              <ElSelect
+                v-model="formData.position_ids"
+                multiple
+                placeholder="请选择岗位"
+                filterable
+              >
+                <ElOption
+                  v-for="item in positionOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                  :disabled="item.disabled"
+                />
+              </ElSelect>
+            </template>
+          </FaForm>
+        </template>
+      </FaDrawer>
 
-    <FaExportDialog
-      v-model="exportVisible"
-      :content-config="userExportContentConfig"
-      :query-params="exportQueryParams"
-      :page-data="data"
-      :selection-data="selectedRows"
-    />
-  </div>
+      <FaImportDialog
+        v-model="importVisible"
+        :content-config="userImportContentConfig"
+        default-template-file-name="user_import_template.xlsx"
+        :loading="uploadLoading"
+        @upload="handleImportUpload"
+      />
+
+      <FaExportDialog
+        v-model="exportVisible"
+        :content-config="userExportContentConfig"
+        :query-params="exportQueryParams"
+        :page-data="data"
+        :selection-data="selectedRows"
+      />
+    </template>
+  </FaSidebarTablePage>
 </template>
 
 <script setup lang="ts">
@@ -291,7 +289,6 @@ import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue"
 import FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import FaForm from "@/components/forms/fa-form/index.vue";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
 import FaTable from "@/components/tables/fa-table/index.vue";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
@@ -1028,23 +1025,5 @@ async function handleMoreClick(value: "enable" | "disable") {
 .user-dept-side {
   width: 100%;
   height: 100%;
-}
-
-.user-main-card {
-  box-sizing: border-box;
-  height: 100%;
-  padding: 12px 16px;
-}
-
-/* 窄屏：隐藏部门栏，把宽度让给用户表格 */
-@media (width <= 800px) {
-  .user-dept-side {
-    display: none;
-  }
-
-  /* 部门栏隐藏后，工作区左槽位也要收起，避免留下 320px 空白 */
-  :deep(.fa-workbench__side) {
-    display: none;
-  }
 }
 </style>
