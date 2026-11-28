@@ -1,156 +1,156 @@
 <!-- 岗位管理：FA + useTable；操作列前 3 个为 FaButtonTable，其余收入「更多」下拉 -->
 <template>
-  <div class="fa-full-height">
-    <FaSearchBar
-      v-show="showSearchBar"
-      ref="searchBarRef"
-      v-model="searchForm"
-      :items="positionSearchItems"
-      :rules="searchBarRules"
-      :is-expand="false"
-      :show-expand="true"
-      :show-reset="true"
-      :show-search="true"
-      :disabled-search="false"
-      :default-expanded="false"
-      include-audit
-      @search="handleSearchBarSearch"
-      @reset="onResetSearch"
-    />
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    @refresh="refreshData"
+  >
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="positionSearchItems"
+        :rules="searchBarRules"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        :default-expanded="false"
+        include-audit
+        @search="handleSearchBarSearch"
+        @reset="onResetSearch"
+      />
+    </template>
 
-    <ElCard class="fa-table-card" :style="{ 'margin-top': showSearchBar ? '12px' : '0' }">
-      <FaTableHeader
-        v-model:columns="columnChecks"
-        v-model:showSearchBar="showSearchBar"
-        :loading="loading"
-        @refresh="refreshData"
-      >
-        <template #left>
-          <FaTableHeaderLeft
-            :remove-ids="selectedIds"
-            :perm-create="['module_system:position:create']"
-            :perm-export="['module_system:position:export']"
-            :perm-delete="['module_system:position:delete']"
-            :perm-patch="['module_system:position:patch']"
-            :delete-loading="batchDeleting"
-            :create-loading="createLoading"
-            :more-loading="moreLoading"
-            @add="handleAdd"
-            @export="openExport"
-            @delete="handleBatchDelete"
-            @more="handleMoreClick"
-          />
-        </template>
-      </FaTableHeader>
+    <template #header-left>
+      <FaTableHeaderLeft
+        :remove-ids="selectedIds"
+        :perm-create="['module_system:position:create']"
+        :perm-export="['module_system:position:export']"
+        :perm-delete="['module_system:position:delete']"
+        :perm-patch="['module_system:position:patch']"
+        :delete-loading="batchDeleting"
+        :create-loading="createLoading"
+        :more-loading="moreLoading"
+        @add="handleAdd"
+        @export="openExport"
+        @delete="handleBatchDelete"
+        @more="handleMoreClick"
+      />
+    </template>
 
-      <FaTable
-        mobile-cards
-        ref="faTableRef"
-        :loading="loading"
-        :data="data"
-        :columns="columns"
-        :pagination="pagination"
-        @selection-change="onTableSelectionChange"
-        @pagination:size-change="handleSizeChange"
-        @pagination:current-change="handleCurrentChange"
-        :error="error"
-        @retry="getData"
-      >
-        <template #empty>
-          <FaEmptyState
-            icon="ri:briefcase-line"
-            title="暂无岗位"
-            description="新增第一个岗位后在这里展示"
-          />
-        </template>
-        <template #mobile-card="{ row, selected, toggle }">
-          <div class="flex items-start justify-between gap-2">
-            <ElCheckbox class="mt-0.5 shrink-0" :model-value="selected" @change="toggle" />
-            <div class="min-w-0 flex-1">
-              <div class="text-sm font-medium truncate">{{ row.name }}</div>
-              <div class="mt-0.5 text-xs text-g-600">
-                {{ $t("common.sort") }}：{{ row.order ?? "—" }}
-              </div>
-            </div>
-            <FaStatusTag
-              :type="row.status === 0 ? 'success' : 'danger'"
-              :label="row.status === 0 ? $t('common.enabled') : $t('common.disabled')"
-            />
-          </div>
-          <div class="mt-3 text-xs text-g-600 line-clamp-2">{{ row.description || "—" }}</div>
-          <div class="mt-1 text-xs text-g-600">
-            {{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}
-          </div>
-          <div class="mobile-card-actions">
-            <ElButton link type="primary" size="small" @click="opCtx.onDetail(row.id!)">
-              {{ $t("common.detail") }}
-            </ElButton>
-            <ElButton link type="primary" size="small" @click="opCtx.onEdit(row.id!)">
-              {{ $t("common.edit") }}
-            </ElButton>
-            <ElButton
-              link
-              type="danger"
-              size="small"
-              @click="opCtx.onDelete(row.id!, row.name ?? '')"
-            >
-              {{ $t("common.delete") }}
-            </ElButton>
-          </div>
-        </template>
-      </FaTable>
-    </ElCard>
-
-    <FaDialog
-      v-model="dialogVisible.visible"
-      :title="dialogVisible.title"
-      dialog-class="crud-embed-dialog"
-      modal-class="crud-embed-dialog"
-      :form-mode="dialogVisible.type"
-      :confirm-loading="submitLoading"
-      @cancel="handleCloseDialog"
-      @close="handleCloseDialog"
-      @confirm="handleSubmit()"
-      size="md"
+    <FaTable
+      mobile-cards
+      ref="faTableRef"
+      :loading="loading"
+      :data="data"
+      :columns="columns"
+      :pagination="pagination"
+      @selection-change="onTableSelectionChange"
+      @pagination:size-change="handleSizeChange"
+      @pagination:current-change="handleCurrentChange"
+      :error="error"
+      @retry="getData"
     >
-      <template v-if="dialogVisible.type === 'detail'">
-        <FaDescriptions
-          :column="4"
-          :data="detailFormData"
-          :items="positionDetailItems"
-          max-height="70vh"
+      <template #empty>
+        <FaEmptyState
+          icon="ri:briefcase-line"
+          title="暂无岗位"
+          description="新增第一个岗位后在这里展示"
         />
       </template>
-      <template v-else>
-        <FaForm
-          scrollbar
-          max-height="70vh"
-          :key="positionFormRenderKey"
-          ref="dataFormRef"
-          v-model="formData"
-          :items="positionDialogFormItems"
-          :rules="rules"
-          label-suffix=":"
-          :label-width="96"
-          label-position="right"
-          :span="24"
-          :gutter="16"
-          :show-reset="false"
-          :show-submit="false"
-          class="crud-dialog-art-form"
-        >
-        </FaForm>
+      <template #mobile-card="{ row, selected, toggle }">
+        <div class="flex items-start justify-between gap-2">
+          <ElCheckbox class="mt-0.5 shrink-0" :model-value="selected" @change="toggle" />
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-medium truncate">{{ row.name }}</div>
+            <div class="mt-0.5 text-xs text-g-600">
+              {{ $t("common.sort") }}：{{ row.order ?? "—" }}
+            </div>
+          </div>
+          <FaStatusTag
+            :type="row.status === 0 ? 'success' : 'danger'"
+            :label="row.status === 0 ? $t('common.enabled') : $t('common.disabled')"
+          />
+        </div>
+        <div class="mt-3 text-xs text-g-600 line-clamp-2">{{ row.description || "—" }}</div>
+        <div class="mt-1 text-xs text-g-600">
+          {{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}
+        </div>
+        <div class="mobile-card-actions">
+          <ElButton link type="primary" size="small" @click="opCtx.onDetail(row.id!)">
+            {{ $t("common.detail") }}
+          </ElButton>
+          <ElButton link type="primary" size="small" @click="opCtx.onEdit(row.id!)">
+            {{ $t("common.edit") }}
+          </ElButton>
+          <ElButton
+            link
+            type="danger"
+            size="small"
+            @click="opCtx.onDelete(row.id!, row.name ?? '')"
+          >
+            {{ $t("common.delete") }}
+          </ElButton>
+        </div>
       </template>
-    </FaDialog>
+    </FaTable>
 
-    <FaExportDialog
-      v-model="exportVisible"
-      :content-config="positionExportContentConfig"
-      :query-params="exportQueryParams"
-      :page-data="data"
-      :selection-data="selectedRows"
-    />
-  </div>
+    <template #dialogs>
+      <FaDialog
+        v-model="dialogVisible.visible"
+        :title="dialogVisible.title"
+        dialog-class="crud-embed-dialog"
+        modal-class="crud-embed-dialog"
+        :form-mode="dialogVisible.type"
+        :confirm-loading="submitLoading"
+        @cancel="handleCloseDialog"
+        @close="handleCloseDialog"
+        @confirm="handleSubmit()"
+        size="md"
+      >
+        <template v-if="dialogVisible.type === 'detail'">
+          <FaDescriptions
+            :column="4"
+            :data="detailFormData"
+            :items="positionDetailItems"
+            max-height="70vh"
+          />
+        </template>
+        <template v-else>
+          <FaForm
+            scrollbar
+            max-height="70vh"
+            :key="positionFormRenderKey"
+            ref="dataFormRef"
+            v-model="formData"
+            :items="positionDialogFormItems"
+            :rules="rules"
+            label-suffix=":"
+            :label-width="96"
+            label-position="right"
+            :span="24"
+            :gutter="16"
+            :show-reset="false"
+            :show-submit="false"
+            class="crud-dialog-art-form"
+          >
+          </FaForm>
+        </template>
+      </FaDialog>
+
+      <FaExportDialog
+        v-model="exportVisible"
+        :content-config="positionExportContentConfig"
+        :query-params="exportQueryParams"
+        :page-data="data"
+        :selection-data="selectedRows"
+      />
+    </template>
+  </FaTablePage>
 </template>
 
 <script setup lang="ts">
@@ -166,7 +166,6 @@ import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import FaForm from "@/components/forms/fa-form/index.vue";
 import { ElMessage } from "element-plus";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
 import {
   formatDateTime,
   renderTableOperationCell,

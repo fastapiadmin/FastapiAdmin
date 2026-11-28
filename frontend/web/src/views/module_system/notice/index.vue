@@ -1,195 +1,195 @@
 <!-- 公告通知：Fa 布局 + useTable，与 dict 页一致 -->
 <template>
-  <div class="fa-full-height">
-    <FaSearchBar
-      v-show="showSearchBar"
-      ref="searchBarRef"
-      v-model="searchForm"
-      :items="noticeSearchItems"
-      :rules="searchBarRules"
-      :is-expand="false"
-      :show-expand="true"
-      :show-reset="true"
-      :show-search="true"
-      :disabled-search="false"
-      :default-expanded="false"
-      include-audit
-      @search="handleSearchBarSearch"
-      @reset="onResetSearch"
-    >
-      <template #created_id>
-        <FaUserTableSelect
-          :model-value="searchForm.created_id == null ? undefined : searchForm.created_id"
-          @update:model-value="(v: number | undefined) => (searchForm.created_id = v)"
-          @confirm-click="afterUserSelectSearch"
-          @clear-click="afterUserSelectSearch"
-        />
-      </template>
-    </FaSearchBar>
-
-    <ElCard class="fa-table-card" :style="{ 'margin-top': showSearchBar ? '12px' : '0' }">
-      <FaTableHeader
-        v-model:columns="columnChecks"
-        v-model:showSearchBar="showSearchBar"
-        :loading="loading"
-        @refresh="refreshData"
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    @refresh="refreshData"
+  >
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="noticeSearchItems"
+        :rules="searchBarRules"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        :default-expanded="false"
+        include-audit
+        @search="handleSearchBarSearch"
+        @reset="onResetSearch"
       >
-        <template #left>
-          <FaTableHeaderLeft
-            :remove-ids="selectedIds"
-            :perm-create="['module_system:notice:create']"
-            :perm-delete="['module_system:notice:delete']"
-            :perm-patch="['module_system:notice:patch']"
-            :delete-loading="batchDeleting"
-            :create-loading="createLoading"
-            :more-loading="moreLoading"
-            :more-actions="noticeMoreActions"
-            @add="handleAdd"
-            @delete="handleBatchDelete"
-            @more="handleMoreClick"
+        <template #created_id>
+          <FaUserTableSelect
+            :model-value="searchForm.created_id == null ? undefined : searchForm.created_id"
+            @update:model-value="(v: number | undefined) => (searchForm.created_id = v)"
+            @confirm-click="afterUserSelectSearch"
+            @clear-click="afterUserSelectSearch"
           />
         </template>
-      </FaTableHeader>
+      </FaSearchBar>
+    </template>
 
-      <FaTable
-        mobile-cards
-        ref="faTableRef"
-        :loading="loading"
-        :error="error"
-        :data="data"
-        :columns="columns"
-        :pagination="pagination"
-        @retry="getData"
-        @selection-change="onTableSelectionChange"
-        @pagination:size-change="handleSizeChange"
-        @pagination:current-change="handleCurrentChange"
-      >
-        <template #mobile-card="{ row, selected, toggle }">
-          <div class="flex items-start justify-between gap-2">
-            <ElCheckbox class="mt-0.5 shrink-0" :model-value="selected" @change="toggle" />
-            <div class="text-sm font-medium min-w-0 flex-1 truncate">{{ row.notice_title }}</div>
-            <div class="flex gap-1 shrink-0">
-              <FaStatusTag
-                :type="row.notice_type === '2' ? 'warning' : 'primary'"
-                :label="row.notice_type === '2' ? '公告' : '通知'"
-              />
-              <FaStatusTag
-                :type="noticeStatusMeta(row.status).type"
-                :label="$t(noticeStatusMeta(row.status).label)"
-              />
-            </div>
-          </div>
-          <div class="mt-2 text-xs text-g-600 line-clamp-3">
-            {{ row.description || "暂无描述" }}
-          </div>
-          <div class="mt-2 text-xs text-g-600">
-            {{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}
-          </div>
-          <div class="mt-1 text-xs text-g-600">
-            {{ $t("common.update") }}：{{ formatDateTime(row.updated_time) }}
-          </div>
-          <div class="mobile-card-actions">
-            <ElButton link type="primary" size="small" @click="handleOpenDialog('detail', row.id!)">
-              {{ $t("common.detail") }}
-            </ElButton>
-            <ElButton link type="primary" size="small" @click="handleOpenDialog('update', row.id!)">
-              {{ $t("common.edit") }}
-            </ElButton>
-            <ElButton
-              link
-              type="danger"
-              size="small"
-              @click="deleteNoticeRow(row.id!, row.notice_title ?? '')"
-            >
-              {{ $t("common.delete") }}
-            </ElButton>
-          </div>
-        </template>
-        <template #empty>
-          <FaEmptyState
-            icon="ri:notification-3-line"
-            title="暂无公告"
-            description="发布第一条系统公告，通知到所有用户"
-          >
-            <ElButton type="primary" size="small" @click="handleAdd">{{
-              $t("common.addNotice")
-            }}</ElButton>
-          </FaEmptyState>
-        </template>
-      </FaTable>
-    </ElCard>
+    <template #header-left>
+      <FaTableHeaderLeft
+        :remove-ids="selectedIds"
+        :perm-create="['module_system:notice:create']"
+        :perm-delete="['module_system:notice:delete']"
+        :perm-patch="['module_system:notice:patch']"
+        :delete-loading="batchDeleting"
+        :create-loading="createLoading"
+        :more-loading="moreLoading"
+        :more-actions="noticeMoreActions"
+        @add="handleAdd"
+        @delete="handleBatchDelete"
+        @more="handleMoreClick"
+      />
+    </template>
 
-    <FaDialog
-      v-model="dialogVisible.visible"
-      :title="dialogVisible.title"
-      dialog-class="crud-embed-dialog"
-      modal-class="crud-embed-dialog"
-      :form-mode="dialogVisible.type"
-      :confirm-loading="submitLoading"
-      @cancel="handleCloseDialog"
-      @close="handleCloseDialog"
-      @confirm="handleSubmit()"
-      size="xl"
+    <FaTable
+      mobile-cards
+      ref="faTableRef"
+      :loading="loading"
+      :error="error"
+      :data="data"
+      :columns="columns"
+      :pagination="pagination"
+      @retry="getData"
+      @selection-change="onTableSelectionChange"
+      @pagination:size-change="handleSizeChange"
+      @pagination:current-change="handleCurrentChange"
     >
-      <template v-if="dialogVisible.type === 'detail'">
-        <FaDescriptions
-          :column="4"
-          :data="detailFormData"
-          :items="noticeDetailItems"
-          label-width="120px"
-          max-height="70vh"
-        >
-          <template #notice_type="{ row }">
+      <template #mobile-card="{ row, selected, toggle }">
+        <div class="flex items-start justify-between gap-2">
+          <ElCheckbox class="mt-0.5 shrink-0" :model-value="selected" @change="toggle" />
+          <div class="text-sm font-medium min-w-0 flex-1 truncate">{{ row.notice_title }}</div>
+          <div class="flex gap-1 shrink-0">
             <FaStatusTag
-              :type="row?.notice_type === '1' ? 'primary' : 'warning'"
-              :label="noticeTypeLabel(row?.notice_type as string)"
+              :type="row.notice_type === '2' ? 'warning' : 'primary'"
+              :label="row.notice_type === '2' ? '公告' : '通知'"
             />
-          </template>
-          <template #notice_content>
-            <ElScrollbar max-height="min(280px, 34vh)">
-              <FaMarkdownRenderer :content="detailFormData.notice_content ?? ''" />
-            </ElScrollbar>
-          </template>
-        </FaDescriptions>
+            <FaStatusTag
+              :type="noticeStatusMeta(row.status).type"
+              :label="$t(noticeStatusMeta(row.status).label)"
+            />
+          </div>
+        </div>
+        <div class="mt-2 text-xs text-g-600 line-clamp-3">
+          {{ row.description || "暂无描述" }}
+        </div>
+        <div class="mt-2 text-xs text-g-600">
+          {{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}
+        </div>
+        <div class="mt-1 text-xs text-g-600">
+          {{ $t("common.update") }}：{{ formatDateTime(row.updated_time) }}
+        </div>
+        <div class="mobile-card-actions">
+          <ElButton link type="primary" size="small" @click="handleOpenDialog('detail', row.id!)">
+            {{ $t("common.detail") }}
+          </ElButton>
+          <ElButton link type="primary" size="small" @click="handleOpenDialog('update', row.id!)">
+            {{ $t("common.edit") }}
+          </ElButton>
+          <ElButton
+            link
+            type="danger"
+            size="small"
+            @click="deleteNoticeRow(row.id!, row.notice_title ?? '')"
+          >
+            {{ $t("common.delete") }}
+          </ElButton>
+        </div>
       </template>
-      <template v-else>
-        <FaForm
-          :key="noticeFormRenderKey"
-          scrollbar
-          max-height="70vh"
-          ref="dataFormRef"
-          v-model="formData"
-          :items="noticeDialogFormItems"
-          :rules="rules"
-          label-suffix=":"
-          :label-width="96"
-          label-position="right"
-          :span="24"
-          :gutter="16"
-          :show-reset="false"
-          :show-submit="false"
-          class="crud-dialog-art-form"
+      <template #empty>
+        <FaEmptyState
+          icon="ri:notification-3-line"
+          title="暂无公告"
+          description="发布第一条系统公告，通知到所有用户"
         >
-          <template #status>
-            <ElRadioGroup v-model="formData.status">
-              <ElRadio :value="0">{{ $t("common.draft") }}</ElRadio>
-              <ElRadio :value="1">{{ $t("common.published") }}</ElRadio>
-              <ElRadio :value="2">{{ $t("common.archived") }}</ElRadio>
-            </ElRadioGroup>
-          </template>
-          <template #notice_content>
-            <FaWangEditor
-              :model-value="formData.notice_content ?? ''"
-              height="min(18vh, 280px)"
-              placeholder="请输入公告内容，支持完整排版与插入..."
-              :exclude-keys="[]"
-              @update:model-value="(v: string) => (formData.notice_content = v)"
-            />
-          </template>
-        </FaForm>
+          <ElButton type="primary" size="small" @click="handleAdd">{{
+            $t("common.addNotice")
+          }}</ElButton>
+        </FaEmptyState>
       </template>
-    </FaDialog>
-  </div>
+    </FaTable>
+
+    <template #dialogs>
+      <FaDialog
+        v-model="dialogVisible.visible"
+        :title="dialogVisible.title"
+        dialog-class="crud-embed-dialog"
+        modal-class="crud-embed-dialog"
+        :form-mode="dialogVisible.type"
+        :confirm-loading="submitLoading"
+        @cancel="handleCloseDialog"
+        @close="handleCloseDialog"
+        @confirm="handleSubmit()"
+        size="xl"
+      >
+        <template v-if="dialogVisible.type === 'detail'">
+          <FaDescriptions
+            :column="4"
+            :data="detailFormData"
+            :items="noticeDetailItems"
+            label-width="120px"
+            max-height="70vh"
+          >
+            <template #notice_type="{ row }">
+              <FaStatusTag
+                :type="row?.notice_type === '1' ? 'primary' : 'warning'"
+                :label="noticeTypeLabel(row?.notice_type as string)"
+              />
+            </template>
+            <template #notice_content>
+              <ElScrollbar max-height="min(280px, 34vh)">
+                <FaMarkdownRenderer :content="detailFormData.notice_content ?? ''" />
+              </ElScrollbar>
+            </template>
+          </FaDescriptions>
+        </template>
+        <template v-else>
+          <FaForm
+            :key="noticeFormRenderKey"
+            scrollbar
+            max-height="70vh"
+            ref="dataFormRef"
+            v-model="formData"
+            :items="noticeDialogFormItems"
+            :rules="rules"
+            label-suffix=":"
+            :label-width="96"
+            label-position="right"
+            :span="24"
+            :gutter="16"
+            :show-reset="false"
+            :show-submit="false"
+            class="crud-dialog-art-form"
+          >
+            <template #status>
+              <ElRadioGroup v-model="formData.status">
+                <ElRadio :value="0">{{ $t("common.draft") }}</ElRadio>
+                <ElRadio :value="1">{{ $t("common.published") }}</ElRadio>
+                <ElRadio :value="2">{{ $t("common.archived") }}</ElRadio>
+              </ElRadioGroup>
+            </template>
+            <template #notice_content>
+              <FaWangEditor
+                :model-value="formData.notice_content ?? ''"
+                height="min(18vh, 280px)"
+                placeholder="请输入公告内容，支持完整排版与插入..."
+                :exclude-keys="[]"
+                @update:model-value="(v: string) => (formData.notice_content = v)"
+              />
+            </template>
+          </FaForm>
+        </template>
+      </FaDialog>
+    </template>
+  </FaTablePage>
 </template>
 
 <script setup lang="ts">
@@ -207,7 +207,6 @@ import FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import FaForm from "@/components/forms/fa-form/index.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
 
 defineOptions({

@@ -1,166 +1,166 @@
 <!-- 部门配置：FA + 树形表格（对齐 system/menu 模版） -->
 <template>
-  <div class="fa-full-height">
-    <FaSearchBar
-      v-show="showSearchBar"
-      ref="searchBarRef"
-      v-model="searchForm"
-      :items="deptSearchItems"
-      :rules="searchBarRules"
-      :is-expand="false"
-      :show-expand="true"
-      :show-reset="true"
-      :show-search="true"
-      :disabled-search="false"
-      :default-expanded="false"
-      include-audit
-      @search="handleSearchBarSearch"
-      @reset="onResetSearch"
-    />
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    @refresh="loadDeptData"
+  >
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="deptSearchItems"
+        :rules="searchBarRules"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        :default-expanded="false"
+        include-audit
+        @search="handleSearchBarSearch"
+        @reset="onResetSearch"
+      />
+    </template>
 
-    <ElCard class="fa-table-card" :style="{ 'margin-top': showSearchBar ? '12px' : '0' }">
-      <FaTableHeader
-        v-model:columns="columnChecks"
-        v-model:showSearchBar="showSearchBar"
-        :loading="loading"
-        @refresh="loadDeptData"
-      >
-        <template #left>
-          <div class="inline-flex flex-wrap items-center gap-2">
-            <FaTableHeaderLeft
-              :remove-ids="selectedIds"
-              :perm-create="['module_system:dept:create']"
-              :perm-delete="['module_system:dept:delete']"
-              :perm-patch="['module_system:dept:patch']"
-              :delete-loading="batchDeleting"
-              :create-loading="createLoading"
-              :more-loading="moreLoading"
-              @add="handleAdd"
-              @delete="handleBatchDelete"
-              @more="handleMoreClick"
-            />
-            <ElButton @click="toggleExpand" v-ripple>{{ isExpanded ? "收起" : "展开" }}</ElButton>
-          </div>
-        </template>
-      </FaTableHeader>
+    <template #header-left>
+      <div class="inline-flex flex-wrap items-center gap-2">
+        <FaTableHeaderLeft
+          :remove-ids="selectedIds"
+          :perm-create="['module_system:dept:create']"
+          :perm-delete="['module_system:dept:delete']"
+          :perm-patch="['module_system:dept:patch']"
+          :delete-loading="batchDeleting"
+          :create-loading="createLoading"
+          :more-loading="moreLoading"
+          @add="handleAdd"
+          @delete="handleBatchDelete"
+          @more="handleMoreClick"
+        />
+        <ElButton @click="toggleExpand" v-ripple>{{ isExpanded ? "收起" : "展开" }}</ElButton>
+      </div>
+    </template>
 
-      <FaTable
-        mobile-cards
-        :mobile-rows="mobileDeptRows"
-        ref="tableRef"
-        row-key="id"
-        :loading="loading"
-        :columns="columns"
-        :data="tableData"
-        :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
-        :default-expand-all="false"
-        @selection-change="onTableSelectionChange"
-      >
-        <template #empty>
-          <FaEmptyState
-            icon="ri:node-tree"
-            title="暂无部门"
-            description="新增第一个部门后在这里展示"
-          />
-        </template>
-        <template #mobile-card="{ row, selected, toggle }">
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex items-center gap-1 min-w-0">
-              <ElCheckbox class="shrink-0" :model-value="selected" @change="toggle" />
-              <button
-                v-if="row.children?.length"
-                type="button"
-                class="flex items-center justify-center shrink-0 size-5 text-g-600"
-                @click="toggleMobileDept(row.id!)"
-              >
-                <FaSvgIcon
-                  :icon="
-                    expandedDeptIds.has(row.id!) ? 'ri:arrow-down-s-line' : 'ri:arrow-right-s-line'
-                  "
-                />
-              </button>
-              <span class="text-sm font-medium truncate">{{ row.name }}</span>
-            </div>
-            <FaStatusTag
-              :type="row.status === 0 ? 'success' : 'danger'"
-              :label="row.status === 0 ? $t('common.enabled') : $t('common.disabled')"
-            />
-          </div>
-          <div class="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 text-xs text-g-600">
-            <span class="truncate">{{ $t("common.table.code") }}：{{ row.code }}</span>
-            <span>{{ $t("common.sort") }}：{{ row.order ?? "—" }}</span>
-            <span class="col-span-2 truncate"
-              >{{ $t("common.parent") }}：{{ row.parent_name || "—" }}</span
-            >
-            <span class="col-span-2"
-              >{{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}</span
-            >
-          </div>
-          <div class="mobile-card-actions">
-            <ElButton link type="primary" size="small" @click="opCtx.onAddChild(row.id!)">
-              {{ $t("common.addChild") }}
-            </ElButton>
-            <ElButton link type="primary" size="small" @click="opCtx.onDetail(row.id!)">
-              {{ $t("common.detail") }}
-            </ElButton>
-            <ElButton link type="primary" size="small" @click="opCtx.onEdit(row.id!)">
-              {{ $t("common.edit") }}
-            </ElButton>
-            <ElButton
-              link
-              type="danger"
-              size="small"
-              @click="opCtx.onDelete(row.id!, row.name ?? '')"
-            >
-              {{ $t("common.delete") }}
-            </ElButton>
-          </div>
-        </template>
-      </FaTable>
-    </ElCard>
-
-    <FaDialog
-      v-model="dialogVisible.visible"
-      :title="dialogVisible.title"
-      dialog-class="crud-embed-dialog"
-      modal-class="crud-embed-dialog"
-      :form-mode="dialogVisible.type"
-      :confirm-loading="submitLoading"
-      @cancel="handleCloseDialog"
-      @close="handleCloseDialog"
-      @confirm="handleSubmit()"
-      size="md"
+    <FaTable
+      mobile-cards
+      :mobile-rows="mobileDeptRows"
+      ref="tableRef"
+      row-key="id"
+      :loading="loading"
+      :columns="columns"
+      :data="tableData"
+      :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
+      :default-expand-all="false"
+      @selection-change="onTableSelectionChange"
     >
-      <template v-if="dialogVisible.type === 'detail'">
-        <FaDescriptions
-          :column="4"
-          :data="detailFormData"
-          :items="deptDetailItems"
-          max-height="70vh"
+      <template #empty>
+        <FaEmptyState
+          icon="ri:node-tree"
+          title="暂无部门"
+          description="新增第一个部门后在这里展示"
         />
       </template>
-      <template v-else>
-        <FaForm
-          :key="deptFormRenderKey"
-          scrollbar
-          max-height="70vh"
-          ref="dataFormRef"
-          v-model="formData"
-          :items="deptDialogFormItems"
-          :rules="rules"
-          label-suffix=":"
-          :label-width="96"
-          label-position="right"
-          :span="24"
-          :gutter="16"
-          :show-reset="false"
-          :show-submit="false"
-          class="crud-dialog-art-form"
-        >
-        </FaForm>
+      <template #mobile-card="{ row, selected, toggle }">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-1 min-w-0">
+            <ElCheckbox class="shrink-0" :model-value="selected" @change="toggle" />
+            <button
+              v-if="row.children?.length"
+              type="button"
+              class="flex items-center justify-center shrink-0 size-5 text-g-600"
+              @click="toggleMobileDept(row.id!)"
+            >
+              <FaSvgIcon
+                :icon="
+                  expandedDeptIds.has(row.id!) ? 'ri:arrow-down-s-line' : 'ri:arrow-right-s-line'
+                "
+              />
+            </button>
+            <span class="text-sm font-medium truncate">{{ row.name }}</span>
+          </div>
+          <FaStatusTag
+            :type="row.status === 0 ? 'success' : 'danger'"
+            :label="row.status === 0 ? $t('common.enabled') : $t('common.disabled')"
+          />
+        </div>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 text-xs text-g-600">
+          <span class="truncate">{{ $t("common.table.code") }}：{{ row.code }}</span>
+          <span>{{ $t("common.sort") }}：{{ row.order ?? "—" }}</span>
+          <span class="col-span-2 truncate"
+            >{{ $t("common.parent") }}：{{ row.parent_name || "—" }}</span
+          >
+          <span class="col-span-2"
+            >{{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}</span
+          >
+        </div>
+        <div class="mobile-card-actions">
+          <ElButton link type="primary" size="small" @click="opCtx.onAddChild(row.id!)">
+            {{ $t("common.addChild") }}
+          </ElButton>
+          <ElButton link type="primary" size="small" @click="opCtx.onDetail(row.id!)">
+            {{ $t("common.detail") }}
+          </ElButton>
+          <ElButton link type="primary" size="small" @click="opCtx.onEdit(row.id!)">
+            {{ $t("common.edit") }}
+          </ElButton>
+          <ElButton
+            link
+            type="danger"
+            size="small"
+            @click="opCtx.onDelete(row.id!, row.name ?? '')"
+          >
+            {{ $t("common.delete") }}
+          </ElButton>
+        </div>
       </template>
-    </FaDialog>
-  </div>
+    </FaTable>
+
+    <template #dialogs>
+      <FaDialog
+        v-model="dialogVisible.visible"
+        :title="dialogVisible.title"
+        dialog-class="crud-embed-dialog"
+        modal-class="crud-embed-dialog"
+        :form-mode="dialogVisible.type"
+        :confirm-loading="submitLoading"
+        @cancel="handleCloseDialog"
+        @close="handleCloseDialog"
+        @confirm="handleSubmit()"
+        size="md"
+      >
+        <template v-if="dialogVisible.type === 'detail'">
+          <FaDescriptions
+            :column="4"
+            :data="detailFormData"
+            :items="deptDetailItems"
+            max-height="70vh"
+          />
+        </template>
+        <template v-else>
+          <FaForm
+            :key="deptFormRenderKey"
+            scrollbar
+            max-height="70vh"
+            ref="dataFormRef"
+            v-model="formData"
+            :items="deptDialogFormItems"
+            :rules="rules"
+            label-suffix=":"
+            :label-width="96"
+            label-position="right"
+            :span="24"
+            :gutter="16"
+            :show-reset="false"
+            :show-submit="false"
+            class="crud-dialog-art-form"
+          >
+          </FaForm>
+        </template>
+      </FaDialog>
+    </template>
+  </FaTablePage>
 </template>
 
 <script setup lang="ts">
@@ -183,7 +183,6 @@ import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import FaForm from "@/components/forms/fa-form/index.vue";
 import { ElMessage } from "element-plus";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
 
 defineOptions({
   name: "Dept",

@@ -1,158 +1,158 @@
 <!-- 示例 CRUD：与角色页同一套 Fa 布局；弹窗与 Crud 一致（FaDialog + crud-embed-dialog） -->
 <template>
-  <div class="fa-full-height">
-    <FaSearchBar
-      v-show="showSearchBar"
-      ref="searchBarRef"
-      v-model="searchForm"
-      :items="demoBusinessSearchItems"
-      :rules="searchBarRules"
-      :is-expand="false"
-      :show-expand="true"
-      :show-reset="true"
-      :show-search="true"
-      :disabled-search="false"
-      :default-expanded="false"
-      include-audit
-      @search="handleSearch"
-      @reset="onResetSearch"
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    @refresh="refreshData"
+  >
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="demoBusinessSearchItems"
+        :rules="searchBarRules"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        :default-expanded="false"
+        include-audit
+        @search="handleSearch"
+        @reset="onResetSearch"
+      />
+    </template>
+
+    <template #header-left>
+      <FaTableHeaderLeft
+        :remove-ids="selectedIds"
+        :perm-create="['module_example:demo:create']"
+        :perm-import="['module_example:demo:import']"
+        :perm-export="['module_example:demo:export']"
+        :perm-delete="['module_example:demo:delete']"
+        :perm-patch="['module_example:demo:patch']"
+        :delete-loading="batchDeleting"
+        :create-loading="createLoading"
+        :more-loading="moreLoading"
+        @add="handleAdd"
+        @import="openImport"
+        @export="openExport"
+        @delete="handleBatchDelete"
+        @more="handleMoreClick"
+      />
+    </template>
+
+    <FaTable
+      mobile-cards
+      ref="faTableRef"
+      :loading="loading"
+      :data="data"
+      :columns="columns"
+      :pagination="pagination"
+      @selection-change="onTableSelectionChange"
+      @pagination:size-change="handleSizeChange"
+      @pagination:current-change="handleCurrentChange"
+      :error="error"
+      @retry="getData"
     />
 
-    <ElCard class="fa-table-card" :style="{ 'margin-top': showSearchBar ? '12px' : '0' }">
-      <FaTableHeader
-        v-model:columns="columnChecks"
-        v-model:showSearchBar="showSearchBar"
-        :loading="loading"
-        @refresh="refreshData"
+    <template #dialogs>
+      <FaDialog
+        v-model="dialogVisible.visible"
+        :title="dialogVisible.title"
+        dialog-class="crud-embed-dialog"
+        modal-class="crud-embed-dialog"
+        :form-mode="dialogVisible.type"
+        :confirm-loading="submitLoading"
+        @cancel="handleCloseDialog"
+        @close="handleCloseDialog"
+        @confirm="handleSubmit()"
+        size="xl"
       >
-        <template #left>
-          <FaTableHeaderLeft
-            :remove-ids="selectedIds"
-            :perm-create="['module_example:demo:create']"
-            :perm-import="['module_example:demo:import']"
-            :perm-export="['module_example:demo:export']"
-            :perm-delete="['module_example:demo:delete']"
-            :perm-patch="['module_example:demo:patch']"
-            :delete-loading="batchDeleting"
-            :create-loading="createLoading"
-            :more-loading="moreLoading"
-            @add="handleAdd"
-            @import="openImport"
-            @export="openExport"
-            @delete="handleBatchDelete"
-            @more="handleMoreClick"
-          />
+        <template v-if="dialogVisible.type === 'detail'">
+          <FaDescriptions
+            :column="4"
+            :data="detailFormData"
+            :items="demoDetailItems"
+            max-height="70vh"
+          >
+            <template #json_val="{ row }">
+              <FaJsonPretty v-if="row?.json_val != null" :value="row?.json_val" height="140px" />
+            </template>
+          </FaDescriptions>
         </template>
-      </FaTableHeader>
-
-      <FaTable
-        mobile-cards
-        ref="faTableRef"
-        :loading="loading"
-        :data="data"
-        :columns="columns"
-        :pagination="pagination"
-        @selection-change="onTableSelectionChange"
-        @pagination:size-change="handleSizeChange"
-        @pagination:current-change="handleCurrentChange"
-        :error="error"
-        @retry="getData"
-      />
-    </ElCard>
-
-    <FaDialog
-      v-model="dialogVisible.visible"
-      :title="dialogVisible.title"
-      dialog-class="crud-embed-dialog"
-      modal-class="crud-embed-dialog"
-      :form-mode="dialogVisible.type"
-      :confirm-loading="submitLoading"
-      @cancel="handleCloseDialog"
-      @close="handleCloseDialog"
-      @confirm="handleSubmit()"
-      size="xl"
-    >
-      <template v-if="dialogVisible.type === 'detail'">
-        <FaDescriptions
-          :column="4"
-          :data="detailFormData"
-          :items="demoDetailItems"
-          max-height="70vh"
-        >
-          <template #json_val="{ row }">
-            <FaJsonPretty v-if="row?.json_val != null" :value="row?.json_val" height="140px" />
-          </template>
-        </FaDescriptions>
-      </template>
-      <template v-else>
-        <FaForm
-          :key="demoFormRenderKey"
-          scrollbar
-          max-height="70vh"
-          ref="dataFormRef"
-          v-model="formData"
-          :items="demoDialogFormItems"
-          :rules="rules"
-          label-suffix=":"
-          :label-width="96"
-          label-position="right"
-          :span="12"
-          :gutter="16"
-          :show-reset="false"
-          :show-submit="false"
-          class="crud-dialog-art-form"
-        >
-          <template #json_val>
-            <div class="flex flex-col gap-2">
-              <div
-                v-for="(item, index) in metadataList"
-                :key="item.key"
-                class="flex items-center gap-2"
-              >
-                <ElInput v-model="item.key" placeholder="键" />
-                <ElInput v-model="item.value" placeholder="值" />
+        <template v-else>
+          <FaForm
+            :key="demoFormRenderKey"
+            scrollbar
+            max-height="70vh"
+            ref="dataFormRef"
+            v-model="formData"
+            :items="demoDialogFormItems"
+            :rules="rules"
+            label-suffix=":"
+            :label-width="96"
+            label-position="right"
+            :span="12"
+            :gutter="16"
+            :show-reset="false"
+            :show-submit="false"
+            class="crud-dialog-art-form"
+          >
+            <template #json_val>
+              <div class="flex flex-col gap-2">
+                <div
+                  v-for="(item, index) in metadataList"
+                  :key="item.key"
+                  class="flex items-center gap-2"
+                >
+                  <ElInput v-model="item.key" placeholder="键" />
+                  <ElInput v-model="item.value" placeholder="值" />
+                  <ElButton
+                    type="primary"
+                    :icon="Plus"
+                    circle
+                    @click="metadataList.push({ key: '', value: '' })"
+                  />
+                  <ElButton
+                    type="danger"
+                    :icon="Delete"
+                    circle
+                    @click="metadataList.splice(index, 1)"
+                  />
+                </div>
                 <ElButton
+                  v-if="metadataList.length === 0"
                   type="primary"
                   :icon="Plus"
-                  circle
                   @click="metadataList.push({ key: '', value: '' })"
-                />
-                <ElButton
-                  type="danger"
-                  :icon="Delete"
-                  circle
-                  @click="metadataList.splice(index, 1)"
-                />
+                >
+                  添加元数据
+                </ElButton>
               </div>
-              <ElButton
-                v-if="metadataList.length === 0"
-                type="primary"
-                :icon="Plus"
-                @click="metadataList.push({ key: '', value: '' })"
-              >
-                添加元数据
-              </ElButton>
-            </div>
-          </template>
-        </FaForm>
-      </template>
-    </FaDialog>
+            </template>
+          </FaForm>
+        </template>
+      </FaDialog>
 
-    <FaImportDialog
-      v-model="importVisible"
-      :content-config="demoImportContentConfig"
-      default-template-file-name="demo_import_template.xlsx"
-      @upload="handleCrudImportUpload"
-    />
+      <FaImportDialog
+        v-model="importVisible"
+        :content-config="demoImportContentConfig"
+        default-template-file-name="demo_import_template.xlsx"
+        @upload="handleCrudImportUpload"
+      />
 
-    <FaExportDialog
-      v-model="exportVisible"
-      :content-config="demoExportContentConfig"
-      :query-params="exportQueryParams"
-      :page-data="data"
-      :selection-data="selectedRows"
-    />
-  </div>
+      <FaExportDialog
+        v-model="exportVisible"
+        :content-config="demoExportContentConfig"
+        :query-params="exportQueryParams"
+        :page-data="data"
+        :selection-data="selectedRows"
+      />
+    </template>
+  </FaTablePage>
 </template>
 
 <script setup lang="ts">
@@ -177,7 +177,6 @@ import DemoAPI, {
 } from "@/api/module_example/demo";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
 import FaForm from "@/components/forms/fa-form/index.vue";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
 
 defineOptions({
   name: "Demo",

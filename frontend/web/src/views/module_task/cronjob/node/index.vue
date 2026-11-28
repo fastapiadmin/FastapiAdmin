@@ -1,460 +1,475 @@
 <!-- 定时任务节点：Art + useTable -->
 <template>
-  <div class="fa-full-height">
-    <FaSearchBar
-      v-show="showSearchBar"
-      ref="searchBarRef"
-      v-model="searchForm"
-      :items="nodeSearchItems"
-      :rules="searchBarRules"
-      :is-expand="false"
-      :show-expand="true"
-      :show-reset="true"
-      :show-search="true"
-      :disabled-search="false"
-      :default-expanded="false"
-      include-audit
-      @search="handleSearchBarSearch"
-      @reset="onResetSearch"
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columnChecks"
+    :loading="loading"
+    @refresh="refreshData"
+  >
+    <template #search>
+      <FaSearchBar
+        v-show="showSearchBar"
+        ref="searchBarRef"
+        v-model="searchForm"
+        :items="nodeSearchItems"
+        :rules="searchBarRules"
+        :is-expand="false"
+        :show-expand="true"
+        :show-reset="true"
+        :show-search="true"
+        :disabled-search="false"
+        :default-expanded="false"
+        include-audit
+        @search="handleSearchBarSearch"
+        @reset="onResetSearch"
+      />
+    </template>
+
+    <template #header-left>
+      <FaTableHeaderLeft
+        :remove-ids="selectedIds"
+        :perm-create="['module_task:cronjob:node:create']"
+        :perm-delete="['module_task:cronjob:node:delete']"
+        :perm-patch="['module_task:cronjob:node:update']"
+        :delete-loading="batchDeleting"
+        :more-loading="moreLoading"
+        :create-loading="createLoading"
+        @add="handleAdd"
+        @delete="handleBatchDelete"
+        @more="handleBatchMoreStatus"
+      />
+      <ElButton
+        v-hasPerm="['module_task:cronjob:job:query']"
+        :icon="Tickets"
+        plain
+        class="ml-2"
+        @click="globalLogVisible = true"
+      >
+        执行记录
+      </ElButton>
+    </template>
+
+    <FaTable
+      mobile-cards
+      ref="faTableRef"
+      row-key="id"
+      :loading="loading"
+      :data="data"
+      :columns="columns"
+      :pagination="pagination"
+      @selection-change="onTableSelectionChange"
+      @pagination:size-change="handleSizeChange"
+      @pagination:current-change="handleCurrentChange"
+      :error="error"
+      @retry="getData"
     />
 
-    <ElCard class="fa-table-card" :style="{ 'margin-top': showSearchBar ? '12px' : '0' }">
-      <FaTableHeader
-        v-model:columns="columnChecks"
-        v-model:showSearchBar="showSearchBar"
-        :loading="loading"
-        @refresh="refreshData"
-      >
-        <template #left>
-          <FaTableHeaderLeft
-            :remove-ids="selectedIds"
-            :perm-create="['module_task:cronjob:node:create']"
-            :perm-delete="['module_task:cronjob:node:delete']"
-            :perm-patch="['module_task:cronjob:node:update']"
-            :delete-loading="batchDeleting"
-            :more-loading="moreLoading"
-            :create-loading="createLoading"
-            @add="handleAdd"
-            @delete="handleBatchDelete"
-            @more="handleBatchMoreStatus"
-          />
-          <ElButton
-            v-hasPerm="['module_task:cronjob:job:query']"
-            :icon="Tickets"
-            plain
-            class="ml-2"
-            @click="globalLogVisible = true"
-          >
-            执行记录
-          </ElButton>
-        </template>
-      </FaTableHeader>
-
-      <FaTable
-        mobile-cards
-        ref="faTableRef"
-        row-key="id"
-        :loading="loading"
-        :data="data"
-        :columns="columns"
-        :pagination="pagination"
-        @selection-change="onTableSelectionChange"
-        @pagination:size-change="handleSizeChange"
-        @pagination:current-change="handleCurrentChange"
-        :error="error"
-        @retry="getData"
+    <template #dialogs>
+      <ExecutionLogDrawer
+        v-model:visible="logVisible"
+        :node-id="logNodeId"
+        :job-name="logJobName"
       />
-    </ElCard>
+      <ExecutionLogDrawer v-model:visible="globalLogVisible" />
 
-    <ExecutionLogDrawer v-model:visible="logVisible" :node-id="logNodeId" :job-name="logJobName" />
-    <ExecutionLogDrawer v-model:visible="globalLogVisible" />
-
-    <FaDialog
-      v-model="dialogVisible.visible"
-      :title="dialogVisible.title"
-      @close="handleCloseDialog"
-      @opened="handleDialogOpened"
-      size="xl"
-    >
-      <ElScrollbar max-height="min(68vh, 680px)" view-style="overflow-x: hidden">
-        <ElForm
-          ref="dataFormRef"
-          :model="formData"
-          :rules="rules"
-          label-suffix=":"
-          label-width="100px"
-          class="node-form"
-          @submit.prevent
-        >
-          <!-- 基本信息 -->
-          <section class="node-form__section">
-            <h4 class="node-form__section-title">基本信息</h4>
-            <ElRow :gutter="16">
-              <ElCol :xs="24" :sm="12">
-                <ElFormItem label="节点名称" prop="name">
-                  <ElInput v-model="formData.name" placeholder="请输入节点名称" :maxlength="50" />
-                </ElFormItem>
-              </ElCol>
-              <ElCol :xs="24" :sm="12">
-                <ElFormItem label="节点编码" prop="code">
-                  <ElInput
-                    v-model="formData.code"
-                    placeholder="字母开头，可含数字、下划线"
-                    :maxlength="32"
-                  />
-                </ElFormItem>
-              </ElCol>
-            </ElRow>
-          </section>
-
-          <!-- 执行内容 -->
-          <section class="node-form__section">
-            <h4 class="node-form__section-title">执行内容</h4>
-            <ElFormItem v-if="codeExecEnabled || handlerMode === 'code'" label="处理方式">
-              <ElRadioGroup v-model="handlerMode" @change="handleHandlerModeChange">
-                <ElRadioButton value="builtin">内置处理器</ElRadioButton>
-                <ElRadioButton value="code" :disabled="!codeExecEnabled">自定义代码</ElRadioButton>
-              </ElRadioGroup>
-            </ElFormItem>
-
-            <template v-if="handlerMode === 'builtin'">
+      <FaDialog
+        v-model="dialogVisible.visible"
+        :title="dialogVisible.title"
+        @close="handleCloseDialog"
+        @opened="handleDialogOpened"
+        size="xl"
+      >
+        <ElScrollbar max-height="min(68vh, 680px)" view-style="overflow-x: hidden">
+          <ElForm
+            ref="dataFormRef"
+            :model="formData"
+            :rules="rules"
+            label-suffix=":"
+            label-width="100px"
+            class="node-form"
+            @submit.prevent
+          >
+            <!-- 基本信息 -->
+            <section class="node-form__section">
+              <h4 class="node-form__section-title">基本信息</h4>
               <ElRow :gutter="16">
                 <ElCol :xs="24" :sm="12">
-                  <ElFormItem label="处理器" required>
+                  <ElFormItem label="节点名称" prop="name">
+                    <ElInput v-model="formData.name" placeholder="请输入节点名称" :maxlength="50" />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :xs="24" :sm="12">
+                  <ElFormItem label="节点编码" prop="code">
+                    <ElInput
+                      v-model="formData.code"
+                      placeholder="字母开头，可含数字、下划线"
+                      :maxlength="32"
+                    />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </section>
+
+            <!-- 执行内容 -->
+            <section class="node-form__section">
+              <h4 class="node-form__section-title">执行内容</h4>
+              <ElFormItem v-if="codeExecEnabled || handlerMode === 'code'" label="处理方式">
+                <ElRadioGroup v-model="handlerMode" @change="handleHandlerModeChange">
+                  <ElRadioButton value="builtin">内置处理器</ElRadioButton>
+                  <ElRadioButton value="code" :disabled="!codeExecEnabled"
+                    >自定义代码</ElRadioButton
+                  >
+                </ElRadioGroup>
+              </ElFormItem>
+
+              <template v-if="handlerMode === 'builtin'">
+                <ElRow :gutter="16">
+                  <ElCol :xs="24" :sm="12">
+                    <ElFormItem label="处理器" required>
+                      <ElSelect
+                        v-model="selectedHandlerKey"
+                        placeholder="请选择内置处理器"
+                        filterable
+                        style="width: 100%"
+                        @change="handleHandlerChange"
+                      >
+                        <ElOption
+                          v-for="item in handlers"
+                          :key="item.key"
+                          :label="item.label"
+                          :value="item.key"
+                        />
+                      </ElSelect>
+                    </ElFormItem>
+                  </ElCol>
+                  <ElCol v-if="selectedHandler" :xs="24" :sm="12">
+                    <ElFormItem label="说明">
+                      <span class="node-form__hint">
+                        {{ selectedHandler.description || "暂无说明" }}
+                      </span>
+                    </ElFormItem>
+                  </ElCol>
+                </ElRow>
+
+                <ElRow v-if="selectedHandler?.params.length" :gutter="16">
+                  <ElCol
+                    v-for="param in selectedHandler.params"
+                    :key="param.name"
+                    :xs="24"
+                    :sm="12"
+                  >
+                    <ElFormItem :label="param.label" :required="param.required">
+                      <div class="node-form__field">
+                        <ElInputNumber
+                          v-if="param.type === 'int' || param.type === 'float'"
+                          :model-value="Number(handlerParams[param.name] ?? param.default ?? 0)"
+                          :min="param.minimum ?? undefined"
+                          :max="param.maximum ?? undefined"
+                          :precision="param.type === 'float' ? 2 : 0"
+                          controls-position="right"
+                          style="width: 100%"
+                          @update:model-value="
+                            (value: number | undefined) => (handlerParams[param.name] = value)
+                          "
+                        />
+                        <ElSwitch
+                          v-else-if="param.type === 'bool'"
+                          :model-value="
+                            Boolean(handlerParams[param.name] ?? param.default ?? false)
+                          "
+                          @update:model-value="
+                            (value: string | number | boolean) =>
+                              (handlerParams[param.name] = Boolean(value))
+                          "
+                        />
+                        <ElInput
+                          v-else
+                          :model-value="String(handlerParams[param.name] ?? param.default ?? '')"
+                          :placeholder="param.description || `请输入${param.label}`"
+                          @update:model-value="
+                            (value: string) => (handlerParams[param.name] = value)
+                          "
+                        />
+                        <div v-if="param.description" class="node-form__hint">
+                          {{ param.description }}
+                        </div>
+                      </div>
+                    </ElFormItem>
+                  </ElCol>
+                </ElRow>
+                <p v-else-if="selectedHandler" class="node-form__hint node-form__hint--block">
+                  该处理器无需额外参数。
+                </p>
+              </template>
+
+              <template v-else>
+                <ElAlert
+                  v-if="!codeExecEnabled"
+                  class="mb-3"
+                  type="warning"
+                  :closable="false"
+                  show-icon
+                  title="服务端已禁用自定义代码块"
+                  description="该任务包含 Python 代码块，当前不会执行。请改用内置处理器；如确需代码块，请由开发人员在服务端显式开启 SCHEDULER_ALLOW_CODE_EXEC。"
+                />
+                <ElRow :gutter="16">
+                  <ElCol :xs="24" :sm="12">
+                    <ElFormItem label="位置参数">
+                      <div class="node-form__field">
+                        <div
+                          v-for="(_item, index) in argsList"
+                          :key="index"
+                          class="node-form__list-row"
+                        >
+                          <ElInput
+                            v-model="argsList[index]"
+                            placeholder="参数值"
+                            aria-label="参数值"
+                          />
+                          <ElButton
+                            type="danger"
+                            :icon="Delete"
+                            circle
+                            @click="argsList.splice(index, 1)"
+                          />
+                        </div>
+                        <ElButton type="primary" plain :icon="Plus" @click="argsList.push('')">
+                          添加位置参数
+                        </ElButton>
+                      </div>
+                    </ElFormItem>
+                  </ElCol>
+                  <ElCol :xs="24" :sm="12">
+                    <ElFormItem label="关键字参数">
+                      <div class="node-form__field">
+                        <div
+                          v-for="(item, index) in kwargsList"
+                          :key="item.key || index"
+                          class="node-form__list-row node-form__list-row--pair"
+                        >
+                          <ElInput v-model="item.key" placeholder="键" aria-label="键" />
+                          <ElInput v-model="item.value" placeholder="值" aria-label="值" />
+                          <ElButton
+                            type="danger"
+                            :icon="Delete"
+                            circle
+                            @click="kwargsList.splice(index, 1)"
+                          />
+                        </div>
+                        <ElButton
+                          type="primary"
+                          plain
+                          :icon="Plus"
+                          @click="kwargsList.push({ key: '', value: '' })"
+                        >
+                          添加关键字参数
+                        </ElButton>
+                      </div>
+                    </ElFormItem>
+                  </ElCol>
+                </ElRow>
+                <ElFormItem label="代码块" required>
+                  <Codemirror
+                    v-if="codeExecEnabled"
+                    ref="codeEditorRef"
+                    v-model:value="formData.func"
+                    :options="codeEditorOptions"
+                    border
+                    height="320px"
+                    width="100%"
+                  />
+                  <ElScrollbar v-else max-height="240px" class="w-full">
+                    <pre class="node-form__code">{{ formData.func }}</pre>
+                  </ElScrollbar>
+                </ElFormItem>
+              </template>
+            </section>
+
+            <!-- 执行计划 -->
+            <section class="node-form__section">
+              <h4 class="node-form__section-title">执行计划</h4>
+              <ElRow :gutter="16">
+                <ElCol :xs="24" :sm="12">
+                  <ElFormItem label="触发方式" prop="trigger">
                     <ElSelect
-                      v-model="selectedHandlerKey"
-                      placeholder="请选择内置处理器"
-                      filterable
+                      v-model="formData.trigger"
+                      clearable
+                      placeholder="留空则不排程"
                       style="width: 100%"
-                      @change="handleHandlerChange"
+                      @change="handleTriggerChange"
                     >
-                      <ElOption
-                        v-for="item in handlers"
-                        :key="item.key"
-                        :label="item.label"
-                        :value="item.key"
-                      />
+                      <ElOption label="Cron 表达式" value="cron" />
+                      <ElOption label="时间间隔" value="interval" />
+                      <ElOption label="固定时间" value="date" />
                     </ElSelect>
                   </ElFormItem>
                 </ElCol>
-                <ElCol v-if="selectedHandler" :xs="24" :sm="12">
-                  <ElFormItem label="说明">
-                    <span class="node-form__hint">
-                      {{ selectedHandler.description || "暂无说明" }}
-                    </span>
-                  </ElFormItem>
-                </ElCol>
-              </ElRow>
-
-              <ElRow v-if="selectedHandler?.params.length" :gutter="16">
-                <ElCol v-for="param in selectedHandler.params" :key="param.name" :xs="24" :sm="12">
-                  <ElFormItem :label="param.label" :required="param.required">
-                    <div class="node-form__field">
-                      <ElInputNumber
-                        v-if="param.type === 'int' || param.type === 'float'"
-                        :model-value="Number(handlerParams[param.name] ?? param.default ?? 0)"
-                        :min="param.minimum ?? undefined"
-                        :max="param.maximum ?? undefined"
-                        :precision="param.type === 'float' ? 2 : 0"
-                        controls-position="right"
-                        style="width: 100%"
-                        @update:model-value="
-                          (value: number | undefined) => (handlerParams[param.name] = value)
-                        "
-                      />
-                      <ElSwitch
-                        v-else-if="param.type === 'bool'"
-                        :model-value="Boolean(handlerParams[param.name] ?? param.default ?? false)"
-                        @update:model-value="
-                          (value: string | number | boolean) =>
-                            (handlerParams[param.name] = Boolean(value))
-                        "
-                      />
+                <ElCol v-if="formData.trigger" :xs="24" :sm="12">
+                  <ElFormItem :label="planArgsLabel" prop="trigger_args">
+                    <template v-if="formData.trigger === 'cron'">
                       <ElInput
-                        v-else
-                        :model-value="String(handlerParams[param.name] ?? param.default ?? '')"
-                        :placeholder="param.description || `请输入${param.label}`"
-                        @update:model-value="(value: string) => (handlerParams[param.name] = value)"
+                        v-model="formData.trigger_args"
+                        placeholder="点击选择 Cron 表达式"
+                        readonly
+                        @click="openCron = true"
+                        aria-label="Cron 表达式"
                       />
-                      <div v-if="param.description" class="node-form__hint">
-                        {{ param.description }}
-                      </div>
+                      <FaDialog
+                        v-model="openCron"
+                        title="Cron 表达式"
+                        width="min(700px, calc(100vw - 48px))"
+                        append-to-body
+                      >
+                        <FaCron v-model="cronTempValue" />
+                        <template #footer>
+                          <ElButton @click="openCron = false">取消</ElButton>
+                          <ElButton type="primary" @click="confirmCron">确定</ElButton>
+                        </template>
+                      </FaDialog>
+                    </template>
+                    <div v-else-if="formData.trigger === 'interval'" class="node-form__interval">
+                      <span class="node-form__interval-hint">每</span>
+                      <ElInputNumber
+                        v-model="intervalValue"
+                        :min="1"
+                        :max="9999"
+                        :controls="false"
+                        class="node-form__interval-value"
+                        aria-label="间隔数值"
+                        @change="applyIntervalArgs"
+                      />
+                      <ElSelect
+                        v-model="intervalUnit"
+                        class="node-form__interval-unit"
+                        @change="applyIntervalArgs"
+                      >
+                        <ElOption
+                          v-for="item in intervalUnitOptions"
+                          :key="item.value"
+                          :label="item.label"
+                          :value="item.value"
+                        />
+                      </ElSelect>
+                      <span class="node-form__interval-hint">执行一次</span>
                     </div>
+                    <ElDatePicker
+                      v-else-if="formData.trigger === 'date'"
+                      v-model="formData.trigger_args"
+                      type="datetime"
+                      format="YYYY-MM-DD HH:mm:ss"
+                      value-format="YYYY-MM-DD HH:mm:ss"
+                      placeholder="请选择执行时间"
+                      style="width: 100%"
+                    />
                   </ElFormItem>
                 </ElCol>
               </ElRow>
-              <p v-else-if="selectedHandler" class="node-form__hint node-form__hint--block">
-                该处理器无需额外参数。
+              <ElRow v-if="isRangePlan" :gutter="16">
+                <ElCol :xs="24" :sm="12">
+                  <ElFormItem label="开始时间" prop="start_date">
+                    <ElDatePicker
+                      v-model="formData.start_date"
+                      type="datetime"
+                      format="YYYY-MM-DD HH:mm:ss"
+                      value-format="YYYY-MM-DD HH:mm:ss"
+                      placeholder="留空则立即生效"
+                      style="width: 100%"
+                    />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :xs="24" :sm="12">
+                  <ElFormItem label="结束时间" prop="end_date">
+                    <ElDatePicker
+                      v-model="formData.end_date"
+                      type="datetime"
+                      format="YYYY-MM-DD HH:mm:ss"
+                      value-format="YYYY-MM-DD HH:mm:ss"
+                      placeholder="留空则持续执行"
+                      style="width: 100%"
+                    />
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <p v-if="!formData.trigger" class="node-form__hint node-form__hint--block">
+                留空时仅保存任务定义、不注册调度，可在列表中通过“立即执行”手动运行一次。
               </p>
-            </template>
+            </section>
 
-            <template v-else>
-              <ElAlert
-                v-if="!codeExecEnabled"
-                class="mb-3"
-                type="warning"
-                :closable="false"
-                show-icon
-                title="服务端已禁用自定义代码块"
-                description="该任务包含 Python 代码块，当前不会执行。请改用内置处理器；如确需代码块，请由开发人员在服务端显式开启 SCHEDULER_ALLOW_CODE_EXEC。"
-              />
+            <!-- 运行策略 -->
+            <section class="node-form__section">
+              <h4 class="node-form__section-title">运行策略</h4>
               <ElRow :gutter="16">
                 <ElCol :xs="24" :sm="12">
-                  <ElFormItem label="位置参数">
-                    <div class="node-form__field">
-                      <div
-                        v-for="(_item, index) in argsList"
-                        :key="index"
-                        class="node-form__list-row"
-                      >
-                        <ElInput
-                          v-model="argsList[index]"
-                          placeholder="参数值"
-                          aria-label="参数值"
-                        />
-                        <ElButton
-                          type="danger"
-                          :icon="Delete"
-                          circle
-                          @click="argsList.splice(index, 1)"
-                        />
-                      </div>
-                      <ElButton type="primary" plain :icon="Plus" @click="argsList.push('')">
-                        添加位置参数
-                      </ElButton>
-                    </div>
-                  </ElFormItem>
-                </ElCol>
-                <ElCol :xs="24" :sm="12">
-                  <ElFormItem label="关键字参数">
-                    <div class="node-form__field">
-                      <div
-                        v-for="(item, index) in kwargsList"
-                        :key="item.key || index"
-                        class="node-form__list-row node-form__list-row--pair"
-                      >
-                        <ElInput v-model="item.key" placeholder="键" aria-label="键" />
-                        <ElInput v-model="item.value" placeholder="值" aria-label="值" />
-                        <ElButton
-                          type="danger"
-                          :icon="Delete"
-                          circle
-                          @click="kwargsList.splice(index, 1)"
-                        />
-                      </div>
-                      <ElButton
-                        type="primary"
-                        plain
-                        :icon="Plus"
-                        @click="kwargsList.push({ key: '', value: '' })"
-                      >
-                        添加关键字参数
-                      </ElButton>
-                    </div>
-                  </ElFormItem>
-                </ElCol>
-              </ElRow>
-              <ElFormItem label="代码块" required>
-                <Codemirror
-                  v-if="codeExecEnabled"
-                  ref="codeEditorRef"
-                  v-model:value="formData.func"
-                  :options="codeEditorOptions"
-                  border
-                  height="320px"
-                  width="100%"
-                />
-                <ElScrollbar v-else max-height="240px" class="w-full">
-                  <pre class="node-form__code">{{ formData.func }}</pre>
-                </ElScrollbar>
-              </ElFormItem>
-            </template>
-          </section>
-
-          <!-- 执行计划 -->
-          <section class="node-form__section">
-            <h4 class="node-form__section-title">执行计划</h4>
-            <ElRow :gutter="16">
-              <ElCol :xs="24" :sm="12">
-                <ElFormItem label="触发方式" prop="trigger">
-                  <ElSelect
-                    v-model="formData.trigger"
-                    clearable
-                    placeholder="留空则不排程"
-                    style="width: 100%"
-                    @change="handleTriggerChange"
-                  >
-                    <ElOption label="Cron 表达式" value="cron" />
-                    <ElOption label="时间间隔" value="interval" />
-                    <ElOption label="固定时间" value="date" />
-                  </ElSelect>
-                </ElFormItem>
-              </ElCol>
-              <ElCol v-if="formData.trigger" :xs="24" :sm="12">
-                <ElFormItem :label="planArgsLabel" prop="trigger_args">
-                  <template v-if="formData.trigger === 'cron'">
-                    <ElInput
-                      v-model="formData.trigger_args"
-                      placeholder="点击选择 Cron 表达式"
-                      readonly
-                      @click="openCron = true"
-                      aria-label="Cron 表达式"
-                    />
-                    <FaDialog
-                      v-model="openCron"
-                      title="Cron 表达式"
-                      width="min(700px, calc(100vw - 48px))"
-                      append-to-body
-                    >
-                      <FaCron v-model="cronTempValue" />
-                      <template #footer>
-                        <ElButton @click="openCron = false">取消</ElButton>
-                        <ElButton type="primary" @click="confirmCron">确定</ElButton>
-                      </template>
-                    </FaDialog>
-                  </template>
-                  <div v-else-if="formData.trigger === 'interval'" class="node-form__interval">
-                    <span class="node-form__interval-hint">每</span>
-                    <ElInputNumber
-                      v-model="intervalValue"
-                      :min="1"
-                      :max="9999"
-                      :controls="false"
-                      class="node-form__interval-value"
-                      aria-label="间隔数值"
-                      @change="applyIntervalArgs"
-                    />
+                  <ElFormItem label="存储器">
                     <ElSelect
-                      v-model="intervalUnit"
-                      class="node-form__interval-unit"
-                      @change="applyIntervalArgs"
+                      v-model="formData.jobstore"
+                      placeholder="请选择存储器"
+                      style="width: 100%"
                     >
                       <ElOption
-                        v-for="item in intervalUnitOptions"
+                        v-for="item in jobStoreOptions"
                         :key="item.value"
                         :label="item.label"
                         :value="item.value"
                       />
                     </ElSelect>
-                    <span class="node-form__interval-hint">执行一次</span>
-                  </div>
-                  <ElDatePicker
-                    v-else-if="formData.trigger === 'date'"
-                    v-model="formData.trigger_args"
-                    type="datetime"
-                    format="YYYY-MM-DD HH:mm:ss"
-                    value-format="YYYY-MM-DD HH:mm:ss"
-                    placeholder="请选择执行时间"
-                    style="width: 100%"
-                  />
-                </ElFormItem>
-              </ElCol>
-            </ElRow>
-            <ElRow v-if="isRangePlan" :gutter="16">
-              <ElCol :xs="24" :sm="12">
-                <ElFormItem label="开始时间" prop="start_date">
-                  <ElDatePicker
-                    v-model="formData.start_date"
-                    type="datetime"
-                    format="YYYY-MM-DD HH:mm:ss"
-                    value-format="YYYY-MM-DD HH:mm:ss"
-                    placeholder="留空则立即生效"
-                    style="width: 100%"
-                  />
-                </ElFormItem>
-              </ElCol>
-              <ElCol :xs="24" :sm="12">
-                <ElFormItem label="结束时间" prop="end_date">
-                  <ElDatePicker
-                    v-model="formData.end_date"
-                    type="datetime"
-                    format="YYYY-MM-DD HH:mm:ss"
-                    value-format="YYYY-MM-DD HH:mm:ss"
-                    placeholder="留空则持续执行"
-                    style="width: 100%"
-                  />
-                </ElFormItem>
-              </ElCol>
-            </ElRow>
-            <p v-if="!formData.trigger" class="node-form__hint node-form__hint--block">
-              留空时仅保存任务定义、不注册调度，可在列表中通过“立即执行”手动运行一次。
-            </p>
-          </section>
-
-          <!-- 运行策略 -->
-          <section class="node-form__section">
-            <h4 class="node-form__section-title">运行策略</h4>
-            <ElRow :gutter="16">
-              <ElCol :xs="24" :sm="12">
-                <ElFormItem label="存储器">
-                  <ElSelect
-                    v-model="formData.jobstore"
-                    placeholder="请选择存储器"
-                    style="width: 100%"
-                  >
-                    <ElOption
-                      v-for="item in jobStoreOptions"
-                      :key="item.value"
-                      :label="item.label"
-                      :value="item.value"
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :xs="24" :sm="12">
+                  <ElFormItem label="执行器">
+                    <ElSelect
+                      v-model="formData.executor"
+                      placeholder="请选择执行器"
+                      style="width: 100%"
+                    >
+                      <ElOption
+                        v-for="item in jobExecutorOptions"
+                        :key="item.value"
+                        :label="item.label"
+                        :value="item.value"
+                      />
+                    </ElSelect>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :xs="24" :sm="12">
+                  <ElFormItem label="最大实例数" prop="max_instances">
+                    <ElInputNumber
+                      v-model="formData.max_instances"
+                      controls-position="right"
+                      :min="1"
+                      :max="10"
+                      style="width: 100%"
                     />
-                  </ElSelect>
-                </ElFormItem>
-              </ElCol>
-              <ElCol :xs="24" :sm="12">
-                <ElFormItem label="执行器">
-                  <ElSelect
-                    v-model="formData.executor"
-                    placeholder="请选择执行器"
-                    style="width: 100%"
-                  >
-                    <ElOption
-                      v-for="item in jobExecutorOptions"
-                      :key="item.value"
-                      :label="item.label"
-                      :value="item.value"
-                    />
-                  </ElSelect>
-                </ElFormItem>
-              </ElCol>
-              <ElCol :xs="24" :sm="12">
-                <ElFormItem label="最大实例数" prop="max_instances">
-                  <ElInputNumber
-                    v-model="formData.max_instances"
-                    controls-position="right"
-                    :min="1"
-                    :max="10"
-                    style="width: 100%"
-                  />
-                </ElFormItem>
-              </ElCol>
-              <ElCol :xs="24" :sm="12">
-                <ElFormItem label="合并运行">
-                  <ElRadioGroup v-model="formData.coalesce">
-                    <ElRadio :value="true">是</ElRadio>
-                    <ElRadio :value="false">否</ElRadio>
-                  </ElRadioGroup>
-                </ElFormItem>
-              </ElCol>
-            </ElRow>
-          </section>
-        </ElForm>
-      </ElScrollbar>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :xs="24" :sm="12">
+                  <ElFormItem label="合并运行">
+                    <ElRadioGroup v-model="formData.coalesce">
+                      <ElRadio :value="true">是</ElRadio>
+                      <ElRadio :value="false">否</ElRadio>
+                    </ElRadioGroup>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </section>
+          </ElForm>
+        </ElScrollbar>
 
-      <template #footer>
-        <div class="dialog-footer">
-          <ElButton @click="handleCloseDialog">取消</ElButton>
-          <ElButton
-            type="primary"
-            :loading="submitLoading"
-            :disabled="selectedHandlerReadonly"
-            @click="handleSubmit"
-            >确定</ElButton
-          >
-        </div>
-      </template>
-    </FaDialog>
-  </div>
+        <template #footer>
+          <div class="dialog-footer">
+            <ElButton @click="handleCloseDialog">取消</ElButton>
+            <ElButton
+              type="primary"
+              :loading="submitLoading"
+              :disabled="selectedHandlerReadonly"
+              @click="handleSubmit"
+              >确定</ElButton
+            >
+          </div>
+        </template>
+      </FaDialog>
+    </template>
+  </FaTablePage>
 </template>
 
 <script lang="ts" setup>
@@ -475,7 +490,6 @@ import type { FormInstance, FormRules } from "element-plus";
 import StatusTag from "@/components/display/fa-status-tag/index.vue";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
 import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
 import FaTable from "@/components/tables/fa-table/index.vue";
 import FaDialog from "@/components/modal/fa-dialog/index.vue";
 import { renderTableOperationCell, resolveStatusColumns, type TableOperationAction } from "@utils";
