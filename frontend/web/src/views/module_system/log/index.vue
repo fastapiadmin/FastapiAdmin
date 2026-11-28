@@ -3,42 +3,42 @@
   <div class="fa-full-height">
     <ElTabs v-model="activeTab" class="fa-tabs-fill">
       <ElTabPane :label="$t('common.operationLog')" name="operation">
-        <FaSearchBar
-          v-show="opShowSearchBar"
-          ref="opSearchBarRef"
-          v-model="opSearchForm"
-          :items="opSearchItems"
-          :rules="opSearchBarRules"
-          :is-expand="false"
-          :show-expand="true"
-          :show-reset="true"
-          :show-search="true"
-          :disabled-search="false"
-          :default-expanded="false"
-          include-audit
-          :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
-          @search="handleOpSearch"
-          @reset="onOpResetSearch"
-        />
+        <FaTablePage
+          v-model:show-search-bar="opShowSearchBar"
+          v-model:columns="opColumnChecks"
+          :loading="opLoading"
+          @refresh="opRefreshData"
+        >
+          <template #search>
+            <FaSearchBar
+              v-show="opShowSearchBar"
+              ref="opSearchBarRef"
+              v-model="opSearchForm"
+              :items="opSearchItems"
+              :rules="opSearchBarRules"
+              :is-expand="false"
+              :show-expand="true"
+              :show-reset="true"
+              :show-search="true"
+              :disabled-search="false"
+              :default-expanded="false"
+              include-audit
+              :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
+              @search="handleOpSearch"
+              @reset="onOpResetSearch"
+            />
+          </template>
 
-        <ElCard class="fa-table-card" :style="{ 'margin-top': opShowSearchBar ? '12px' : '0' }">
-          <FaTableHeader
-            v-model:columns="opColumnChecks"
-            v-model:showSearchBar="opShowSearchBar"
-            :loading="opLoading"
-            @refresh="opRefreshData"
-          >
-            <template #left>
-              <FaTableHeaderLeft
-                :remove-ids="opSelectedIds"
-                :perm-export="['module_system:log:export']"
-                :perm-delete="['module_system:log:delete']"
-                :delete-loading="opBatchDeleting"
-                @export="openOpExport"
-                @delete="handleOpBatchDelete"
-              />
-            </template>
-          </FaTableHeader>
+          <template #header-left>
+            <FaTableHeaderLeft
+              :remove-ids="opSelectedIds"
+              :perm-export="['module_system:log:export']"
+              :perm-delete="['module_system:log:delete']"
+              :delete-loading="opBatchDeleting"
+              @export="openOpExport"
+              @delete="handleOpBatchDelete"
+            />
+          </template>
 
           <FaTable
             mobile-cards
@@ -95,117 +95,119 @@
               </div>
             </template>
           </FaTable>
-        </ElCard>
 
-        <FaDialog
-          v-model="opDialogVisible.visible"
-          :title="opDialogVisible.title"
-          dialog-class="crud-embed-dialog"
-          modal-class="crud-embed-dialog"
-          form-mode="detail"
-          @close="handleOpCloseDialog"
-          size="xl"
-        >
-          <FaDescriptions
-            :column="6"
-            :data="opFormData"
-            :items="opDetailItems"
-            label-width="96px"
-            max-height="70vh"
-          >
-            <template #request_method="{ row }">
-              <FaStatusTag
-                :type="getMethodType(row?.request_method as string)"
-                :label="String(row?.request_method ?? '')"
-              />
-            </template>
-            <template #response_code="{ row }">
-              <FaStatusTag
-                :type="getStatusCodeType(row?.response_code as number)"
-                :label="String(row?.response_code ?? '')"
-              />
-            </template>
-            <template #request_ip="{ row }">
-              <span class="break-all font-mono text-xs">{{
-                (row as unknown as OperationLogTable)?.request_ip || "—"
-              }}</span>
-            </template>
-            <template #process_time="{ row }">
-              <span class="font-mono text-xs">{{
-                (row as unknown as OperationLogTable)?.process_time || "—"
-              }}</span>
-            </template>
-            <template #created_time="{ row }">
-              <span class="text-xs">{{
-                row?.created_time
-                  ? formatDateTime(String((row as unknown as OperationLogTable).created_time))
-                  : "—"
-              }}</span>
-            </template>
-            <template #request_path="{ row }">
-              <span class="break-all font-mono text-xs">{{
-                (row as unknown as OperationLogTable)?.request_path || "—"
-              }}</span>
-            </template>
-            <template #request_payload="{ row }">
-              <FaJsonPretty
-                :value="(row as unknown as OperationLogTable)?.request_payload"
-                height="80px"
-              />
-            </template>
-            <template #response_json="{ row }">
-              <FaJsonPretty
-                :value="(row as unknown as OperationLogTable)?.response_json"
-                height="140px"
-              />
-            </template>
-          </FaDescriptions>
-        </FaDialog>
+          <template #dialogs>
+            <FaDialog
+              v-model="opDialogVisible.visible"
+              :title="opDialogVisible.title"
+              dialog-class="crud-embed-dialog"
+              modal-class="crud-embed-dialog"
+              form-mode="detail"
+              @close="handleOpCloseDialog"
+              size="xl"
+            >
+              <FaDescriptions
+                :column="6"
+                :data="opFormData"
+                :items="opDetailItems"
+                label-width="96px"
+                max-height="70vh"
+              >
+                <template #request_method="{ row }">
+                  <FaStatusTag
+                    :type="getMethodType(row?.request_method as string)"
+                    :label="String(row?.request_method ?? '')"
+                  />
+                </template>
+                <template #response_code="{ row }">
+                  <FaStatusTag
+                    :type="getStatusCodeType(row?.response_code as number)"
+                    :label="String(row?.response_code ?? '')"
+                  />
+                </template>
+                <template #request_ip="{ row }">
+                  <span class="break-all font-mono text-xs">{{
+                    (row as unknown as OperationLogTable)?.request_ip || "—"
+                  }}</span>
+                </template>
+                <template #process_time="{ row }">
+                  <span class="font-mono text-xs">{{
+                    (row as unknown as OperationLogTable)?.process_time || "—"
+                  }}</span>
+                </template>
+                <template #created_time="{ row }">
+                  <span class="text-xs">{{
+                    row?.created_time
+                      ? formatDateTime(String((row as unknown as OperationLogTable).created_time))
+                      : "—"
+                  }}</span>
+                </template>
+                <template #request_path="{ row }">
+                  <span class="break-all font-mono text-xs">{{
+                    (row as unknown as OperationLogTable)?.request_path || "—"
+                  }}</span>
+                </template>
+                <template #request_payload="{ row }">
+                  <FaJsonPretty
+                    :value="(row as unknown as OperationLogTable)?.request_payload"
+                    height="80px"
+                  />
+                </template>
+                <template #response_json="{ row }">
+                  <FaJsonPretty
+                    :value="(row as unknown as OperationLogTable)?.response_json"
+                    height="140px"
+                  />
+                </template>
+              </FaDescriptions>
+            </FaDialog>
 
-        <FaExportDialog
-          v-model="opExportVisible"
-          :content-config="opExportContentConfig"
-          :query-params="opExportQueryParams"
-          :page-data="opData"
-          :selection-data="opSelectedRows"
-        />
+            <FaExportDialog
+              v-model="opExportVisible"
+              :content-config="opExportContentConfig"
+              :query-params="opExportQueryParams"
+              :page-data="opData"
+              :selection-data="opSelectedRows"
+            />
+          </template>
+        </FaTablePage>
       </ElTabPane>
 
       <ElTabPane :label="$t('common.loginLog')" name="login">
-        <FaSearchBar
-          v-show="loginShowSearchBar"
-          ref="loginSearchBarRef"
-          v-model="loginSearchForm"
-          :items="loginSearchItems"
-          :rules="loginSearchBarRules"
-          :is-expand="false"
-          :show-expand="true"
-          :show-reset="true"
-          :show-search="true"
-          :disabled-search="false"
-          :default-expanded="false"
-          include-audit
-          :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
-          @search="handleLoginSearch"
-          @reset="onLoginResetSearch"
-        />
+        <FaTablePage
+          v-model:show-search-bar="loginShowSearchBar"
+          v-model:columns="loginColumnChecks"
+          :loading="loginLoading"
+          @refresh="loginRefreshData"
+        >
+          <template #search>
+            <FaSearchBar
+              v-show="loginShowSearchBar"
+              ref="loginSearchBarRef"
+              v-model="loginSearchForm"
+              :items="loginSearchItems"
+              :rules="loginSearchBarRules"
+              :is-expand="false"
+              :show-expand="true"
+              :show-reset="true"
+              :show-search="true"
+              :disabled-search="false"
+              :default-expanded="false"
+              include-audit
+              :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
+              @search="handleLoginSearch"
+              @reset="onLoginResetSearch"
+            />
+          </template>
 
-        <ElCard class="fa-table-card" :style="{ 'margin-top': loginShowSearchBar ? '12px' : '0' }">
-          <FaTableHeader
-            v-model:columns="loginColumnChecks"
-            v-model:showSearchBar="loginShowSearchBar"
-            :loading="loginLoading"
-            @refresh="loginRefreshData"
-          >
-            <template #left>
-              <FaTableHeaderLeft
-                :remove-ids="loginSelectedIds"
-                :perm-delete="['module_system:login_log:delete']"
-                :delete-loading="loginBatchDeleting"
-                @delete="handleLoginBatchDelete"
-              />
-            </template>
-          </FaTableHeader>
+          <template #header-left>
+            <FaTableHeaderLeft
+              :remove-ids="loginSelectedIds"
+              :perm-delete="['module_system:login_log:delete']"
+              :delete-loading="loginBatchDeleting"
+              @delete="handleLoginBatchDelete"
+            />
+          </template>
 
           <FaTable
             mobile-cards
@@ -270,32 +272,34 @@
               </div>
             </template>
           </FaTable>
-        </ElCard>
 
-        <FaDialog
-          v-model="loginDialogVisible.visible"
-          :title="loginDialogVisible.title"
-          dialog-class="crud-embed-dialog"
-          modal-class="crud-embed-dialog"
-          form-mode="detail"
-          @close="handleLoginCloseDialog"
-          size="md"
-        >
-          <FaDescriptions
-            :column="4"
-            :data="loginFormData"
-            :items="loginDetailItems"
-            label-width="120px"
-            max-height="70vh"
-          >
-            <template #status="{ row }">
-              <FaStatusTag
-                :type="row?.status === 1 ? 'success' : 'danger'"
-                :label="row?.status === 1 ? '成功' : '失败'"
-              />
-            </template>
-          </FaDescriptions>
-        </FaDialog>
+          <template #dialogs>
+            <FaDialog
+              v-model="loginDialogVisible.visible"
+              :title="loginDialogVisible.title"
+              dialog-class="crud-embed-dialog"
+              modal-class="crud-embed-dialog"
+              form-mode="detail"
+              @close="handleLoginCloseDialog"
+              size="md"
+            >
+              <FaDescriptions
+                :column="4"
+                :data="loginFormData"
+                :items="loginDetailItems"
+                label-width="120px"
+                max-height="70vh"
+              >
+                <template #status="{ row }">
+                  <FaStatusTag
+                    :type="row?.status === 1 ? 'success' : 'danger'"
+                    :label="row?.status === 1 ? '成功' : '失败'"
+                  />
+                </template>
+              </FaDescriptions>
+            </FaDialog>
+          </template>
+        </FaTablePage>
       </ElTabPane>
     </ElTabs>
   </div>
@@ -324,7 +328,6 @@ import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import FaStatusTag from "@/components/display/fa-status-tag/index.vue";
 import FaCopyButton from "@/components/actions/fa-copy-button/index.vue";
 import type { ColumnOption } from "@/types/component";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
 
 defineOptions({
