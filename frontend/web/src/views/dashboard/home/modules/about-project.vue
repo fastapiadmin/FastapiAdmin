@@ -1,7 +1,14 @@
 <template>
   <div class="fa-card p-5 flex justify-between h-85">
     <div>
-      <h2 class="text-2xl font-medium">关于项目</h2>
+      <h2 class="flex items-center gap-2 text-2xl font-medium">
+        <span
+          class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-theme/10 text-theme"
+        >
+          <FaSvgIcon icon="ri:information-line" class="text-base" />
+        </span>
+        关于项目
+      </h2>
       <p class="text-g-700 mt-1">{{ systemName }} 是一款兼具设计美学与高效开发的后台系统</p>
       <p class="text-g-700 mt-1">使用了 Vue3、TypeScript、Vite、Element Plus 等前沿技术</p>
 

@@ -62,7 +62,7 @@ const emit = defineEmits<{
   gap: 14px;
   align-items: center;
   padding: 10px 14px;
-  background: #fff;
+  background: var(--fa-surface);
   border-radius: 14px;
 }
 
@@ -80,7 +80,7 @@ const emit = defineEmits<{
   height: 38px;
   font-size: 21px;
   color: #fff;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: linear-gradient(135deg, var(--el-color-primary), #8b5cf6);
   border-radius: 11px;
 }
 
@@ -89,14 +89,14 @@ const emit = defineEmits<{
   font-size: 17px;
   font-weight: 700;
   line-height: 1.2;
-  color: #0f172a;
+  color: var(--fa-text-1);
   letter-spacing: -0.01em;
 }
 
 .orch-brand__text p {
   margin: 3px 0 0;
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-flow {
@@ -107,7 +107,7 @@ const emit = defineEmits<{
   align-items: center;
   min-width: 260px;
   padding-left: 10px;
-  border-left: 1px solid #eef2f7;
+  border-left: 1px solid var(--fa-border);
 }
 
 .orch-flow__select {
@@ -120,7 +120,7 @@ const emit = defineEmits<{
   text-overflow: ellipsis;
   font-size: 12px;
   font-weight: 600;
-  color: #334155;
+  color: var(--fa-text-1);
   white-space: nowrap;
 }
 

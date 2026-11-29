@@ -2,7 +2,14 @@
   <div class="fa-card flex flex-col p-5 h-138 overflow-hidden">
     <div class="fa-card-header">
       <div class="title">
-        <h4>最近用户</h4>
+        <h4 class="flex items-center gap-2">
+          <span
+            class="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-theme/10 text-theme"
+          >
+            <FaSvgIcon icon="ri:user-3-line" />
+          </span>
+          最近用户
+        </h4>
         <p>
           共
           <span class="text-success">{{ state.users.length }}</span>
@@ -24,8 +31,7 @@
       <template #empty>
         <FaEmptyState icon="ri:user-3-line" title="暂无新用户" compact />
       </template>
-      <ElTableColumn type="index" label="序号" width="64" />
-      <ElTableColumn label="用户" min-width="150">
+      <ElTableColumn label="用户" min-width="130">
         <template #default="{ row }">
           <div class="flex min-w-0 items-center">
             <ElAvatar :size="32" :src="row.avatar || undefined" class="shrink-0">
@@ -38,29 +44,26 @@
           </div>
         </template>
       </ElTableColumn>
-      <ElTableColumn label="部门" min-width="140">
+      <ElTableColumn label="部门" min-width="90">
         <template #default="{ row }">
           <span class="truncate">{{ row.dept_name || "—" }}</span>
         </template>
       </ElTableColumn>
-      <ElTableColumn label="角色" min-width="120">
-        <template #default="{ row }">
-          <span class="truncate">{{ (row.role_names ?? []).join("、") || "—" }}</span>
-        </template>
-      </ElTableColumn>
-      <ElTableColumn label="状态" width="76">
+      <ElTableColumn label="状态" width="78">
         <template #default="{ row }">
           <FaStatusTag
-            :type="row.status === 0 ? 'success' : 'danger'"
+            :type="row.status === 0 ? 'success' : 'info'"
             size="small"
             effect="plain"
             :label="row.status === 0 ? '启用' : '停用'"
           />
         </template>
       </ElTableColumn>
-      <ElTableColumn label="创建时间" width="170">
+      <ElTableColumn label="创建时间" width="100">
         <template #default="{ row }">
-          <span class="text-xs text-slate-500">{{ formatDateTime(row.created_time) }}</span>
+          <span class="text-xs text-slate-500">{{
+            formatDateTime(row.created_time).slice(0, 10)
+          }}</span>
         </template>
       </ElTableColumn>
     </FaTable>

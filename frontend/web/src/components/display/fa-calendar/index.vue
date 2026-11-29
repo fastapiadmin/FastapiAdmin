@@ -19,8 +19,9 @@
               <div
                 class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap rounded px-1 py-px text-[12px] leading-snug font-medium hover:opacity-80"
                 :class="[event.bgClass, event.textClass]"
+                :title="event.content"
               >
-                {{ event.content }}
+                {{ event.shortContent || event.content }}
               </div>
             </div>
           </div>
@@ -84,6 +85,7 @@ interface CalendarEvent {
   date: string;
   endDate?: string;
   content: string;
+  shortContent?: string;
   type?: "primary" | "success" | "warning" | "danger";
   bgClass?: string;
   textClass?: string;

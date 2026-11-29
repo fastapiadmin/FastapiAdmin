@@ -365,7 +365,8 @@ class VersionManager {
     ElNotification({
       title: "新版本已发布",
       message: "检测到新版本，请刷新页面以获取最新内容。",
-      duration: 0,
+      duration: 8000,
+      position: "bottom-right",
       type: "warning",
       dangerouslyUseHTMLString: false,
     });

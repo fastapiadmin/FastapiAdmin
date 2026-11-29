@@ -878,7 +878,7 @@ onMounted(() => {
   min-height: 0;
   padding: 12px;
   overflow: hidden;
-  background: #f5f7fb;
+  background: var(--fa-surface-2);
 }
 
 .orch-top {
@@ -888,7 +888,7 @@ onMounted(() => {
   gap: 14px;
   align-items: center;
   padding: 10px 14px;
-  background: #fff;
+  background: var(--fa-surface);
   border-radius: 14px;
 }
 
@@ -906,7 +906,7 @@ onMounted(() => {
   height: 38px;
   font-size: 21px;
   color: #fff;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: linear-gradient(135deg, var(--el-color-primary), #8b5cf6);
   border-radius: 11px;
 }
 
@@ -915,14 +915,14 @@ onMounted(() => {
   font-size: 17px;
   font-weight: 700;
   line-height: 1.2;
-  color: #0f172a;
+  color: var(--fa-text-1);
   letter-spacing: -0.01em;
 }
 
 .orch-brand__text p {
   margin: 3px 0 0;
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-flow {
@@ -933,7 +933,7 @@ onMounted(() => {
   align-items: center;
   min-width: 260px;
   padding-left: 10px;
-  border-left: 1px solid #eef2f7;
+  border-left: 1px solid var(--fa-border);
 }
 
 .orch-flow__select {
@@ -946,7 +946,7 @@ onMounted(() => {
   text-overflow: ellipsis;
   font-size: 12px;
   font-weight: 600;
-  color: #334155;
+  color: var(--fa-text-1);
   white-space: nowrap;
 }
 
@@ -972,7 +972,7 @@ onMounted(() => {
   flex-direction: column;
   min-height: 0;
   padding: 12px;
-  background: #fff;
+  background: var(--fa-surface);
   border-radius: 14px;
 }
 
@@ -992,21 +992,21 @@ onMounted(() => {
   justify-content: space-between;
   padding-bottom: 10px;
   margin-bottom: 10px;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--fa-border);
 }
 
 .orch-panel-head strong {
   display: block;
   font-size: 13px;
   font-weight: 650;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-panel-head span {
   display: block;
   margin-top: 2px;
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-palette__search {
@@ -1034,7 +1034,7 @@ onMounted(() => {
   margin: 2px 2px 6px;
   font-size: 10px;
   font-weight: 650;
-  color: #94a3b8;
+  color: var(--fa-text-3);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -1046,14 +1046,14 @@ onMounted(() => {
   padding: 8px 9px;
   margin-bottom: 6px;
   cursor: grab;
-  background: #fff;
-  border: 1px solid #e7ebf3;
+  background: var(--fa-surface);
+  border: 1px solid var(--fa-border);
   border-radius: 9px;
   transition: border-color 0.16s ease;
 }
 
 .orch-palette__item:hover {
-  border-color: #c7d2fe;
+  border-color: color-mix(in srgb, var(--el-color-primary) 32%, transparent);
 }
 
 .orch-palette__item:active {
@@ -1073,24 +1073,24 @@ onMounted(() => {
   width: 28px;
   height: 28px;
   font-size: 14px;
-  color: #4f46e5;
-  background: #eef2ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
   border-radius: 8px;
 }
 
 .orch-palette__item.is-start .orch-palette__icon {
-  color: #059669;
-  background: #ecfdf5;
+  color: var(--el-color-success);
+  background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
 }
 
 .orch-palette__item.is-condition .orch-palette__icon {
-  color: #d97706;
-  background: #fffbeb;
+  color: var(--el-color-warning);
+  background: color-mix(in srgb, var(--el-color-warning) 10%, transparent);
 }
 
 .orch-palette__item.is-end .orch-palette__icon {
-  color: #475569;
-  background: #f1f5f9;
+  color: var(--fa-text-2);
+  background: var(--fa-surface-2);
 }
 
 .orch-palette__copy {
@@ -1105,7 +1105,7 @@ onMounted(() => {
   text-overflow: ellipsis;
   font-size: 12px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--fa-text-1);
   white-space: nowrap;
 }
 
@@ -1115,14 +1115,14 @@ onMounted(() => {
   text-overflow: ellipsis;
   font-size: 10px;
   font-style: normal;
-  color: #94a3b8;
+  color: var(--fa-text-3);
   white-space: nowrap;
 }
 
 .orch-palette__grip {
   flex: none;
   font-size: 13px;
-  color: #cbd5e1;
+  color: var(--fa-text-3);
   opacity: 0;
   transition: opacity 0.16s ease;
 }
@@ -1136,9 +1136,9 @@ onMounted(() => {
   margin: 10px 0 0;
   font-size: 10.5px;
   line-height: 1.6;
-  color: #94a3b8;
-  background: #f8fafc;
-  border: 1px dashed #e2e8f0;
+  color: var(--fa-text-3);
+  background: var(--fa-surface-2);
+  border: 1px dashed var(--fa-border);
   border-radius: 8px;
 }
 
@@ -1147,7 +1147,7 @@ onMounted(() => {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  background: #fbfcff;
+  background: var(--fa-surface-2);
   border-radius: 14px;
 }
 
@@ -1162,29 +1162,29 @@ onMounted(() => {
   align-items: center;
   padding: 5px 10px;
   font-size: 10.5px;
-  color: #64748b;
-  background: #fff;
-  border: 1px solid #e7ebf3;
+  color: var(--fa-text-2);
+  background: var(--fa-surface);
+  border: 1px solid var(--fa-border);
   border-radius: 999px;
 }
 
 .orch-canvas__meta strong {
   font-size: 11.5px;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-canvas__meta i {
   width: 1px;
   height: 10px;
-  background: #e2e8f0;
+  background: var(--fa-border);
 }
 
 .orch-canvas__meta .is-success {
-  color: #059669;
+  color: var(--el-color-success);
 }
 
 .orch-canvas__meta .is-danger {
-  color: #dc2626;
+  color: var(--el-color-danger);
 }
 
 .orch-canvas__hint {
@@ -1193,9 +1193,9 @@ onMounted(() => {
   align-items: center;
   padding: 4px 9px;
   font-size: 10px;
-  color: #6366f1;
-  background: #eef2ff;
-  border: 1px solid #e0e7ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 22%, transparent);
   border-radius: 999px;
 }
 
@@ -1207,7 +1207,7 @@ onMounted(() => {
   gap: 7px;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
+  color: var(--fa-text-3);
   pointer-events: none;
 }
 
@@ -1218,14 +1218,14 @@ onMounted(() => {
   height: 54px;
   margin-bottom: 3px;
   font-size: 26px;
-  color: #6366f1;
-  background: #eef2ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
   border-radius: 16px;
 }
 
 .orch-canvas__empty strong {
   font-size: 14px;
-  color: #475569;
+  color: var(--fa-text-2);
 }
 
 .orch-canvas__empty p {
@@ -1239,8 +1239,8 @@ onMounted(() => {
   align-items: center;
   padding: 10px;
   margin-bottom: 12px;
-  background: #f8fafc;
-  border: 1px solid #eef2f7;
+  background: var(--fa-surface-2);
+  border: 1px solid var(--fa-border);
   border-radius: 10px;
 }
 
@@ -1251,24 +1251,24 @@ onMounted(() => {
   width: 34px;
   height: 34px;
   font-size: 17px;
-  color: #4f46e5;
-  background: #eef2ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
   border-radius: 9px;
 }
 
 .orch-config__icon.is-start {
-  color: #059669;
-  background: #ecfdf5;
+  color: var(--el-color-success);
+  background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
 }
 
 .orch-config__icon.is-condition {
-  color: #d97706;
-  background: #fffbeb;
+  color: var(--el-color-warning);
+  background: color-mix(in srgb, var(--el-color-warning) 10%, transparent);
 }
 
 .orch-config__icon.is-end {
-  color: #475569;
-  background: #f1f5f9;
+  color: var(--fa-text-2);
+  background: var(--fa-surface-2);
 }
 
 .orch-config__node > div {
@@ -1282,14 +1282,14 @@ onMounted(() => {
   text-overflow: ellipsis;
   font-size: 13px;
   font-weight: 650;
-  color: #0f172a;
+  color: var(--fa-text-1);
   white-space: nowrap;
 }
 
 .orch-config__node span {
   margin-top: 2px;
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-config__form {
@@ -1304,7 +1304,7 @@ onMounted(() => {
   padding-bottom: 4px;
   font-size: 11.5px;
   font-weight: 600;
-  color: #475569;
+  color: var(--fa-text-2);
 }
 
 .orch-handler-card {
@@ -1313,15 +1313,15 @@ onMounted(() => {
   align-items: center;
   width: 100%;
   padding: 9px 10px;
-  background: #fff;
-  border: 1px solid #e7ebf3;
+  background: var(--fa-surface);
+  border: 1px solid var(--fa-border);
   border-radius: 9px;
 }
 
 .orch-handler-card > svg {
   flex: none;
   font-size: 18px;
-  color: #6366f1;
+  color: var(--el-color-primary);
 }
 
 .orch-handler-card > div {
@@ -1332,7 +1332,7 @@ onMounted(() => {
 
 .orch-handler-card strong {
   font-size: 12px;
-  color: #1e293b;
+  color: var(--fa-text-1);
 }
 
 .orch-handler-card span {
@@ -1340,14 +1340,14 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-field-tip {
   margin-top: 4px;
   font-size: 10.5px;
   line-height: 1.5;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-stats {
@@ -1362,32 +1362,32 @@ onMounted(() => {
   flex-direction: column;
   gap: 2px;
   padding: 9px 10px;
-  background: #f8fafc;
-  border: 1px solid #eef2f7;
+  background: var(--fa-surface-2);
+  border: 1px solid var(--fa-border);
   border-radius: 9px;
 }
 
 .orch-stats span {
   font-size: 10px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-stats strong {
   font-size: 14px;
   font-weight: 650;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-tips {
   padding: 11px 12px;
-  background: #f8fafc;
-  border: 1px dashed #e2e8f0;
+  background: var(--fa-surface-2);
+  border: 1px dashed var(--fa-border);
   border-radius: 10px;
 }
 
 .orch-tips > strong {
   font-size: 11.5px;
-  color: #475569;
+  color: var(--fa-text-2);
 }
 
 .orch-tips ol {
@@ -1395,7 +1395,7 @@ onMounted(() => {
   margin: 6px 0 0;
   font-size: 10.5px;
   line-height: 1.7;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-run {
@@ -1406,7 +1406,7 @@ onMounted(() => {
   height: 228px;
   min-height: 0;
   padding: 10px 14px 12px;
-  background: #fff;
+  background: var(--fa-surface);
   border-radius: 14px;
 }
 
@@ -1426,12 +1426,12 @@ onMounted(() => {
 
 .orch-run__head strong {
   font-size: 12.5px;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-run__head span {
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-run__running {
@@ -1441,7 +1441,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: #6366f1;
+  color: var(--el-color-primary);
 }
 
 .orch-run__chips {
@@ -1457,41 +1457,41 @@ onMounted(() => {
   align-items: center;
   padding: 3px 8px;
   font-size: 10.5px;
-  color: #475569;
+  color: var(--fa-text-2);
   cursor: pointer;
-  background: #f8fafc;
-  border: 1px solid #e7ebf3;
+  background: var(--fa-surface-2);
+  border: 1px solid var(--fa-border);
   border-radius: 999px;
 }
 
 .orch-run__chip span {
   width: 6px;
   height: 6px;
-  background: #cbd5e1;
+  background: var(--fa-border);
   border-radius: 50%;
 }
 
 .orch-run__chip em {
   font-style: normal;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-run__chip.is-success span {
-  background: #10b981;
+  background: var(--el-color-success);
 }
 
 .orch-run__chip.is-failed span {
-  background: #ef4444;
+  background: var(--el-color-danger);
 }
 
 .orch-run__chip.is-skipped span {
-  background: #cbd5e1;
+  background: var(--fa-border);
 }
 
 .orch-run__chip.is-active {
-  color: #4f46e5;
-  background: #eef2ff;
-  border-color: #c7d2fe;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  border-color: color-mix(in srgb, var(--el-color-primary) 32%, transparent);
 }
 
 .orch-run__chip.is-log {
@@ -1507,9 +1507,9 @@ onMounted(() => {
   font-family: var(--fa-font-mono);
   font-size: 11px;
   line-height: 1.65;
-  color: #dbeafe;
+  color: var(--fa-terminal-fg);
   white-space: pre-wrap;
-  background: #0f172a;
+  background: var(--fa-terminal-bg);
   border-radius: 9px;
 }
 
@@ -1519,7 +1519,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: #dc2626;
+  color: var(--el-color-danger);
 }
 
 .orch-flow__canvas :deep(.vue-flow__edge-path) {
@@ -1537,20 +1537,20 @@ onMounted(() => {
 
 .orch-flow__canvas :deep(.vue-flow__controls) {
   overflow: hidden;
-  background: #fff;
-  border: 1px solid #e7ebf3;
+  background: var(--fa-surface);
+  border: 1px solid var(--fa-border);
   border-radius: 10px;
 }
 
 .orch-flow__canvas :deep(.vue-flow__controls-button) {
   width: 28px;
   height: 28px;
-  background: #fff;
-  border-bottom: 1px solid #eef2f7;
+  background: var(--fa-surface);
+  border-bottom: 1px solid var(--fa-border);
 }
 
 .orch-flow__canvas :deep(.vue-flow__controls-button:hover) {
-  background: #f8fafc;
+  background: var(--fa-surface-2);
 }
 
 .orch-flow__canvas :deep(.vue-flow__attribution) {
@@ -1564,7 +1564,7 @@ onMounted(() => {
 .orch-flow__canvas :deep(.vue-flow__handle) {
   width: 9px;
   height: 9px;
-  background: #fff;
+  background: var(--fa-surface);
   border: 2px solid #94a3b8;
 }
 

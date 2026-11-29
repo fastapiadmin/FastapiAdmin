@@ -103,7 +103,7 @@ const defaultEdgeOptions = {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  background: #fbfcff;
+  background: var(--fa-surface-2);
   border-radius: 14px;
 }
 
@@ -118,29 +118,29 @@ const defaultEdgeOptions = {
   align-items: center;
   padding: 5px 10px;
   font-size: 10.5px;
-  color: #64748b;
-  background: #fff;
-  border: 1px solid #e7ebf3;
+  color: var(--fa-text-2);
+  background: var(--fa-surface);
+  border: 1px solid var(--fa-border);
   border-radius: 999px;
 }
 
 .orch-canvas__meta strong {
   font-size: 11.5px;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-canvas__meta i {
   width: 1px;
   height: 10px;
-  background: #e2e8f0;
+  background: var(--fa-border);
 }
 
 .orch-canvas__meta .is-success {
-  color: #059669;
+  color: var(--el-color-success);
 }
 
 .orch-canvas__meta .is-danger {
-  color: #dc2626;
+  color: var(--el-color-danger);
 }
 
 .orch-canvas__hint {
@@ -149,9 +149,9 @@ const defaultEdgeOptions = {
   align-items: center;
   padding: 4px 9px;
   font-size: 10px;
-  color: #6366f1;
-  background: #eef2ff;
-  border: 1px solid #e0e7ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 22%, transparent);
   border-radius: 999px;
 }
 
@@ -163,7 +163,7 @@ const defaultEdgeOptions = {
   gap: 7px;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
+  color: var(--fa-text-3);
   pointer-events: none;
 }
 
@@ -174,14 +174,14 @@ const defaultEdgeOptions = {
   height: 54px;
   margin-bottom: 3px;
   font-size: 26px;
-  color: #6366f1;
-  background: #eef2ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
   border-radius: 16px;
 }
 
 .orch-canvas__empty strong {
   font-size: 14px;
-  color: #475569;
+  color: var(--fa-text-2);
 }
 
 .orch-canvas__empty p {

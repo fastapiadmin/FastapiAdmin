@@ -16,6 +16,7 @@ import { $t } from "@/locales";
 import LayoutComponent from "@/layouts/index.vue";
 import DashboardWorkplace from "@views/dashboard/workplace/index.vue";
 import DashboardAnalysis from "@views/dashboard/analysis/index.vue";
+import DashboardCache from "@views/module_monitor/cache/index.vue";
 import RedirectView from "@views/redirect/index.vue";
 import LoginView from "@views/module_system/auth/login/index.vue";
 import Exception401 from "@views/exception/401/index.vue";
@@ -129,6 +130,12 @@ export const dashboardLayoutChildren: AppRouteRecordRaw[] = [
       icon: "ri:align-item-bottom-line",
       keepAlive: false,
     },
+  },
+  {
+    path: "cache",
+    name: "DashboardCache",
+    component: DashboardCache,
+    meta: { title: "menus.dashboard.cache", icon: "ri:database-2-line", keepAlive: true },
   },
 ];
 

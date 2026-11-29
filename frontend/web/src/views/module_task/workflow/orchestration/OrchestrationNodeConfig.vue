@@ -222,7 +222,7 @@ function setParam(name: string, value: unknown) {
   width: 330px;
   min-height: 0;
   padding: 12px;
-  background: #fff;
+  background: var(--fa-surface);
   border-radius: 14px;
 }
 
@@ -234,21 +234,21 @@ function setParam(name: string, value: unknown) {
   justify-content: space-between;
   padding-bottom: 10px;
   margin-bottom: 10px;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--fa-border);
 }
 
 .orch-panel-head strong {
   display: block;
   font-size: 13px;
   font-weight: 650;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-panel-head span {
   display: block;
   margin-top: 2px;
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-config {
@@ -257,7 +257,7 @@ function setParam(name: string, value: unknown) {
   flex-direction: column;
   min-height: 0;
   padding: 12px;
-  background: #fff;
+  background: var(--fa-surface);
   border-radius: 14px;
 }
 
@@ -277,21 +277,21 @@ function setParam(name: string, value: unknown) {
   justify-content: space-between;
   padding-bottom: 10px;
   margin-bottom: 10px;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--fa-border);
 }
 
 .orch-panel-head strong {
   display: block;
   font-size: 13px;
   font-weight: 650;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-panel-head span {
   display: block;
   margin-top: 2px;
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-palette__search {
@@ -319,7 +319,7 @@ function setParam(name: string, value: unknown) {
   margin: 2px 2px 6px;
   font-size: 10px;
   font-weight: 650;
-  color: #94a3b8;
+  color: var(--fa-text-3);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -331,14 +331,14 @@ function setParam(name: string, value: unknown) {
   padding: 8px 9px;
   margin-bottom: 6px;
   cursor: grab;
-  background: #fff;
-  border: 1px solid #e7ebf3;
+  background: var(--fa-surface);
+  border: 1px solid var(--fa-border);
   border-radius: 9px;
   transition: border-color 0.16s ease;
 }
 
 .orch-palette__item:hover {
-  border-color: #c7d2fe;
+  border-color: color-mix(in srgb, var(--el-color-primary) 32%, transparent);
 }
 
 .orch-palette__item:active {
@@ -358,24 +358,24 @@ function setParam(name: string, value: unknown) {
   width: 28px;
   height: 28px;
   font-size: 14px;
-  color: #4f46e5;
-  background: #eef2ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
   border-radius: 8px;
 }
 
 .orch-palette__item.is-start .orch-palette__icon {
-  color: #059669;
-  background: #ecfdf5;
+  color: var(--el-color-success);
+  background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
 }
 
 .orch-palette__item.is-condition .orch-palette__icon {
-  color: #d97706;
-  background: #fffbeb;
+  color: var(--el-color-warning);
+  background: color-mix(in srgb, var(--el-color-warning) 10%, transparent);
 }
 
 .orch-palette__item.is-end .orch-palette__icon {
-  color: #475569;
-  background: #f1f5f9;
+  color: var(--fa-text-2);
+  background: var(--fa-surface-2);
 }
 
 .orch-palette__copy {
@@ -390,7 +390,7 @@ function setParam(name: string, value: unknown) {
   text-overflow: ellipsis;
   font-size: 12px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--fa-text-1);
   white-space: nowrap;
 }
 
@@ -400,14 +400,14 @@ function setParam(name: string, value: unknown) {
   text-overflow: ellipsis;
   font-size: 10px;
   font-style: normal;
-  color: #94a3b8;
+  color: var(--fa-text-3);
   white-space: nowrap;
 }
 
 .orch-palette__grip {
   flex: none;
   font-size: 13px;
-  color: #cbd5e1;
+  color: var(--fa-text-3);
   opacity: 0;
   transition: opacity 0.16s ease;
 }
@@ -421,9 +421,9 @@ function setParam(name: string, value: unknown) {
   margin: 10px 0 0;
   font-size: 10.5px;
   line-height: 1.6;
-  color: #94a3b8;
-  background: #f8fafc;
-  border: 1px dashed #e2e8f0;
+  color: var(--fa-text-3);
+  background: var(--fa-surface-2);
+  border: 1px dashed var(--fa-border);
   border-radius: 8px;
 }
 
@@ -432,7 +432,7 @@ function setParam(name: string, value: unknown) {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  background: #fbfcff;
+  background: var(--fa-surface-2);
   border-radius: 14px;
 }
 
@@ -447,29 +447,29 @@ function setParam(name: string, value: unknown) {
   align-items: center;
   padding: 5px 10px;
   font-size: 10.5px;
-  color: #64748b;
-  background: #fff;
-  border: 1px solid #e7ebf3;
+  color: var(--fa-text-2);
+  background: var(--fa-surface);
+  border: 1px solid var(--fa-border);
   border-radius: 999px;
 }
 
 .orch-canvas__meta strong {
   font-size: 11.5px;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-canvas__meta i {
   width: 1px;
   height: 10px;
-  background: #e2e8f0;
+  background: var(--fa-border);
 }
 
 .orch-canvas__meta .is-success {
-  color: #059669;
+  color: var(--el-color-success);
 }
 
 .orch-canvas__meta .is-danger {
-  color: #dc2626;
+  color: var(--el-color-danger);
 }
 
 .orch-canvas__hint {
@@ -478,9 +478,9 @@ function setParam(name: string, value: unknown) {
   align-items: center;
   padding: 4px 9px;
   font-size: 10px;
-  color: #6366f1;
-  background: #eef2ff;
-  border: 1px solid #e0e7ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 22%, transparent);
   border-radius: 999px;
 }
 
@@ -492,7 +492,7 @@ function setParam(name: string, value: unknown) {
   gap: 7px;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
+  color: var(--fa-text-3);
   pointer-events: none;
 }
 
@@ -503,14 +503,14 @@ function setParam(name: string, value: unknown) {
   height: 54px;
   margin-bottom: 3px;
   font-size: 26px;
-  color: #6366f1;
-  background: #eef2ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
   border-radius: 16px;
 }
 
 .orch-canvas__empty strong {
   font-size: 14px;
-  color: #475569;
+  color: var(--fa-text-2);
 }
 
 .orch-canvas__empty p {
@@ -524,8 +524,8 @@ function setParam(name: string, value: unknown) {
   align-items: center;
   padding: 10px;
   margin-bottom: 12px;
-  background: #f8fafc;
-  border: 1px solid #eef2f7;
+  background: var(--fa-surface-2);
+  border: 1px solid var(--fa-border);
   border-radius: 10px;
 }
 
@@ -536,24 +536,24 @@ function setParam(name: string, value: unknown) {
   width: 34px;
   height: 34px;
   font-size: 17px;
-  color: #4f46e5;
-  background: #eef2ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
   border-radius: 9px;
 }
 
 .orch-config__icon.is-start {
-  color: #059669;
-  background: #ecfdf5;
+  color: var(--el-color-success);
+  background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
 }
 
 .orch-config__icon.is-condition {
-  color: #d97706;
-  background: #fffbeb;
+  color: var(--el-color-warning);
+  background: color-mix(in srgb, var(--el-color-warning) 10%, transparent);
 }
 
 .orch-config__icon.is-end {
-  color: #475569;
-  background: #f1f5f9;
+  color: var(--fa-text-2);
+  background: var(--fa-surface-2);
 }
 
 .orch-config__node > div {
@@ -567,14 +567,14 @@ function setParam(name: string, value: unknown) {
   text-overflow: ellipsis;
   font-size: 13px;
   font-weight: 650;
-  color: #0f172a;
+  color: var(--fa-text-1);
   white-space: nowrap;
 }
 
 .orch-config__node span {
   margin-top: 2px;
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-config__form {
@@ -589,7 +589,7 @@ function setParam(name: string, value: unknown) {
   padding-bottom: 4px;
   font-size: 11.5px;
   font-weight: 600;
-  color: #475569;
+  color: var(--fa-text-2);
 }
 
 .orch-handler-card {
@@ -598,15 +598,15 @@ function setParam(name: string, value: unknown) {
   align-items: center;
   width: 100%;
   padding: 9px 10px;
-  background: #fff;
-  border: 1px solid #e7ebf3;
+  background: var(--fa-surface);
+  border: 1px solid var(--fa-border);
   border-radius: 9px;
 }
 
 .orch-handler-card > svg {
   flex: none;
   font-size: 18px;
-  color: #6366f1;
+  color: var(--el-color-primary);
 }
 
 .orch-handler-card > div {
@@ -617,7 +617,7 @@ function setParam(name: string, value: unknown) {
 
 .orch-handler-card strong {
   font-size: 12px;
-  color: #1e293b;
+  color: var(--fa-text-1);
 }
 
 .orch-handler-card span {
@@ -625,13 +625,13 @@ function setParam(name: string, value: unknown) {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-field-tip {
   margin-top: 4px;
   font-size: 10.5px;
   line-height: 1.5;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 </style>

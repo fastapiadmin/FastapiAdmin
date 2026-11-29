@@ -56,7 +56,7 @@ async function loadHomeData(force = false): Promise<void> {
       TicketAPI.listTicket({ page_no: 1, page_size: 20 }),
       NoticeAPI.listNoticeAvailable(),
       LoginLogAPI.list({ page_no: 1, page_size: 100 }),
-      OperationLogAPI.list({ page_no: 1, page_size: 30 }),
+      OperationLogAPI.list({ page_no: 1, page_size: 100 }),
       JobAPI.getJobLogList({ page_no: 1, page_size: 100 }),
       JobAPI.getSchedulerStatus(),
     ]);
@@ -77,8 +77,16 @@ async function loadHomeData(force = false): Promise<void> {
       }
       state.recentLogins = sortByCreated(items);
     }
-    if (operations.status === "fulfilled")
-      state.recentOperations = sortByCreated(operations.value.data.data?.items ?? []);
+    if (operations.status === "fulfilled") {
+      let items = operations.value.data.data?.items ?? [];
+      const total = Number(operations.value.data.data?.total ?? 0);
+      if (total > 100) {
+        const lastPage = Math.ceil(total / 100);
+        const latest = await OperationLogAPI.list({ page_no: lastPage, page_size: 100 });
+        items = latest.data.data?.items ?? items;
+      }
+      state.recentOperations = sortByCreated(items);
+    }
     if (jobs.status === "fulfilled")
       state.jobLogs = sortByCreated(jobs.value.data.data?.items ?? []);
     if (scheduler.status === "fulfilled") state.scheduler = scheduler.value.data.data ?? null;
@@ -126,22 +134,45 @@ const ticketDoneRate = computed(() => {
 });
 
 const calendarEvents = computed<
-  Array<{ date: string; content: string; type: "primary" | "success" | "danger" }>
->(() =>
-  state.jobLogs
+  Array<{
+    date: string;
+    content: string;
+    shortContent: string;
+    type: "primary" | "success" | "danger";
+  }>
+>(() => {
+  const jobEvents = state.jobLogs
     .filter((item) => item.created_time)
-    .slice(0, 40)
+    .slice(0, 30)
     .map((item) => ({
       date: dayjs(item.created_time).format("YYYY-MM-DD"),
       content: `${item.job_name || "定时任务"} · ${jobStatusText(item.status)}`,
+      shortContent: jobStatusText(item.status),
       type:
         item.status === 2
-          ? "success"
+          ? ("success" as const)
           : item.status === 3 || item.status === 4
-            ? "danger"
-            : "primary",
-    }))
-);
+            ? ("danger" as const)
+            : ("primary" as const),
+    }));
+  const loginEvents = state.recentLogins
+    .filter((item) => item.created_time)
+    .slice(0, 20)
+    .map((item) => ({
+      date: dayjs(item.created_time).format("YYYY-MM-DD"),
+      content: `${item.username || "用户"} 登录`,
+      shortContent: "登录",
+      type: item.status === 1 ? ("success" as const) : ("danger" as const),
+    }));
+  const unique = new Map<
+    string,
+    { date: string; content: string; shortContent: string; type: "primary" | "success" | "danger" }
+  >();
+  for (const event of [...jobEvents, ...loginEvents]) {
+    unique.set(`${event.date}-${event.content}`, event);
+  }
+  return [...unique.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 18);
+});
 
 function jobStatusText(status?: number): string {
   return (
