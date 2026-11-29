@@ -246,6 +246,55 @@
         </div>
       </ElCol>
     </ElRow>
+
+    <ElRow :gutter="16">
+      <ElCol :span="24">
+        <h3 class="page-title">业务卡片案例</h3>
+        <p class="mb-4 text-xs text-g-500">
+          FaStatsCard / FaProgressCard / FaBarChartCard / FaDonutChartCard
+          的示例，首页不再承载组件展示。
+        </p>
+      </ElCol>
+      <ElCol :xs="24" :sm="12" :lg="6" class="mb-4">
+        <FaStatsCard
+          icon="ri:customer-service-2-line"
+          iconStyle="bg-warning"
+          boxStyle="bg-warning/10!"
+          title="待处理工单"
+          description="全部工单 12 条"
+          :count="4"
+          textColor="var(--theme-color)"
+          :showArrow="false"
+        />
+      </ElCol>
+      <ElCol :xs="24" :sm="12" :lg="6" class="mb-4">
+        <FaProgressCard :percentage="65" title="任务完成率" color="var(--theme-color)" />
+      </ElCol>
+      <ElCol :xs="24" :sm="12" :lg="6" class="mb-4">
+        <FaBarChartCard
+          :value="15480"
+          label="浏览量"
+          date="过去 14 天"
+          :percentage="4.15"
+          :height="9.5"
+          barWidth="45%"
+          :chartData="[120, 100, 150, 140, 90, 120, 130]"
+        />
+      </ElCol>
+      <ElCol :xs="24" :sm="12" :lg="6" class="mb-4">
+        <FaDonutChartCard
+          :value="36358"
+          title="粉丝量"
+          :percentage="18"
+          percentageLabel="较去年"
+          :data="[50, 40]"
+          :height="9.5"
+          currentValue="2022"
+          previousValue="2021"
+          :radius="['50%', '70%']"
+        />
+      </ElCol>
+    </ElRow>
   </div>
 </template>
 

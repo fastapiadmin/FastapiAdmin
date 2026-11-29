@@ -14,64 +14,6 @@
                   <CardList />
                 </ElCol>
               </ElRow>
-              <ElRow :gutter="16">
-                <ElCol :xs="24" :sm="8" :md="8" class="mb-4">
-                  <FaStatsCard
-                    icon="ri:customer-service-2-line"
-                    iconStyle="bg-warning"
-                    boxStyle="bg-warning/10!"
-                    title="待处理工单"
-                    :description="`全部工单 ${state.tickets.length} 条`"
-                    :count="pendingTickets"
-                    textColor="var(--theme-color)"
-                    :showArrow="false"
-                  />
-                </ElCol>
-                <ElCol :xs="24" :sm="8" :md="8" class="mb-4">
-                  <FaProgressCard
-                    :percentage="todayLoginRate"
-                    title="今日登录率"
-                    color="var(--theme-color)"
-                  />
-                </ElCol>
-                <ElCol :xs="24" :sm="8" :md="8" class="mb-4">
-                  <FaProgressCard
-                    :percentage="ticketDoneRate"
-                    title="工单处理率"
-                    color="var(--theme-color)"
-                    icon="ri:customer-service-2-line"
-                    iconStyle="bg-theme/12 text-theme"
-                  />
-                </ElCol>
-              </ElRow>
-              <ElRow :gutter="16">
-                <ElCol :xs="24" :sm="12" :md="12" class="mb-4">
-                  <FaBarChartCard
-                    :key="`login-${loginTrendTotal}-${loginTrend.length}`"
-                    :value="loginTrendTotal"
-                    label="最近 7 天登录"
-                    date="最近 7 天"
-                    :percentage="loginChange"
-                    :height="9.5"
-                    barWidth="45%"
-                    :chartData="loginTrend.map((item) => item.count)"
-                  />
-                </ElCol>
-                <ElCol :xs="24" :sm="12" :md="12" class="mb-4">
-                  <FaDonutChartCard
-                    :key="`ticket-donut-${state.tickets.length}-${completedTickets}`"
-                    :value="state.tickets.length"
-                    title="工单完成情况"
-                    :percentage="ticketDoneRate"
-                    percentageLabel="已完成"
-                    :data="[completedTickets, openTickets]"
-                    :height="9.5"
-                    currentValue="已完成"
-                    previousValue="未完成"
-                    :radius="['50%', '70%']"
-                  />
-                </ElCol>
-              </ElRow>
             </ElCol>
           </ElRow>
 
@@ -150,18 +92,8 @@ import AboutProject from "./modules/about-project.vue";
 import QuickLinks from "./modules/quick-links.vue";
 import SystemStatus from "./modules/system-status.vue";
 
-const { state, loginTrend, todayLoginRate, ticketDoneRate, calendarEvents } = useHomeData();
+const { state, calendarEvents } = useHomeData();
 const loading = ref(false);
-const loginTrendTotal = computed(() => loginTrend.value.reduce((sum, item) => sum + item.count, 0));
-const pendingTickets = computed(() => state.tickets.filter((item) => item.status === 0).length);
-const completedTickets = computed(() => state.tickets.filter((item) => item.status === 2).length);
-const openTickets = computed(() => state.tickets.length - completedTickets.value);
-const loginChange = computed(() => {
-  const values = loginTrend.value.map((item) => item.count);
-  const previous = values[values.length - 2] ?? 0;
-  const current = values[values.length - 1] ?? 0;
-  return previous > 0 ? Number((((current - previous) / previous) * 100).toFixed(1)) : 0;
-});
 
 const timelineData = computed(() =>
   state.recentLogins.slice(0, 5).map((item) => ({
@@ -170,16 +102,6 @@ const timelineData = computed(() =>
     content: `${item.username || "未知用户"} ${item.status === 1 ? "登录成功" : "登录失败"} · ${item.login_location || item.login_ip || "未知位置"}`,
     code: item.login_ip || undefined,
   }))
-);
-
-// 图表组件异步导入，减少首屏 echarts 加载
-
-const FaBarChartCard = defineAsyncComponent(
-  () => import("@/components/cards/fa-bar-chart-card/index.vue")
-);
-
-const FaDonutChartCard = defineAsyncComponent(
-  () => import("@/components/cards/fa-donut-chart-card/index.vue")
 );
 
 const FaTimelineListCard = defineAsyncComponent(
