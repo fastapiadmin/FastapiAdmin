@@ -63,8 +63,6 @@
         </ElCol>
       </ElRow>
 
-      <QuickLinks horizontal class="mb-4" />
-
       <ElRow :gutter="16">
         <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
           <ImageCards />
@@ -91,7 +89,6 @@ import NewUser from "./modules/new-user.vue";
 import TodoList from "./modules/todo-list.vue";
 import CardList from "./modules/card-list.vue";
 import AboutProject from "./modules/about-project.vue";
-import QuickLinks from "./modules/quick-links.vue";
 import SystemStatus from "./modules/system-status.vue";
 
 const { state, calendarEvents } = useHomeData();

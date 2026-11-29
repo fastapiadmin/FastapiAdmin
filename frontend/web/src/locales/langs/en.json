@@ -392,11 +392,20 @@
     "title": "Interface settings",
     "menuType": {
       "title": "Menu Layout",
-      "list": ["Vertical", "Horizontal", "Mixed", "Dual"]
+      "list": [
+        "Vertical",
+        "Horizontal",
+        "Mixed",
+        "Dual"
+      ]
     },
     "theme": {
       "title": "Theme Style",
-      "list": ["Light", "Dark", "System"]
+      "list": [
+        "Light",
+        "Dark",
+        "System"
+      ]
     },
     "menu": {
       "title": "Menu Style"
@@ -406,11 +415,17 @@
     },
     "box": {
       "title": "Box Style",
-      "list": ["Border", "Shadow"]
+      "list": [
+        "Border",
+        "Shadow"
+      ]
     },
     "container": {
       "title": "Container Width",
-      "list": ["Full", "Boxed"]
+      "list": [
+        "Full",
+        "Boxed"
+      ]
     },
     "basics": {
       "title": "Basic Config",
@@ -464,11 +479,20 @@
   "settings": {
     "menuType": {
       "title": "Menu Layout",
-      "list": ["Vertical", "Horizontal", "Mixed", "Dual"]
+      "list": [
+        "Vertical",
+        "Horizontal",
+        "Mixed",
+        "Dual"
+      ]
     },
     "theme": {
       "title": "Theme Style",
-      "list": ["Light", "Dark", "System"]
+      "list": [
+        "Light",
+        "Dark",
+        "System"
+      ]
     },
     "menu": {
       "title": "Menu Style"
@@ -478,11 +502,17 @@
     },
     "box": {
       "title": "Box Style",
-      "list": ["Border", "Shadow"]
+      "list": [
+        "Border",
+        "Shadow"
+      ]
     },
     "container": {
       "title": "Container Width",
-      "list": ["Full", "Boxed"]
+      "list": [
+        "Full",
+        "Boxed"
+      ]
     },
     "basics": {
       "title": "Basic Config",
@@ -575,20 +605,21 @@
   "notice": {
     "title": "Notice",
     "btnRead": "Mark as read",
-    "bar": ["Notice", "Message", "Todo"],
+    "bar": [
+      "Notice",
+      "Message",
+      "Todo"
+    ],
     "empty": "No notifications",
-    "text": ["No"],
+    "text": [
+      "No"
+    ],
     "viewAll": "View all"
   },
   "worktab": {
     "scrollLeft": "Scroll tabs left",
     "scrollRight": "Scroll tabs right",
     "menuMore": "Tab menu",
-    "bookmarkAdd": "Add to workplace favorites",
-    "bookmarkRemove": "Remove from favorites",
-    "bookmarkAdded": "Added to favorites",
-    "bookmarkRemoved": "Removed from favorites",
-    "bookmarkFail": "Favorite action failed",
     "refreshCacheDone": "Cache refreshed and page reloaded",
     "refreshCacheFail": "Failed to refresh cache",
     "btn": {
