@@ -56,8 +56,6 @@ def test_tool_list_is_readonly_and_has_no_injected_params() -> None:
     tools = build_readonly_tools(None, None)  # type: ignore[arg-type]
     assert [tool.name for tool in tools] == [
         "server_status",
-        "storage_sources",
-        "storage_files",
         "cron_jobs",
         "redis_keys",
     ]
@@ -88,29 +86,6 @@ async def test_server_status_error_is_converted(monkeypatch: pytest.MonkeyPatch)
     tools = {tool.name: tool for tool in build_readonly_tools(None, None)}  # type: ignore[arg-type]
     result = await tools["server_status"].func()
     assert "error" in result and "psutil broken" in result["error"]
-
-
-async def test_storage_files_unknown_source_returns_available_names(monkeypatch: pytest.MonkeyPatch) -> None:
-    class _FakeCtx:
-        async def __aenter__(self) -> object:
-            return object()
-
-        async def __aexit__(self, *args: Any) -> bool:
-            return False
-
-    class _FakeNodeService:
-        def __init__(self, auth: Any, db: Any) -> None:
-            pass
-
-        async def get_list(self) -> list[SimpleNamespace]:
-            return [SimpleNamespace(id=1, name="node-a", protocol="sftp", status=0, is_default=False)]
-
-    monkeypatch.setattr(registry_module, "async_db_session", lambda: _FakeCtx())
-    monkeypatch.setattr(registry_module, "StorageNodeService", _FakeNodeService)
-    tools = {tool.name: tool for tool in build_readonly_tools(None, None)}  # type: ignore[arg-type]
-    result = await tools["storage_files"].func(source_name="missing")
-    assert "error" in result
-    assert result["available"] == ["node-a"]
 
 
 async def test_cron_jobs_returns_compact_rows(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -173,7 +148,7 @@ def test_chat_service_tools_switch_off_keeps_behavior() -> None:
     setattr(service, "redis", None)
     assert service._chat_tools(False) == []
     enabled = service._chat_tools(True)
-    assert len(enabled) == 5
+    assert len(enabled) == 3
     assert all(callable(item) for item in enabled)
 
 

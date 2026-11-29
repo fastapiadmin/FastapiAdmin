@@ -67,7 +67,7 @@ def test_ai_tools_api(test_client, auth_headers) -> None:
     resp = test_client.get("/api/v1/ai/chat/tools", headers=auth_headers)
     assert resp.status_code == 200
     names = {item["name"] for item in resp.json()["data"]}
-    assert {"server_status", "storage_sources", "redis_keys"} <= names
+    assert {"server_status", "cron_jobs", "redis_keys"} <= names
 
 
 def test_ai_model_probe_api(test_client, auth_headers, monkeypatch: pytest.MonkeyPatch) -> None:
