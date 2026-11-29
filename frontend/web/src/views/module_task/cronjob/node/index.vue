@@ -2,8 +2,8 @@
 <template>
   <FaTablePage
     v-model:show-search-bar="showSearchBar"
-    v-model:columns="columnChecks"
     :loading="loading"
+    layout="search,refresh"
     @refresh="refreshData"
   >
     <template #search>
@@ -38,31 +38,126 @@
         @delete="handleBatchDelete"
         @more="handleBatchMoreStatus"
       />
-      <ElButton
-        v-hasPerm="['module_task:cronjob:job:query']"
-        :icon="Tickets"
-        plain
-        class="ml-2"
-        @click="globalLogVisible = true"
-      >
-        执行记录
-      </ElButton>
     </template>
 
-    <FaTable
-      mobile-cards
-      ref="faTableRef"
-      row-key="id"
+    <FaCardGrid
+      :items="data"
       :loading="loading"
-      :data="data"
-      :columns="columns"
-      :pagination="pagination"
-      @selection-change="onTableSelectionChange"
+      :pagination="{
+        current: pagination.current,
+        size: pagination.size,
+        total: pagination.total,
+      }"
+      :xl="6"
+      :lg="6"
+      :md="8"
+      :sm="12"
+      :xs="24"
+      card-class="cronjob-card"
+      empty-text="暂无定时任务节点"
       @pagination:size-change="handleSizeChange"
       @pagination:current-change="handleCurrentChange"
-      :error="error"
-      @retry="getData"
-    />
+    >
+      <template #header="{ item }">
+        <div class="cronjob-card__head">
+          <ElCheckbox
+            :model-value="selectedIds.includes(item.id as number)"
+            @change="
+              (value: string | number | boolean) => toggleCardSelection(item, Boolean(value))
+            "
+            @click.stop
+          />
+          <div class="cronjob-card__identity">
+            <strong>{{ item.name }}</strong>
+            <span>{{ item.code || "未设置节点编码" }}</span>
+          </div>
+          <FaStatusTag
+            :type="nodeStatusMeta(item).type"
+            :label="nodeStatusMeta(item).label"
+            size="small"
+            effect="plain"
+          />
+        </div>
+      </template>
+
+      <template #default="{ item }">
+        <div class="cronjob-card__plan">
+          <span>执行计划</span>
+          <strong>{{ formatNodeTriggerCell(item) }}</strong>
+        </div>
+
+        <div class="cronjob-card__grid">
+          <div>
+            <span>下次运行</span>
+            <strong>{{ item.next_run_time || "—" }}</strong>
+          </div>
+          <div>
+            <span>最近运行</span>
+            <strong>{{ item.last_run_time || "从未运行" }}</strong>
+          </div>
+        </div>
+
+        <div class="cronjob-card__last">
+          <FaStatusTag
+            :type="lastRunMeta(item).type"
+            :label="lastRunMeta(item).label"
+            size="small"
+            effect="plain"
+          />
+          <span>{{ item.last_run_time || "尚无执行记录" }}</span>
+        </div>
+      </template>
+
+      <template #footer="{ item }">
+        <div class="cronjob-card__actions">
+          <ElButton
+            v-hasPerm="['module_task:cronjob:node:execute']"
+            link
+            type="primary"
+            size="small"
+            @click="item.id != null && handleExecuteOnce(item.id)"
+          >
+            立即执行
+          </ElButton>
+          <ElButton
+            v-hasPerm="['module_task:cronjob:node:update']"
+            link
+            :type="item.status === 1 ? 'success' : 'warning'"
+            size="small"
+            @click="handleToggleRowStatus(item)"
+          >
+            {{ item.status === 1 ? "启用" : "停用" }}
+          </ElButton>
+          <ElButton
+            v-hasPerm="['module_task:cronjob:job:query']"
+            link
+            type="info"
+            size="small"
+            @click="handleCardCommand('logs', item)"
+          >
+            记录
+          </ElButton>
+          <ElButton
+            v-hasPerm="['module_task:cronjob:node:update']"
+            link
+            type="primary"
+            size="small"
+            @click="handleCardCommand('edit', item)"
+          >
+            编辑
+          </ElButton>
+          <ElButton
+            v-hasPerm="['module_task:cronjob:node:delete']"
+            link
+            type="danger"
+            size="small"
+            @click="handleCardCommand('delete', item)"
+          >
+            删除
+          </ElButton>
+        </div>
+      </template>
+    </FaCardGrid>
 
     <template #dialogs>
       <ExecutionLogDrawer
@@ -70,7 +165,6 @@
         :node-id="logNodeId"
         :job-name="logJobName"
       />
-      <ExecutionLogDrawer v-model:visible="globalLogVisible" />
 
       <FaDialog
         v-model="dialogVisible.visible"
@@ -651,6 +745,49 @@ function formatNodeTriggerCell(row: NodeTable): string {
   return row.trigger_args ? `${label} ${row.trigger_args}` : label;
 }
 
+function nodeStatusMeta(row: NodeTable): { type: "success" | "info" | "warning"; label: string } {
+  if (row.status === 1) return { type: "info", label: "已停用" };
+  if (!row.trigger) return { type: "info", label: "仅手动" };
+  if (row.schedulable === false) return { type: "warning", label: "配置异常" };
+  if (row.trigger === "date" && !row.next_run_time) {
+    return { type: "info", label: row.last_run_time ? "单次已完成" : "单次已过期" };
+  }
+  return { type: "success", label: "已启用" };
+}
+
+function lastRunMeta(row: NodeTable): {
+  type: "success" | "info" | "warning" | "danger";
+  label: string;
+} {
+  if (!row.last_run_time) return { type: "info", label: "未运行" };
+  const meta = NODE_RUN_STATUS[row.last_run_status ?? -1] ?? { label: "未知", type: "info" };
+  return { type: meta.type as "success" | "info" | "warning" | "danger", label: meta.label };
+}
+
+function toggleCardSelection(row: NodeTable, checked: boolean) {
+  if (checked) {
+    if (!selectedRows.value.some((item) => item.id === row.id)) selectedRows.value.push(row);
+    return;
+  }
+  selectedRows.value = selectedRows.value.filter((item) => item.id !== row.id);
+}
+
+function handleCardCommand(command: string, row: NodeTable) {
+  if (command === "logs") {
+    logNodeId.value = row.id;
+    logJobName.value = row.name;
+    logVisible.value = true;
+    return;
+  }
+  if (command === "edit" && row.id != null) {
+    void handleOpenDialog("update", row.id);
+    return;
+  }
+  if (command === "delete") {
+    void deleteNodeRow(row.id, String(row?.name ?? row?.id ?? ""));
+  }
+}
+
 const nodeSearchItems = computed<SearchFormItem[]>(() => [
   {
     label: "节点名称",
@@ -684,28 +821,22 @@ const nodeSearchItems = computed<SearchFormItem[]>(() => [
   },
 ]);
 
-const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(null);
 const selectedRows = ref<NodeTable[]>([]);
 const logVisible = ref(false);
 const logJobName = ref("");
 const logNodeId = ref<number | undefined>(undefined);
-const globalLogVisible = ref(false);
 const selectedIds = computed(() =>
   selectedRows.value.map((r) => r.id).filter((id): id is number => typeof id === "number")
 );
 const batchDeleting = ref(false);
 const moreLoading = ref(false);
 
-function onTableSelectionChange(rows: NodeTable[]) {
-  selectedRows.value = rows;
-}
-
 async function deleteNodeRow(id: number | undefined, name: string | number) {
   if (id == null) return;
   try {
     await confirmDelete(`确定删除节点「${name}」吗？`);
     await NodeAPI.deleteNode([id]);
-    faTableRef.value?.elTableRef?.clearSelection();
+    selectedRows.value = [];
     await refreshRemove();
   } catch {
     // 用户取消
@@ -806,7 +937,7 @@ async function handleBatchMoreStatus(type: "enable" | "disable") {
     moreLoading.value = true;
     await NodeAPI.batchNode({ ids, status: type === "enable" ? 0 : 1 });
     selectedRows.value = [];
-    faTableRef.value?.elTableRef?.clearSelection();
+    selectedRows.value = [];
     await refreshData();
   } catch {
     // 用户取消
@@ -842,8 +973,6 @@ async function handleBatchDelete() {
 }
 
 const {
-  columns,
-  columnChecks,
   data,
   error,
   loading,
@@ -864,64 +993,7 @@ const {
       page_no: 1,
       page_size: 10,
     },
-    columnsFactory: resolveStatusColumns<NodeTable>(() => [
-      { type: "selection", width: 48, fixed: "left" },
-      { type: "globalIndex", width: 56, label: "序号" },
-      {
-        prop: "name",
-        label: "节点名称",
-        minWidth: 140,
-        showOverflowTooltip: true,
-      },
-      {
-        prop: "code",
-        label: "节点编码",
-        minWidth: 100,
-        showOverflowTooltip: true,
-      },
-      {
-        prop: "trigger",
-        label: "执行计划",
-        minWidth: 160,
-        showOverflowTooltip: true,
-        formatter: formatNodeTriggerCell,
-      },
-      {
-        prop: "status",
-        label: "运行状态",
-        width: 110,
-        align: "center",
-        formatter: (row: NodeTable) => formatNodeRuntimeStatus(row),
-      },
-      {
-        prop: "next_run_time",
-        label: "下次运行",
-        minWidth: 165,
-        showOverflowTooltip: true,
-        formatter: (row: NodeTable) => row.next_run_time || "—",
-      },
-      {
-        prop: "last_run_time",
-        label: "最近运行",
-        minWidth: 205,
-        formatter: (row: NodeTable) => formatNodeLastRunCell(row),
-      },
-      {
-        prop: "created_time",
-        label: "创建时间",
-        minWidth: 165,
-        sortable: true,
-        showOverflowTooltip: true,
-      },
-      {
-        prop: "operation",
-        label: "操作",
-        width: 200,
-        fixed: "right",
-        align: "center",
-        formatter: (row: NodeTable) => formatNodeOperationCell(row),
-      },
-    ]),
+    columnsFactory: () => [],
   },
 });
 
@@ -1506,5 +1578,112 @@ defineExpose({ refreshData });
   .node-form__section + .node-form__section {
     padding-top: 14px;
   }
+}
+
+.cronjob-card {
+  border-radius: 12px;
+}
+.cronjob-card :deep(.el-card__header) {
+  padding: 12px 14px;
+}
+.cronjob-card :deep(.el-card__body) {
+  padding: 12px 14px;
+}
+.cronjob-card :deep(.el-card__footer) {
+  padding: 9px 14px;
+}
+.cronjob-card__head {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-width: 0;
+}
+.cronjob-card__identity {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cronjob-card__identity strong {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--fa-text-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cronjob-card__identity span {
+  overflow: hidden;
+  font-family: var(--fa-font-mono);
+  font-size: 9px;
+  color: var(--fa-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cronjob-card__plan {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  background: var(--fa-surface-2);
+  border-radius: 8px;
+}
+.cronjob-card__plan span,
+.cronjob-card__grid span {
+  font-size: 9px;
+  color: var(--fa-text-3);
+}
+.cronjob-card__plan strong {
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--fa-text-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cronjob-card__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cronjob-card__grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cronjob-card__grid strong {
+  overflow: hidden;
+  font-size: 10px;
+  color: var(--fa-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cronjob-card__last {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-top: 9px;
+  margin-top: 9px;
+  overflow: hidden;
+  border-top: 1px solid var(--fa-border-subtle);
+}
+.cronjob-card__last span {
+  overflow: hidden;
+  font-size: 9px;
+  color: var(--fa-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cronjob-card__actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+.cronjob-card__actions :deep(.el-button) {
+  padding: 0;
+  margin-left: 0;
+  font-size: 10px;
 }
 </style>

@@ -133,11 +133,11 @@ const conditionText = computed(() => {
 }
 
 .onode.is-start {
-  border-top: 3px solid #10b981;
+  border-top: 3px solid var(--el-color-success);
 }
 
 .onode.is-handler {
-  border-top: 3px solid #6366f1;
+  border-top: 3px solid var(--el-color-primary);
 }
 
 .onode.is-condition {
@@ -149,16 +149,16 @@ const conditionText = computed(() => {
 }
 
 .onode.status-running {
-  border-color: #6366f1;
+  border-color: var(--el-color-primary);
 }
 
 .onode.status-success {
-  border-color: #10b981;
+  border-color: var(--el-color-success);
 }
 
 .onode.status-failed {
-  background: #fff7f7;
-  border-color: #ef4444;
+  background: color-mix(in srgb, var(--el-color-danger) 8%, transparent);
+  border-color: var(--el-color-danger);
 }
 
 .onode.status-skipped {
@@ -178,24 +178,24 @@ const conditionText = computed(() => {
   width: 28px;
   height: 28px;
   font-size: 15px;
-  color: #6366f1;
-  background: #eef2ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
   border-radius: 8px;
 }
 
 .onode.is-start .onode__icon {
-  color: #059669;
-  background: #ecfdf5;
+  color: var(--el-color-success);
+  background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
 }
 
 .onode.is-condition .onode__icon {
-  color: #d97706;
-  background: #fffbeb;
+  color: var(--el-color-warning);
+  background: color-mix(in srgb, var(--el-color-warning) 10%, transparent);
 }
 
 .onode.is-end .onode__icon {
-  color: #475569;
-  background: #f1f5f9;
+  color: var(--fa-text-2);
+  background: var(--fa-surface-2);
 }
 
 .onode__titles {
@@ -233,20 +233,20 @@ const conditionText = computed(() => {
 }
 
 .onode__status.is-running {
-  background: #6366f1;
+  background: var(--el-color-primary);
   animation: onode-pulse 1.1s ease-in-out infinite;
 }
 
 .onode__status.is-success {
-  background: #10b981;
+  background: var(--el-color-success);
 }
 
 .onode__status.is-failed {
-  background: #ef4444;
+  background: var(--el-color-danger);
 }
 
 .onode__status.is-skipped {
-  background: #cbd5e1;
+  background: var(--fa-border);
 }
 
 .onode__detail {
@@ -263,8 +263,8 @@ const conditionText = computed(() => {
 .onode.is-condition .onode__detail {
   padding: 5px 7px;
   font-family: var(--fa-font-mono);
-  color: #b45309;
-  background: #fffbeb;
+  color: var(--el-color-warning);
+  background: color-mix(in srgb, var(--el-color-warning) 10%, transparent);
   border-radius: 5px;
 }
 
@@ -279,11 +279,11 @@ const conditionText = computed(() => {
 }
 
 .onode__foot .is-ok {
-  color: #059669;
+  color: var(--el-color-success);
 }
 
 .onode__foot .is-err {
-  color: #dc2626;
+  color: var(--el-color-danger);
 }
 
 .onode__foot em {
@@ -299,7 +299,7 @@ const conditionText = computed(() => {
 }
 
 .onode__handle.is-true {
-  border-color: #10b981;
+  border-color: var(--el-color-success);
 }
 
 .onode__handle.is-false {
@@ -312,7 +312,7 @@ const conditionText = computed(() => {
   font-size: 10px;
   font-weight: 600;
   line-height: 1;
-  color: #10b981;
+  color: var(--el-color-success);
   pointer-events: none;
 }
 
@@ -325,7 +325,7 @@ const conditionText = computed(() => {
 .onode__branch.is-false {
   bottom: -15px;
   left: 50%;
-  color: #f43f5e;
+  color: var(--el-color-danger);
   transform: translateX(-50%);
 }
 

@@ -80,7 +80,7 @@ const emit = defineEmits<{
   height: 228px;
   min-height: 0;
   padding: 10px 14px 12px;
-  background: #fff;
+  background: var(--fa-surface);
   border-radius: 14px;
 }
 
@@ -100,12 +100,12 @@ const emit = defineEmits<{
 
 .orch-run__head strong {
   font-size: 12.5px;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-run__head span {
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-run__running {
@@ -115,7 +115,7 @@ const emit = defineEmits<{
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: #6366f1;
+  color: var(--el-color-primary);
 }
 
 .orch-run__chips {
@@ -131,41 +131,41 @@ const emit = defineEmits<{
   align-items: center;
   padding: 3px 8px;
   font-size: 10.5px;
-  color: #475569;
+  color: var(--fa-text-2);
   cursor: pointer;
-  background: #f8fafc;
-  border: 1px solid #e7ebf3;
+  background: var(--fa-surface-2);
+  border: 1px solid var(--fa-border);
   border-radius: 999px;
 }
 
 .orch-run__chip span {
   width: 6px;
   height: 6px;
-  background: #cbd5e1;
+  background: var(--fa-border);
   border-radius: 50%;
 }
 
 .orch-run__chip em {
   font-style: normal;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-run__chip.is-success span {
-  background: #10b981;
+  background: var(--el-color-success);
 }
 
 .orch-run__chip.is-failed span {
-  background: #ef4444;
+  background: var(--el-color-danger);
 }
 
 .orch-run__chip.is-skipped span {
-  background: #cbd5e1;
+  background: var(--fa-border);
 }
 
 .orch-run__chip.is-active {
-  color: #4f46e5;
-  background: #eef2ff;
-  border-color: #c7d2fe;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  border-color: color-mix(in srgb, var(--el-color-primary) 32%, transparent);
 }
 
 .orch-run__chip.is-log {
@@ -181,9 +181,9 @@ const emit = defineEmits<{
   font-family: var(--fa-font-mono);
   font-size: 11px;
   line-height: 1.65;
-  color: #dbeafe;
+  color: var(--fa-terminal-fg);
   white-space: pre-wrap;
-  background: #0f172a;
+  background: var(--fa-terminal-bg);
   border-radius: 9px;
 }
 
@@ -193,7 +193,7 @@ const emit = defineEmits<{
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  color: #dc2626;
+  color: var(--el-color-danger);
 }
 
 .orch-flow__canvas :deep(.vue-flow__edge-path) {
@@ -211,20 +211,20 @@ const emit = defineEmits<{
 
 .orch-flow__canvas :deep(.vue-flow__controls) {
   overflow: hidden;
-  background: #fff;
-  border: 1px solid #e7ebf3;
+  background: var(--fa-surface);
+  border: 1px solid var(--fa-border);
   border-radius: 10px;
 }
 
 .orch-flow__canvas :deep(.vue-flow__controls-button) {
   width: 28px;
   height: 28px;
-  background: #fff;
-  border-bottom: 1px solid #eef2f7;
+  background: var(--fa-surface);
+  border-bottom: 1px solid var(--fa-border);
 }
 
 .orch-flow__canvas :deep(.vue-flow__controls-button:hover) {
-  background: #f8fafc;
+  background: var(--fa-surface-2);
 }
 
 .orch-flow__canvas :deep(.vue-flow__attribution) {
@@ -238,7 +238,7 @@ const emit = defineEmits<{
 .orch-flow__canvas :deep(.vue-flow__handle) {
   width: 9px;
   height: 9px;
-  background: #fff;
+  background: var(--fa-surface);
   border: 2px solid #94a3b8;
 }
 </style>

@@ -26,11 +26,18 @@
                 <template #header>
                   <div class="flex flex-wrap gap-3 items-start justify-between w-full">
                     <div>
-                      <span
-                        class="text-base font-semibold tracking-[0.02em]"
-                        style="color: var(--el-text-color-primary)"
-                        >系统动态日历</span
-                      >
+                      <div class="flex items-center gap-2">
+                        <span
+                          class="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-theme/10 text-theme"
+                        >
+                          <FaSvgIcon icon="ri:calendar-line" />
+                        </span>
+                        <span
+                          class="text-base font-semibold tracking-[0.02em]"
+                          style="color: var(--el-text-color-primary)"
+                          >系统动态日历</span
+                        >
+                      </div>
                       <p
                         class="mt-0.5 text-xs font-normal leading-[1.45]"
                         style="color: var(--el-text-color-secondary)"
@@ -58,6 +65,7 @@
             title="最近登录"
             subtitle="实时登录日志"
             :max-count="4"
+            icon="ri:time-line"
           />
           <TodoList class="mb-4" />
         </ElCol>
@@ -65,7 +73,7 @@
 
       <ElRow :gutter="16">
         <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
-          <ImageCards />
+          <NoticeCard />
         </ElCol>
         <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
           <SystemStatus />
@@ -83,7 +91,7 @@ defineOptions({ name: "Home", inheritAttrs: false });
 
 import { computed, defineAsyncComponent, ref } from "vue";
 import { useHomeData } from "./composables/useHomeData";
-import ImageCards from "./modules/image_cards.vue";
+import NoticeCard from "./modules/notice-card.vue";
 import Banner from "./modules/banner.vue";
 import NewUser from "./modules/new-user.vue";
 import TodoList from "./modules/todo-list.vue";

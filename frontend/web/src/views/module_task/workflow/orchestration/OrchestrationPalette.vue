@@ -71,7 +71,7 @@ const emit = defineEmits<{
   width: 264px;
   min-height: 0;
   padding: 12px;
-  background: #fff;
+  background: var(--fa-surface);
   border-radius: 14px;
 }
 
@@ -83,21 +83,21 @@ const emit = defineEmits<{
   justify-content: space-between;
   padding-bottom: 10px;
   margin-bottom: 10px;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--fa-border);
 }
 
 .orch-panel-head strong {
   display: block;
   font-size: 13px;
   font-weight: 650;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-panel-head span {
   display: block;
   margin-top: 2px;
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-palette__search {
@@ -117,7 +117,7 @@ const emit = defineEmits<{
   margin: 2px 2px 6px;
   font-size: 10px;
   font-weight: 650;
-  color: #94a3b8;
+  color: var(--fa-text-3);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -129,14 +129,14 @@ const emit = defineEmits<{
   padding: 8px 9px;
   margin-bottom: 6px;
   cursor: grab;
-  background: #fff;
-  border: 1px solid #e7ebf3;
+  background: var(--fa-surface);
+  border: 1px solid var(--fa-border);
   border-radius: 9px;
   transition: border-color 0.16s ease;
 }
 
 .orch-palette__item:hover {
-  border-color: #c7d2fe;
+  border-color: color-mix(in srgb, var(--el-color-primary) 32%, transparent);
 }
 
 .orch-palette__item:active {
@@ -156,24 +156,24 @@ const emit = defineEmits<{
   width: 28px;
   height: 28px;
   font-size: 14px;
-  color: #4f46e5;
-  background: #eef2ff;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
   border-radius: 8px;
 }
 
 .orch-palette__item.is-start .orch-palette__icon {
-  color: #059669;
-  background: #ecfdf5;
+  color: var(--el-color-success);
+  background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
 }
 
 .orch-palette__item.is-condition .orch-palette__icon {
-  color: #d97706;
-  background: #fffbeb;
+  color: var(--el-color-warning);
+  background: color-mix(in srgb, var(--el-color-warning) 10%, transparent);
 }
 
 .orch-palette__item.is-end .orch-palette__icon {
-  color: #475569;
-  background: #f1f5f9;
+  color: var(--fa-text-2);
+  background: var(--fa-surface-2);
 }
 
 .orch-palette__copy {
@@ -188,7 +188,7 @@ const emit = defineEmits<{
   text-overflow: ellipsis;
   font-size: 12px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--fa-text-1);
   white-space: nowrap;
 }
 
@@ -198,14 +198,14 @@ const emit = defineEmits<{
   text-overflow: ellipsis;
   font-size: 10px;
   font-style: normal;
-  color: #94a3b8;
+  color: var(--fa-text-3);
   white-space: nowrap;
 }
 
 .orch-palette__grip {
   flex: none;
   font-size: 13px;
-  color: #cbd5e1;
+  color: var(--fa-text-3);
   opacity: 0;
   transition: opacity 0.16s ease;
 }
@@ -219,9 +219,9 @@ const emit = defineEmits<{
   margin: 10px 0 0;
   font-size: 10.5px;
   line-height: 1.6;
-  color: #94a3b8;
-  background: #f8fafc;
-  border: 1px dashed #e2e8f0;
+  color: var(--fa-text-3);
+  background: var(--fa-surface-2);
+  border: 1px dashed var(--fa-border);
   border-radius: 8px;
 }
 </style>

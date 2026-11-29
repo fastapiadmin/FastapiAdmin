@@ -2,7 +2,14 @@
   <div class="fa-card p-5 h-[552px] overflow-hidden">
     <div class="fa-card-header">
       <div class="title">
-        <h4>最近工单</h4>
+        <h4 class="flex items-center gap-2">
+          <span
+            class="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-theme/10 text-theme"
+          >
+            <FaSvgIcon icon="ri:file-list-3-line" />
+          </span>
+          最近工单
+        </h4>
         <p>
           共
           <span class="text-danger">{{ state.tickets.length }}</span>
@@ -16,7 +23,7 @@
       <ElScrollbar class="h-full" view-style="padding-right: 16px">
         <FaEmptyState
           v-if="!tickets.length"
-          icon="ri:customer-service-2-line"
+          icon="ri:file-list-3-line"
           title="暂无工单"
           description="新建工单后会出现在这里"
           compact

@@ -88,32 +88,32 @@ const description = computed({
   flex-direction: column;
   gap: 2px;
   padding: 9px 10px;
-  background: #f8fafc;
-  border: 1px solid #eef2f7;
+  background: var(--fa-surface-2);
+  border: 1px solid var(--fa-border);
   border-radius: 9px;
 }
 
 .orch-stats span {
   font-size: 10px;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 
 .orch-stats strong {
   font-size: 14px;
   font-weight: 650;
-  color: #0f172a;
+  color: var(--fa-text-1);
 }
 
 .orch-tips {
   padding: 11px 12px;
-  background: #f8fafc;
-  border: 1px dashed #e2e8f0;
+  background: var(--fa-surface-2);
+  border: 1px dashed var(--fa-border);
   border-radius: 10px;
 }
 
 .orch-tips > strong {
   font-size: 11.5px;
-  color: #475569;
+  color: var(--fa-text-2);
 }
 
 .orch-tips ol {
@@ -121,6 +121,6 @@ const description = computed({
   margin: 6px 0 0;
   font-size: 10.5px;
   line-height: 1.7;
-  color: #94a3b8;
+  color: var(--fa-text-3);
 }
 </style>
