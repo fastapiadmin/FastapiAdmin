@@ -150,8 +150,8 @@ function go(path: string) {
   width: 30px;
   height: 30px;
   font-size: 15px;
-  color: var(--el-color-success);
-  background: var(--el-color-success-light-9);
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
   border-radius: 8px;
 }
 

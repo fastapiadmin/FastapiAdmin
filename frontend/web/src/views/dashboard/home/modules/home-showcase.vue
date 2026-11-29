@@ -37,10 +37,10 @@ const slides = [
     title: "把流程画出来，而不是写死在代码里",
     subtitle: "Vue Flow 画布 · 条件分支 · 内置处理器 · 执行日志",
     button: "打开流程编排",
-    buttonColor: "#a8f8b4",
-    buttonTextColor: "#0a211a",
+    buttonColor: "#b9c8ff",
+    buttonTextColor: "#0a1630",
     path: "/task/workflow",
-    boxStyle: "!bg-[#0b2823]",
+    boxStyle: "!bg-[#101a38]",
   },
   {
     key: "codegen",

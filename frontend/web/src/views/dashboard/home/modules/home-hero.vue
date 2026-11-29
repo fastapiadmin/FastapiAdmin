@@ -152,9 +152,9 @@ function go(path: string) {
   padding: 38px 40px;
   color: #f3fff8;
   background:
-    radial-gradient(circle at 84% 12%, rgb(89 255 180 / 18%), transparent 34%),
-    radial-gradient(circle at 12% 92%, rgb(84 163 255 / 13%), transparent 38%),
-    linear-gradient(135deg, #081b18 0%, #0b2823 54%, #0a1f1d 100%);
+    radial-gradient(circle at 84% 12%, rgb(79 107 255 / 24%), transparent 34%),
+    radial-gradient(circle at 12% 92%, rgb(109 91 255 / 24%), transparent 38%),
+    linear-gradient(135deg, #071326 0%, #0b1b36 54%, #0a152b 100%);
   border: 1px solid rgb(137 255 197 / 16%);
   border-radius: 20px;
   box-shadow: 0 18px 50px rgb(3 20 15 / 18%);
@@ -174,7 +174,7 @@ function go(path: string) {
   right: 14%;
   width: 260px;
   height: 260px;
-  background: rgb(103 255 180 / 20%);
+  background: rgb(79 107 255 / 28%);
 }
 
 .home-hero__glow--two {
@@ -182,7 +182,7 @@ function go(path: string) {
   left: 12%;
   width: 320px;
   height: 320px;
-  background: rgb(78 148 255 / 16%);
+  background: rgb(109 91 255 / 22%);
 }
 
 .home-hero__meteors {
@@ -201,8 +201,8 @@ function go(path: string) {
   height: 70px;
   background: linear-gradient(
     to bottom,
-    rgb(198 255 220 / 78%),
-    rgb(168 248 180 / 18%),
+    rgb(190 204 255 / 82%),
+    rgb(148 166 255 / 22%),
     transparent
   );
   border-radius: 99px;
@@ -235,7 +235,7 @@ function go(path: string) {
 .home-hero__eyebrow-dot {
   width: 6px;
   height: 6px;
-  background: #8dffb8;
+  background: #aebfff;
   border-radius: 50%;
   box-shadow: 0 0 0 4px rgb(141 255 184 / 13%);
 }
@@ -251,7 +251,7 @@ function go(path: string) {
 
 .home-hero__title em {
   font-style: normal;
-  color: #a8f8b4;
+  color: #b8c7ff;
 }
 
 .home-hero__subtitle {
@@ -279,18 +279,18 @@ function go(path: string) {
 }
 
 .home-hero__primary {
-  color: #0a211a !important;
-  background: #a8f8b4 !important;
-  border-color: #a8f8b4 !important;
+  color: #0a1630 !important;
+  background: #b9c8ff !important;
+  border-color: #b9c8ff !important;
 }
 
 .home-hero__primary:hover {
-  background: #c3ffcd !important;
-  border-color: #c3ffcd !important;
+  background: #d0daff !important;
+  border-color: #d0daff !important;
 }
 
 .home-hero__secondary {
-  color: #e8fff0 !important;
+  color: #edf0ff !important;
   background: rgb(255 255 255 / 7%) !important;
   border-color: rgb(198 255 220 / 24%) !important;
 }
@@ -312,7 +312,7 @@ function go(path: string) {
 }
 
 .home-hero__text-link:hover {
-  color: #b9ffca;
+  color: #c9d3ff;
 }
 
 .home-hero__text-link svg {
@@ -380,7 +380,7 @@ function go(path: string) {
   display: inline-flex;
   gap: 5px;
   align-items: center;
-  color: #a8f8b4;
+  color: #b8c7ff;
 }
 
 .hero-flow__status i {
@@ -434,7 +434,7 @@ function go(path: string) {
 }
 
 .hero-flow__icon--green {
-  color: #a8f8b4;
+  color: #b8c7ff;
   background: rgb(129 255 170 / 10%);
 }
 
