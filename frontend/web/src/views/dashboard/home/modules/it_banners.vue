@@ -1,86 +1,50 @@
 <template>
-  <FaCarousel height="400px">
-    <ElCarouselItem>
-      <FaCardBanner
-        title="系统运行正常"
-        description="所有核心服务运行稳定，响应时间在正常范围内。"
-      />
-    </ElCarouselItem>
-
-    <ElCarouselItem>
-      <FaCardBanner
-        :image="icon2"
-        title="重要消息通知"
-        description="您有 3 条待处理的重要消息，请及时查看。"
-        :button="{
-          show: true,
-          text: '查看详情',
-          color: 'var(--fa-warning)',
-          textColor: '#fff',
-        }"
-      />
-    </ElCarouselItem>
-
-    <ElCarouselItem>
-      <FaCardBanner
-        :image="icon3"
-        title="数据分析报告"
-        description="本周业务数据分析报告已完成，请查看关键指标。"
-        :button="{
-          show: true,
-          text: '下载报告',
-          color: 'var(--fa-error)',
-          textColor: '#fff',
-        }"
-      />
-    </ElCarouselItem>
-
-    <ElCarouselItem>
-      <FaCardBanner
-        :image="icon4"
-        title="版本更新提醒"
-        description="FastapiAdmin v3.1.0 已发布，包含优化和新功能。"
-        :button="{
-          show: true,
-          text: '立即更新',
-          color: 'var(--theme-color)',
-          textColor: '#fff',
-        }"
-        :cancelButton="{
-          show: true,
-          text: '稍后提醒',
-          color: '#eee',
-          textColor: '#333',
-        }"
-        @click="handleConfirm"
-        @cancel="handleCancel"
-      />
-    </ElCarouselItem>
-  </FaCarousel>
+  <div>
+    <FaCarousel v-if="banners.length" height="400px">
+      <ElCarouselItem v-for="banner in banners" :key="banner.id">
+        <FaCardBanner
+          :title="banner.title"
+          :description="banner.description"
+          :button="{
+            show: true,
+            text: '查看公告',
+            color: 'var(--theme-color)',
+            textColor: '#fff',
+          }"
+          @click="goNotices"
+        />
+      </ElCarouselItem>
+    </FaCarousel>
+    <FaEmptyState
+      v-else
+      icon="ri:notification-3-line"
+      title="暂无通知"
+      description="系统通知会集中展示在这里"
+      class="h-100"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
-// 非关键组件异步导入（延迟加载，提升首屏速度）
+import { computed } from "vue";
+import { useRouter } from "vue-router";
 import FaCardBanner from "@/components/banners/fa-card-banner/index.vue";
-import icon2 from "@imgs/3d/icon2.webp";
-import icon3 from "@imgs/3d/icon3.webp";
-import icon4 from "@imgs/3d/icon4.webp";
+import { useHomeData } from "../composables/useHomeData";
 
-defineOptions({ name: "ItBanners" });
+defineOptions({ name: "HomeItBanners" });
 
-/**
- * 处理确认按钮点击事件
- */
-const handleConfirm = () => {
-  // TODO: 接入真实操作
-  console.log("confirm clicked");
-};
+const router = useRouter();
+const { state } = useHomeData();
 
-/**
- * 处理取消按钮点击事件
- */
-const handleCancel = () => {
-  // TODO: 接入真实操作
-  console.log("cancel clicked");
-};
+const banners = computed(() =>
+  state.notices.slice(0, 4).map((notice, index) => ({
+    id: notice.id ?? index,
+    title: notice.notice_title || "未命名公告",
+    description: notice.description || notice.notice_type || "查看最新系统公告",
+  }))
+);
+
+function goNotices() {
+  void router.push("/system/notice");
+}
 </script>

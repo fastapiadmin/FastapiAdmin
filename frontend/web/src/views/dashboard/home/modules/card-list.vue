@@ -59,11 +59,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, markRaw, type Component } from "vue";
+import { ref, watch, markRaw, type Component } from "vue";
 import { Connection } from "@element-plus/icons-vue";
-import { checkPerm } from "@/utils/checkPerm";
-import DashboardAPI from "@/api/module_monitor/dashboard";
-import type { DashboardStats } from "@/api/module_monitor/dashboard";
+import { useHomeData } from "../composables/useHomeData";
 
 interface CardDataItem {
   des: string;
@@ -129,41 +127,26 @@ const dataList = ref<CardDataItem[]>([
   },
 ]);
 
-async function loadStats() {
-  // 无权限则跳过 API 调用，避免 403 错误
-  if (!checkPerm("module_monitor:dashboard:query")) return;
+const { state } = useHomeData();
 
-  try {
-    const { data: res } = await DashboardAPI.getStats();
-    const stats = res?.data as DashboardStats | undefined;
+watch(
+  () => state.stats,
+  (stats) => {
     if (!stats) return;
-
     const now2 = new Date();
     const ts = `${now2.getFullYear()}-${pad(now2.getMonth() + 1)}-${pad(now2.getDate())} ${pad(now2.getHours())}:${pad(now2.getMinutes())}:${pad(now2.getSeconds())}`;
-
-    // 在线用户（第1个卡片）
     dataList.value[0]!.num = stats.online_users;
     dataList.value[0]!.updateTime = ts;
-
-    // 注册用户（第2个卡片）
     dataList.value[1]!.num = stats.total_users;
     dataList.value[1]!.totalValue = `本周 +${stats.week_user_created}`;
     dataList.value[1]!.animatedCount = stats.total_users;
-
-    // 今日登录（第3个卡片）
     dataList.value[2]!.num = stats.today_login_count;
     dataList.value[2]!.totalValue = stats.today_unique_users;
     dataList.value[2]!.animatedCount = stats.today_login_count;
-  } catch {
-    // 接口错误不影响页面渲染
-  }
-}
-
-onMounted(() => {
-  loadStats();
-});
+  },
+  { immediate: true }
+);
 </script>
-
 <style scoped>
 .card-row {
   row-gap: 16px;

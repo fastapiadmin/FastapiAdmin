@@ -75,7 +75,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import dayjs from "dayjs";
 
 defineOptions({ name: "FaCalendar" });
@@ -89,6 +89,18 @@ interface CalendarEvent {
   textClass?: string;
 }
 
+interface Props {
+  initialEvents?: CalendarEvent[];
+  readonly?: boolean;
+  demo?: boolean;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  initialEvents: () => [],
+  readonly: false,
+  demo: true,
+});
+
 const eventTypes = [
   { label: "基本", value: "primary" },
   { label: "成功", value: "success" },
@@ -98,12 +110,14 @@ const eventTypes = [
 
 const d = (dayOfMonth: number) => dayjs().date(dayOfMonth).format("YYYY-MM-DD");
 
-const currentDate = ref(new Date());
+const currentDate = ref(
+  props.initialEvents[0]?.date ? new Date(props.initialEvents[0].date) : new Date()
+);
 const dialogVisible = ref(false);
 const dialogTitle = ref("添加事件");
 const editingEventIndex = ref<number>(-1);
 
-const events = ref<CalendarEvent[]>([
+const defaultEvents: CalendarEvent[] = [
   { date: d(3), content: "产品需求评审", type: "primary" },
   { date: d(5), endDate: d(7), content: "项目周报会议（跨日期）", type: "primary" },
   { date: d(10), content: "瑜伽课程", type: "success" },
@@ -112,7 +126,24 @@ const events = ref<CalendarEvent[]>([
   { date: d(20), content: "团队午餐", type: "primary" },
   { date: d(20), content: "项目进度汇报", type: "warning" },
   { date: d(Math.min(28, dayjs().daysInMonth())), content: "月度总结会", type: "warning" },
-]);
+];
+
+const events = ref<CalendarEvent[]>(
+  props.demo
+    ? props.initialEvents.length
+      ? [...props.initialEvents]
+      : defaultEvents
+    : [...props.initialEvents]
+);
+
+watch(
+  () => props.initialEvents,
+  (next) => {
+    events.value = [...next];
+    if (next.length) currentDate.value = new Date(next[0]!.date);
+  },
+  { deep: true }
+);
 
 const eventForm = ref<CalendarEvent>({
   date: "",
@@ -160,6 +191,7 @@ const resetForm = () => {
 };
 
 const handleCellClick = (day: string) => {
+  if (props.readonly) return;
   dialogTitle.value = "添加事件";
   eventForm.value = {
     date: day,
@@ -171,6 +203,7 @@ const handleCellClick = (day: string) => {
 };
 
 const handleEventClick = (event: CalendarEvent) => {
+  if (props.readonly) return;
   dialogTitle.value = "编辑事件";
   eventForm.value = { ...event };
   editingEventIndex.value = events.value.findIndex(
