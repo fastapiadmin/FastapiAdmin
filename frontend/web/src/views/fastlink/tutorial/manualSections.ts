@@ -73,7 +73,7 @@ export const MANUAL_SYSTEM_TAIL_PAGES: CompactManualPage[] = [
   {
     anchor: "page-param",
     title: "参数配置",
-    path: "module_system/param/index.vue",
+    path: "module_system/params/index.vue",
     notes: [
       "检索：FaSearchBar + 分页表。",
       "工具栏：新增、导出、批量删除、刷新、列配置（无 patch 批量入口）。",
@@ -180,48 +180,6 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
           "权限：`module_task:cronjob:node:create|delete` + 行级 update/detail/delete。",
         ],
       },
-      {
-        anchor: "page-workflow",
-        title: "流程管理",
-        path: "module_task/storage/workflow/index.vue",
-        notes: [
-          "检索：FaSearchBar（可展开）。",
-          "工具栏：新增、批量删除、刷新、列配置。",
-          "流程定义：源节点 + 目标节点列表（parallel 多目标 / chain 链式），目标路径随行配置。",
-          "权限：`module_task:storage:flow:create|delete|update` + 行级操作。",
-        ],
-      },
-      {
-        anchor: "page-workflow-node",
-        title: "节点管理",
-        path: "module_task/storage/node/index.vue",
-        notes: [
-          "检索：FaSearchBar（可展开）。",
-          "节点即传输地址（存储源）：FTP/FTPS/SFTP/S3/OBS/OSS/COS/本地目录。",
-          "行操作：打开（进入存储管理）、测试连接、详情、编辑、删除。",
-          "权限：`module_task:storage:node:create|delete|update` + 行级操作。",
-        ],
-      },
-      {
-        anchor: "page-workflow-storage",
-        title: "文件浏览",
-        path: "module_task/storage/browse/index.vue",
-        notes: [
-          "多节点标签浏览各节点内部文件（类似 IDE 标签栏）。",
-          "文件操作：上传、新建目录、下载、复制/移动、重命名、分享、删除。",
-          "可从「节点管理」点击「打开」直接跳入对应节点。",
-        ],
-      },
-      {
-        anchor: "page-workflow-transfer",
-        title: "传输任务",
-        path: "module_task/storage/transfer/index.vue",
-        notes: [
-          "创建传输任务：可选「从流程自动填充」源节点与多目标，或手动指定。",
-          "实时进度：WebSocket 推送任务/步骤状态与速度。",
-          "详情：按步骤展示源 → 目标传输链路与错误信息。",
-        ],
-      },
     ],
   },
   {
@@ -242,7 +200,7 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
       {
         anchor: "page-ai-fachat",
         title: "会话聊天",
-        path: "module_ai/fachat/index.vue",
+        path: "fastlink/fachat/index.vue",
         notes: [
           "布局：左侧联系人列表（搜索、排序下拉、在线点）；右侧头部「Art Bot」状态与语音/视频等图标按钮；中部消息气泡列表；底部输入框与发送。",
           "完整性：选人切换会话、发送消息、滚动消息区；当前多为演示数据与本地发送逻辑。",
@@ -279,32 +237,14 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
     ],
   },
   {
-    anchor: "mod-app",
-    heading: "六、应用管理",
-    pkgTag: "module_application",
-    pages: [
-      {
-        anchor: "page-portal",
-        title: "插件市场",
-        path: "module_application/portal/index.vue",
-        notes: [
-          "检索：FaSearchBar（含创建人、更新人 FaUserTableSelect）。",
-          "工具栏：标题「应用市场」+「创建应用」（`module_application:portal:create`）；刷新、搜索栏。",
-          "主区：卡片网格（图标、名称、状态、描述）；卡片脚编辑/删除（update/delete）；底部分页器。",
-          "完整性：空列表 ElEmpty；卡片点击进入内部打开逻辑（见 `openAppInternal`）。",
-        ],
-      },
-    ],
-  },
-  {
     anchor: "mod-dashboard",
-    heading: "七、仪表盘",
+    heading: "六、仪表盘",
     pkgTag: "dashboard",
     pages: [
       {
         anchor: "page-home",
         title: "首页",
-        path: "dashboard/index.vue",
+        path: "dashboard/home/index.vue",
         notes: [
           "路由 `/home`：样式类 `workplace-page` — 问候与用户信息卡片、模块入口网格（按权限灰显）、其它工作台分区（与文件内组件一致）。",
           "完整性：模块卡片点击跳转、无权限入口禁用或提示；接口失败时有容错。",
@@ -313,7 +253,7 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
       {
         anchor: "page-profile",
         title: "个人中心",
-        path: "current/profile.vue",
+        path: "fastlink/current/profile.vue",
         notes: [
           "路由 `/profile`；左侧头像上传（ElUpload）、资料展示；右侧「基本设置」表单与「更改密码」三块。",
           "完整性：保存基本信息、修改密码、头像上传回调与校验均已接线。",
@@ -322,7 +262,7 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
       {
         anchor: "page-changelog",
         title: "更新日志",
-        path: "changelog/index.vue",
+        path: "fastlink/changelog/index.vue",
         notes: [
           "静态路由 `/changelog`；列表遍历 mock `upgradeLogList`（版本、日期、明细、备注、需重登标签）。",
           "另有 `module_system/changelog` 视图未挂路由；完整性以本页为准。",
@@ -338,55 +278,10 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
         ],
       },
       {
-        anchor: "page-db-console",
-        title: "控制台",
-        path: "dashboard/console/index.vue",
-        notes: [
-          "控制台仪表盘分区（卡片/图表）；meta.fixedTab 等影响标签钉扎行为。",
-          "完整性：各区块渲染与路由切换无报错。",
-        ],
-      },
-      {
         anchor: "page-db-analysis",
         title: "分析页",
         path: "dashboard/analysis/index.vue",
         notes: ["图表与卡片布局演示页；完整性：各图表组件 mount 成功、无控制台报错。"],
-      },
-      {
-        anchor: "page-db-ecommerce",
-        title: "电子商务",
-        path: "dashboard/ecommerce/index.vue",
-        notes: ["电商风格区块演示；完整性：列表/卡片区块均可滚动与展示。"],
-      },
-      {
-        anchor: "page-db-map",
-        title: "地图",
-        path: "dashboard/map/index.vue",
-        notes: ["地图 SDK 示例；完整性：地图实例初始化、标记与交互事件可用。"],
-      },
-      {
-        anchor: "page-db-pricing",
-        title: "定价",
-        path: "dashboard/pricing/index.vue",
-        notes: ["定价页模板；完整性：价格表、按钮或跳转链接展示齐全。"],
-      },
-      {
-        anchor: "page-db-article",
-        title: "文章管理",
-        path: "dashboard/article/list/index.vue",
-        notes: [
-          "文章列表（当前多为 mock `ArticleList`）；路由 path `dashboard/article/article-list`。",
-          "meta.authList：新增/编辑类权限标记；完整性：列表、分页、抽屉或编辑入口覆盖文章 CRUD 流程。",
-        ],
-      },
-      {
-        anchor: "page-db-tutorial",
-        title: "教程",
-        path: "dashboard/tutorial/index.vue",
-        notes: [
-          "视频 Tab + 功能验收 Tab；正文含用户/角色详述与其余模块完整性清单。",
-          "完整性：目录筛选、锚点滚动、手册内链跳转可用。",
-        ],
       },
     ],
   },
@@ -507,40 +402,6 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
         notes: [
           "静态路由 `/500`；服务端错误提示页。",
           "完整性：错误文案、返回或重试按钮（若有）可点击。",
-        ],
-      },
-    ],
-  },
-  {
-    anchor: "mod-swagger",
-    heading: "十一、接口文档（API）",
-    pkgTag: "module_swagger",
-    pages: [
-      {
-        anchor: "page-swagger",
-        title: "Swagger文档",
-        path: "module_swagger/docs/index.vue",
-        notes: [
-          "父级菜单「接口管理」；默认 iframe `VITE_APP_BASE_API + /docs`，可由 `IframeRouteManager` 覆盖 link。",
-          "完整性：iframe 加载、loading 消失；需后端文档地址可达。",
-        ],
-      },
-      {
-        anchor: "page-redoc",
-        title: "Redoc文档",
-        path: "module_swagger/redoc/index.vue",
-        notes: [
-          "Redoc 文档 iframe 页；链接来自 env 或 iframe 路由 meta（与同模块 docs 一致范式）。",
-          "完整性：页面全高 iframe、加载完成。",
-        ],
-      },
-      {
-        anchor: "page-ljdoc",
-        title: "LangJin文档",
-        path: "module_swagger/ljdoc/index.vue",
-        notes: [
-          "LangJin 文档 iframe；platform_menu 中节点类型可为 4（菜单页）。",
-          "完整性：同上，依赖后端或 meta 配置的文档 URL。",
         ],
       },
     ],
