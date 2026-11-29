@@ -23,7 +23,7 @@ import sqlalchemy as sa
 from alembic import context, op
 
 from app.core.base_model import JSONType
-from app.modules.task.workflow.definition import (
+from app.utils.legacy_workflow_definition import (
     convert_linear_steps,
     definition_checksum,
 )
