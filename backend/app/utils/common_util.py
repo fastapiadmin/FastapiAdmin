@@ -223,8 +223,9 @@ def traversal_to_tree(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     parent_node["children"] = []
                 if node not in parent_node["children"]:
                     parent_node["children"].append(node)
-            elif node not in tree:
-                tree.append(node)
+            # 父节点不存在说明是历史脏数据（例如父菜单已删除、按钮子节点残留）。
+            # 不能把孤儿节点提升为根节点，否则菜单管理页会把按钮显示在最外层。
+            # 数据层由迁移清理，这里保证即使库里暂时还有脏数据也不会污染树。
 
     # 确保所有节点都有children字段
     for node in tree:

@@ -64,7 +64,8 @@ def test_trees() -> None:
         {"id": 3, "parent_id": 99},
     ]
     tree = traversal_to_tree(nodes)
-    assert {n["id"] for n in tree} == {1, 3}
+    # 父节点 99 不存在：孤儿节点不得提升为根，直接忽略
+    assert {n["id"] for n in tree} == {1}
     assert tree[0]["children"][0]["id"] == 2
     assert recursive_to_tree(nodes)[0]["children"][0]["id"] == 2
     assert recursive_to_tree([]) == []
