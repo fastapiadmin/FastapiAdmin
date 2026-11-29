@@ -19,11 +19,15 @@ class OnlineService:
     """在线用户管理模块服务层"""
 
     @staticmethod
-    async def get_online_list(redis: Redis, search: OnlineQueryParam | None = None) -> list[dict]:
+    async def get_online_list(
+        redis: Redis,
+        search: OnlineQueryParam | None = None,
+        db: AsyncSession | None = None,
+    ) -> list[dict]:
         keys = await RedisCURD(redis).scan_keys(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:*")
         tokens = await RedisCURD(redis).mget(keys)
 
-        online_users = []
+        online_users: list[dict] = []
         for key, token in zip(keys, tokens, strict=True):
             if not token:
                 continue
@@ -31,34 +35,10 @@ class OnlineService:
                 payload = decode_access_token(token=token)
                 session_id = payload.sub
 
-                # 从 Redis 读取完整会话信息
                 raw = await RedisCURD(redis).get(f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}")
                 if not raw:
                     continue
-                session_info = json.loads(raw)
-
-                # 内联搜索匹配逻辑
-                if search:
-                    # 查询参数在 FastAPI 层是 str；兼容旧调用方传入 ("op", value) 的形式
-                    def _kw(value: object) -> str:
-                        if isinstance(value, tuple) and len(value) > 1:
-                            return str(value[1]).strip("%")
-                        return str(value).strip("%")
-
-                    if search.name:
-                        kw = _kw(search.name)
-                        if kw.lower() not in session_info.get("name", "").lower():
-                            continue
-                    if search.ipaddr:
-                        kw = _kw(search.ipaddr)
-                        if kw not in session_info.get("ipaddr", ""):
-                            continue
-                    if search.login_location:
-                        kw = _kw(search.login_location)
-                        if kw.lower() not in session_info.get("login_location", "").lower():
-                            continue
-
-                online_users.append(session_info)
+                online_users.append(json.loads(raw))
             except Exception:
                 # token 已过期或无效，清理 Redis 中的脏数据
                 key_str = key.decode() if isinstance(key, bytes) else key
@@ -68,13 +48,70 @@ class OnlineService:
                 await RedisCURD(redis).delete(f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}")
                 continue
 
+        # 在线列表展示实时用户资料，避免昵称/手机号等仍显示登录时的快照
+        if db is not None and online_users:
+            user_ids = {item.get("user_id") for item in online_users if item.get("user_id")}
+            users = (
+                await db.execute(
+                    select(UserModel).where(
+                        UserModel.id.in_(user_ids), UserModel.is_deleted.is_(False)
+                    )
+                )
+            ).scalars().all()
+            user_map = {user.id: user for user in users}
+            cleaned: list[dict] = []
+            for item in online_users:
+                live = user_map.get(item.get("user_id"))
+                if live is None:
+                    session_id = item.get("session_id")
+                    if session_id:
+                        await RedisCURD(redis).delete(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}")
+                        await RedisCURD(redis).delete(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}")
+                        await RedisCURD(redis).delete(f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}")
+                    continue
+                item.update(
+                    {
+                        "name": live.name,
+                        "user_name": live.username,
+                        "mobile": live.mobile,
+                        "email": live.email,
+                        "avatar": live.avatar,
+                        "user_status": live.status,
+                        "dept_id": live.dept_id,
+                        "is_superuser": live.is_superuser,
+                    }
+                )
+                cleaned.append(item)
+            online_users = cleaned
+
+        if search:
+            def _kw(value: object) -> str:
+                if isinstance(value, tuple) and len(value) > 1:
+                    return str(value[1]).strip("%")
+                return str(value).strip("%")
+
+            if search.name:
+                kw = _kw(search.name).lower()
+                online_users = [item for item in online_users if kw in item.get("name", "").lower()]
+            if search.ipaddr:
+                kw = _kw(search.ipaddr)
+                online_users = [item for item in online_users if kw in item.get("ipaddr", "")]
+            if search.login_location:
+                kw = _kw(search.login_location).lower()
+                online_users = [
+                    item for item in online_users
+                    if kw in item.get("login_location", "").lower()
+                ]
+
         online_users.sort(key=lambda x: x.get("login_time", ""), reverse=True)
         return online_users
 
     @staticmethod
-    async def get_current_user_sessions(redis: Redis, user_id: int) -> list[dict]:
+    async def get_current_user_sessions(
+        redis: Redis, user_id: int, db: AsyncSession | None = None
+    ) -> list[dict]:
         """获取当前用户的在线会话列表"""
-        all_online = await OnlineService.get_online_list(redis)
+        all_online = await OnlineService.get_online_list(redis, db=db)
         return [s for s in all_online if s.get("user_id") == user_id]
 
     @staticmethod
@@ -98,7 +135,7 @@ class OnlineService:
         # trend 要求「含今天共 7 天」，所以起点是 6 天前，不是 7 天前
         week_start = today_start - timedelta(days=6)
 
-        online_count = len(await OnlineService.get_online_list(redis))
+        online_count = len(await OnlineService.get_online_list(redis, db=db))
 
         users_sql = select(func.count()).select_from(UserModel).where(UserModel.is_deleted.is_(False))
         user_count = (await db.execute(users_sql)).scalar() or 0

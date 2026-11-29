@@ -138,10 +138,10 @@ const { opened, keepAliveExclude: worktabKeepAliveExclude } = storeToRefs(useWor
 
 /**
  * 多标签开启时：只把工作栏已打开标签对应的页面组件名放进 include（组件 name，非路由 name）。
- * 关闭多标签时不传 include，避免白名单过窄误伤缓存。
+ * 关闭多标签时返回空数组：白名单为空即不缓存任何页面，切走即卸载。
  */
 const keepAliveInclude = computed(() => {
-  if (!showWorkTab.value) return undefined;
+  if (!showWorkTab.value) return [];
   const names = new Set<string>();
   for (const t of opened.value) {
     if (t.keepAlive === false) continue;

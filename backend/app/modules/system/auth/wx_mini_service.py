@@ -28,9 +28,10 @@ from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
 from app.modules.system.user.crud import UserCRUD
 from app.modules.system.user.model import UserModel
+from app.utils.ip_local_util import get_client_ip
 
 from .schema import LoginOutSchema
-from .service import LoginService, auto_register_login_user, sanitize_login_name
+from .service import LoginService, _write_login_log, auto_register_login_user, sanitize_login_name
 
 # 微信 API 基础地址
 _WX_API_BASE = "https://api.weixin.qq.com"
@@ -256,11 +257,18 @@ async def ensure_wx_user(
     """
     auth = AuthSchema()
     username = _username_for_wx_mini(openid)
-    existing = await UserCRUD(auth, db).get(username=username)
+    crud = UserCRUD(auth, db)
+    existing = await crud.get(wx_login=openid) or await crud.get(username=username)
 
     if existing:
-        # 已有用户：按需更新手机号 / 昵称 / 头像（仅当新值非空且与当前不同）
+        # 已有用户：补写完整 openid，并按需更新手机号 / 昵称 / 头像
         updated = False
+        if getattr(existing, "wx_login", None) != openid:
+            try:
+                existing.wx_login = openid
+            except AttributeError:
+                pass
+            updated = True
         if mobile and existing.mobile != mobile:
             existing.mobile = mobile
             updated = True
@@ -283,6 +291,9 @@ async def ensure_wx_user(
         avatar=avatar,
         fail_msg="微信小程序用户注册失败",
     )
+    if getattr(user, "wx_login", None) != openid and hasattr(user, "wx_login"):
+        user.wx_login = openid
+        await db.flush()
     logger.info(f"微信小程序自动注册用户: {username}")
     return user
 
@@ -340,6 +351,17 @@ async def wx_mini_login(
         user=user,
         login_type="wx_mini",
     )
+    login_ip = None
+    try:
+        login_ip = get_client_ip(request) if request is not None else None
+    except Exception:
+        pass
+    await _write_login_log(
+        username=getattr(user, "username", str(user)),
+        status=1,
+        login_ip=login_ip,
+        msg="微信小程序登录成功",
+    )
     logger.info(f"微信小程序用户登录成功: {user.username}")
     return LoginService.build_login_out(token=token, user=user)
 
@@ -362,6 +384,17 @@ async def wx_mini_phone_login(
         redis=redis,
         user=user,
         login_type="wx_mini_phone",
+    )
+    login_ip = None
+    try:
+        login_ip = get_client_ip(request) if request is not None else None
+    except Exception:
+        pass
+    await _write_login_log(
+        username=getattr(user, "username", str(user)),
+        status=1,
+        login_ip=login_ip,
+        msg="微信手机号登录成功",
     )
     logger.info(f"微信手机号用户登录成功: {user.username}")
     return LoginService.build_login_out(token=token, user=user, with_mobile=True)
