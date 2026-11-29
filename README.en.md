@@ -54,7 +54,7 @@ English | [简体中文](./README.md)
 
 **Web**
 
-![AI-native workspace](frontend/web/public/home-hero.png)
+![Dashboard](frontend/web/public/dashboard.png)
 
 **Workflow orchestration (demo)**: canvas, branches, node config and run panel
 
