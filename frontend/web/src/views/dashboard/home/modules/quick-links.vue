@@ -1,7 +1,8 @@
 <template>
   <div
     v-if="quickLinks.length"
-    class="fa-card p-3 pb-1 h-55 max-sm:h-55 flex flex-col relative overflow-hidden"
+    class="fa-card p-3 pb-1 flex flex-col relative overflow-hidden"
+    :class="horizontal ? 'quick-links--horizontal' : 'h-55 max-sm:h-55'"
   >
     <div class="fa-card-header">
       <div class="title">
@@ -73,6 +74,14 @@ import { QuestionFilled } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { quickStartManager, type QuickLink } from "@utils";
 
+interface Props {
+  horizontal?: boolean;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  horizontal: false,
+});
+const { horizontal } = props;
 const router = useRouter();
 
 const quickLinks = ref<QuickLink[]>(quickStartManager.getQuickLinks());
@@ -98,6 +107,40 @@ const handleRemove = (item: QuickLink) => {
 </script>
 
 <style scoped>
+.quick-links--horizontal {
+  flex-direction: row;
+  gap: 18px;
+  align-items: center;
+  height: 76px;
+  padding: 0 16px;
+}
+
+.quick-links--horizontal .fa-card-header {
+  flex: 0 0 auto;
+  margin-bottom: 0;
+  min-width: 92px;
+}
+
+.quick-links--horizontal .quick-links-grid {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.quick-links--horizontal .quick-link {
+  width: auto;
+  min-width: 78px;
+  height: 60px;
+  aspect-ratio: auto;
+  padding: 4px 8px;
+}
+
+.quick-links--horizontal .quick-link__delete {
+  top: 0;
+  right: 0;
+}
+
 .quick-links-grid {
   display: grid;
   flex: 1;

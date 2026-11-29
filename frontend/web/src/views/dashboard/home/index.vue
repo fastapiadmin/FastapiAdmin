@@ -52,7 +52,6 @@
         </ElCol>
 
         <ElCol :xs="24" :md="8" class="flex flex-col gap-4">
-          <QuickLinks class="mb-4" />
           <FaTimelineListCard
             class="mb-4 home-timeline"
             :list="timelineData"
@@ -63,6 +62,8 @@
           <TodoList class="mb-4" />
         </ElCol>
       </ElRow>
+
+      <QuickLinks horizontal class="mb-4" />
 
       <ElRow :gutter="16">
         <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
