@@ -10,10 +10,13 @@
 
     <div class="home-activity__body">
       <FaSkeleton v-if="loading" animated :rows="5" />
-      <div v-else-if="!items.length" class="home-activity__empty">
-        <FaSvgIcon icon="ri:radar-line" />
-        <span>当前没有可展示的动态</span>
-      </div>
+      <FaEmptyState
+        v-else-if="!items.length"
+        icon="ri:radar-line"
+        title="当前没有可展示的动态"
+        description="产生任务、登录或操作后会自动出现"
+        compact
+      />
       <div v-else class="home-activity__list">
         <button
           v-for="item in items"
@@ -30,7 +33,7 @@
             <small>{{ item.meta }}</small>
           </span>
           <span class="home-activity__right">
-            <span class="home-activity__badge" :class="`is-${item.tone}`">{{ item.badge }}</span>
+            <FaStatusTag :type="item.tone" size="small" effect="plain" :label="item.badge" />
             <time>{{ item.time }}</time>
           </span>
         </button>
@@ -340,30 +343,6 @@ onMounted(load);
   flex-direction: column;
   gap: 2px;
   align-items: flex-end;
-}
-
-.home-activity__badge {
-  padding: 1px 5px;
-  font-size: 8.5px;
-  line-height: 1.45;
-  color: var(--el-color-info);
-  background: var(--el-color-info-light-9);
-  border-radius: 4px;
-}
-
-.home-activity__badge.is-success {
-  color: var(--el-color-success);
-  background: var(--el-color-success-light-9);
-}
-
-.home-activity__badge.is-warning {
-  color: var(--el-color-warning);
-  background: var(--el-color-warning-light-9);
-}
-
-.home-activity__badge.is-danger {
-  color: var(--el-color-danger);
-  background: var(--el-color-danger-light-9);
 }
 
 .home-activity__right time {

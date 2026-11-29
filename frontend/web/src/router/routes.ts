@@ -16,6 +16,7 @@ import { $t } from "@/locales";
 import LayoutComponent from "@/layouts/index.vue";
 import DashboardWorkplace from "@views/dashboard/workplace/index.vue";
 import DashboardAnalysis from "@views/dashboard/analysis/index.vue";
+import DashboardComponents from "@views/dashboard/components/index.vue";
 import RedirectView from "@views/redirect/index.vue";
 import LoginView from "@views/module_system/auth/login/index.vue";
 import Exception401 from "@views/exception/401/index.vue";
@@ -119,6 +120,12 @@ export const dashboardLayoutChildren: AppRouteRecordRaw[] = [
     name: "DashboardWorkplace",
     component: DashboardWorkplace,
     meta: { title: "menus.dashboard.workplace", icon: "ri:bar-chart-box-line", keepAlive: true },
+  },
+  {
+    path: "components",
+    name: "DashboardComponents",
+    component: DashboardComponents,
+    meta: { title: "组件示例", icon: "ri:apps-2-line", keepAlive: true },
   },
   {
     path: "analysis",

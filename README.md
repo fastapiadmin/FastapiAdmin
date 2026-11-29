@@ -65,6 +65,8 @@
 
 ## 🖥️ 界面一览
 
+> 组件示例：`/dashboard/components`（mock 数据，展示 Fa 组件组合方式；首页使用真实数据）
+
 **Web 端**
 
 ![AI-native 工作台](frontend/web/public/home-hero.png)
