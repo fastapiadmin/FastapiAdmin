@@ -111,7 +111,6 @@
 
         <ElCol :xs="24" :md="8" class="flex flex-col gap-4">
           <QuickLinks class="mb-4" />
-          <SystemStatus class="mb-4" />
           <FaTimelineListCard
             class="mb-4 home-timeline"
             :list="timelineData"
@@ -123,8 +122,11 @@
       </ElRow>
 
       <ElRow :gutter="16">
-        <ElCol :xs="24" :sm="12" :md="12" class="mb-4">
+        <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
           <ImageCards />
+        </ElCol>
+        <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
+          <SystemStatus />
         </ElCol>
         <ElCol :xs="24" :sm="12" :md="12" class="mb-4">
           <AboutProject />

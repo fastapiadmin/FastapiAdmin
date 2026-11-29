@@ -1,6 +1,6 @@
 <template>
   <FaCardBanner
-    height="300px"
+    height="400px"
     :title="title"
     :description="description"
     :button="{
