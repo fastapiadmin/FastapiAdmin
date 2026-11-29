@@ -18,6 +18,8 @@
       </ElCol>
     </ElRow>
 
+    <HomeComponentShowcase />
+
     <ElRow :gutter="16">
       <ElCol :span="24" class="mb-4">
         <AboutProject />
@@ -36,4 +38,5 @@ import HomeActivity from "./modules/home-activity.vue";
 import HomeQuickStart from "./modules/home-quick-start.vue";
 import CardList from "./modules/card-list.vue";
 import AboutProject from "./modules/about-project.vue";
+import HomeComponentShowcase from "./modules/home-component-showcase.vue";
 </script>
