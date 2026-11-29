@@ -24,6 +24,13 @@
       <p>
         {{ configStore.configData?.login_subtitle?.config_value || $t("login.leftView.subTitle") }}
       </p>
+
+      <div class="login-proof" aria-label="核心能力">
+        <span><FaSvgIcon icon="ri:git-branch-line" />流程编排</span>
+        <span><FaSvgIcon icon="ri:sparkling-line" />AI 代码生成</span>
+        <span><FaSvgIcon icon="ri:smartphone-line" />三端同源</span>
+        <span><FaSvgIcon icon="ri:shield-check-line" />RBAC</span>
+      </div>
     </div>
 
     <!-- 几何装饰元素 -->
@@ -235,6 +242,33 @@ $bg-mix-light-7: color-mix(in srgb, $primary-light-7 80%, $main-bg);
       font-size: 14px;
       color: var(--fa-gray-600) !important;
     }
+  }
+
+  .login-proof {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    align-items: center;
+    justify-content: center;
+    margin-top: 14px;
+  }
+
+  .login-proof span {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 4px 8px;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--el-color-primary);
+    letter-spacing: 0.01em;
+    background: color-mix(in srgb, var(--el-color-primary) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+    border-radius: 999px;
+  }
+
+  .login-proof span svg {
+    font-size: 12px;
   }
 
   .geometric-decorations {
