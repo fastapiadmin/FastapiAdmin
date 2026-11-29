@@ -79,7 +79,6 @@
             >{{ $t("common.dataScope") }}：{{ scopeText(row.data_scope) }}</span
           >
           <span>{{ $t("common.sort") }}：{{ row.order }}</span>
-          <span class="col-span-2 truncate">{{ $t("common.dept") }}：{{ deptText(row) }}</span>
           <span class="col-span-2"
             >{{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}</span
           >
@@ -138,23 +137,6 @@
               />
               <FaStatusTag v-else type="success" label="全部数据权限" />
             </template>
-            <template #depts="{ row }">
-              <template
-                v-if="
-                  (row as unknown as RoleTable)?.depts &&
-                  (row as unknown as RoleTable).depts!.length > 0
-                "
-              >
-                <FaStatusTag
-                  v-for="dept in (row as unknown as RoleTable).depts!"
-                  :key="dept.id"
-                  type="info"
-                  :style="'margin-right: 4px; margin-bottom: 4px'"
-                  :label="dept.name"
-                />
-              </template>
-              <span v-else :style="'color: var(--el-text-color-placeholder)'">-</span>
-            </template>
           </FaDescriptions>
         </template>
         <template v-else>
@@ -199,7 +181,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h } from "vue";
+import { computed } from "vue";
 import { useCrudForm } from "@/hooks/core/useCrudForm";
 import { confirmToggleStatus } from "@/hooks/core/useConfirm";
 
@@ -223,7 +205,6 @@ import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue"
 import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import FaForm from "@/components/forms/fa-form/index.vue";
-import StatusTag from "@/components/display/fa-status-tag/index.vue";
 import { ElMessage } from "element-plus";
 import FaPermissonDrawer from "./components/FaPermissonDrawer.vue";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
@@ -258,27 +239,6 @@ function buildRoleReplaceParams(p: RoleSearchForm): Record<string, unknown> {
     updated_time:
       Array.isArray(p.updated_time) && p.updated_time.length === 2 ? p.updated_time : undefined,
   };
-}
-
-function deptsCell(row: RoleTable) {
-  const list = row.depts;
-  if (!list?.length) {
-    return h("span", { style: { color: "var(--el-text-color-placeholder)" } }, "-");
-  }
-  const tags = list.slice(0, 3).map((dept) =>
-    h(StatusTag, {
-      key: dept.id,
-      type: "info",
-      label: dept.name ?? "",
-      style: { marginRight: "4px", marginBottom: "4px" },
-    })
-  );
-  if (list.length > 3) {
-    tags.push(
-      h(StatusTag, { type: "info", label: `+${list.length - 3}`, style: { marginBottom: "4px" } })
-    );
-  }
-  return h("span", { class: "inline-flex flex-wrap items-center" }, tags);
 }
 
 function buildRoleRowActions(
@@ -439,7 +399,6 @@ const roleDetailItems: import("@/components/display/fa-descriptions/index.vue").
     { label: "排序", prop: "order" },
     { label: "角色编码", prop: "code" },
     { label: "数据权限", prop: "data_scope", slot: "data_scope" },
-    { label: "所属部门", prop: "depts", slot: "depts" },
     {
       label: "状态",
       prop: "status",
@@ -528,11 +487,6 @@ function scopeText(scope?: number | null) {
   return (
     ({ 1: "仅本人", 2: "本部门及以下", 3: "全部" } as Record<number, string>)[Number(scope)] ?? "—"
   );
-}
-
-function deptText(row: RoleTable) {
-  const names = (row.depts ?? []).map((d) => d.name).filter(Boolean);
-  return names.length ? names.join("、") : "—";
 }
 
 const opCtx = {
@@ -637,12 +591,6 @@ const {
           2: { type: "warning", text: "本部门及以下数据权限" },
           3: { type: "success", text: "全部数据权限" },
         },
-      },
-      {
-        prop: "depts",
-        label: "所属部门",
-        minWidth: 160,
-        formatter: (row: RoleTable) => deptsCell(row),
       },
       { prop: "order", label: "排序", width: 80, showOverflowTooltip: true },
       {

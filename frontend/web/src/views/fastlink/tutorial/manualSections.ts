@@ -297,24 +297,8 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
     ],
   },
   {
-    anchor: "mod-example",
-    heading: "七、示例模块",
-    pkgTag: "module_example",
-    pages: [
-      {
-        anchor: "page-demo",
-        title: "示例管理",
-        path: "module_example/demo/index.vue",
-        notes: [
-          "标准列表 CRUD 示例页：检索、分页表、工具栏、行操作、弹窗表单（与本项目其它模块同一套 Art 组件）。",
-          "完整性：按页面可见按钮与表单字段逐项点验即可。",
-        ],
-      },
-    ],
-  },
-  {
     anchor: "mod-dashboard",
-    heading: "八、仪表盘",
+    heading: "七、仪表盘",
     pkgTag: "dashboard",
     pages: [
       {
