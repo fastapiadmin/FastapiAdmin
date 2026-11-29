@@ -54,7 +54,7 @@ English | [简体中文](./README.md)
 
 **Web**
 
-![Dashboard](frontend/web/public/dashboard.png)
+![AI-native workspace](frontend/web/public/home-hero.png)
 
 **Mobile (H5 / Mini Program / App from one codebase)**
 
