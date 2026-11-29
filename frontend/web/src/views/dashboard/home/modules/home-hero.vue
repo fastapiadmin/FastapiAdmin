@@ -3,6 +3,20 @@
     <div class="home-hero__glow home-hero__glow--one" aria-hidden="true" />
     <div class="home-hero__glow home-hero__glow--two" aria-hidden="true" />
 
+    <div class="home-hero__meteors" aria-hidden="true">
+      <span
+        v-for="(meteor, index) in meteors"
+        :key="index"
+        class="home-hero__meteor"
+        :style="{
+          '--meteor-x': `${meteor.x}%`,
+          '--meteor-delay': `${meteor.delay}s`,
+          '--meteor-duration': `${meteor.duration}s`,
+          '--meteor-size': `${meteor.size}px`,
+        }"
+      />
+    </div>
+
     <div class="home-hero__content">
       <span class="home-hero__eyebrow">
         <span class="home-hero__eyebrow-dot" />
@@ -112,6 +126,15 @@ defineOptions({ name: "HomeHero" });
 
 const router = useRouter();
 
+// 旧首页的流星雨效果只在暗色模式可见；这里固定放在深色 Hero 内，
+// 保证任何主题下首屏都有同一套动效。
+const meteors = Array.from({ length: 16 }, (_, index) => ({
+  x: (index * 37 + 9) % 100,
+  delay: Number((((index * 1.7) % 6) + 0.4).toFixed(2)),
+  duration: 4 + (index % 5) * 0.75,
+  size: index % 4 === 0 ? 2 : 1,
+}));
+
 function go(path: string) {
   void router.push(path);
 }
@@ -160,6 +183,33 @@ function go(path: string) {
   width: 320px;
   height: 320px;
   background: rgb(78 148 255 / 16%);
+}
+
+.home-hero__meteors {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.home-hero__meteor {
+  position: absolute;
+  top: -80px;
+  left: var(--meteor-x);
+  width: var(--meteor-size);
+  height: 70px;
+  background: linear-gradient(
+    to bottom,
+    rgb(198 255 220 / 78%),
+    rgb(168 248 180 / 18%),
+    transparent
+  );
+  border-radius: 99px;
+  opacity: 0;
+  transform: rotate(-45deg);
+  animation: hero-meteor-fall var(--meteor-duration) linear infinite;
+  animation-delay: var(--meteor-delay);
 }
 
 .home-hero__content {
@@ -290,6 +340,7 @@ function go(path: string) {
 
 .home-hero__visual {
   position: relative;
+  z-index: 1;
   min-width: 0;
 }
 
@@ -446,6 +497,26 @@ function go(path: string) {
   box-shadow: 0 0 8px rgb(168 248 180 / 60%);
 }
 
+@keyframes hero-meteor-fall {
+  0% {
+    opacity: 0;
+    transform: translate(0, -80px) rotate(-45deg);
+  }
+
+  8% {
+    opacity: 0.85;
+  }
+
+  82% {
+    opacity: 0.35;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(420px, 390px) rotate(-45deg);
+  }
+}
+
 @keyframes hero-pulse {
   0%,
   100% {
@@ -460,8 +531,13 @@ function go(path: string) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-flow__status i {
+  .hero-flow__status i,
+  .home-hero__meteor {
     animation: none;
+  }
+
+  .home-hero__meteor {
+    display: none;
   }
 }
 

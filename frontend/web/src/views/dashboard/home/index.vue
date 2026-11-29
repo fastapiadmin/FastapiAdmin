@@ -11,6 +11,8 @@
 
           <HomeCapabilities class="mb-4" />
 
+          <HomeShowcase class="mb-4" />
+
           <div class="home-pair">
             <div>
               <ElCard
@@ -79,6 +81,7 @@ import { ref, defineAsyncComponent } from "vue";
 import { getDashboardMock } from "@/mock/dashboard";
 import HomeHero from "./modules/home-hero.vue";
 import HomeCapabilities from "./modules/home-capabilities.vue";
+import HomeShowcase from "./modules/home-showcase.vue";
 import ImageCards from "./modules/image_cards.vue";
 import ItBanners from "./modules/it_banners.vue";
 import NewUser from "./modules/new-user.vue";
