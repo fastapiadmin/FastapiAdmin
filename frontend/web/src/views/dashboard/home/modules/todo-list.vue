@@ -1,5 +1,5 @@
 <template>
-  <div class="fa-card p-5 h-138 overflow-hidden">
+  <div class="fa-card p-5 h-[476px] overflow-hidden">
     <div class="fa-card-header">
       <div class="title">
         <h4>最近工单</h4>
@@ -12,7 +12,7 @@
       <ElButton link type="primary" @click="goTickets">全部工单</ElButton>
     </div>
 
-    <div class="h-[434px]">
+    <div class="h-[358px]">
       <ElScrollbar class="h-full" view-style="padding-right: 16px">
         <FaEmptyState
           v-if="!tickets.length"
