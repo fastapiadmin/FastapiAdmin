@@ -69,6 +69,10 @@
 
 ![AI-native 工作台](frontend/web/public/home-hero.png)
 
+**流程编排（录屏）**：画布、条件分支、节点配置与运行面板
+
+![Workflow orchestration](./docs/assets/workflow-demo.gif)
+
 > 首屏不是模板化销售看板：流程编排、AI 代码生成、AI 助手和 RBAC 都是可直接进入的能力入口。
 
 **移动端（H5 / 小程序 / App 同一套代码）**

@@ -56,6 +56,10 @@ English | [简体中文](./README.md)
 
 ![AI-native workspace](frontend/web/public/home-hero.png)
 
+**Workflow orchestration (demo)**: canvas, branches, node config and run panel
+
+![Workflow orchestration](./docs/assets/workflow-demo.gif)
+
 **Mobile (H5 / Mini Program / App from one codebase)**
 
 <p>
