@@ -58,6 +58,7 @@
             :list="timelineData"
             title="最近登录"
             subtitle="实时登录日志"
+            :max-count="4"
           />
           <TodoList class="mb-4" />
         </ElCol>
@@ -110,7 +111,7 @@ const FaTimelineListCard = defineAsyncComponent(
 </script>
 <style scoped>
 .home-timeline {
-  height: 432px;
+  height: 356px;
 }
 
 .home-pair {
