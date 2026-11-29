@@ -1,6 +1,6 @@
 <template>
   <div>
-    <FaCarousel v-if="cards.length" height="400px">
+    <FaCarousel v-if="cards.length" height="340px">
       <ElCarouselItem v-for="card in cards" :key="card.id" class="mb-5">
         <FaImageCard
           :imageUrl="card.imageUrl"
@@ -19,7 +19,7 @@
       icon="ri:article-line"
       title="暂无公告"
       description="发布公告后会展示在这里"
-      class="h-100"
+      class="h-85"
     />
   </div>
 </template>

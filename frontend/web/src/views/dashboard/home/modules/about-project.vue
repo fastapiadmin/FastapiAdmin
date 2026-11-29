@@ -1,5 +1,5 @@
 <template>
-  <div class="fa-card p-5 flex justify-between h-100">
+  <div class="fa-card p-5 flex justify-between h-85">
     <div>
       <h2 class="text-2xl font-medium">关于项目</h2>
       <p class="text-g-700 mt-1">{{ systemName }} 是一款兼具设计美学与高效开发的后台系统</p>
