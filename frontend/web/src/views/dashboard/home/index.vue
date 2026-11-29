@@ -48,14 +48,8 @@
         </ElCol>
 
         <ElCol :xs="24" :md="8" class="flex flex-col gap-4">
-          <QuickLinks class="mb-4" />
-          <FaTimelineListCard
-            class="mb-4 home-timeline"
-            :list="timelineData"
-            title="最近交易"
-            subtitle="2024年12月20日"
-          />
-          <TodoList class="mb-4" />
+          <HomeQuickStart class="mb-4" />
+          <HomeActivity class="mb-4" />
         </ElCol>
       </ElRow>
 
@@ -77,34 +71,21 @@
 <script setup lang="ts">
 defineOptions({ name: "Home", inheritAttrs: false });
 
-import { ref, defineAsyncComponent } from "vue";
-import { getDashboardMock } from "@/mock/dashboard";
+import { ref } from "vue";
 import HomeHero from "./modules/home-hero.vue";
 import HomeCapabilities from "./modules/home-capabilities.vue";
 import HomeShowcase from "./modules/home-showcase.vue";
+import HomeActivity from "./modules/home-activity.vue";
+import HomeQuickStart from "./modules/home-quick-start.vue";
 import ImageCards from "./modules/image_cards.vue";
 import ItBanners from "./modules/it_banners.vue";
 import NewUser from "./modules/new-user.vue";
-import TodoList from "./modules/todo-list.vue";
 import CardList from "./modules/card-list.vue";
 import AboutProject from "./modules/about-project.vue";
-import QuickLinks from "./modules/quick-links.vue";
 
-const mock = getDashboardMock();
 const loading = ref(false);
-const timelineData = ref(mock.timeline);
-
-// 图表组件异步导入，减少首屏 echarts 加载
-
-const FaTimelineListCard = defineAsyncComponent(
-  () => import("@/components/cards/fa-timeline-list-card/index.vue")
-);
 </script>
 <style scoped>
-.home-timeline {
-  height: 432px;
-}
-
 .home-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
