@@ -1,5 +1,8 @@
 <template>
-  <div class="fa-card p-3 pb-1 h-55 max-sm:h-55 flex flex-col relative overflow-hidden">
+  <div
+    v-if="quickLinks.length"
+    class="fa-card p-3 pb-1 h-55 max-sm:h-55 flex flex-col relative overflow-hidden"
+  >
     <div class="fa-card-header">
       <div class="title">
         <h4>
@@ -59,12 +62,6 @@
           </template>
         </ElPopconfirm>
       </div>
-    </div>
-    <div
-      v-if="!quickLinks.length"
-      class="flex flex-1 items-center justify-center px-4 text-xs text-center text-(--el-text-color-placeholder)"
-    >
-      点击顶部标签左侧 ☆ 收藏常用页面
     </div>
   </div>
 </template>

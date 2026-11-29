@@ -47,27 +47,6 @@
     <ElCarouselItem>
       <FaBasicBanner
         height="100%"
-        title="系统运行概览"
-        :subtitle="overviewSubtitle"
-        titleColor="var(--fa-gray-900)"
-        subtitleColor="var(--fa-gray-500)"
-        boxStyle="!bg-[#D4F1F7]"
-        :meteorConfig="{ enabled: true, count: 10 }"
-        :buttonConfig="{
-          show: true,
-          text: '查看监控',
-          color: 'var(--fa-success)',
-          textColor: '#fff',
-          radius: '6px',
-        }"
-        @buttonClick="go('/monitor/online')"
-        @click="go('/monitor/online')"
-      />
-    </ElCarouselItem>
-
-    <ElCarouselItem>
-      <FaBasicBanner
-        height="100%"
         :title="schedulerTitle"
         :subtitle="schedulerSubtitle"
         titleColor="var(--fa-gray-900)"
@@ -122,10 +101,7 @@ const welcomeSubtitle = computed(
   () =>
     `当前在线 ${state.stats?.online_users ?? 0} 人 · 注册用户 ${state.stats?.total_users ?? 0} 人 · 今日登录 ${state.stats?.today_login_count ?? 0} 次`
 );
-const overviewSubtitle = computed(
-  () =>
-    `在线用户 ${state.stats?.online_users ?? 0} 人，今日唯一登录 ${state.stats?.today_unique_users ?? 0} 人，本周新增 ${state.stats?.week_user_created ?? 0} 人。`
-);
+
 const schedulerTitle = computed(() => `调度器 · ${state.scheduler?.status || "未知状态"}`);
 const schedulerSubtitle = computed(
   () =>
