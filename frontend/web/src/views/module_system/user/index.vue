@@ -408,7 +408,9 @@ const deptFilterId = ref<string | number | undefined>(undefined);
 
 const appStore = useAppStore();
 
-const drawerSize = computed(() => (appStore.device === DeviceEnum.DESKTOP ? "450px" : "90%"));
+const drawerSize = computed(() =>
+  appStore.device === DeviceEnum.DESKTOP ? "min(760px, 92vw)" : "90%"
+);
 const deptOptions = ref<OptionType[]>();
 const roleOptions = ref<Array<{ value: number; label: string; disabled?: boolean }>>();
 const positionOptions = ref<Array<{ value: number; label: string; disabled?: boolean }>>();

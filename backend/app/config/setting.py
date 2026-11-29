@@ -143,7 +143,8 @@ class Settings(BaseSettings):
     # ================================================= #
     # ***************** 第三方 OAuth 登录（可选）********* #
     # ================================================= #
-    OAUTH_DEFAULT_ROLE_IDS: list[int] = [2]
+    # 第三方自动注册默认角色：3=普通用户，禁止默认赋予管理员 [2]
+    OAUTH_DEFAULT_ROLE_IDS: list[int] = [3]
     OAUTH_FRONTEND_FALLBACK: str = "http://127.0.0.1:5173/login"
     OAUTH_GITHUB_CLIENT_ID: str = ""
     OAUTH_GITHUB_CLIENT_SECRET: str = ""

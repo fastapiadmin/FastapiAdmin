@@ -20,10 +20,11 @@ OnlineRouter = APIRouter(route_class=OperationLogRoute, prefix="/online", tags=[
 @OnlineRouter.get("/list", summary="获取在线用户列表", response_model=ResponseSchema[list[OnlineOutSchema]], dependencies=[Security(AuthPermission(["module_monitor:online:query"]))])
 async def get_online_list_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
+    db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[OnlineQueryParam, Query()],
 ) -> JSONResponse:
-    result_dict_list: list[dict[str, Any]] = await OnlineService.get_online_list(redis=redis, search=search)
+    result_dict_list: list[dict[str, Any]] = await OnlineService.get_online_list(redis=redis, search=search, db=db)
     result_dict = await PaginationService.paginate(
         data_list=result_dict_list,
         page_no=page.page_no,
@@ -35,9 +36,12 @@ async def get_online_list_controller(
 @OnlineRouter.get("/current", summary="获取当前用户的在线会话", response_model=ResponseSchema[list[OnlineOutSchema]], dependencies=[Depends(get_current_user)])
 async def get_current_online_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
+    db: Annotated[AsyncSession, Depends(db_getter)],
     auth: Annotated[AuthSchema, Security(get_current_user)],
 ) -> JSONResponse:
-    sessions: list[dict[str, Any]] = await OnlineService.get_current_user_sessions(redis=redis, user_id=auth.user.id)
+    sessions: list[dict[str, Any]] = await OnlineService.get_current_user_sessions(
+        redis=redis, user_id=auth.user.id, db=db
+    )
     return SuccessResponse(data=sessions, msg="获取当前用户在线会话成功")
 
 

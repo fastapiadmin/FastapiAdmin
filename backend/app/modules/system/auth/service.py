@@ -1,3 +1,4 @@
+import hashlib
 import json
 import secrets
 import time
@@ -276,9 +277,14 @@ class LoginService:
         """登录前可用性校验并刷新最后登录时间（微信小程序 / OAuth 自动注册登录共用）。"""
         if user.status == 1:
             raise CustomException(msg="用户已被停用")
-        refreshed = await UserCRUD(AuthSchema(), db).update_last_login(id=user.id)
+        refreshed = await UserCRUD(AuthSchema(), db).get(
+            id=user.id, preload=["roles", "roles.menus"]
+        )
         if not refreshed:
             raise CustomException(msg="用户不存在")
+        refreshed.last_login = datetime.now()
+
+        await db.flush()
         return refreshed
 
     @staticmethod
@@ -339,6 +345,7 @@ class LoginService:
             "email": user.email,
             "gender": user.gender,
             "avatar": user.avatar,
+            "pwd_fingerprint": hashlib.sha256(user.password.encode()).hexdigest(),
             "permissions": permissions,
             "menu_ids": menu_ids,
             "ipaddr": request_ip,

@@ -24,8 +24,9 @@ from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
 from app.modules.system.user.crud import UserCRUD
 from app.modules.system.user.model import UserModel
+from app.utils.ip_local_util import get_client_ip
 
-from .service import LoginService, auto_register_login_user, sanitize_login_name
+from .service import LoginService, _write_login_log, auto_register_login_user, sanitize_login_name
 
 OAuthProvider = Literal["wechat", "qq", "github", "gitee"]
 
@@ -371,6 +372,17 @@ async def complete_oauth_login(
         user = await LoginService.prepare_user_for_login(db=db, user=user)
         login_type = f"oauth_{provider}"
         token = await LoginService.create_token(request=request, redis=redis, user=user, login_type=login_type)
+        login_ip = None
+        try:
+            login_ip = get_client_ip(request)
+        except Exception:
+            pass
+        await _write_login_log(
+            username=getattr(user, "username", str(user)),
+            status=1,
+            login_ip=login_ip,
+            msg=f"{provider} 第三方登录成功",
+        )
         return token, frontend
     finally:
         await rc.delete(f"{STATE_PREFIX}{state}")

@@ -92,7 +92,7 @@ async def test_build_login_trend(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_dashboard_stats(monkeypatch: pytest.MonkeyPatch) -> None:
     from datetime import datetime
     from app.modules.monitor.online.service import OnlineService
-    async def online(_redis): return [{"id": 1}, {"id": 2}]
+    async def online(_redis, db=None): return [{"id": 1}, {"id": 2}]
     monkeypatch.setattr(OnlineService, "get_online_list", staticmethod(online))
 
     class Result:

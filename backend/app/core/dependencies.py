@@ -1,3 +1,4 @@
+import hashlib
 import json
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
@@ -7,6 +8,7 @@ from fastapi import Depends, Request, WebSocket
 from redis.asyncio.client import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.common.enums import RET, RedisInitKeyConfig
 from app.config.setting import settings
@@ -169,11 +171,16 @@ async def _authenticate(
         raise CustomException(msg="认证已失效", code=RET.UNAUTHORIZED.code)
 
     # 每请求查库校验用户仍存在且未删除：token 只证明签发时身份，不证明现在。
-    from app.modules.system.user.model import UserModel  # 延迟导入：core 导入期不依赖业务层（守卫不变式 3）
+    from app.modules.system.role.model import RoleModel  # 延迟导入：core 导入期不依赖业务层
+    from app.modules.system.user.model import UserModel
 
     user_obj = (
         (
-            await db.execute(select(UserModel).where(UserModel.id == user_id, UserModel.is_deleted == False))  # noqa: E712
+            await db.execute(
+                select(UserModel)
+                .options(selectinload(UserModel.roles).selectinload(RoleModel.menus))
+                .where(UserModel.id == user_id, UserModel.is_deleted == False)  # noqa: E712
+            )
         )
         .scalars()
         .first()
@@ -181,12 +188,70 @@ async def _authenticate(
     if not user_obj:
         raise CustomException(msg="用户不存在", code=RET.UNAUTHORIZED.code)
 
+    crud = RedisCURD(redis)
+
+    # 停用状态以数据库为准，避免旧会话继续使用
+    if user_obj.status == 1:
+        await _revoke_session(crud, session_id)
+        raise CustomException(msg="用户已被停用", code=RET.UNAUTHORIZED.code)
+
+    # 密码变更后旧会话立即失效：比较数据库密码哈希指纹
+    pwd_fingerprint = hashlib.sha256(user_obj.password.encode()).hexdigest()
+    if user_info.get("pwd_fingerprint") and user_info["pwd_fingerprint"] != pwd_fingerprint:
+        await _revoke_session(crud, session_id)
+        raise CustomException(msg="密码已变更，请重新登录", code=RET.UNAUTHORIZED.code)
+
+    # 角色/菜单/按钮权限每次从数据库重算，收回权限立即生效
+    live_permissions: list[str] = []
+    live_menu_ids: list[int] = []
+    if not user_obj.is_superuser:
+        for role in user_obj.roles:
+            if role and role.status == 0:
+                for menu in role.menus:
+                    if menu and menu.status == 0:
+                        live_menu_ids.append(menu.id)
+                        if menu.permission:
+                            live_permissions.append(menu.permission)
+
+    # 同步会话快照：权限、状态、资料变化后在线列表和后续请求都拿到新值
+    snapshot = {
+        "is_superuser": user_obj.is_superuser,
+        "user_status": user_obj.status,
+        "name": user_obj.name,
+        "user_name": user_obj.username,
+        "dept_id": user_obj.dept_id,
+        "mobile": user_obj.mobile,
+        "email": user_obj.email,
+        "avatar": user_obj.avatar,
+        "permissions": live_permissions,
+        "menu_ids": live_menu_ids,
+        "pwd_fingerprint": pwd_fingerprint,
+    }
+    if any(user_info.get(key) != value for key, value in snapshot.items()):
+        user_info.update(snapshot)
+        session_ttl = await crud.ttl(key=session_key)
+        await crud.set(
+            key=session_key,
+            value=json.dumps(user_info, ensure_ascii=False, default=str),
+            expire=session_ttl if session_ttl and session_ttl > 0 else settings.REFRESH_TOKEN_EXPIRE_SECONDS,
+        )
+
     user = CoreUserSchema.model_validate(user_obj)
     return AuthSchema(
         user=user,
-        permissions=user_info.get("permissions", []),
-        menu_ids=user_info.get("menu_ids", []),
+        permissions=live_permissions,
+        menu_ids=live_menu_ids,
     )
+
+
+async def _revoke_session(crud: RedisCURD, session_id: str) -> None:
+    """删除会话相关的三类 Redis 键。"""
+    for key in (
+        f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}",
+        f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}",
+        f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
+    ):
+        await crud.delete(key)
 
 
 class AuthPermission:

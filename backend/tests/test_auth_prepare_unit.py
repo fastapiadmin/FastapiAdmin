@@ -21,7 +21,7 @@ async def test_prepare_missing_after_refresh(monkeypatch) -> None:
     import app.modules.system.auth.service as mod
     class C:
         def __init__(self,*a): pass
-        async def update_last_login(self, **k): return None
+        async def get(self, **k): return None
     monkeypatch.setattr(mod, "UserCRUD", C)
     with pytest.raises(CustomException, match="不存在"):
         await LoginService.prepare_user_for_login(db=object(), user=SimpleNamespace(status=0, id=1))
@@ -104,7 +104,7 @@ async def test_prepare_user_none(monkeypatch) -> None:
     import app.modules.system.auth.service as mod
     class C:
         def __init__(self,*a): pass
-        async def update_last_login(self, **k): return None
+        async def get(self, **k): return None
     monkeypatch.setattr(mod, "UserCRUD", C)
     with pytest.raises(CustomException):
         await mod.LoginService.prepare_user_for_login(None, SimpleNamespace(status=0, id=1))
@@ -137,7 +137,7 @@ async def test_prepare_refresh_none(monkeypatch) -> None:
     import app.modules.system.auth.service as mod
     class C:
         def __init__(self,*a): pass
-        async def update_last_login(self, **k): return None
+        async def get(self, **k): return None
     monkeypatch.setattr(mod, "UserCRUD", C)
     with pytest.raises(CustomException):
         await mod.LoginService.prepare_user_for_login(None, SimpleNamespace(status=0, id=1))
@@ -160,3 +160,25 @@ async def test_captcha_states(monkeypatch) -> None:
     monkeypatch.setattr(mod, "CaptchaService", Cap2)
     with pytest.raises(CustomException):
         await Cap2.slider_complete(redis=None, request=None, captcha_key="k", position=0)
+
+
+async def test_prepare_reloads_roles(monkeypatch) -> None:
+    """微信/OAuth 登录前必须预加载 roles.menus，避免 AsyncSession 懒加载 MissingGreenlet。"""
+    import app.modules.system.auth.service as mod
+    from types import SimpleNamespace
+
+    captured: dict = {}
+
+    class C:
+        def __init__(self, *args): pass
+        async def get(self, **kwargs):
+            captured.update(kwargs)
+            return SimpleNamespace(id=1, status=0, last_login=None)
+
+    class DB:
+        async def flush(self): return None
+
+    monkeypatch.setattr(mod, "UserCRUD", C)
+    user = await mod.LoginService.prepare_user_for_login(db=DB(), user=SimpleNamespace(status=0, id=1))
+    assert user.id == 1
+    assert captured.get("preload") == ["roles", "roles.menus"]
