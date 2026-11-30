@@ -1048,6 +1048,7 @@ async function handleMoreClick(value: "enable" | "disable") {
   .user-management-page :deep(.fa-search-bar .action-column) {
     flex: 0 0 250px !important;
     max-width: 250px !important;
+    margin-left: auto;
   }
 }
 
