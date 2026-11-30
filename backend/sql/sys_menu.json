@@ -2330,31 +2330,6 @@
             "active_path": null,
             "show_badge": false,
             "show_text_badge": null
-          },
-          {
-            "name": "仪表盘统计",
-            "type": 3,
-            "icon": null,
-            "order": 2,
-            "permission": "module_monitor:dashboard:query",
-            "route_name": null,
-            "route_path": null,
-            "component_path": null,
-            "status": 0,
-            "keep_alive": true,
-            "hidden": false,
-            "always_show": false,
-            "title": "仪表盘统计",
-            "params": null,
-            "affix": false,
-            "redirect": null,
-            "description": "初始化数据",
-            "link": null,
-            "is_iframe": false,
-            "is_hide_tab": false,
-            "active_path": null,
-            "show_badge": false,
-            "show_text_badge": null
           }
         ],
         "link": null,
@@ -2387,7 +2362,8 @@
         "is_hide_tab": false,
         "active_path": null,
         "show_badge": false,
-        "show_text_badge": null
+        "show_text_badge": null,
+        "children": []
       },
       {
         "name": "缓存监控",

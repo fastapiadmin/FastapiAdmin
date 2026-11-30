@@ -41,7 +41,7 @@
             <button
               type="button"
               class="home-banner__action is-primary"
-              @click="go('/dashboard/workplace')"
+              @click="go('/monitor/server')"
             >
               打开服务器监控
               <FaSvgIcon icon="ri:arrow-right-s-line" />
@@ -49,7 +49,7 @@
             <button
               type="button"
               class="home-banner__action is-ghost"
-              @click="go('/dashboard/analysis')"
+              @click="go('/monitor/online')"
             >
               在线用户
             </button>
