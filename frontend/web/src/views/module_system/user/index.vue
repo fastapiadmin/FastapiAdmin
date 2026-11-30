@@ -34,7 +34,13 @@
         :disabled-search="false"
         :default-expanded="false"
         include-audit
-        :audit-item-options="{ span: 12, createdBySpan: 6, updatedBySpan: 6 }"
+        :audit-item-options="{
+          span: 12,
+          createdBySpan: 6,
+          updatedBySpan: 6,
+          createdTimeSpan: 8,
+          updatedTimeSpan: 8,
+        }"
         @search="handleSearchBarSearch"
         @reset="onResetSearch"
       />
