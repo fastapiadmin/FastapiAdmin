@@ -26,6 +26,7 @@
         :items="userSearchItems"
         :rules="searchBarRules"
         :span="6"
+        :label-width="56"
         :is-expand="false"
         :show-expand="true"
         :show-reset="true"
@@ -33,13 +34,7 @@
         :disabled-search="false"
         :default-expanded="false"
         include-audit
-        :audit-item-options="{
-          span: 12,
-          createdBySpan: 4,
-          updatedBySpan: 4,
-          createdTimeSpan: 8,
-          updatedTimeSpan: 8,
-        }"
+        :audit-item-options="userAuditOptions"
         @search="handleSearchBarSearch"
         @reset="onResetSearch"
       />
@@ -576,6 +571,16 @@ const STATUS_OPTIONS = [
   { label: "启用", value: 0 },
   { label: "停用", value: 1 },
 ] as const;
+
+const userAuditOptions = {
+  span: 12,
+  createdBySpan: 4,
+  updatedBySpan: 4,
+  createdTimeSpan: 7,
+  updatedTimeSpan: 7,
+  createdByPlaceholder: "选择",
+  updatedByPlaceholder: "选择",
+};
 
 const userSearchItems = computed<SearchFormItem[]>(() => [
   {

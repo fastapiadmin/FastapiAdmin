@@ -37,6 +37,7 @@
               <template v-if="item.key === 'created_id' && !$slots.created_id">
                 <div class="w-full min-w-0">
                   <FaUserTableSelect
+                    :placeholder="item.props?.placeholder"
                     :model-value="
                       modelValue?.created_id == null ? undefined : modelValue.created_id
                     "
@@ -54,6 +55,7 @@
               <template v-else-if="item.key === 'updated_id' && !$slots.updated_id">
                 <div class="w-full min-w-0">
                   <FaUserTableSelect
+                    :placeholder="item.props?.placeholder"
                     :model-value="
                       modelValue?.updated_id == null ? undefined : modelValue.updated_id
                     "
@@ -537,7 +539,9 @@ const { span, gutter, labelPosition, labelWidth } = toRefs(props);
   :deep(.fa-search-bar__audit-break) {
     flex: 0 0 100%;
     width: 100%;
-    height: 0;
+    height: 1px;
+    margin: 10px 0 12px;
+    background: var(--fa-border-subtle);
     order: 2;
   }
 
