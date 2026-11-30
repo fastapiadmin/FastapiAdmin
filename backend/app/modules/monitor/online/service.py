@@ -12,7 +12,14 @@ from app.core.security import decode_access_token
 from app.modules.system.log.model import LoginLogModel
 from app.modules.system.user.model import UserModel
 
-from .schema import DashboardStatsSchema, LoginTrendItem, OnlineQueryParam, RecentLoginItem
+from .schema import (
+    DashboardStatsSchema,
+    LoginRecordItem,
+    LoginTrendItem,
+    OnlineOverviewSchema,
+    OnlineQueryParam,
+    RecentLoginItem,
+)
 
 
 class OnlineService:
@@ -127,6 +134,89 @@ class OnlineService:
         await RedisCURD(redis).clear(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:*")
         await RedisCURD(redis).clear(f"{RedisInitKeyConfig.USER_SESSION.key}:*")
         logger.info("清除所有在线用户会话成功")
+
+    @staticmethod
+    async def get_overview(db: AsyncSession, redis: Redis) -> OnlineOverviewSchema:
+        """在线页概览：活跃会话来自 Redis，登录统计来自登录日志。"""
+        sessions = await OnlineService.get_online_list(redis, db=db)
+        online_users = len({item.get("user_id") for item in sessions if item.get("user_id")})
+
+        today_start = datetime.combine(date.today(), datetime.min.time())
+        week_start = today_start - timedelta(days=6)
+
+        def _count(*conditions) -> object:
+            return select(func.count()).select_from(LoginLogModel).where(*conditions)
+
+        today_login = (await db.execute(_count(LoginLogModel.created_time >= today_start))).scalar() or 0
+        today_unique = (
+            await db.execute(
+                select(func.count(func.distinct(LoginLogModel.username))).select_from(LoginLogModel).where(
+                    LoginLogModel.created_time >= today_start,
+                    LoginLogModel.status == 1,
+                )
+            )
+        ).scalar() or 0
+        today_failed = (
+            await db.execute(_count(LoginLogModel.created_time >= today_start, LoginLogModel.status == 2))
+        ).scalar() or 0
+        week_new = (
+            await db.execute(
+                select(func.count()).select_from(UserModel).where(
+                    UserModel.is_deleted.is_(False),
+                    UserModel.created_time >= week_start,
+                )
+            )
+        ).scalar() or 0
+
+        return OnlineOverviewSchema(
+            online_sessions=len(sessions),
+            online_users=online_users,
+            today_login_count=today_login,
+            today_unique_users=today_unique,
+            today_failed_count=today_failed,
+            week_new_users=week_new,
+        )
+
+    @staticmethod
+    async def get_login_records(
+        db: AsyncSession,
+        *,
+        page_no: int,
+        page_size: int,
+        username: str | None = None,
+    ) -> tuple[list[LoginRecordItem], int]:
+        """分页查询登录日志，只读展示。"""
+        conditions = [LoginLogModel.is_deleted.is_(False)]
+        if username:
+            conditions.append(LoginLogModel.username.like(f"%{username.strip()}%"))
+
+        total = (
+            await db.execute(select(func.count()).select_from(LoginLogModel).where(*conditions))
+        ).scalar() or 0
+        rows = (
+            await db.execute(
+                select(LoginLogModel)
+                .where(*conditions)
+                .order_by(LoginLogModel.created_time.desc(), LoginLogModel.id.desc())
+                .offset((page_no - 1) * page_size)
+                .limit(page_size)
+            )
+        ).scalars().all()
+        items = [
+            LoginRecordItem(
+                id=row.id,
+                username=row.username,
+                status=row.status,
+                login_ip=row.login_ip,
+                login_location=row.login_location,
+                request_os=row.request_os,
+                request_browser=row.request_browser,
+                msg=row.msg,
+                created_time=row.created_time,
+            )
+            for row in rows
+        ]
+        return items, total
 
     @staticmethod
     async def get_dashboard_stats(db: AsyncSession, redis: Redis) -> DashboardStatsSchema:

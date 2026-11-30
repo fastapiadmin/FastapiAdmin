@@ -9,6 +9,31 @@ class OnlineOutSchema(SessionInfoSchema):
     """在线用户响应模型 — ``SessionInfoSchema`` 的公开子集。"""
 
 
+class OnlineOverviewSchema(BaseModel):
+    """在线概览统计"""
+
+    online_sessions: int = 0
+    online_users: int = 0
+    today_login_count: int = 0
+    today_unique_users: int = 0
+    today_failed_count: int = 0
+    week_new_users: int = 0
+
+
+class LoginRecordItem(BaseModel):
+    """登录记录（来自 sys_login_log）"""
+
+    id: int
+    username: str
+    status: int
+    login_ip: str | None = None
+    login_location: str | None = None
+    request_os: str | None = None
+    request_browser: str | None = None
+    msg: str | None = None
+    created_time: datetime
+
+
 class OnlineQueryParam(BaseModel):
     """在线用户查询参数"""
 

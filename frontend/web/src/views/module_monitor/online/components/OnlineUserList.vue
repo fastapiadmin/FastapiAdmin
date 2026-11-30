@@ -45,6 +45,16 @@
       </button>
       <div v-if="!rows.length" class="online-user-empty">暂无在线用户</div>
     </div>
+    <ElPagination
+      v-model:current-page="pageNo"
+      v-model:page-size="pageSize"
+      class="online-user-pagination"
+      layout="prev, pager, next"
+      :total="total"
+      :pager-count="5"
+      small
+      @current-change="loadRows"
+    />
     <div class="online-status-bottom">
       <span><i class="is-online"></i>在线</span>
       <span><i class="is-offline"></i>离线</span>
@@ -73,9 +83,13 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ selectUser: [sessionId: string]; kicked: [sessionId: string] }>();
 
-const allRows = ref<OnlineUserTable[]>([]);
 const rows = ref<OnlineUserTable[]>([]);
 const localSelected = ref<string | null>(null);
+const pageNo = ref(1);
+const pageSize = ref(10);
+const total = ref(0);
+const loading = ref(false);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 watch(
   () => props.selectedSessionId,
@@ -90,14 +104,9 @@ function handleSelect(sessionId: string) {
   emit("selectUser", sessionId);
 }
 
-function applyFilter() {
-  const ip = props.searchIp.trim();
-  const location = props.searchLocation.trim();
-  rows.value = allRows.value.filter((item) => {
-    if (ip && !String(item.ipaddr || "").includes(ip)) return false;
-    if (location && !String(item.login_location || "").includes(location)) return false;
-    return true;
-  });
+function search() {
+  pageNo.value = 1;
+  void loadRows();
 }
 
 function currentSessionId() {
@@ -126,26 +135,42 @@ async function kickSession(item: OnlineUserTable) {
 }
 
 async function loadRows() {
+  loading.value = true;
   try {
-    const res = await OnlineAPI.listOnline({ page_no: 1, page_size: 100 });
-    allRows.value = res.data.data?.items ?? [];
-    applyFilter();
+    const res = await OnlineAPI.listOnline({
+      page_no: pageNo.value,
+      page_size: pageSize.value,
+      ipaddr: props.searchIp.trim() || undefined,
+      login_location: props.searchLocation.trim() || undefined,
+    });
+    rows.value = res.data.data?.items ?? [];
+    total.value = res.data.data?.total ?? 0;
+    if (!rows.value.length && pageNo.value > 1) {
+      pageNo.value -= 1;
+      return loadRows();
+    }
     if (!props.selectedSessionId) {
       const sessionId = currentSessionId();
-      if (sessionId && allRows.value.some((item) => item.session_id === sessionId)) {
+      if (sessionId && rows.value.some((item) => item.session_id === sessionId)) {
         localSelected.value = sessionId;
         emit("selectUser", sessionId);
       }
     }
   } catch {
-    allRows.value = [];
     rows.value = [];
+    total.value = 0;
+  } finally {
+    loading.value = false;
   }
 }
 
-watch(() => [props.searchIp, props.searchLocation, props.selectedSessionId], applyFilter, {
-  deep: true,
-});
+watch(
+  () => [props.searchIp, props.searchLocation],
+  () => {
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(search, 300);
+  }
+);
 watch(
   () => props.refreshKey,
   () => void loadRows()
@@ -293,6 +318,12 @@ function avatarStyle(row: OnlineUserTable) {
   text-align: center;
   color: var(--fa-text-3);
 }
+.online-user-pagination {
+  justify-content: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--fa-border-subtle);
+}
+
 .online-status-bottom {
   display: flex;
   flex: none;
