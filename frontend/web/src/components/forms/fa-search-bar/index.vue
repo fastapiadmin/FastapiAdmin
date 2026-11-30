@@ -11,103 +11,111 @@
       v-bind="{ ...$attrs }"
     >
       <ElRow :gutter="gutter">
-        <ElCol
-          v-for="item in visibleFormItems"
-          :key="item.key"
-          :class="{ 'fa-search-bar__col--audit': item.expandOnly }"
-          :data-key="item.key"
-          :xs="getColSpan(item.span, 'xs')"
-          :sm="getColSpan(item.span, 'sm')"
-          :md="getColSpan(item.span, 'md')"
-          :lg="getColSpan(item.span, 'lg')"
-          :xl="getColSpan(item.span, 'xl')"
-        >
-          <ElFormItem
-            :prop="item.key"
-            :label-width="item.label ? item.labelWidth || labelWidth : undefined"
+        <template v-for="(item, index) in visibleFormItems" :key="item.key">
+          <div
+            v-if="item.expandOnly && (index === 0 || !visibleFormItems[index - 1]?.expandOnly)"
+            class="fa-search-bar__audit-break"
+          />
+          <ElCol
+            :class="{ 'fa-search-bar__col--audit': item.expandOnly }"
+            :data-key="item.key"
+            :xs="getColSpan(item.span, 'xs')"
+            :sm="getColSpan(item.span, 'sm')"
+            :md="getColSpan(item.span, 'md')"
+            :lg="getColSpan(item.span, 'lg')"
+            :xl="getColSpan(item.span, 'xl')"
           >
-            <template #label v-if="item.label">
-              <component v-if="typeof item.label !== 'string'" :is="item.label" />
-              <span v-else>{{ item.label }}</span>
-            </template>
-            <!-- 创建人插槽 -->
-            <template v-if="item.key === 'created_id' && !$slots.created_id">
-              <div class="w-full min-w-0">
-                <FaUserTableSelect
-                  :model-value="modelValue?.created_id == null ? undefined : modelValue.created_id"
-                  @update:model-value="
-                    (v: number | undefined) => {
-                      modelValue['created_id'] = v;
-                    }
-                  "
-                  @confirm-click="emitImmediateSearch"
-                  @clear-click="emitImmediateSearch"
-                />
-              </div>
-            </template>
-            <!-- 更新人插槽 -->
-            <template v-else-if="item.key === 'updated_id' && !$slots.updated_id">
-              <div class="w-full min-w-0">
-                <FaUserTableSelect
-                  :model-value="modelValue?.updated_id == null ? undefined : modelValue.updated_id"
-                  @update:model-value="
-                    (v: number | undefined) => {
-                      modelValue['updated_id'] = v;
-                    }
-                  "
-                  @confirm-click="emitImmediateSearch"
-                  @clear-click="emitImmediateSearch"
-                />
-              </div>
-            </template>
-            <template v-else>
-              <slot :name="item.key" :item="item" :modelValue="modelValue">
-                <component
-                  :is="getComponent(item)"
-                  :model-value="getFieldValue(item.key)"
-                  @update:model-value="setFieldValue(item.key, $event)"
-                  v-bind="getProps(item)"
-                >
-                  <!-- 下拉选择 -->
-                  <template v-if="item.type === 'select' && getProps(item)?.options">
-                    <ElOption
-                      v-for="option in getProps(item).options"
-                      v-bind="option"
-                      :key="option.value"
-                    />
-                  </template>
-
-                  <!-- 复选框组 -->
-                  <template v-if="item.type === 'checkboxgroup' && getProps(item)?.options">
-                    <ElCheckbox
-                      v-for="option in getProps(item).options"
-                      v-bind="option"
-                      :key="option.value"
-                    />
-                  </template>
-
-                  <!-- 单选框组 -->
-                  <template v-if="item.type === 'radiogroup' && getProps(item)?.options">
-                    <ElRadio
-                      v-for="option in getProps(item).options"
-                      v-bind="option"
-                      :key="option.value"
-                    />
-                  </template>
-
-                  <!-- 动态插槽支持 -->
-                  <template
-                    v-for="(slotFn, slotName) in getSlots(item)"
-                    :key="slotName"
-                    #[slotName]
+            <ElFormItem
+              :prop="item.key"
+              :label-width="item.label ? item.labelWidth || labelWidth : undefined"
+            >
+              <template #label v-if="item.label">
+                <component v-if="typeof item.label !== 'string'" :is="item.label" />
+                <span v-else>{{ item.label }}</span>
+              </template>
+              <!-- 创建人插槽 -->
+              <template v-if="item.key === 'created_id' && !$slots.created_id">
+                <div class="w-full min-w-0">
+                  <FaUserTableSelect
+                    :model-value="
+                      modelValue?.created_id == null ? undefined : modelValue.created_id
+                    "
+                    @update:model-value="
+                      (v: number | undefined) => {
+                        modelValue['created_id'] = v;
+                      }
+                    "
+                    @confirm-click="emitImmediateSearch"
+                    @clear-click="emitImmediateSearch"
+                  />
+                </div>
+              </template>
+              <!-- 更新人插槽 -->
+              <template v-else-if="item.key === 'updated_id' && !$slots.updated_id">
+                <div class="w-full min-w-0">
+                  <FaUserTableSelect
+                    :model-value="
+                      modelValue?.updated_id == null ? undefined : modelValue.updated_id
+                    "
+                    @update:model-value="
+                      (v: number | undefined) => {
+                        modelValue['updated_id'] = v;
+                      }
+                    "
+                    @confirm-click="emitImmediateSearch"
+                    @clear-click="emitImmediateSearch"
+                  />
+                </div>
+              </template>
+              <template v-else>
+                <slot :name="item.key" :item="item" :modelValue="modelValue">
+                  <component
+                    :is="getComponent(item)"
+                    :model-value="getFieldValue(item.key)"
+                    @update:model-value="setFieldValue(item.key, $event)"
+                    v-bind="getProps(item)"
                   >
-                    <component :is="slotFn" />
-                  </template>
-                </component>
-              </slot>
-            </template>
-          </ElFormItem>
-        </ElCol>
+                    <!-- 下拉选择 -->
+                    <template v-if="item.type === 'select' && getProps(item)?.options">
+                      <ElOption
+                        v-for="option in getProps(item).options"
+                        v-bind="option"
+                        :key="option.value"
+                      />
+                    </template>
+
+                    <!-- 复选框组 -->
+                    <template v-if="item.type === 'checkboxgroup' && getProps(item)?.options">
+                      <ElCheckbox
+                        v-for="option in getProps(item).options"
+                        v-bind="option"
+                        :key="option.value"
+                      />
+                    </template>
+
+                    <!-- 单选框组 -->
+                    <template v-if="item.type === 'radiogroup' && getProps(item)?.options">
+                      <ElRadio
+                        v-for="option in getProps(item).options"
+                        v-bind="option"
+                        :key="option.value"
+                      />
+                    </template>
+
+                    <!-- 动态插槽支持 -->
+                    <template
+                      v-for="(slotFn, slotName) in getSlots(item)"
+                      :key="slotName"
+                      #[slotName]
+                    >
+                      <component :is="slotFn" />
+                    </template>
+                  </component>
+                </slot>
+              </template>
+            </ElFormItem>
+          </ElCol>
+        </template>
         <ElCol :xs="24" :sm="24" :md="span" :lg="span" :xl="span" class="action-column">
           <div class="action-buttons-wrapper" :style="actionButtonsStyle">
             <div class="form-buttons">
@@ -524,6 +532,22 @@ const { span, gutter, labelPosition, labelWidth } = toRefs(props);
 <style lang="scss" scoped>
 .fa-search-bar {
   padding: 15px 20px 0;
+
+  /* 审计字段单独换行，避免展开后压缩原查询字段 */
+  :deep(.fa-search-bar__audit-break) {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 0;
+    order: 2;
+  }
+
+  :deep(.el-row > .action-column) {
+    order: 1;
+  }
+
+  :deep(.el-row > .fa-search-bar__col--audit) {
+    order: 3;
+  }
 
   /* 统一列表页查询区：字段有统一最大宽度，操作区固定并靠右；审计日期字段单独放宽 */
   @media (width > 1024px) {
