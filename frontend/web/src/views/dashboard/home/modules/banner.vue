@@ -43,13 +43,13 @@
               class="home-banner__action is-primary"
               @click="go('/dashboard/workplace')"
             >
-              打开工作台
+              打开服务器监控
               <FaSvgIcon icon="ri:arrow-right-s-line" />
             </button>
             <button
               type="button"
               class="home-banner__action is-ghost"
-              @click="go('/monitor/online')"
+              @click="go('/dashboard/analysis')"
             >
               在线用户
             </button>

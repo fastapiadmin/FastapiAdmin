@@ -210,7 +210,7 @@
     },
     "menuTitle": {
       "home": "Home",
-      "dashboard": "Dashboard",
+      "dashboard": "Monitoring",
       "system": "System",
       "api": "API",
       "generator": "Generator",
@@ -815,7 +815,7 @@
       "title": "Home"
     },
     "workplace": {
-      "title": "Workbench"
+      "title": "Server Monitor"
     },
     "fachat": {
       "title": "Fachat"
@@ -824,9 +824,9 @@
       "title": "Release notes"
     },
     "dashboard": {
-      "title": "Dashboard",
-      "workplace": "Workplace",
-      "analysis": "Analytics",
+      "title": "Monitoring",
+      "workplace": "Server Monitor",
+      "analysis": "Online Users",
       "visualization": "3D Visualization",
       "pricing": "Pricing",
       "tutorial": "User manual",
