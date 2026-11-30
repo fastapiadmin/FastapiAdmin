@@ -34,24 +34,22 @@
         @refresh="refreshData"
       >
         <template #search>
-          <div class="mb-3">
-            <FaSearchBar
-              v-show="showSearchBar"
-              ref="searchBarRef"
-              v-model="searchForm"
-              :items="dictDataSearchItems"
-              :rules="searchBarRules"
-              :span="8"
-              :is-expand="false"
-              :show-expand="true"
-              :show-reset="true"
-              :show-search="true"
-              :disabled-search="false"
-              :default-expanded="false"
-              @search="handleSearchBarSearch"
-              @reset="onResetSearch"
-            />
-          </div>
+          <FaSearchBar
+            v-show="showSearchBar"
+            ref="searchBarRef"
+            v-model="searchForm"
+            :items="dictDataSearchItems"
+            :rules="searchBarRules"
+            :span="8"
+            :is-expand="false"
+            :show-expand="true"
+            :show-reset="true"
+            :show-search="true"
+            :disabled-search="false"
+            :default-expanded="false"
+            @search="handleSearchBarSearch"
+            @reset="onResetSearch"
+          />
         </template>
 
         <template #header-left>
