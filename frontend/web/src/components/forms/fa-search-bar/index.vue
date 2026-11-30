@@ -533,8 +533,8 @@ const { span, gutter, labelPosition, labelWidth } = toRefs(props);
     }
 
     :deep(.el-row > .action-column) {
-      flex: 0 0 250px !important;
-      max-width: 250px !important;
+      flex: 0 0 260px !important;
+      max-width: 260px !important;
       margin-left: auto;
     }
   }
