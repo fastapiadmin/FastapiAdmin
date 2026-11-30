@@ -7,11 +7,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.request import PaginationService
 from app.common.response import ResponseSchema, SuccessResponse
-from app.core.base_schema import AuthSchema, PaginationQueryParam
+from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
 from app.core.dependencies import AuthPermission, db_getter, get_current_user, redis_getter
 from app.core.router_class import OperationLogRoute
 
-from .schema import DashboardStatsSchema, OnlineOutSchema, OnlineQueryParam
+from .schema import (
+    DashboardStatsSchema,
+    LoginRecordItem,
+    OnlineOutSchema,
+    OnlineOverviewSchema,
+    OnlineQueryParam,
+)
 from .service import OnlineService
 
 OnlineRouter = APIRouter(route_class=OperationLogRoute, prefix="/online", tags=["在线用户"])
@@ -31,6 +37,37 @@ async def get_online_list_controller(
         page_size=page.page_size,
     )
     return SuccessResponse(data=result_dict, msg="获取成功")
+
+
+@OnlineRouter.get("/overview", summary="获取在线概览统计", response_model=ResponseSchema[OnlineOverviewSchema], dependencies=[Security(AuthPermission(["module_monitor:online:query"]))])
+async def get_online_overview_controller(
+    redis: Annotated[Redis, Depends(redis_getter)],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+) -> JSONResponse:
+    data = await OnlineService.get_overview(db=db, redis=redis)
+    return SuccessResponse(data=data, msg="获取在线概览成功")
+
+
+@OnlineRouter.get("/login-records", summary="分页获取登录记录", response_model=ResponseSchema[PageResultSchema[LoginRecordItem]], dependencies=[Security(AuthPermission(["module_monitor:online:query"]))])
+async def get_login_records_controller(
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    page: Annotated[PaginationQueryParam, Depends()],
+    username: Annotated[str | None, Query(description="用户名")] = None,
+) -> JSONResponse:
+    items, total = await OnlineService.get_login_records(
+        db=db,
+        page_no=page.page_no,
+        page_size=page.page_size,
+        username=username,
+    )
+    data = PageResultSchema[LoginRecordItem](
+        page_no=page.page_no,
+        page_size=page.page_size,
+        total=total,
+        has_next=page.page_no * page.page_size < total,
+        items=items,
+    )
+    return SuccessResponse(data=data, msg="获取登录记录成功")
 
 
 @OnlineRouter.get("/current", summary="获取当前用户的在线会话", response_model=ResponseSchema[list[OnlineOutSchema]], dependencies=[Depends(get_current_user)])

@@ -21,6 +21,23 @@ const OnlineAPI = {
     });
   },
 
+  // 在线概览统计
+  overview() {
+    return request<ApiResponse<OnlineOverview>>({
+      url: `${API_PATH}/overview`,
+      method: "get",
+    });
+  },
+
+  // 登录记录（只读，来自登录日志）
+  loginRecords(query: OnlineLoginRecordQuery) {
+    return request<ApiResponse<PageResult<OnlineLoginRecord>>>({
+      url: `${API_PATH}/login-records`,
+      method: "get",
+      params: query,
+    });
+  },
+
   // 获取当前用户自己的在线会话
   listCurrentOnline() {
     return request<ApiResponse<OnlineUserTable[]>>({
@@ -44,6 +61,31 @@ export interface OnlineUserPageQuery extends PageQuery, UserByQueryParams {
   ipaddr?: string;
   name?: string;
   login_location?: string;
+}
+
+export interface OnlineOverview {
+  online_sessions: number;
+  online_users: number;
+  today_login_count: number;
+  today_unique_users: number;
+  today_failed_count: number;
+  week_new_users: number;
+}
+
+export interface OnlineLoginRecordQuery extends PageQuery {
+  username?: string;
+}
+
+export interface OnlineLoginRecord {
+  id: number;
+  username: string;
+  status: number;
+  login_ip?: string;
+  login_location?: string;
+  request_os?: string;
+  request_browser?: string;
+  msg?: string;
+  created_time: string;
 }
 
 export interface OnlineUserTable {
