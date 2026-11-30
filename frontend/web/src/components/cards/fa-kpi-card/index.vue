@@ -58,7 +58,7 @@ withDefaults(
   gap: 10px;
   min-width: 0;
   padding: 16px;
-  background: var(--fa-surface);
+  background: var(--default-box-color);
   border: 1px solid var(--fa-border-subtle);
   border-radius: 12px;
 }
