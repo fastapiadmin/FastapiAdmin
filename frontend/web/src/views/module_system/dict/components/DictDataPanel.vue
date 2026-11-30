@@ -733,6 +733,17 @@ async function handleStatusChange(id: number, newStatus: number) {
 </script>
 
 <style lang="scss" scoped>
+.dict-data-panel :deep(.fa-table-page__embedded) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dict-data-panel :deep(.fa-table) {
+  flex: 1;
+  min-height: 0;
+}
 .tag-option-preview {
   display: inline-flex;
   align-items: center;
