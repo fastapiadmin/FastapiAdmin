@@ -430,7 +430,7 @@ onMounted(async () => {
   min-height: 0;
   margin-top: 10px;
   overflow: auto;
-  background: var(--fa-surface-2);
+  background: transparent;
   border: 1px solid var(--fa-border-subtle);
   border-radius: 8px;
 }
