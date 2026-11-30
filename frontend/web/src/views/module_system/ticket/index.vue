@@ -514,6 +514,8 @@ const ticketSearchItems = computed<SearchFormItem[]>(() => [
     label: "处理人",
     key: "assigned_id",
     type: "input",
+    placeholder: "请输入处理人",
+    clearable: true,
     span: 6,
   },
 ]);
