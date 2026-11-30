@@ -43,6 +43,10 @@ class ParamsService:
         out = ParamsOutSchema.model_validate(new_obj)
         redis_payload = out.model_dump(mode="json")
 
+        # 先提交 DB 再写 Redis，避免缓存领先于数据库
+        if hasattr(self.db, "commit"):
+            await self.db.commit()
+
         # 同步redis
         user = self.auth.user
         if not user:

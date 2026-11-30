@@ -27,8 +27,11 @@ async def test_get_init_cache_cached_and_fallback(monkeypatch: pytest.MonkeyPatc
     assert await DictDataService.get_init_cache(object(), "t") == [{"a": 2}]
     async def bad(_key): return "not-json"
     monkeypatch.setattr(RedisCURD, "get", staticmethod(bad))
-    async def no_init(_): return None
-    monkeypatch.setattr(DictDataService, "init_cache", staticmethod(no_init))
+    import app.modules.system.dict.service as mod
+    class D:
+        def __init__(self, *a, **k): pass
+        async def get(self, **k): return None
+    monkeypatch.setattr(mod, "DictTypeCRUD", D)
     with pytest.raises(CustomException, match="不存在"):
         await DictDataService.get_init_cache(object(), "t")
 

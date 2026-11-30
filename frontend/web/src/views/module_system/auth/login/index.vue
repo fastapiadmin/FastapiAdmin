@@ -575,7 +575,7 @@ const handleSubmit = async () => {
     const valid = await accountFormRef.value.validate?.();
     if (!valid) return;
 
-    if (!isPassing.value) {
+    if (captchaState.enable && !isPassing.value) {
       isClickPass.value = true;
       return;
     }

@@ -56,7 +56,12 @@ export const useDictStore = defineStore(
      */
     const getDictArray = (type: string): Array<{ dict_value: string; dict_label: string }> => {
       return (dictData.value[type] || [])
-        .filter((item) => item.dict_value !== undefined && item.dict_label !== undefined)
+        .filter(
+          (item) =>
+            item.dict_value !== undefined &&
+            item.dict_label !== undefined &&
+            (item.status === undefined || item.status === 0)
+        )
         .map((item) => ({
           dict_value: item.dict_value!,
           dict_label: item.dict_label!,
@@ -75,7 +80,10 @@ export const useDictStore = defineStore(
             const response = await DictAPI.getInitDict(type);
             // 确保数据格式正确
             dictData.value[type] = ((response.data.data as DictDataTable[]) || []).filter(
-              (item) => item.dict_value !== undefined && item.dict_label !== undefined
+              (item) =>
+                item.dict_value !== undefined &&
+                item.dict_label !== undefined &&
+                (item.status === undefined || item.status === 0)
             );
             isLoaded.value = true;
           }

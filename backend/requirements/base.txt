@@ -9,6 +9,7 @@ alembic==1.18.4                        # 数据库迁移
 apscheduler==3.11.0                    # 定时任务
 bleach==6.4.0                          # HTML 过滤
 click==8.1.7                           # 命令行参数解析（typer 依赖）
+cryptography==50.0.0                    # Fernet 加密（AI 密钥等静态敏感数据）
 croniter==6.2.4                        # cron 表达式校验
 fastapi==0.138.2                       # Web 框架
 greenlet==3.5.2                        # SQLAlchemy 异步必需

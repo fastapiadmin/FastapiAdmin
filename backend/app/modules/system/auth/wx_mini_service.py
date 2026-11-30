@@ -163,13 +163,22 @@ async def get_phone_number(redis: Redis, code: str) -> str:
     返回:
     - str: 纯手机号（如 13800138000）
     """
-    access_token = await _get_access_token(redis)
-    data = await _http_json(
-        "POST",
-        f"{_GET_PHONE_URL}?access_token={access_token}",
-        json={"code": code},
-    )
-    _check_wx_error(data, "获取手机号")
+    data: dict = {}
+    for attempt in range(2):
+        access_token = await _get_access_token(redis)
+        data = await _http_json(
+            "POST",
+            f"{_GET_PHONE_URL}?access_token={access_token}",
+            json={"code": code},
+        )
+        errcode = data.get("errcode")
+        if errcode in (40001, 40014, 42001) and attempt == 0:
+            # 后台重置 AppSecret / token 被其它服务顶掉：淘汰缓存后重试一次
+            await RedisCURD(redis).delete(f"{RedisInitKeyConfig.WX_MINI_ACCESS_TOKEN.key}")
+            logger.warning(f"微信 access_token 已失效（errcode={errcode}），已清理缓存并重试")
+            continue
+        _check_wx_error(data, "获取手机号")
+        break
 
     phone_info = data.get("phone_info")
     if not phone_info or not phone_info.get("phoneNumber"):

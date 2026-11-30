@@ -422,6 +422,11 @@ async def _read_raw_items(redis: Redis, user_id: int) -> list[dict[str, Any]]:
     try:
         data = json.loads(raw)
         if isinstance(data, list):
+            # 读路径续期：活跃用户即使长期不改配置，也不能让配置和加密 key 到期丢失
+            try:
+                await RedisCURD(redis).expire(_ai_model_items_key(user_id), _AI_MODEL_TTL)
+            except Exception as e:
+                logger.warning(f"AI 模型配置续期失败: {e}")
             return data
         return []
     except (json.JSONDecodeError, TypeError):
@@ -445,7 +450,22 @@ async def list_user_model_configs(redis: Redis, user_id: int) -> list[dict[str, 
 
 async def get_active_model_id(redis: Redis, user_id: int) -> str | None:
     """读取当前激活的模型配置 ID；为空表示使用系统默认。"""
-    return await RedisCURD(redis).get(_ai_model_active_key(user_id))
+    key = _ai_model_active_key(user_id)
+    value = await RedisCURD(redis).get(key)
+    if value:
+        try:
+            await RedisCURD(redis).expire(key, _AI_MODEL_TTL)
+        except Exception as e:
+            logger.warning(f"AI 活跃模型续期失败: {e}")
+    return value
+
+
+async def purge_user_model_configs(redis: Redis, user_id: int) -> None:
+    """删除用户时清理其 AI 模型配置与相关键。"""
+    crud = RedisCURD(redis)
+    await crud.delete(_ai_model_items_key(user_id))
+    await crud.delete(_ai_model_active_key(user_id))
+    await crud.delete(f"{RedisInitKeyConfig.AI_MODEL_CONFIG.key}:lock:{user_id}")
 
 
 async def create_user_model_config(

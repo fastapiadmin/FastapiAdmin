@@ -161,6 +161,8 @@ class DictTypeService:
                 await data_crud.set(ids=[row.id for row in rows], **update_values)
 
         obj = await DictTypeCRUD(self.auth, self.db).update(id=id, data=data)
+        if exist_obj.dict_type != data.dict_type:
+            await RedisCURD(redis).delete(f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{exist_obj.dict_type}")
 
         new_obj_dict = DictTypeOutSchema.model_validate(obj)
 
@@ -221,16 +223,18 @@ class DictTypeService:
                 raise
         await DictTypeCRUD(self.auth, self.db).delete(ids=ids)
 
-    async def set_available(self, data: BatchSetAvailable) -> None:
-        """设置数据字典类型状态
-
-        参数:
-        - data (BatchSetAvailable): 批量设置状态模型
-
-        返回:
-        - None
-        """
+    async def set_available(self, data: BatchSetAvailable, redis: Redis | None = None) -> None:
+        """设置数据字典类型状态，并同步受影响类型的缓存。"""
         await DictTypeCRUD(self.auth, self.db).set(ids=data.ids, status=data.status)
+        if redis is None:
+            return
+        types = await DictTypeCRUD(self.auth, self.db).get_list(search={"id": ("in", data.ids)})
+        for item in types:
+            key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{item.dict_type}"
+            if data.status == 0:
+                await DictDataService(self.auth, self.db)._refresh_dict_cache(redis, item.dict_type)
+            else:
+                await RedisCURD(redis).delete(key)
 
 class DictDataService:
     """字典数据管理服务
@@ -311,7 +315,8 @@ class DictDataService:
         try:
             async with async_db_session() as session, session.begin():
                 init_auth = AuthSchema()
-                obj_list = await DictTypeCRUD(init_auth, session).get_list()
+                all_types = await DictTypeCRUD(init_auth, session).get_list()
+                obj_list = [item for item in all_types if getattr(item, "status", 0) == 0]
                 if not obj_list:
                     logger.warning("未找到任何字典类型数据")
                     return
@@ -320,7 +325,11 @@ class DictDataService:
                     dict_type = obj.dict_type
                     try:
                         dict_data_list = await DictDataCRUD(init_auth, session).get_list(search={"dict_type": dict_type})
-                        dict_data = [DictDataOutSchema.model_validate(row).model_dump(mode="json") for row in dict_data_list if row]
+                        dict_data = [
+                            DictDataOutSchema.model_validate(row).model_dump(mode="json")
+                            for row in dict_data_list
+                            if row and getattr(row, "status", 0) == 0
+                        ]
                         redis_key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{dict_type}"
                         value = json.dumps(dict_data, ensure_ascii=False)
                         await RedisCURD(redis).set(
@@ -366,15 +375,24 @@ class DictDataService:
             if result is not None:
                 return result
 
-            # 缓存未命中或格式异常，重新初始化
-            logger.warning(f"字典缓存未命中或格式异常，重新初始化缓存: {dict_type}")
-            await DictDataService.init_cache(redis)
-            obj_list_dict = await RedisCURD(redis).get(redis_key)
-
-            result = _parse(obj_list_dict)
-            if result is None:
-                raise CustomException(msg="该数据不存在")
-            return result
+            # 缓存未命中时只回源当前 dict_type，禁止一次 miss 重建全部类型
+            logger.warning(f"字典缓存未命中或格式异常，按类型回源: {dict_type}")
+            async with async_db_session() as session, session.begin():
+                init_auth = AuthSchema()
+                dict_type_obj = await DictTypeCRUD(init_auth, session).get(dict_type=dict_type)
+                if not dict_type_obj:
+                    raise CustomException(msg="该数据不存在")
+                if dict_type_obj.status != 0:
+                    await RedisCURD(redis).set(key=redis_key, value="[]", expire=60)
+                    return []
+                rows = await DictDataCRUD(init_auth, session).get_list(search={"dict_type": dict_type})
+                data = [
+                    DictDataOutSchema.model_validate(row).model_dump(mode="json")
+                    for row in rows
+                    if row and getattr(row, "status", 0) == 0
+                ]
+            await RedisCURD(redis).set(key=redis_key, value=json.dumps(data, ensure_ascii=False))
+            return data
         except CustomException:
             raise
         except Exception as e:
@@ -392,7 +410,11 @@ class DictDataService:
         """
         redis_key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{dict_type}"
         dict_data_list = await DictDataCRUD(self.auth, self.db).get_list(search={"dict_type": dict_type})
-        dict_data = [DictDataOutSchema.model_validate(row).model_dump(mode="json") for row in dict_data_list if row]
+        dict_data = [
+            DictDataOutSchema.model_validate(row).model_dump(mode="json")
+            for row in dict_data_list
+            if row and getattr(row, "status", 0) == 0
+        ]
         value = json.dumps(dict_data, ensure_ascii=False)
         await RedisCURD(redis).set(key=redis_key, value=value, expire=None)
 
@@ -457,20 +479,15 @@ class DictDataService:
             if exist_value_obj:
                 raise CustomException(msg=f'更新失败，该字典类型下的字典键值"{data.dict_value}"已存在')
 
-        # 如果字典类型变更，仅刷新旧类型缓存，不联动字典类型状态
-        if exist_obj.dict_type != data.dict_type:
-            dict_type = await DictTypeCRUD(self.auth, self.db).get(dict_type=exist_obj.dict_type)
-            if dict_type:
-                try:
-                    await self._refresh_dict_cache(redis, dict_type.dict_type)
-                except Exception as e:
-                    logger.error(f"刷新旧字典缓存失败: {e}")
-                    raise
-
+        old_type = exist_obj.dict_type
         obj = await DictDataCRUD(self.auth, self.db).update(id=id, data=data)
 
-        # 刷新新/当前字典类型缓存（仅一次）
+        # DB 更新后再刷新；类型变更时旧类型也必须刷掉已移走的数据
+        old_key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{old_type}"
+        new_key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{data.dict_type}"
         try:
+            if old_type != data.dict_type:
+                await RedisCURD(redis).delete(old_key)
             await self._refresh_dict_cache(redis, data.dict_type)
             logger.info(f"更新字典数据写入缓存成功: {obj}")
         except Exception as e:
@@ -501,6 +518,7 @@ class DictDataService:
         for obj in existing:
             if obj.id in ids:
                 type_groups.setdefault(obj.dict_type, []).append(obj.id)
+        await DictDataCRUD(self.auth, self.db).delete(ids=ids)
         for dt in type_groups:
             try:
                 await self._refresh_dict_cache(redis, dt)
@@ -508,15 +526,12 @@ class DictDataService:
             except Exception as e:
                 logger.error(f"删除字典数据刷新缓存失败: {e}")
                 raise
-        await DictDataCRUD(self.auth, self.db).delete(ids=ids)
 
-    async def set_available(self, data: BatchSetAvailable) -> None:
-        """设置数据字典数据状态
-
-        参数:
-        - data (BatchSetAvailable): 批量设置状态模型
-
-        返回:
-        - None
-        """
+    async def set_available(self, data: BatchSetAvailable, redis: Redis | None = None) -> None:
+        """设置数据字典数据状态，并刷新受影响的字典类型缓存。"""
         await DictDataCRUD(self.auth, self.db).set(ids=data.ids, status=data.status)
+        if redis is None:
+            return
+        rows = await DictDataCRUD(self.auth, self.db).get_list(search={"id": ("in", data.ids)})
+        for dict_type in {row.dict_type for row in rows}:
+            await self._refresh_dict_cache(redis, dict_type)

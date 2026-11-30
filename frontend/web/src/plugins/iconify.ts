@@ -4,7 +4,7 @@
  * 优化策略：图标集改为异步加载，避免首屏阻塞
  * 通过 initIconifyAsync() 在 App.vue 中提前触发预加载
  */
-import { addCollection } from "@iconify/vue";
+import { addCollection } from "@iconify/vue/offline";
 
 // 缓存已加载的图标集
 const loadedCollections = new Set<string>();
