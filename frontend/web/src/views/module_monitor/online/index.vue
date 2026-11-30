@@ -100,24 +100,24 @@ async function handleClearAll() {
 
 /* 地图在悬浮面板左侧的可见区域内居中，避免视觉上偏右 */
 .online-stage__map :deep(.online-map-main) {
-  padding-right: 374px;
+  padding-right: 360px;
 }
 .online-stage__side {
   position: absolute;
-  top: 14px;
-  right: 14px;
-  bottom: 14px;
+  top: 0;
+  right: 0;
+  bottom: 0;
   z-index: 20;
   display: flex;
   flex-direction: column;
   width: 360px;
   min-height: 0;
-  padding: 12px;
+  padding: 14px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--fa-surface) 84%, transparent);
-  border: 1px solid color-mix(in srgb, var(--fa-border) 80%, transparent);
-  border-radius: 14px;
-  box-shadow: 0 18px 50px rgba(15, 35, 60, 0.16);
+  background: color-mix(in srgb, var(--fa-surface) 88%, transparent);
+  border: 1px solid var(--fa-border-subtle);
+  border-radius: 0 var(--fa-radius-md, 12px) var(--fa-radius-md, 12px) 0;
+  box-shadow: -18px 0 42px rgba(15, 35, 60, 0.12);
   backdrop-filter: blur(18px);
 }
 .online-side-search {
