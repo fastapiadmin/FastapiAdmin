@@ -2454,7 +2454,7 @@
     "name": "项目官网",
     "type": 4,
     "icon": "ri:global-line",
-    "order": 3,
+    "order": 99,
     "permission": null,
     "route_name": "OfficialSite",
     "route_path": "/official-site",
