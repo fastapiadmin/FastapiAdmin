@@ -17,6 +17,20 @@ import { $t } from "@/locales";
 import AuthAPI from "@/api/module_system/auth";
 import { ResultEnum } from "@/enums/api/result.enum";
 
+// --- 全局错误提示去重 ---------------------------------------------------------
+
+let lastErrorMessage = "";
+let lastErrorAt = 0;
+
+/** 全局唯一的接口错误提示入口：Element Plus ElMessage，1.5s 内相同文案只提示一次。 */
+function notifyError(message: string): void {
+  const now = Date.now();
+  if (message === lastErrorMessage && now - lastErrorAt < 1500) return;
+  lastErrorMessage = message;
+  lastErrorAt = now;
+  ElMessage.error(message);
+}
+
 // --- 配置常量 -----------------------------------------------------------------
 
 /** 跳过鉴权标记：接口 headers.Authorization 设为该值时不带 token 请求 */
@@ -198,7 +212,7 @@ export function handleError(error: AxiosError<ApiResponse>): never {
 
 export function showError(error: HttpError, showMessage: boolean = true): void {
   if (showMessage) {
-    ElMessage.error(error.message);
+    notifyError(error.message);
   }
   console.error("[HTTP Error]", error.toLogData());
 }
@@ -268,7 +282,7 @@ request.interceptors.request.use(
   },
   (error) => {
     const msg = error instanceof Error ? error.message : String(error);
-    ElMessage.error(msg);
+    notifyError(msg);
     return Promise.reject(error);
   }
 );
@@ -300,7 +314,7 @@ request.interceptors.response.use(
 
     if (data.code !== ResultEnum.SUCCESS) {
       if (extConfig.showErrorMessage !== false) {
-        ElMessage.error(data.msg || $t("httpMsg.requestFailed"));
+        notifyError(data.msg || $t("httpMsg.requestFailed"));
       }
       return Promise.reject(response);
     }
@@ -337,7 +351,7 @@ request.interceptors.response.use(
       }
 
       console.error("网络请求失败:", error);
-      ElMessage.error(errorMessage);
+      notifyError(errorMessage);
       return Promise.reject(new Error(errorMessage));
     }
 
@@ -351,7 +365,7 @@ request.interceptors.response.use(
     if (status !== 401 && error.response.config.responseType === "blob" && data instanceof Blob) {
       const blobMessage = await readBlobErrorMessage(data);
       if (blobMessage) {
-        ElMessage.error(blobMessage);
+        notifyError(blobMessage);
         return Promise.reject(new HttpError(blobMessage, status || ApiStatus.error));
       }
       // 拿不到结构化错误体（真正的二进制内容 / 空内容 / 下载中断）：
@@ -411,7 +425,7 @@ request.interceptors.response.use(
 
     // ── 无权限（403）：保持既有分支与文案优先级不变 ──
     if (status === 403) {
-      ElMessage.error(data?.msg || $t("httpMsg.forbidden"));
+      notifyError(data?.msg || $t("httpMsg.forbidden"));
       return Promise.reject(
         new HttpError(data?.msg || $t("httpMsg.forbidden"), ApiStatus.forbidden)
       );
@@ -427,7 +441,7 @@ request.interceptors.response.use(
       (status ? getErrorMessage(status) : "") ||
       $t("httpMsg.requestFailed");
 
-    ElMessage.error(message);
+    notifyError(message);
     return Promise.reject(
       new HttpError(
         message,

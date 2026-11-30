@@ -43,14 +43,6 @@
         </div>
       </section>
 
-      <ElAlert
-        v-if="infoError"
-        :title="`监控数据刷新失败：${infoError}`"
-        type="error"
-        show-icon
-        :closable="false"
-      />
-
       <section class="monitor-kpis">
         <FaKpiCard
           v-for="kpi in cacheKpis"
@@ -301,7 +293,6 @@ const cache = ref<CacheMonitor>({
 const updatedAt = ref("--:--:--");
 const refreshing = ref(true);
 const autoRefresh = ref(true);
-const infoError = ref("");
 let refreshTimer: number | undefined;
 const REFRESH_INTERVAL = 30_000;
 
@@ -580,14 +571,12 @@ const handleClearCacheAll = async () => {
   } catch (error: unknown) {
     if (error !== "cancel") {
       if (import.meta.env.DEV) console.error("清理全部缓存失败:", error);
-      ElMessage.error("清理全部缓存失败，请稍后重试");
     }
   }
 };
 
 const getInfo = async (silent = false) => {
   if (!silent) refreshing.value = true;
-  infoError.value = "";
   try {
     const response = await CacheAPI.getCacheInfo();
     cache.value = response.data.data || { info: {}, command_stats: [], db_size: 0 };
@@ -596,8 +585,6 @@ const getInfo = async (silent = false) => {
     void initCharts();
   } catch (error: unknown) {
     if (import.meta.env.DEV) console.error("获取缓存监控数据失败:", error);
-    infoError.value = error instanceof Error ? error.message : "获取缓存监控数据失败";
-    if (!silent) ElMessage.error("获取缓存监控数据失败");
   } finally {
     refreshing.value = false;
   }

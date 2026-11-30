@@ -1,21 +1,5 @@
 <template>
   <div v-loading="loading" class="monitor-page">
-    <ElAlert
-      v-if="error"
-      type="error"
-      show-icon
-      :closable="false"
-      :title="$t('common.loadFailed')"
-      class="mb-0"
-    >
-      <div class="flex flex-wrap items-center gap-3">
-        <span>{{ error }}</span>
-        <ElButton link type="primary" @click="fetchServerInfo()">
-          {{ $t("common.retry") }}
-        </ElButton>
-      </div>
-    </ElAlert>
-
     <section class="monitor-head">
       <div class="monitor-head__status">
         <span class="monitor-dot" :class="`is-${health.type}`" />
@@ -254,7 +238,6 @@ const server = ref<ServerInfo>({
 
 const loading = ref(true);
 const refreshing = ref(false);
-const error = ref("");
 const updatedAt = ref("--:--:--");
 const autoRefresh = ref(true);
 let refreshTimer: number | undefined;
@@ -392,7 +375,6 @@ async function fetchServerInfo(silent = false) {
     if (server.value.sys?.computer_name) refreshing.value = true;
     else loading.value = true;
   }
-  error.value = "";
   try {
     const res = await ServerAPI.getServer();
     if (res.data?.data) {
@@ -400,7 +382,7 @@ async function fetchServerInfo(silent = false) {
       updatedAt.value = new Date().toLocaleTimeString("zh-CN", { hour12: false });
     }
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "服务器信息加载失败";
+    if (import.meta.env.DEV) console.error("服务器信息加载失败:", err);
   } finally {
     loading.value = false;
     refreshing.value = false;
