@@ -26,7 +26,6 @@
         :items="userSearchItems"
         :rules="searchBarRules"
         :span="6"
-        :label-width="52"
         :is-expand="false"
         :show-expand="true"
         :show-reset="true"
@@ -1047,39 +1046,9 @@ async function handleMoreClick(value: "enable" | "disable") {
 }
 
 @media (width > 1024px) {
-  .user-management-page
-    :deep(.fa-search-bar .el-row > .el-col:not(.action-column):not(.fa-search-bar__col--audit)) {
-    flex: 0 0 205px !important;
-    max-width: 205px !important;
-  }
-
-  .user-management-page :deep(.fa-search-bar .action-column) {
-    flex: 0 0 250px !important;
-    max-width: 250px !important;
-    margin-left: auto;
-  }
-
   /* 两个时间范围之间额外留出呼吸间距 */
   .user-management-page :deep(.fa-search-bar .el-col[data-key="updated_time"]) {
     margin-left: 24px;
   }
-}
-
-.user-management-page :deep(.fa-search-bar .el-form-item__label) {
-  font-size: 12px;
-  white-space: nowrap;
-}
-.user-management-page :deep(.fa-search-bar .action-buttons-wrapper) {
-  flex-wrap: nowrap;
-}
-.user-management-page :deep(.fa-search-bar .form-buttons) {
-  gap: 6px;
-}
-.user-management-page :deep(.fa-search-bar .el-button) {
-  padding-right: 8px;
-  padding-left: 8px;
-}
-.user-management-page :deep(.fa-search-bar .filter-toggle) {
-  margin-left: 4px;
 }
 </style>
