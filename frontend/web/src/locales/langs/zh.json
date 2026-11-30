@@ -210,7 +210,7 @@
     },
     "menuTitle": {
       "home": "首页",
-      "dashboard": "仪表盘",
+      "dashboard": "监控管理",
       "system": "系统管理",
       "api": "接口管理",
       "generator": "代码生成",
@@ -815,7 +815,7 @@
       "title": "首页"
     },
     "workplace": {
-      "title": "工作台"
+      "title": "服务器监控"
     },
     "fachat": {
       "title": "聊天"
@@ -824,9 +824,9 @@
       "title": "更新日志"
     },
     "dashboard": {
-      "title": "仪表盘",
-      "workplace": "工作台",
-      "analysis": "分析页",
+      "title": "监控管理",
+      "workplace": "服务器监控",
+      "analysis": "在线用户",
       "visualization": "三维可视化",
       "pricing": "定价",
       "tutorial": "操作手册",
