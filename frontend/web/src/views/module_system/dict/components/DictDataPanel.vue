@@ -27,238 +27,230 @@
       <p class="text-xs mt-1 opacity-50">{{ $t("common.dictSelectDesc") }}</p>
     </div>
     <template v-else>
-      <ElCard class="fa-table-card" :style="{ 'margin-top': '0' }">
-        <template #header>
-          <div class="flex flex-col items-start sm:flex-row sm:items-center">
-            <span class="text-base font-medium">字典数据【{{ dictLabel }}】</span>
-            <span class="text-gray-400 ml-1">({{ dictType }})</span>
+      <div class="dict-data-head">
+        <span class="text-base font-medium">字典数据【{{ dictLabel }}】</span>
+        <span class="text-gray-400 ml-1">({{ dictType }})</span>
+      </div>
+
+      <FaTablePage
+        embedded
+        v-model:show-search-bar="showSearchBar"
+        v-model:columns="columnChecks"
+        :loading="loading"
+        @refresh="refreshData"
+      >
+        <template #search>
+          <div class="mb-3">
+            <FaSearchBar
+              v-show="showSearchBar"
+              ref="searchBarRef"
+              v-model="searchForm"
+              :items="dictDataSearchItems"
+              :rules="searchBarRules"
+              :span="8"
+              :is-expand="false"
+              :show-expand="true"
+              :show-reset="true"
+              :show-search="true"
+              :disabled-search="false"
+              :default-expanded="false"
+              @search="handleSearchBarSearch"
+              @reset="onResetSearch"
+            />
           </div>
         </template>
 
-        <FaTablePage
-          embedded
-          v-model:show-search-bar="showSearchBar"
-          v-model:columns="columnChecks"
+        <template #header-left>
+          <ElButton
+            v-hasPerm="['module_system:dict_data:create']"
+            type="primary"
+            @click="handleAdd"
+          >
+            新增
+          </ElButton>
+        </template>
+
+        <FaTable
+          mobile-cards
+          ref="faTableRef"
           :loading="loading"
-          @refresh="refreshData"
+          :error="error"
+          :data="data"
+          :columns="columns"
+          :pagination="pagination"
+          @retry="getData"
+          @pagination:size-change="handleSizeChange"
+          @pagination:current-change="handleCurrentChange"
         >
-          <template #search>
-            <div class="mb-3">
-              <FaSearchBar
-                v-show="showSearchBar"
-                ref="searchBarRef"
-                v-model="searchForm"
-                :items="dictDataSearchItems"
-                :rules="searchBarRules"
-                :span="8"
-                :is-expand="false"
-                :show-expand="true"
-                :show-reset="true"
-                :show-search="true"
-                :disabled-search="false"
-                :default-expanded="false"
-                @search="handleSearchBarSearch"
-                @reset="onResetSearch"
-              />
+          <template #empty>
+            <FaEmptyState
+              icon="ri:book-open-line"
+              title="暂无字典数据"
+              description="新增第一条字典数据后在这里展示"
+            />
+          </template>
+          <template #mobile-card="{ row }">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-medium truncate">{{ row.dict_label }}</div>
+                <div class="mt-0.5 text-xs text-g-600">{{ row.dict_value }}</div>
+              </div>
+              <div class="flex gap-1 shrink-0">
+                <FaStatusTag v-if="row.is_default" type="success" label="默认" />
+                <ElSwitch
+                  :model-value="row.status ?? 0"
+                  :active-value="0"
+                  :inactive-value="1"
+                  :loading="statusUpdating.has(row.id!)"
+                  @update:model-value="(val) => handleStatusChange(row.id!, Number(val))"
+                />
+              </div>
+            </div>
+            <div class="mt-2 text-xs text-g-600">
+              {{ $t("common.sort") }}：{{ row.dict_sort ?? "—" }}
+            </div>
+            <div class="mobile-card-actions">
+              <ElButton
+                link
+                type="primary"
+                size="small"
+                @click="buildDictDataRowActions(row)[0]?.run()"
+              >
+                {{ $t("common.detail") }}
+              </ElButton>
+              <ElButton
+                link
+                type="primary"
+                size="small"
+                @click="buildDictDataRowActions(row)[1]?.run()"
+              >
+                {{ $t("common.edit") }}
+              </ElButton>
+              <ElButton
+                link
+                type="danger"
+                size="small"
+                @click="buildDictDataRowActions(row)[2]?.run()"
+              >
+                {{ $t("common.delete") }}
+              </ElButton>
             </div>
           </template>
-
-          <template #header-left>
-            <ElButton
-              v-hasPerm="['module_system:dict_data:create']"
-              type="primary"
-              @click="handleAdd"
-            >
-              新增
-            </ElButton>
-          </template>
-
-          <FaTable
-            mobile-cards
-            ref="faTableRef"
-            :loading="loading"
-            :error="error"
-            :data="data"
-            :columns="columns"
-            :pagination="pagination"
-            @retry="getData"
-            @pagination:size-change="handleSizeChange"
-            @pagination:current-change="handleCurrentChange"
+        </FaTable>
+        <template #dialogs>
+          <FaDialog
+            v-model="dialogVisible.visible"
+            :title="dialogVisible.title"
+            dialog-class="crud-embed-dialog"
+            modal-class="crud-embed-dialog"
+            :form-mode="dialogVisible.type"
+            :confirm-loading="submitLoading"
+            @cancel="handleCloseDialog"
+            @close="handleCloseDialog"
+            @confirm="handleSubmit()"
+            size="lg"
           >
-            <template #empty>
-              <FaEmptyState
-                icon="ri:book-open-line"
-                title="暂无字典数据"
-                description="新增第一条字典数据后在这里展示"
+            <template v-if="dialogVisible.type === 'detail'">
+              <FaDescriptions
+                :column="4"
+                :data="detailFormData"
+                :items="dictDataDetailItems"
+                max-height="70vh"
               />
             </template>
-            <template #mobile-card="{ row }">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-sm font-medium truncate">{{ row.dict_label }}</div>
-                  <div class="mt-0.5 text-xs text-g-600">{{ row.dict_value }}</div>
-                </div>
-                <div class="flex gap-1 shrink-0">
-                  <FaStatusTag v-if="row.is_default" type="success" label="默认" />
-                  <ElSwitch
-                    :model-value="row.status ?? 0"
-                    :active-value="0"
-                    :inactive-value="1"
-                    :loading="statusUpdating.has(row.id!)"
-                    @update:model-value="(val) => handleStatusChange(row.id!, Number(val))"
-                  />
-                </div>
-              </div>
-              <div class="mt-2 text-xs text-g-600">
-                {{ $t("common.sort") }}：{{ row.dict_sort ?? "—" }}
-              </div>
-              <div class="mobile-card-actions">
-                <ElButton
-                  link
-                  type="primary"
-                  size="small"
-                  @click="buildDictDataRowActions(row)[0]?.run()"
-                >
-                  {{ $t("common.detail") }}
-                </ElButton>
-                <ElButton
-                  link
-                  type="primary"
-                  size="small"
-                  @click="buildDictDataRowActions(row)[1]?.run()"
-                >
-                  {{ $t("common.edit") }}
-                </ElButton>
-                <ElButton
-                  link
-                  type="danger"
-                  size="small"
-                  @click="buildDictDataRowActions(row)[2]?.run()"
-                >
-                  {{ $t("common.delete") }}
-                </ElButton>
-              </div>
+            <template v-else>
+              <FaForm
+                :key="dictDataFormRenderKey"
+                scrollbar
+                max-height="70vh"
+                ref="dataFormRef"
+                v-model="formData"
+                :items="dictDataDialogFormItems"
+                :rules="rules"
+                label-suffix=":"
+                :label-width="96"
+                label-position="right"
+                :span="24"
+                :gutter="16"
+                :show-reset="false"
+                :show-submit="false"
+                class="crud-dialog-art-form"
+              >
+                <template #css_class>
+                  <ElSelect
+                    v-model="formData.css_class"
+                    placeholder="请选择常用颜色或输入自定义"
+                    clearable
+                    filterable
+                    allow-create
+                    default-first-option
+                  >
+                    <ElOption value="primary" label="主要(primary)">
+                      <span class="tag-option-preview" :style="getTagPreviewStyle('primary')">
+                        主要(primary)
+                      </span>
+                    </ElOption>
+                    <ElOption value="success" label="成功(success)">
+                      <span class="tag-option-preview" :style="getTagPreviewStyle('success')">
+                        成功(success)
+                      </span>
+                    </ElOption>
+                    <ElOption value="warning" label="警告(warning)">
+                      <span class="tag-option-preview" :style="getTagPreviewStyle('warning')">
+                        警告(warning)
+                      </span>
+                    </ElOption>
+                    <ElOption value="danger" label="危险(danger)">
+                      <span class="tag-option-preview" :style="getTagPreviewStyle('danger')">
+                        危险(danger)
+                      </span>
+                    </ElOption>
+                    <ElOption value="info" label="信息(info)">
+                      <span class="tag-option-preview" :style="getTagPreviewStyle('info')">
+                        信息(info)
+                      </span>
+                    </ElOption>
+                  </ElSelect>
+                </template>
+                <template #list_class>
+                  <ElSelect v-model="formData.list_class" placeholder="请选择列表类样式" clearable>
+                    <ElOption value="default" label="默认(default)">
+                      <span class="tag-option-preview tag-option-preview--default"
+                        >默认(default)</span
+                      >
+                    </ElOption>
+                    <ElOption value="primary" label="主要(primary)">
+                      <span class="tag-option-preview" :style="getTagPreviewStyle('primary')">
+                        主要(primary)
+                      </span>
+                    </ElOption>
+                    <ElOption value="success" label="成功(success)">
+                      <span class="tag-option-preview" :style="getTagPreviewStyle('success')">
+                        成功(success)
+                      </span>
+                    </ElOption>
+                    <ElOption value="warning" label="警告(warning)">
+                      <span class="tag-option-preview" :style="getTagPreviewStyle('warning')">
+                        警告(warning)
+                      </span>
+                    </ElOption>
+                    <ElOption value="danger" label="危险(danger)">
+                      <span class="tag-option-preview" :style="getTagPreviewStyle('danger')">
+                        危险(danger)
+                      </span>
+                    </ElOption>
+                    <ElOption value="info" label="信息(info)">
+                      <span class="tag-option-preview" :style="getTagPreviewStyle('info')">
+                        信息(info)
+                      </span>
+                    </ElOption>
+                  </ElSelect>
+                </template>
+              </FaForm>
             </template>
-          </FaTable>
-          <template #dialogs>
-            <FaDialog
-              v-model="dialogVisible.visible"
-              :title="dialogVisible.title"
-              dialog-class="crud-embed-dialog"
-              modal-class="crud-embed-dialog"
-              :form-mode="dialogVisible.type"
-              :confirm-loading="submitLoading"
-              @cancel="handleCloseDialog"
-              @close="handleCloseDialog"
-              @confirm="handleSubmit()"
-              size="lg"
-            >
-              <template v-if="dialogVisible.type === 'detail'">
-                <FaDescriptions
-                  :column="4"
-                  :data="detailFormData"
-                  :items="dictDataDetailItems"
-                  max-height="70vh"
-                />
-              </template>
-              <template v-else>
-                <FaForm
-                  :key="dictDataFormRenderKey"
-                  scrollbar
-                  max-height="70vh"
-                  ref="dataFormRef"
-                  v-model="formData"
-                  :items="dictDataDialogFormItems"
-                  :rules="rules"
-                  label-suffix=":"
-                  :label-width="96"
-                  label-position="right"
-                  :span="24"
-                  :gutter="16"
-                  :show-reset="false"
-                  :show-submit="false"
-                  class="crud-dialog-art-form"
-                >
-                  <template #css_class>
-                    <ElSelect
-                      v-model="formData.css_class"
-                      placeholder="请选择常用颜色或输入自定义"
-                      clearable
-                      filterable
-                      allow-create
-                      default-first-option
-                    >
-                      <ElOption value="primary" label="主要(primary)">
-                        <span class="tag-option-preview" :style="getTagPreviewStyle('primary')">
-                          主要(primary)
-                        </span>
-                      </ElOption>
-                      <ElOption value="success" label="成功(success)">
-                        <span class="tag-option-preview" :style="getTagPreviewStyle('success')">
-                          成功(success)
-                        </span>
-                      </ElOption>
-                      <ElOption value="warning" label="警告(warning)">
-                        <span class="tag-option-preview" :style="getTagPreviewStyle('warning')">
-                          警告(warning)
-                        </span>
-                      </ElOption>
-                      <ElOption value="danger" label="危险(danger)">
-                        <span class="tag-option-preview" :style="getTagPreviewStyle('danger')">
-                          危险(danger)
-                        </span>
-                      </ElOption>
-                      <ElOption value="info" label="信息(info)">
-                        <span class="tag-option-preview" :style="getTagPreviewStyle('info')">
-                          信息(info)
-                        </span>
-                      </ElOption>
-                    </ElSelect>
-                  </template>
-                  <template #list_class>
-                    <ElSelect
-                      v-model="formData.list_class"
-                      placeholder="请选择列表类样式"
-                      clearable
-                    >
-                      <ElOption value="default" label="默认(default)">
-                        <span class="tag-option-preview tag-option-preview--default"
-                          >默认(default)</span
-                        >
-                      </ElOption>
-                      <ElOption value="primary" label="主要(primary)">
-                        <span class="tag-option-preview" :style="getTagPreviewStyle('primary')">
-                          主要(primary)
-                        </span>
-                      </ElOption>
-                      <ElOption value="success" label="成功(success)">
-                        <span class="tag-option-preview" :style="getTagPreviewStyle('success')">
-                          成功(success)
-                        </span>
-                      </ElOption>
-                      <ElOption value="warning" label="警告(warning)">
-                        <span class="tag-option-preview" :style="getTagPreviewStyle('warning')">
-                          警告(warning)
-                        </span>
-                      </ElOption>
-                      <ElOption value="danger" label="危险(danger)">
-                        <span class="tag-option-preview" :style="getTagPreviewStyle('danger')">
-                          危险(danger)
-                        </span>
-                      </ElOption>
-                      <ElOption value="info" label="信息(info)">
-                        <span class="tag-option-preview" :style="getTagPreviewStyle('info')">
-                          信息(info)
-                        </span>
-                      </ElOption>
-                    </ElSelect>
-                  </template>
-                </FaForm>
-              </template>
-            </FaDialog>
-          </template>
-        </FaTablePage>
-      </ElCard>
+          </FaDialog>
+        </template>
+      </FaTablePage>
     </template>
   </div>
 </template>
@@ -733,6 +725,14 @@ async function handleStatusChange(id: number, newStatus: number) {
 </script>
 
 <style lang="scss" scoped>
+.dict-data-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: 0 0 8px;
+  color: var(--fa-text-1);
+}
+
 .dict-data-panel :deep(.fa-table-page__embedded) {
   display: flex;
   flex: 1;
