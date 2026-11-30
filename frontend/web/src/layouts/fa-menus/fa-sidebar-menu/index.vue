@@ -89,12 +89,14 @@
       </div>
       <ElScrollbar :style="scrollbarStyle">
         <ElMenu
+          ref="menuRef"
           :class="'el-menu-' + getMenuTheme.theme"
           :collapse="!menuOpen"
           :default-active="routerPath"
           :text-color="getMenuTheme.textColor"
           :unique-opened="uniqueOpened"
           :background-color="getMenuTheme.background"
+          @open="handleMenuOpen"
           :default-openeds="defaultOpenedMenus"
           :popper-class="`menu-left-popper menu-left-${getMenuTheme.theme}-popper`"
           :show-timeout="50"
@@ -125,6 +127,7 @@
 </template>
 
 <script setup lang="ts">
+import { nextTick } from "vue";
 import AppConfig from "@/config";
 import { useConfigStore, useSettingsStore, useMenuStore } from "@stores";
 import { MenuWidth, MenuTypeEnum } from "@/enums/appEnum";
@@ -169,6 +172,24 @@ const {
 // 组件内部状态
 const defaultOpenedMenus = ref<string[]>([]);
 const showMobileModal = ref(false);
+const menuRef = ref<{ open: (index: string) => void } | null>(null);
+
+// 当前路由的祖先菜单路径；父级重新展开时用它恢复当前页所在分支
+const activeAncestorPaths = computed(() =>
+  route.matched
+    .map((record) => String(record.path || ""))
+    .filter((path) => path && path !== "/")
+    .slice(0, -1)
+);
+
+function handleMenuOpen(index: string): void {
+  if (activeAncestorPaths.value[0] !== index) return;
+  nextTick(() => {
+    activeAncestorPaths.value
+      .filter((path) => path !== index)
+      .forEach((path) => menuRef.value?.open?.(path));
+  });
+}
 
 // 使用 VueUse 的窗口尺寸监听
 const { width } = useWindowSize();
