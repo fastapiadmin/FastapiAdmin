@@ -53,10 +53,8 @@
         </template>
 
         <template #header-left>
-          <div class="dict-data-title">
-            <span>字典数据</span>
+          <div class="dict-data-title" :title="`${dictLabel} · ${dictType}`">
             <strong>{{ dictLabel }}</strong>
-            <code>{{ dictType }}</code>
           </div>
           <ElButton
             v-hasPerm="['module_system:dict_data:create']"
