@@ -26,17 +26,13 @@
       />
     </template>
 
-    <template #subheader>
-      <ElSegmented
-        class="mt-3 self-start"
-        v-model="menuClientTab"
-        :options="menuSegmentedOptions"
-        @change="handleMenuClientTabChange"
-      />
-    </template>
-
     <template #header-left>
       <div class="inline-flex flex-wrap items-center gap-2">
+        <ElSegmented
+          v-model="menuClientTab"
+          :options="menuSegmentedOptions"
+          @change="handleMenuClientTabChange"
+        />
         <FaTableHeaderLeft
           :remove-ids="selectedIds"
           :perm-create="['module_system:menu:create']"

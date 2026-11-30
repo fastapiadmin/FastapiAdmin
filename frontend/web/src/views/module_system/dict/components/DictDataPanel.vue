@@ -741,13 +741,6 @@ async function handleStatusChange(id: number, newStatus: number) {
   border-radius: 4px;
 }
 
-.dict-data-panel :deep(.fa-table-page__embedded) {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
 .dict-data-panel :deep(.fa-table) {
   flex: 1;
   min-height: 0;
