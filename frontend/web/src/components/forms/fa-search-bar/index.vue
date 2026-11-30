@@ -525,6 +525,20 @@ const { span, gutter, labelPosition, labelWidth } = toRefs(props);
 .fa-search-bar {
   padding: 15px 20px 0;
 
+  /* 统一列表页查询区：字段有统一最大宽度，操作区固定并靠右；审计日期字段单独放宽 */
+  @media (width > 1024px) {
+    :deep(.el-row > .el-col:not(.action-column):not(.fa-search-bar__col--audit)) {
+      flex: 1 1 180px !important;
+      max-width: 320px !important;
+    }
+
+    :deep(.el-row > .action-column) {
+      flex: 0 0 250px !important;
+      max-width: 250px !important;
+      margin-left: auto;
+    }
+  }
+
   .action-column {
     flex: 1;
     max-width: 100%;
