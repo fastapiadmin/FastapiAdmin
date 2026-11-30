@@ -65,7 +65,7 @@
       </ElTooltip>
 
       <div class="login-form-tail flex flex-col gap-[1.1rem]">
-        <div class="relative pb-3">
+        <div v-if="captchaState.enable" class="relative pb-3">
           <div
             class="relative z-2 overflow-hidden select-none rounded-lg border border-transparent transition duration-300"
             :class="{ 'border-(--el-color-danger)!': !isPassing && isClickPass }"

@@ -29,7 +29,6 @@ COPY ./backend/requirements/ /home/requirements/
 RUN pip install --no-cache-dir \
       -r /home/requirements/base.txt \
       -r /home/requirements/db/${DB}.txt \
-      -r /home/requirements/storage.txt \
       -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 # 应用代码（backend/.venv、logs、缓存、真实 .env.* 由根 .dockerignore 排除）

@@ -177,8 +177,31 @@ async def test_prepare_reloads_roles(monkeypatch) -> None:
 
     class DB:
         async def flush(self): return None
+        async def commit(self): return None
 
     monkeypatch.setattr(mod, "UserCRUD", C)
     user = await mod.LoginService.prepare_user_for_login(db=DB(), user=SimpleNamespace(status=0, id=1))
     assert user.id == 1
     assert captured.get("preload") == ["roles", "roles.menus"]
+
+
+async def test_prepare_commits_on_sqlite(monkeypatch) -> None:
+    """SQLite 下必须提交短事务，避免登录日志独立事务等满写锁超时。"""
+    import app.modules.system.auth.service as mod
+    from types import SimpleNamespace
+
+    committed = {"value": False}
+
+    class C:
+        def __init__(self, *args): pass
+        async def get(self, **kwargs):
+            return SimpleNamespace(id=1, status=0, last_login=None)
+
+    class DB:
+        async def flush(self): return None
+        async def commit(self): committed["value"] = True
+
+    monkeypatch.setattr(mod, "UserCRUD", C)
+    monkeypatch.setattr(mod.settings, "DATABASE_TYPE", "sqlite")
+    await mod.LoginService.prepare_user_for_login(db=DB(), user=SimpleNamespace(status=0, id=1))
+    assert committed["value"] is True

@@ -4,6 +4,10 @@
 # 与 module_example/demo 完全对齐
 # 页面路由：/{{ menu_route_first_segment }}/{{ module_name }}
 # ============================================================================= #}
+{% set status_column = columns | selectattr("column_name", "equalto", "status") | list | first %}
+{% set status_is_str = status_column is defined and status_column.python_type == "str" %}
+{% set status_zero = '"0"' if status_is_str else '0' %}
+{% set status_one = '"1"' if status_is_str else '1' %}
 <template>
   <div class="fa-full-height">
     <FaSearchBar
@@ -197,12 +201,6 @@ defineOptions({
 const dictStore = useDictStore();
 {% endif %}
 
-// 常量定义
-const STATUS_OPTIONS = [
-  { label: "启用", value: 0 },
-  { label: "停用", value: 1 },
-] as const;
-
 const createInitialFormData = (): {{ class_name }}Form => ({
   {% for column in columns %}
   {% if column.is_insert or column.is_edit %}
@@ -273,7 +271,10 @@ const businessSearchItems = computed(() => [
     type: "select",
     props: {
       placeholder: "请选择状态",
-      options: STATUS_OPTIONS,
+      options: [
+        { label: "启用", value: {{ status_zero }} },
+        { label: "停用", value: {{ status_one }} },
+      ],
       clearable: true,
     },
     span: 6,
@@ -421,8 +422,8 @@ const {
         label: "状态",
         width: 88,
         status: {
-          0: { type: "success", text: "启用" },
-          1: { type: "danger", text: "停用" },
+          "0": { type: "success", text: "启用" },
+          "1": { type: "danger", text: "停用" },
         },
       },
       {% elif column.column_name == "created_id" %}
@@ -575,8 +576,8 @@ const dialogFormItems: FormItem[] = [
     type: "radiogroup",
     props: {
       options: [
-        { label: "启用", value: 0 },
-        { label: "停用", value: 1 },
+        { label: "启用", value: {{ status_zero }} },
+        { label: "停用", value: {{ status_one }} },
       ],
     },
   },

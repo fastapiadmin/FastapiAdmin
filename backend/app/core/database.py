@@ -29,6 +29,17 @@ def create_sync_engine(db_url: str = settings.DB_URI) -> Engine:
     except Exception as e:
         logger.error(f"❌ 数据库连接失败 {e}")
         raise
+
+    # 同步引擎（APScheduler jobstore / 代码生成 Inspector）与异步引擎共用 SQLite 文件，
+    # 必须应用同样的 WAL + busy_timeout，否则同步写入会以默认 5s 超时和异步请求争锁。
+    if settings.DATABASE_TYPE == "sqlite":
+        @event.listens_for(engine, "connect")
+        def _set_sqlite_pragma(dbapi_connection, connection_record) -> None:
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA busy_timeout=30000")
+            cursor.close()
+
     return engine
 
 

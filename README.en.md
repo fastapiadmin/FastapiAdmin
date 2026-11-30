@@ -119,10 +119,10 @@ cd backend && uv sync && uv run main.py run --env=dev
 # 4. Start frontend
 cd ../frontend/web && pnpm install && pnpm run dev
 
-# ✅ Open http://127.0.0.1:5173, login with admin/123456
+# ✅ Open http://127.0.0.1:5180, login with admin/123456
 ```
 
-> First launch creates tables and demo data automatically. Backend defaults to `8001`, frontend to `5173`. Use Alembic migrations and dedicated secrets in production.
+> First launch creates tables and demo data automatically. Backend defaults to `8001`, frontend to `5180`. Use Alembic migrations and dedicated secrets in production.
 
 | Requirements | |
 |-------------|------|
@@ -164,7 +164,7 @@ FastapiAdmin/            # Monorepo full-stack project
 
 ## 📌 Built-in Features
 
-> **200+ REST endpoints** · MySQL / PostgreSQL / SQLite · SFTP / S3 / OSS / COS / OBS storage adapters · Trim modules with a single `ENABLED_MODULES` entry
+> **200+ REST endpoints** · MySQL / PostgreSQL / SQLite · modular plugin discovery
 
 ### Core Modules (always enabled, cannot be removed)
 
@@ -176,28 +176,18 @@ FastapiAdmin/            # Monorepo full-stack project
 | 📝 Logs | Operation audit |
 | 🧰 Dev Tools | API Docs |
 
-### Extension Modules (enabled by default, trim via `ENABLED_MODULES`)
+### Extension Modules
 
-| Module | Capabilities | Toggle |
-|--------|-------------|--------|
-| 🧩 Task Management | Scheduled tasks + visual workflow orchestration (built-in business nodes) | `task` |
-| 🔧 Code Generator | Table → full frontend/backend code | `generator` |
-| 📁 Storage | Unified file / object storage (SFTP / S3 / OSS / COS / OBS) | `storage` |
-| 🤖 AI Chat | Agno-powered agent conversations | `ai` |
-| 💬 Internal Chat | Text-only private / group chat between users (WebSocket real-time push + unread badge) | `chat` |
-
-## 🔧 Module Toggling
-
-Extension modules can be enabled/disabled on demand via `ENABLED_MODULES` in `backend/app/config/setting.py` — **just remove an item from the list; no code or menu deletion needed**. The corresponding REST endpoints, WebSocket endpoints and initialization logic will not be loaded automatically:
-
-```python
-# e.g. Disable internal chat and AI assistant, keep the rest
-ENABLED_MODULES = ["generator", "task", "storage"]
-```
+| Module | Capabilities |
+|--------|-------------|
+| 🧩 Task Management | Scheduled tasks + visual workflow orchestration (built-in business nodes) |
+| 🔧 Code Generator | Table → full frontend/backend code |
+| 🤖 AI Chat | Agno-powered agent conversations |
+| 💬 Internal Chat | Text-only private / group chat between users (WebSocket real-time push + unread badge) |
 
 ## 🚦 Deployment Notes
 
-- **Chat scope**: Internal chat is positioned as **lightweight internal communication** — text-only messages. **No file transfer, recall, read receipts, or multi-device sync (IM features)**. For strong IM needs, integrate mature products such as WeCom / DingTalk / Feishu. It can be disabled anytime by removing `chat` from `ENABLED_MODULES`.
+- **Chat scope**: Internal chat is positioned as **lightweight internal communication** — text-only messages. **No file transfer, recall, read receipts, or multi-device sync (IM features)**. For strong IM needs, integrate mature products such as WeCom / DingTalk / Feishu.
 - **Single-instance deployment**: Real-time features (internal chat WebSocket, scheduled task scheduler) rely on in-memory connections and local scheduling within a single instance — please deploy as a **single instance**. For horizontal scaling, integrate Redis Pub/Sub or a message queue yourself.
 - **Key security**: Configure all third-party keys (AI, cloud storage, etc.) in the `backend/env/.env.*` environment variables. **Never commit them to the repository or store them in the database**.
 - **Database migrations**: Manage schema changes with Alembic migrations in production (`uv run alembic upgrade head`); `create_all` is only a fallback for first-time initialization.
@@ -242,7 +232,7 @@ Every deploy backs up to `backups/<tag>-<timestamp>` first; backup failure abort
 
 ### Known gaps
 
-See [`docs/COVERAGE-PLAN.md`](docs/COVERAGE-PLAN.md). Remaining: session invalidation on disable/delete/password change, data-scope coverage on delete/clear/status paths, frontend i18n consistency, about 63% backend coverage, and external storage verification limited to MinIO/S3 (FTP/SFTP/OBS/OSS/COS excluded due to no test service).
+See [`docs/COVERAGE-PLAN.md`](docs/COVERAGE-PLAN.md). Remaining: data-scope coverage on delete/clear/status paths, frontend i18n consistency and about 63% backend coverage.
 
 </details>
 
@@ -261,9 +251,6 @@ A: Make sure Redis is running, then complete the puzzle verification. The develo
 
 **Q: Can I use only the Web app?**  
 A: Yes. `frontend/web` runs independently; the mobile project is optional.
-
-**Q: How do I trim modules?**  
-A: Edit `ENABLED_MODULES` in `backend/app/config/setting.py`; endpoints and initialization are unloaded automatically.
 
 **Q: How should production initialize the database?**  
 A: Run `uv run alembic upgrade head`; do not rely on `create_all`.

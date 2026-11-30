@@ -20,6 +20,9 @@ from .schema import (
 )
 
 
+{% set status_column = columns | selectattr("column_name", "equalto", "status") | list | first %}
+{% set status_is_str = status_column is defined and status_column.python_type == "str" %}
+
 class {{ class_name }}Service:
     """{{ function_name }}模块服务层"""
 
@@ -95,7 +98,8 @@ class {{ class_name }}Service:
         await {{ class_name }}CRUD(self.auth, self.db).delete(ids=ids)
 
     async def set_available(self, data: BatchSetAvailable) -> None:
-        await {{ class_name }}CRUD(self.auth, self.db).set(ids=data.ids, status=data.status)
+        status_value = {{ "str(data.status)" if status_is_str else "data.status" }}
+        await {{ class_name }}CRUD(self.auth, self.db).set(ids=data.ids, status=status_value)
 
     @staticmethod
     async def batch_export(obj_list: list[dict[str, Any]]) -> bytes:
@@ -109,7 +113,7 @@ class {{ class_name }}Service:
 
         data = obj_list.copy()
         for item in data:
-            item["status"] = "启用" if item.get("status") == 0 else "停用"
+            item["status"] = "启用" if {{ 'str(item.get("status")) == "0"' if status_is_str else 'item.get("status") == 0' }} else "停用"
             creator_info = item.get("created_id")
             if isinstance(creator_info, dict):
                 item["created_id"] = creator_info.get("name", "未知")

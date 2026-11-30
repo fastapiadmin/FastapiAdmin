@@ -15,6 +15,7 @@ from app.config.setting import settings
 from app.core.base_schema import AuthSchema, CoreUserSchema
 from app.core.database import async_db_session
 from app.core.exceptions import CustomException
+from app.core.permission import collect_role_permissions
 from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
 from app.core.security import OAuth2Schema, decode_access_token
@@ -156,6 +157,11 @@ async def _authenticate(
                 key=f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
                 expire=settings.REFRESH_TOKEN_EXPIRE_SECONDS,
             )
+            # access_token 是在线列表的扫描键；滑动会话必须同步续期，否则 12h 后从在线列表消失
+            await crud.expire(
+                key=f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}",
+                expire=settings.REFRESH_TOKEN_EXPIRE_SECONDS,
+            )
 
     username = user_info.get("user_name")
     if not username:
@@ -202,16 +208,7 @@ async def _authenticate(
         raise CustomException(msg="密码已变更，请重新登录", code=RET.UNAUTHORIZED.code)
 
     # 角色/菜单/按钮权限每次从数据库重算，收回权限立即生效
-    live_permissions: list[str] = []
-    live_menu_ids: list[int] = []
-    if not user_obj.is_superuser:
-        for role in user_obj.roles:
-            if role and role.status == 0:
-                for menu in role.menus:
-                    if menu and menu.status == 0:
-                        live_menu_ids.append(menu.id)
-                        if menu.permission:
-                            live_permissions.append(menu.permission)
+    live_permissions, live_menu_ids = collect_role_permissions(user_obj)
 
     # 同步会话快照：权限、状态、资料变化后在线列表和后续请求都拿到新值
     snapshot = {
@@ -222,6 +219,7 @@ async def _authenticate(
         "dept_id": user_obj.dept_id,
         "mobile": user_obj.mobile,
         "email": user_obj.email,
+        "gender": user_obj.gender,
         "avatar": user_obj.avatar,
         "permissions": live_permissions,
         "menu_ids": live_menu_ids,

@@ -16,6 +16,7 @@ from app.config.setting import settings
 from app.core.base_schema import AuthSchema, JWTOutSchema, JWTPayloadSchema
 from app.core.database import async_db_session
 from app.core.exceptions import CustomException
+from app.core.permission import collect_role_permissions
 from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
 from app.core.security import (
@@ -132,29 +133,9 @@ class LoginService:
         self.db = db
 
     @staticmethod
-    def _collect_permissions(
-        user: UserModel,
-    ) -> tuple[list[str], list[int]]:
-        """收集用户角色下的权限和菜单 ID
-
-        参数:
-        - user (UserModel): 用户对象
-
-        返回:
-        - tuple[list[str], list[int]]: (permissions, menu_ids)
-        """
-        permissions: list[str] = []
-        menu_ids: list[int] = []
-        if not user.is_superuser and hasattr(user, "roles"):
-            for role in user.roles:
-                if role and role.status == 0:
-                    if hasattr(role, "menus"):
-                        for menu in role.menus:
-                            if menu and menu.status == 0:
-                                menu_ids.append(menu.id)
-                                if menu.permission:
-                                    permissions.append(menu.permission)
-        return permissions, menu_ids
+    def _collect_permissions(user: UserModel) -> tuple[list[str], list[int]]:
+        """兼容旧调用：权限收集逻辑统一在 core.permission.collect_role_permissions。"""
+        return collect_role_permissions(user)
 
     @staticmethod
     async def _check_login_rate_limit(redis: Redis, request_ip: str | None) -> None:
@@ -246,9 +227,7 @@ class LoginService:
             )
             raise CustomException(msg="用户已被停用")
 
-        user = await UserCRUD(auth, db).update_last_login(id=user.id)
-        if not user:
-            raise CustomException(msg="用户不存在")
+        user = await cls.prepare_user_for_login(db=db, user=user)
         if not login_form.login_type:
             raise CustomException(msg="登录类型不能为空")
 
@@ -283,8 +262,10 @@ class LoginService:
         if not refreshed:
             raise CustomException(msg="用户不存在")
         refreshed.last_login = datetime.now()
-
         await db.flush()
+        # SQLite：提交短事务释放写锁，避免后续独立登录日志事务等满 busy_timeout
+        if settings.DATABASE_TYPE == "sqlite":
+            await db.commit()
         return refreshed
 
     @staticmethod

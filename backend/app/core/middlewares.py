@@ -85,6 +85,17 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
                 f"{RedisInitKeyConfig.SYSTEM_CONFIG.key}:{SysParamKey.IP_BLACK_LIST.value}",
             ]
             config_values = await RedisCURD(redis).mget(config_keys)
+            if any(not raw for raw in config_values):
+                # Redis 被按前缀清理或重启丢数据时，不能 fail-open 关闭黑名单/演示模式
+                try:
+                    from app.modules.system.params.service import ParamsService
+                    config_obj = await ParamsService._load_all_configs_from_db()
+                    if config_obj:
+                        await ParamsService._sync_configs_to_redis(redis, config_obj)
+                        config_values = await RedisCURD(redis).mget(config_keys)
+                except Exception as e:
+                    # DB 回源失败时保留已有键的解析结果，不能把整个配置重置为默认值
+                    logger.warning(f"系统配置缓存回源失败，保留已有缓存: {e}")
             result: dict[str, Any] = {SysParamKey.DEMO_ENABLE: False, SysParamKey.IP_WHITE_LIST: (), SysParamKey.IP_BLACK_LIST: ()}
             raw_demo, raw_white, raw_black = config_values
             for raw, key in ((raw_demo, SysParamKey.DEMO_ENABLE), (raw_white, SysParamKey.IP_WHITE_LIST), (raw_black, SysParamKey.IP_BLACK_LIST)):

@@ -190,7 +190,6 @@ COPY requirements/ /home/requirements/
 RUN pip install --no-cache-dir \\
       -r /home/requirements/base.txt \\
       -r /home/requirements/db/\${DB}.txt \\
-      -r /home/requirements/storage.txt \\
       -i https://pypi.tuna.tsinghua.edu.cn/simple
 COPY backend/ /home/
 # 运行时需要写入的目录（日志、上传、迁移版本目录）预先建好并交给运行用户
