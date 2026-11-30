@@ -78,6 +78,8 @@
             <FaStatusTag :label="value.type" type="info" size="small" />
             <span>TTL {{ formatTtl(value.ttl) }}</span>
             <span>{{ value.size == null ? "-" : `${value.size} B` }}</span>
+            <span>{{ valueSummary }}</span>
+            <ElButton link size="small" @click="copyValue">复制</ElButton>
           </div>
           <ElAlert
             v-if="value.masked"
@@ -93,7 +95,17 @@
             :closable="false"
             title="值过大，仅展示前一部分"
           />
-          <pre class="keyspace-value">{{ normalized }}</pre>
+          <div class="keyspace-value-body">
+            <VueJsonPretty
+              v-if="jsonValue !== undefined"
+              :data="jsonValue as any"
+              :show-line="true"
+              :show-icon="true"
+              :show-length="true"
+              :deep="4"
+            />
+            <pre v-else class="keyspace-value">{{ normalized }}</pre>
+          </div>
         </template>
         <FaEmptyState
           v-else
@@ -110,6 +122,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
+import VueJsonPretty from "vue-json-pretty";
+import "vue-json-pretty/lib/styles.css";
 import { confirmDelete } from "@/hooks/core/useConfirm";
 import CacheAPI from "@/api/module_monitor/cache";
 import type { RedisDatabase, RedisKeyMeta, RedisValue } from "@/api/module_monitor/cache";
@@ -173,6 +187,38 @@ const normalized = computed(() => {
   }
 });
 
+/** 对象/数组或合法 JSON 字符串使用 JSON 树展示。 */
+const jsonValue = computed<unknown>(() => {
+  const raw = value.value?.value;
+  if (raw == null) return undefined;
+  if (typeof raw === "object") return raw;
+  if (typeof raw !== "string") return undefined;
+  const text = raw.trim();
+  if (!text.startsWith("{") && !text.startsWith("[")) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+});
+
+const valueSummary = computed(() => {
+  const raw = value.value?.value;
+  if (Array.isArray(raw)) return `${raw.length} 项`;
+  if (raw && typeof raw === "object") return `${Object.keys(raw).length} 个字段`;
+  if (typeof raw === "string") return `${raw.length} 字符`;
+  return "";
+});
+
+async function copyValue() {
+  try {
+    await navigator.clipboard.writeText(normalized.value);
+    ElMessage.success("已复制");
+  } catch {
+    ElMessage.error("复制失败，请手动选择内容");
+  }
+}
+
 function formatTtl(ttl: number): string {
   return ttl === -1 ? "永不过期" : ttl === -2 ? "不存在" : `${ttl}s`;
 }
@@ -181,10 +227,11 @@ async function loadDatabases() {
   const res = await CacheAPI.getRedisDatabases();
   databases.value = res.data.data ?? [];
   // 默认选中有键最多的逻辑库，通常是应用实际使用的 Redis DB
-  if (databases.value.length) {
+  const first = databases.value[0];
+  if (first) {
     db.value = databases.value.reduce(
       (best, item) => (item.keys > best.keys ? item : best),
-      databases.value[0]
+      first
     ).db;
   }
 }
@@ -378,19 +425,29 @@ onMounted(async () => {
   font-size: 11px;
   color: var(--fa-text-3);
 }
-.keyspace-value {
+.keyspace-value-body {
   flex: 1;
   min-height: 0;
-  padding: 10px;
   margin-top: 10px;
+  overflow: auto;
+  background: var(--fa-surface-2);
+  border: 1px solid var(--fa-border-subtle);
+  border-radius: 8px;
+}
+.keyspace-value-body :deep(.vjs-tree) {
+  padding: 10px;
+  font-family: var(--fa-font-mono);
+  font-size: 12px;
+  color: var(--fa-text-2);
+}
+.keyspace-value {
+  padding: 10px;
+  margin: 0;
   overflow: auto;
   font-family: var(--fa-font-mono);
   font-size: 12px;
   color: var(--fa-text-2);
   white-space: pre-wrap;
-  background: var(--fa-surface-2);
-  border: 1px solid var(--fa-border-subtle);
-  border-radius: 8px;
 }
 @media (width <= 1100px) {
   .keyspace-body {
