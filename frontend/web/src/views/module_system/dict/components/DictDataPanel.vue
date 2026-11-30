@@ -27,13 +27,7 @@
       <p class="text-xs mt-1 opacity-50">{{ $t("common.dictSelectDesc") }}</p>
     </div>
     <template v-else>
-      <div class="dict-data-head">
-        <span class="text-base font-medium">字典数据【{{ dictLabel }}】</span>
-        <span class="text-gray-400 ml-1">({{ dictType }})</span>
-      </div>
-
       <FaTablePage
-        embedded
         v-model:show-search-bar="showSearchBar"
         v-model:columns="columnChecks"
         :loading="loading"
@@ -61,6 +55,11 @@
         </template>
 
         <template #header-left>
+          <div class="dict-data-title">
+            <span>字典数据</span>
+            <strong>{{ dictLabel }}</strong>
+            <code>{{ dictType }}</code>
+          </div>
           <ElButton
             v-hasPerm="['module_system:dict_data:create']"
             type="primary"
@@ -725,12 +724,29 @@ async function handleStatusChange(id: number, newStatus: number) {
 </script>
 
 <style lang="scss" scoped>
-.dict-data-head {
-  display: flex;
-  flex-wrap: wrap;
+.dict-data-title {
+  display: inline-flex;
+  gap: 6px;
   align-items: baseline;
-  padding: 0 0 8px;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.dict-data-title span {
+  font-size: 12px;
+  color: var(--fa-text-3);
+}
+.dict-data-title strong {
+  font-size: 14px;
+  font-weight: 650;
   color: var(--fa-text-1);
+}
+.dict-data-title code {
+  padding: 1px 5px;
+  font-family: var(--fa-font-mono);
+  font-size: 9px;
+  color: var(--fa-text-3);
+  background: var(--fa-surface-2);
+  border-radius: 4px;
 }
 
 .dict-data-panel :deep(.fa-table-page__embedded) {
