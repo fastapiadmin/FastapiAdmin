@@ -1117,7 +1117,7 @@ onUnmounted(() => {
   padding: 16px 20px;
   border: 1px solid var(--fa-border-subtle);
   border-radius: 12px;
-  background: var(--fa-surface);
+  background: var(--default-box-color);
 }
 
 .cache-manage__intro {
@@ -1424,7 +1424,7 @@ onUnmounted(() => {
   padding: 18px 20px;
   border: 1px solid var(--fa-border-subtle);
   border-radius: 12px;
-  background: var(--fa-surface);
+  background: var(--default-box-color);
 }
 
 .monitor-head__status {
@@ -1516,7 +1516,7 @@ onUnmounted(() => {
 .monitor-panel {
   border-radius: 12px;
   border-color: var(--fa-border-subtle);
-  background: var(--fa-surface);
+  background: var(--default-box-color);
 }
 
 .monitor-panel :deep(.el-card__header) {
@@ -1609,7 +1609,7 @@ onUnmounted(() => {
 .cache-memory__hint {
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--fa-surface-2);
+  background: var(--default-box-color);
   font-size: 12px;
   line-height: 1.6;
   color: var(--fa-text-3);
@@ -1625,7 +1625,7 @@ onUnmounted(() => {
 .cache-memory__facts > div {
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--fa-surface-2);
+  background: var(--default-box-color);
   min-width: 0;
 }
 
@@ -1660,7 +1660,7 @@ onUnmounted(() => {
   border-radius: 999px;
   font-size: 12px;
   color: var(--fa-text-2);
-  background: var(--fa-surface-2);
+  background: var(--default-box-color);
 }
 
 .cache-health i {
@@ -1695,7 +1695,7 @@ onUnmounted(() => {
 .cache-instance__item {
   padding: 12px 14px;
   border-radius: 8px;
-  background: var(--fa-surface-2);
+  background: var(--default-box-color);
   min-width: 0;
 }
 

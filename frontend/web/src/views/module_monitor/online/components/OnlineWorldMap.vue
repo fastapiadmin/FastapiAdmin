@@ -292,11 +292,11 @@ function render() {
   const primary = getCssVar("--el-color-primary") || "#4f6bff";
   const text = getCssVar("--fa-text-1") || (dark ? "#e5e7eb" : "#111827");
   const muted = getCssVar("--fa-text-3") || (dark ? "#8b93a1" : "#6b7280");
-  const areaColor = dark ? "#182332" : "#e9f0f9";
-  const chinaColor = dark ? "#203247" : "#dce8f6";
-  const borderColor = dark ? "#34485d" : "#c8d6e6";
-  const gridColor = dark ? "rgba(125, 155, 185, .10)" : "rgba(86, 120, 158, .08)";
-  const labelColor = dark ? "#9fb4c8" : "#5b718a";
+  const areaColor = dark ? "#1b1b1d" : "#eef0f2";
+  const chinaColor = dark ? "#26262a" : "#e2e5e8";
+  const borderColor = dark ? "#3a3a40" : "#cdd1d6";
+  const gridColor = dark ? "rgba(180, 180, 190, .08)" : "rgba(110, 115, 125, .08)";
+  const labelColor = dark ? "#a6a6ad" : "#666b73";
   const pointColor = dark ? "#63bfe8" : "#2563eb";
   const selectedColor = dark ? "#88d9f2" : "#1d4ed8";
   const option: EChartsOption = {
@@ -337,8 +337,8 @@ function render() {
             itemStyle: region.name === "China" ? { areaColor: chinaColor } : undefined,
           })),
       emphasis: {
-        itemStyle: { areaColor: dark ? "#29425b" : "#d3e1f2" },
-        label: { show: true, color: dark ? "#eef7ff" : "#294968" },
+        itemStyle: { areaColor: dark ? "#333338" : "#d8dbe0" },
+        label: { show: true, color: dark ? "#f0f0f2" : "#3f444b" },
       },
       label: {
         show: useChinaMap.value,
@@ -471,13 +471,13 @@ onUnmounted(() => {
   height: 100%;
   min-height: 300px;
   overflow: hidden;
-  background: var(--fa-surface-2);
+  background: var(--default-box-color);
   border: 1px solid var(--fa-border-subtle);
   border-radius: 10px;
 }
 
 .online-map-card.is-dark .online-map-canvas {
-  background: var(--fa-surface-2);
+  background: var(--default-box-color);
   border-color: var(--fa-border);
 }
 

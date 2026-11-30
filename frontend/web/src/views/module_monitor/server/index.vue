@@ -459,7 +459,7 @@ onUnmounted(stopRefreshTimer);
   padding: 18px 20px;
   border: 1px solid var(--fa-border-subtle);
   border-radius: 12px;
-  background: var(--fa-surface);
+  background: var(--default-box-color);
 }
 
 .monitor-head__status {
@@ -554,7 +554,7 @@ onUnmounted(stopRefreshTimer);
 .monitor-panel {
   border-radius: 12px;
   border-color: var(--fa-border-subtle);
-  background: var(--fa-surface);
+  background: var(--default-box-color);
 }
 
 .monitor-panel + .monitor-panel {
@@ -628,7 +628,7 @@ onUnmounted(stopRefreshTimer);
 .resource-metric {
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--fa-surface-2);
+  background: var(--default-box-color);
   min-width: 0;
 }
 
@@ -719,7 +719,7 @@ onUnmounted(stopRefreshTimer);
 }
 
 .monitor-panel--muted {
-  background: color-mix(in srgb, var(--fa-surface-2) 62%, var(--fa-surface));
+  background: color-mix(in srgb, var(--default-box-color) 62%, var(--default-box-color));
 }
 
 .info-grid {

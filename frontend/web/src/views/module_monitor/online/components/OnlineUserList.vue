@@ -225,10 +225,10 @@ function avatarStyle(row: OnlineUserTable) {
 }
 
 .online-user-item:hover {
-  background: var(--fa-surface-2);
+  background: var(--default-box-color);
 }
 .online-user-item.is-selected {
-  background: color-mix(in srgb, var(--el-color-primary) 8%, var(--fa-surface));
+  background: color-mix(in srgb, var(--el-color-primary) 8%, var(--default-box-color));
   border-color: color-mix(in srgb, var(--el-color-primary) 35%, transparent);
 }
 .online-user-avatar {
