@@ -11,6 +11,10 @@ export type AuditSearchFormParams = {
 export interface GetAuditSearchFormItemsOptions {
   /** 栅格列宽，与 FaSearchBar `span` 一致时建议传相同值，默认 6 */
   span?: number;
+  createdBySpan?: number;
+  updatedBySpan?: number;
+  createdTimeSpan?: number;
+  updatedTimeSpan?: number;
   createdByLabel?: string;
   updatedByLabel?: string;
   createdTimeLabel?: string;
@@ -41,6 +45,10 @@ export function getAuditSearchFormItems(
   options?: GetAuditSearchFormItemsOptions
 ): SearchFormItem[] {
   const span = options?.span ?? 6;
+  const createdBySpan = options?.createdBySpan ?? span;
+  const updatedBySpan = options?.updatedBySpan ?? span;
+  const createdTimeSpan = options?.createdTimeSpan ?? span;
+  const updatedTimeSpan = options?.updatedTimeSpan ?? span;
   const valueFormat = options?.valueFormat ?? "YYYY-MM-DD HH:mm:ss";
   const rangeSep = options?.rangeSeparator ?? "至";
   const sp = options?.startPlaceholder ?? "开始";
@@ -59,7 +67,7 @@ export function getAuditSearchFormItems(
         placeholder: options?.createdByPlaceholder ?? "请选择创建人",
         style: { width: "100%" },
       },
-      span,
+      span: createdBySpan,
       expandOnly: true, // 标记为展开专属字段
     },
     updated_id: {
@@ -70,7 +78,7 @@ export function getAuditSearchFormItems(
         placeholder: options?.updatedByPlaceholder ?? "请选择更新人",
         style: { width: "100%" },
       },
-      span,
+      span: updatedBySpan,
       expandOnly: true, // 标记为展开专属字段
     },
     created_time: {
@@ -85,7 +93,7 @@ export function getAuditSearchFormItems(
         endPlaceholder: ep,
         valueFormat,
       },
-      span,
+      span: createdTimeSpan,
       expandOnly: true, // 标记为展开专属字段
     },
     updated_time: {
@@ -100,7 +108,7 @@ export function getAuditSearchFormItems(
         endPlaceholder: ep,
         valueFormat,
       },
-      span,
+      span: updatedTimeSpan,
       expandOnly: true, // 标记为展开专属字段
     },
   };
