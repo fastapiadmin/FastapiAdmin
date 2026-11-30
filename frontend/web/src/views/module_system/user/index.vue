@@ -1,6 +1,7 @@
 <!-- 用户管理：左部门树 + 右 Art 表格 -->
 <template>
   <FaSidebarTablePage
+    class="user-management-page"
     v-model:show-search-bar="showSearchBar"
     v-model:columns="columnChecks"
     :loading="loading"
@@ -1027,5 +1028,12 @@ async function handleMoreClick(value: "enable" | "disable") {
 .user-dept-side {
   width: 100%;
   height: 100%;
+}
+
+/* 用户页在 FaWorkbench 左侧树布局里，右侧表格需与角色/岗位页保持同一卡片表面 */
+.user-management-page :deep(.fa-workbench__main .el-card.fa-table-card) {
+  background: var(--default-box-color);
+  border: 1px solid var(--fa-card-border) !important;
+  box-shadow: none;
 }
 </style>
