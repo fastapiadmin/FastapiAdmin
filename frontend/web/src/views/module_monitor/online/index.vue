@@ -114,7 +114,7 @@ async function handleClearAll() {
   min-height: 0;
   padding: 14px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--fa-surface) 88%, transparent);
+  background: var(--fa-surface);
   border: 1px solid var(--fa-border-subtle);
   border-radius: 0 var(--fa-radius-md, 12px) var(--fa-radius-md, 12px) 0;
   box-shadow: -18px 0 42px rgba(15, 35, 60, 0.12);

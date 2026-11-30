@@ -1424,13 +1424,7 @@ onUnmounted(() => {
   padding: 18px 20px;
   border: 1px solid var(--fa-border-subtle);
   border-radius: 12px;
-  background:
-    radial-gradient(
-      circle at 0% 0%,
-      color-mix(in srgb, var(--el-color-primary) 10%, transparent),
-      transparent 42%
-    ),
-    var(--fa-surface);
+  background: var(--fa-surface);
 }
 
 .monitor-head__status {
