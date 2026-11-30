@@ -87,7 +87,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  margin-top: 12px;
+  margin-top: var(--fa-space-4, 16px);
   border-radius: var(--fa-radius-md, 12px) !important;
 
   .el-card__body {

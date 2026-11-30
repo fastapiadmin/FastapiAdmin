@@ -3,7 +3,10 @@
     <slot name="search" />
     <slot name="subheader" />
 
-    <ElCard class="fa-table-card" :style="{ marginTop: showSearchBar ? '12px' : '0' }">
+    <ElCard
+      class="fa-table-card"
+      :style="{ marginTop: showSearchBar ? 'var(--fa-space-4, 16px)' : '0' }"
+    >
       <FaTableHeader
         v-model:columns="columns"
         v-model:show-search-bar="showSearchBar"
