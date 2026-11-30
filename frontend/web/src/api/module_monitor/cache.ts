@@ -57,6 +57,22 @@ const CacheAPI = {
     });
   },
 
+  deleteRedisKey(params: { db?: number; key: string }) {
+    return request<ApiResponse<number>>({
+      url: `${API_PATH}/redis/key`,
+      method: "delete",
+      params,
+    });
+  },
+
+  deleteRedisKeys(params: { db?: number; pattern: string }) {
+    return request<ApiResponse<number>>({
+      url: `${API_PATH}/redis/keys`,
+      method: "delete",
+      params,
+    });
+  },
+
   deleteCacheName(cacheName: string) {
     return request<ApiResponse>({
       url: `${API_PATH}/delete/name/${cacheName}`,

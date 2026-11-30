@@ -140,6 +140,39 @@ class RedisBrowserService:
                 await client.aclose()
 
     @staticmethod
+    async def delete_key(redis: Redis, *, db: int, key: str) -> int:
+        """删除单个键，返回删除数量。"""
+        if not key:
+            raise CustomException(msg="键名不能为空")
+        client, owned = RedisBrowserService._client_for_db(redis, db)
+        try:
+            return int(await client.delete(key))
+        finally:
+            if owned:
+                await client.aclose()
+
+    @staticmethod
+    async def delete_keys(redis: Redis, *, db: int, pattern: str) -> int:
+        """按模式批量删除键；要求非空模式，返回删除数量。"""
+        if not pattern or not pattern.strip():
+            raise CustomException(msg="匹配模式不能为空")
+        client, owned = RedisBrowserService._client_for_db(redis, db)
+        try:
+            deleted = 0
+            batch: list[str] = []
+            async for key in client.scan_iter(match=pattern, count=200):
+                batch.append(key)
+                if len(batch) >= 200:
+                    deleted += int(await client.delete(*batch))
+                    batch.clear()
+            if batch:
+                deleted += int(await client.delete(*batch))
+            return deleted
+        finally:
+            if owned:
+                await client.aclose()
+
+    @staticmethod
     async def get_value(redis: Redis, *, db: int, key: str) -> RedisValueSchema:
         """读取单键详情（只读；敏感键脱敏；值按类型限量）。"""
         if not key:
