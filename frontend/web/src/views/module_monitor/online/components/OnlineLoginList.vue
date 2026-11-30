@@ -97,7 +97,7 @@ defineExpose({ refresh: load });
   margin-bottom: 6px;
   border: 1px solid var(--fa-border-subtle);
   border-radius: 9px;
-  background: var(--fa-surface-2);
+  background: var(--default-box-color);
 }
 .online-login-head {
   display: flex;

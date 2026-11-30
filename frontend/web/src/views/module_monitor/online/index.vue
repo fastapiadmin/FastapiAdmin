@@ -173,7 +173,7 @@ async function handleClearAll() {
   align-items: center;
   min-width: 0;
   padding: 10px 12px;
-  background: var(--fa-surface);
+  background: var(--default-box-color);
   border: 1px solid var(--fa-border-subtle);
   border-radius: 10px;
 }
@@ -275,7 +275,7 @@ async function handleClearAll() {
   min-height: 0;
   padding: 14px;
   overflow: hidden;
-  background: var(--fa-surface);
+  background: var(--default-box-color);
   border: 1px solid var(--fa-border-subtle);
   border-radius: 0 var(--fa-radius-md, 12px) var(--fa-radius-md, 12px) 0;
   box-shadow: -18px 0 42px rgba(15, 35, 60, 0.12);
