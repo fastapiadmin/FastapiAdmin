@@ -15,6 +15,7 @@
           v-for="item in visibleFormItems"
           :key="item.key"
           :class="{ 'fa-search-bar__col--audit': item.expandOnly }"
+          :data-key="item.key"
           :xs="getColSpan(item.span, 'xs')"
           :sm="getColSpan(item.span, 'sm')"
           :md="getColSpan(item.span, 'md')"

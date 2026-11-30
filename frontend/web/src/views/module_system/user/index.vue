@@ -36,8 +36,8 @@
         include-audit
         :audit-item-options="{
           span: 12,
-          createdBySpan: 6,
-          updatedBySpan: 6,
+          createdBySpan: 4,
+          updatedBySpan: 4,
           createdTimeSpan: 8,
           updatedTimeSpan: 8,
         }"
@@ -1057,6 +1057,11 @@ async function handleMoreClick(value: "enable" | "disable") {
     flex: 0 0 250px !important;
     max-width: 250px !important;
     margin-left: auto;
+  }
+
+  /* 两个时间范围之间额外留出呼吸间距 */
+  .user-management-page :deep(.fa-search-bar .el-col[data-key="updated_time"]) {
+    margin-left: 24px;
   }
 }
 
