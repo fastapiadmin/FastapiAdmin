@@ -34,6 +34,7 @@
         :disabled-search="false"
         :default-expanded="false"
         include-audit
+        :audit-item-options="{ span: 12 }"
         @search="handleSearchBarSearch"
         @reset="onResetSearch"
       />
@@ -1040,7 +1041,8 @@ async function handleMoreClick(value: "enable" | "disable") {
 }
 
 @media (width > 1024px) {
-  .user-management-page :deep(.fa-search-bar .el-row > .el-col:not(.action-column)) {
+  .user-management-page
+    :deep(.fa-search-bar .el-row > .el-col:not(.action-column):not(.fa-search-bar__col--audit)) {
     flex: 0 0 205px !important;
     max-width: 205px !important;
   }
