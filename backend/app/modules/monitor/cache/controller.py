@@ -109,6 +109,40 @@ async def scan_redis_keys_controller(
     return SuccessResponse(data=result, msg="扫描键成功")
 
 
+@CacheRouter.delete(
+    "/redis/key",
+    summary="删除 Redis 指定键",
+    response_model=ResponseSchema[int],
+    dependencies=[Security(AuthPermission(["module_monitor:cache:delete"]))],
+)
+async def delete_redis_key_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_monitor:cache:delete"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    key: Annotated[str, Query(min_length=1, max_length=512, description="键名")],
+    db: Annotated[int, Query(ge=0, le=15, description="逻辑库序号")] = 0,
+) -> JSONResponse:
+    _require_superuser(auth)
+    deleted = await RedisBrowserService.delete_key(redis=redis, db=db, key=key)
+    return SuccessResponse(data=deleted, msg=f"删除 {deleted} 个键成功")
+
+
+@CacheRouter.delete(
+    "/redis/keys",
+    summary="按模式批量删除 Redis 键",
+    response_model=ResponseSchema[int],
+    dependencies=[Security(AuthPermission(["module_monitor:cache:delete"]))],
+)
+async def delete_redis_keys_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_monitor:cache:delete"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    pattern: Annotated[str, Query(min_length=1, max_length=128, description="匹配模式")],
+    db: Annotated[int, Query(ge=0, le=15, description="逻辑库序号")] = 0,
+) -> JSONResponse:
+    _require_superuser(auth)
+    deleted = await RedisBrowserService.delete_keys(redis=redis, db=db, pattern=pattern)
+    return SuccessResponse(data=deleted, msg=f"清理 {deleted} 个键成功")
+
+
 @CacheRouter.get(
     "/redis/value", summary="读取 Redis 单键详情（只读，敏感键脱敏）", response_model=ResponseSchema[RedisValueSchema], dependencies=[Security(AuthPermission(["module_monitor:cache:detail"]))]
 )
