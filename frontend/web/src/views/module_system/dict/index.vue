@@ -74,7 +74,6 @@
         <DictDataPanel
           :key="currentDictTypeId"
           :dict-type="currentDictType"
-          :dict-label="currentDictLabel"
           :dict-type-id="currentDictTypeId"
         />
       </div>
@@ -342,7 +341,6 @@ const {
 
 // ─── 右侧面板状态 ───
 const currentDictType = ref("");
-const currentDictLabel = ref("");
 const currentDictTypeId = ref(0);
 const hasAutoSelected = ref(false);
 const selectedDictRowId = ref<number | null>(null);
@@ -350,7 +348,6 @@ const selectedDictRowId = ref<number | null>(null);
 function handleDictTypeRowClick(row: DictTable) {
   selectedDictRowId.value = row.id ?? null;
   currentDictType.value = row.dict_type || "";
-  currentDictLabel.value = row.dict_name || "";
   currentDictTypeId.value = row.id ?? 0;
 }
 
@@ -444,7 +441,6 @@ async function deleteDictTypeRow(id: number, name: string) {
     if (id === currentDictTypeId.value) {
       currentDictTypeId.value = 0;
       currentDictType.value = "";
-      currentDictLabel.value = "";
       selectedDictRowId.value = null;
     }
 
@@ -481,7 +477,6 @@ watch(data, (newData) => {
   if (newData && newData.length === 0) {
     currentDictTypeId.value = 0;
     currentDictType.value = "";
-    currentDictLabel.value = "";
     selectedDictRowId.value = null;
   }
 });

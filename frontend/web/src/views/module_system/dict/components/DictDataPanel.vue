@@ -53,9 +53,6 @@
         </template>
 
         <template #header-left>
-          <div class="dict-data-title" :title="`${dictLabel} · ${dictType}`">
-            <strong>{{ dictLabel }}</strong>
-          </div>
           <ElButton
             v-hasPerm="['module_system:dict_data:create']"
             type="primary"
@@ -267,7 +264,6 @@ defineOptions({ name: "DictDataPanel", inheritAttrs: false });
 
 const props = defineProps<{
   dictType: string;
-  dictLabel: string;
   dictTypeId: number;
 }>();
 
