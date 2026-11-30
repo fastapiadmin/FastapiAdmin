@@ -292,13 +292,13 @@ function render() {
   const primary = getCssVar("--el-color-primary") || "#4f6bff";
   const text = getCssVar("--fa-text-1") || (dark ? "#e5e7eb" : "#111827");
   const muted = getCssVar("--fa-text-3") || (dark ? "#8b93a1" : "#6b7280");
-  const areaColor = dark ? "#091627" : "#eef5ff";
-  const chinaColor = dark ? "#123a61" : "#d7e8ff";
-  const borderColor = dark ? "#2b5b85" : "#a9c4e6";
-  const gridColor = dark ? "rgba(82, 158, 220, .13)" : "rgba(76, 116, 170, .10)";
-  const labelColor = dark ? "#bcd9f7" : "#46678f";
-  const pointColor = dark ? "#38cfff" : "#2563eb";
-  const selectedColor = dark ? "#54e6ff" : "#1d4ed8";
+  const areaColor = dark ? "#182332" : "#e9f0f9";
+  const chinaColor = dark ? "#203247" : "#dce8f6";
+  const borderColor = dark ? "#34485d" : "#c8d6e6";
+  const gridColor = dark ? "rgba(125, 155, 185, .10)" : "rgba(86, 120, 158, .08)";
+  const labelColor = dark ? "#9fb4c8" : "#5b718a";
+  const pointColor = dark ? "#63bfe8" : "#2563eb";
+  const selectedColor = dark ? "#88d9f2" : "#1d4ed8";
   const option: EChartsOption = {
     backgroundColor: "transparent",
     tooltip: {
@@ -325,9 +325,9 @@ function render() {
         areaColor,
         borderColor,
         borderWidth: 0.65,
-        shadowBlur: 26,
-        shadowColor: dark ? "rgba(0,0,0,.5)" : "rgba(69,102,190,.18)",
-        shadowOffsetY: 8,
+        shadowBlur: 18,
+        shadowColor: dark ? "rgba(0,0,0,.32)" : "rgba(69,102,190,.10)",
+        shadowOffsetY: 6,
       },
       regions: useChinaMap.value
         ? undefined
@@ -337,8 +337,8 @@ function render() {
             itemStyle: region.name === "China" ? { areaColor: chinaColor } : undefined,
           })),
       emphasis: {
-        itemStyle: { areaColor: dark ? "#1b4672" : "#c9ddff" },
-        label: { show: true, color: dark ? "#fff" : "#1f3f66" },
+        itemStyle: { areaColor: dark ? "#29425b" : "#d3e1f2" },
+        label: { show: true, color: dark ? "#eef7ff" : "#294968" },
       },
       label: {
         show: useChinaMap.value,
@@ -471,20 +471,14 @@ onUnmounted(() => {
   height: 100%;
   min-height: 300px;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 52% 46%, rgba(88, 135, 230, 0.12), transparent 58%),
-    radial-gradient(circle at 20% 82%, rgba(120, 160, 230, 0.08), transparent 48%),
-    linear-gradient(145deg, #f8fbff, #eaf2ff 55%, #f4f8ff);
-  border: 1px solid #dbe6f8;
+  background: var(--fa-surface-2);
+  border: 1px solid var(--fa-border-subtle);
   border-radius: 10px;
 }
 
 .online-map-card.is-dark .online-map-canvas {
-  background:
-    radial-gradient(circle at 52% 46%, rgba(30, 123, 190, 0.18), transparent 58%),
-    radial-gradient(circle at 20% 82%, rgba(20, 90, 150, 0.12), transparent 48%),
-    linear-gradient(145deg, #061322, #0a1e35 55%, #071625);
-  border-color: rgba(42, 94, 138, 0.55);
+  background: var(--fa-surface-2);
+  border-color: var(--fa-border);
 }
 
 .online-map-canvas canvas {
