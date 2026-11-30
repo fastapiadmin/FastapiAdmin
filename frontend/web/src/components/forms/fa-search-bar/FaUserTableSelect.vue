@@ -21,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import type { ISelectConfig } from "@/components/tables/fa-table-select/index.vue";
 import FaTableSelect from "@/components/tables/fa-table-select/index.vue";
 import UserAPI, { UserPageQuery } from "@/api/module_system/user";
@@ -29,9 +30,12 @@ defineOptions({ name: "FaUserTableSelect" });
 
 interface Props {
   modelValue?: number;
+  placeholder?: string;
 }
 
-const props = withDefaults(defineProps<Props>(), {});
+const props = withDefaults(defineProps<Props>(), {
+  placeholder: "请选择用户",
+});
 
 interface Emits {
   confirmClick: [data: IUser[]];
@@ -40,11 +44,11 @@ interface Emits {
 
 const emit = defineEmits<Emits>();
 
-const selectConfig: ISelectConfig = {
+const selectConfig = computed<ISelectConfig>(() => ({
   pk: "id",
   /** 与 FaSearchBar 栅格内 ElInput 一致，占满表单项内容区 */
   width: "100%",
-  placeholder: "请选择用户",
+  placeholder: props.placeholder,
   popover: {
     width: 720, // 弹出层宽度，提升可用性（约 720px）
   },
@@ -97,7 +101,7 @@ const selectConfig: ISelectConfig = {
       slotName: "status",
     },
   ],
-};
+}));
 
 interface IUser {
   id: number;

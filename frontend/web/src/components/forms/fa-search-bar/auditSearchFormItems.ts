@@ -68,6 +68,7 @@ export function getAuditSearchFormItems(
         style: { width: "100%" },
       },
       span: createdBySpan,
+      labelWidth: 56,
       expandOnly: true, // 标记为展开专属字段
     },
     updated_id: {
@@ -79,6 +80,7 @@ export function getAuditSearchFormItems(
         style: { width: "100%" },
       },
       span: updatedBySpan,
+      labelWidth: 56,
       expandOnly: true, // 标记为展开专属字段
     },
     created_time: {
@@ -94,6 +96,7 @@ export function getAuditSearchFormItems(
         valueFormat,
       },
       span: createdTimeSpan,
+      labelWidth: 76,
       expandOnly: true, // 标记为展开专属字段
     },
     updated_time: {
@@ -109,6 +112,7 @@ export function getAuditSearchFormItems(
         valueFormat,
       },
       span: updatedTimeSpan,
+      labelWidth: 76,
       expandOnly: true, // 标记为展开专属字段
     },
   };
