@@ -104,7 +104,7 @@ const columns: ColumnOption[] = [
     formatter: (row: RedisKeyMeta) =>
       row.ttl === -1 ? "永不过期" : row.ttl === -2 ? "不存在" : `${row.ttl}s`,
   },
-  { prop: "operation", label: "操作", width: 130, align: "center", useSlot: true },
+  { prop: "operation", label: "操作", width: 170, align: "center", useSlot: true },
 ];
 
 const normalized = computed(() => {
@@ -196,6 +196,9 @@ onMounted(async () => {
 .keyspace-table {
   flex: 1;
   min-height: 0;
+}
+.keyspace-table :deep(.el-table__cell .cell) {
+  white-space: nowrap;
 }
 .keyspace-value {
   max-height: 52vh;
