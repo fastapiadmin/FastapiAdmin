@@ -539,9 +539,7 @@ const { span, gutter, labelPosition, labelWidth } = toRefs(props);
   :deep(.fa-search-bar__audit-break) {
     flex: 0 0 100%;
     width: 100%;
-    height: 1px;
-    margin: 10px 0 12px;
-    background: var(--fa-border-subtle);
+    height: 0;
     order: 2;
   }
 
