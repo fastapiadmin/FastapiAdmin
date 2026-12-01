@@ -50,6 +50,9 @@ async def test_create_token(monkeypatch: pytest.MonkeyPatch) -> None:
     out = await LoginService.create_token(req, redis, _user(), "pc")
     assert out.access_token == "tok-access" and out.refresh_token == "tok-refresh"
     assert len(redis.store) == 2
+    stored_refresh = next(v for k, v in redis.store.items() if k.startswith("refresh_token:"))
+    assert stored_refresh != out.refresh_token, "refresh token 不应明文存 Redis"
+    assert len(stored_refresh) == 64
 
 
 async def test_refresh_success_and_replay(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -61,6 +64,7 @@ async def test_refresh_success_and_replay(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(mod, "decode_access_token", lambda token: SimpleNamespace(is_refresh=True, sub=sid))
     out = await LoginService.refresh_token(object(), redis, "old-refresh")
     assert out.access_token == "tok-access"
+    assert redis.store[f"refresh_token:{sid}"] != out.refresh_token, "轮换后也应存哈希"
     # 重放：存储中的 refresh 与新传入不一致，删除会话
     redis.store["user_session:s1"] = json.dumps({"user_id": 1}); redis.store["refresh_token:s1"] = "new"
     with pytest.raises(CustomException, match="失效"):

@@ -337,6 +337,11 @@ class LoginService:
             "login_type": login_type,
         }
 
+    @staticmethod
+    def _refresh_fingerprint(token: str) -> str:
+        """refresh token 只存不可逆指纹，避免 Redis 泄露后可直接使用。"""
+        return hashlib.sha256(token.encode()).hexdigest()
+
     @classmethod
     async def create_token(
         cls,
@@ -405,7 +410,7 @@ class LoginService:
 
         await RedisCURD(redis).set(
             key=f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
-            value=refresh_token,
+            value=LoginService._refresh_fingerprint(refresh_token),
             expire=int(refresh_expires.total_seconds()),
         )
 
@@ -441,7 +446,16 @@ class LoginService:
         stored_refresh = await crud.get(refresh_key)
         if isinstance(stored_refresh, bytes):
             stored_refresh = stored_refresh.decode()
-        if not stored_refresh or stored_refresh != refresh_token:
+        incoming_fingerprint = LoginService._refresh_fingerprint(refresh_token)
+        valid_refresh = bool(
+            stored_refresh
+            and (
+                secrets.compare_digest(stored_refresh, incoming_fingerprint)
+                # 兼容上线前存明文 refresh token 的存量会话；刷新后自动升级为指纹
+                or secrets.compare_digest(stored_refresh, refresh_token)
+            )
+        )
+        if not valid_refresh:
             await crud.delete(
                 session_key,
                 refresh_key,
@@ -492,7 +506,7 @@ class LoginService:
 
         await RedisCURD(redis).set(
             key=f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
-            value=refresh_token_new,
+            value=LoginService._refresh_fingerprint(refresh_token_new),
             expire=int(refresh_expires.total_seconds()),
         )
 
