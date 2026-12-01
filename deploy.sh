@@ -147,9 +147,9 @@ ensure_jwt_keys() {
       echo '  RS256 密钥已存在，保留当前 kid/密钥'
     fi
     # compose secrets 在非 Swarm 模式下是 bind mount，需让容器内 UID 1000 可读
-    chown 1000:1000 "$d/jwt_private.pem" "$d/jwt_public.pem"
-    chmod 640 "$d/jwt_private.pem"
-    chmod 644 "$d/jwt_public.pem"
+    chown 1000:1000 "\$d/jwt_private.pem" "\$d/jwt_public.pem"
+    chmod 640 "\$d/jwt_private.pem"
+    chmod 644 "\$d/jwt_public.pem"
     printf '  公钥指纹: '; openssl pkey -pubin -in "\$d/jwt_public.pem" -outform DER 2>/dev/null | openssl dgst -sha256 | sed 's/^.* //'
   "
 }
