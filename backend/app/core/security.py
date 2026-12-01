@@ -78,7 +78,9 @@ class CustomOAuth2PasswordRequestForm(OAuth2PasswordRequestForm):
         captcha_key: str | None = Form(default=""),
         captcha: str | None = Form(default=""),
         login_type: str | None = Form(default="PC端", description="PC端 | 移动端"),
+        remember: bool = Form(default=False, description="是否记住登录"),
     ) -> None:
+        self.remember = remember
         super().__init__(
             grant_type=grant_type,
             scope=scope,

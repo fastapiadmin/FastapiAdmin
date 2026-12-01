@@ -261,6 +261,7 @@ export const request: AxiosInstance = axios.create({
   timeout: Number(import.meta.env.VITE_API_TIMEOUT) || 15000,
   headers: { "Content-Type": "application/json;charset=utf-8" },
   paramsSerializer: (params) => qs.stringify(params, { indices: false }),
+  withCredentials: true,
 });
 
 request.interceptors.request.use(
@@ -395,11 +396,10 @@ request.interceptors.response.use(
         isRefreshing = true;
         try {
           // 直接请求刷新令牌接口，避免动态导入 user.store 造成循环依赖
-          const refreshResp = await AuthAPI.refreshToken(Auth.getRefreshToken());
+          const refreshResp = await AuthAPI.refreshToken();
           const tokenData = refreshResp.data.data;
           const newAccessToken = tokenData?.access_token || "";
-          const newRefreshToken = tokenData?.refresh_token || "";
-          Auth.setTokens(newAccessToken, newRefreshToken, Auth.getRememberMe());
+          Auth.setTokens(newAccessToken, undefined, Auth.getRememberMe());
           isRefreshing = false;
           const newToken = Auth.getAccessToken();
           // 重放等待队列中的所有请求

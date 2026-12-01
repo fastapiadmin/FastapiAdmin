@@ -101,7 +101,10 @@ export function setupBeforeEachGuard(router: Router): void {
  * - 未登录：公开路径放行，否则阻止
  */
 async function handleLoginStatus(to: RouteLocationNormalized): Promise<boolean> {
-  const isLoggedIn = Auth.isLoggedIn();
+  let isLoggedIn = Auth.isLoggedIn();
+  if (!isLoggedIn && Auth.hasSession()) {
+    isLoggedIn = await useUserStore().restoreSession();
+  }
 
   if (isLoggedIn) {
     if (isLoginRoute(to)) {

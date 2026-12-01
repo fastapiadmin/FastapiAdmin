@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     TOKEN_TYPE: str = "Bearer"  # token类型（RFC 6750 标准大小写）
     TOKEN_SLIDING_EXPIRE: bool = True  # 是否启用滑动过期(用户操作时自动续期)
     SESSION_MAX_LIFETIME_SECONDS: int = 60 * 60 * 24 * 30  # 会话绝对存活上限(秒)30 天，滑动续期不得超过该上限
+    REFRESH_COOKIE_NAME: str = "fa_refresh_token"  # Web refresh token HttpOnly Cookie 名
+    REFRESH_COOKIE_PATH: str = "/api/v1/system/auth"  # Cookie 作用路径（仅认证接口）
+    REFRESH_COOKIE_SAMESITE: str = "lax"  # CSRF 防护：默认 Lax
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60  # 登录限流窗口(秒)
     LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 10  # 限流窗口内单 IP 最大登录尝试次数
 
