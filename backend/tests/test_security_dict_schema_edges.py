@@ -55,3 +55,47 @@ def test_dict_schema_errors() -> None:
         DictDataCreateSchema(dict_label="a", dict_value="1", dict_type=" ", dict_type_id=1)
     with pytest.raises(Exception):
         DictDataCreateSchema(dict_label="a", dict_value="1", dict_type="a", dict_type_id=0)
+
+
+def test_rs256_kid_and_previous_key(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from datetime import UTC, datetime, timedelta
+
+    def pair():
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        private = key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        ).decode()
+        public = key.public_key().public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode()
+        return private, public
+
+    old_private, old_public = pair()
+    new_private, new_public = pair()
+    monkeypatch.setattr(S.settings, "JWT_PRIVATE_KEY", new_private)
+    monkeypatch.setattr(S.settings, "JWT_PUBLIC_KEY", new_public)
+    monkeypatch.setattr(S.settings, "JWT_ALGORITHM", "RS256")
+    monkeypatch.setattr(S.settings, "JWT_KEY_ID", "v2")
+    monkeypatch.setattr(S.settings, "JWT_PREVIOUS_KEY_ID", "v1")
+    old_public_path = tmp_path / "old_public.pem"
+    old_public_path.write_text(old_public, encoding="utf-8")
+    monkeypatch.setattr(S.settings, "JWT_PREVIOUS_PUBLIC_KEY_PATH", str(old_public_path))
+
+    token = S.create_access_token(
+        S.JWTPayloadSchema(sub="s1", exp=datetime.now(UTC) + timedelta(minutes=5))
+    )
+    assert S.jwt.get_unverified_header(token)["kid"] == "v2"
+    assert S.decode_access_token(token).sub == "s1"
+
+    old_token = S.jwt.encode(
+        {"sub": "s0", "is_refresh": False, "exp": int((datetime.now(UTC) + timedelta(minutes=5)).timestamp())},
+        old_private,
+        algorithm="RS256",
+        headers={"kid": "v1"},
+    )
+    assert S.decode_access_token(old_token).sub == "s0"

@@ -333,29 +333,35 @@ watch(authPanel, (panel) => {
   isClickPass.value = false;
 });
 
-const accounts = computed<Account[]>(() => [
-  {
-    key: "super",
-    label: t("login.roles.super"),
-    username: "super",
-    password: "123456",
-    roles: ["R_SUPER"],
-  },
-  {
-    key: "admin",
-    label: t("login.roles.admin"),
-    username: "admin",
-    password: "123456",
-    roles: ["R_ADMIN"],
-  },
-  {
-    key: "user",
-    label: t("login.roles.user"),
-    username: "user",
-    password: "123456",
-    roles: ["R_USER"],
-  },
-]);
+const showDemoLogin = import.meta.env.VITE_APP_SHOW_DEMO_LOGIN === "true";
+
+const accounts = computed<Account[]>(() =>
+  !showDemoLogin
+    ? []
+    : [
+        {
+          key: "super",
+          label: t("login.roles.super"),
+          username: "super",
+          password: "123456",
+          roles: ["R_SUPER"],
+        },
+        {
+          key: "admin",
+          label: t("login.roles.admin"),
+          username: "admin",
+          password: "123456",
+          roles: ["R_ADMIN"],
+        },
+        {
+          key: "user",
+          label: t("login.roles.user"),
+          username: "user",
+          password: "123456",
+          roles: ["R_USER"],
+        },
+      ]
+);
 
 const demoAccountKey = ref<AccountKey>("super");
 const userStore = useUserStore();
@@ -546,7 +552,7 @@ function resolveRedirectTarget(query: LocationQuery): RouteLocationRaw {
 }
 
 onMounted(async () => {
-  setupAccount("super");
+  if (showDemoLogin) setupAccount("super");
   await configStore.getConfig(true);
   await tryConsumeOAuthCallback();
   if (userStore.isLogin) {

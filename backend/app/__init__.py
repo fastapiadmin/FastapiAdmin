@@ -21,12 +21,14 @@ from .utils.console import console_end, console_start
 async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     from app.core.ap_scheduler import SchedulerUtil
     from app.core.database import async_engine
+    from app.core.security import validate_jwt_configuration
     from app.core.redis_crud import redis_connect
     from app.modules.ai.chat.crud import init_agno_tables
     from app.modules.system.dict.service import DictDataService
     from app.modules.system.params.service import ParamsService
     from app.scripts.initialize import InitializeData
 
+    validate_jwt_configuration()
     await InitializeData().init_db()
     logger.info(f"✅ {settings.DATABASE_TYPE} 连接初始化完成")
     await init_agno_tables()

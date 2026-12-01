@@ -131,3 +131,18 @@ export function createSSEClient(options: SSEClientOptions): SSEClient {
     },
   };
 }
+
+/** 将路径解析为当前站点 WebSocket URL；显式配置 VITE_APP_WS_ENDPOINT 时以其为准。 */
+export function resolveWsUrl(path: string): string {
+  const configured = import.meta.env.VITE_APP_WS_ENDPOINT?.trim();
+  if (configured) return new URL(path, configured).toString();
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return new URL(path, `${protocol}//${window.location.host}`).toString();
+}
+
+/** 将路径解析为当前站点 HTTP(S) URL，供 SSE 使用。 */
+export function resolveHttpUrl(path: string): string {
+  const configured = import.meta.env.VITE_APP_WS_ENDPOINT?.trim();
+  if (configured) return httpEndpoint(configured ? new URL(path, configured).toString() : "");
+  return new URL(path, window.location.origin).toString();
+}

@@ -91,8 +91,6 @@ services:
     build:
       context: ../
       dockerfile: ./docker/backend/Dockerfile
-      args:
-        DEPLOY_ENV: "${DEPLOY_ENV:-prod}"
     image: "backend:${BACKEND_IMAGE_TAG:-3.0.0}"
     restart: unless-stopped
     platform: linux/amd64
@@ -111,7 +109,6 @@ services:
       REDIS_PORT: "6379"
       REDIS_PASSWORD: "${REDIS_PASSWORD}"
       REDIS_DB_NAME: "1"
-      REDIS_ENABLE: "true"
       # 日志级别
       LOGGER_LEVEL: "${LOGGER_LEVEL:-INFO}"
       # 信任反向代理（nginx）传来的 X-Forwarded-Proto/For：否则 prod 的
@@ -119,8 +116,18 @@ services:
       # 只信任应用网络子网（默认 10.255.178.0/24），不要用 "*"——否则客户端可伪造
       # X-Forwarded-For 绕过登录限流与来源 IP 记录。
       FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-10.255.178.0/24}"
+      HTTPS_REDIRECT_ENABLED: "${HTTPS_REDIRECT_ENABLED:-true}"
+      TRUSTED_HOST_ENABLED: "${TRUSTED_HOST_ENABLED:-true}"
       # 令牌签名密钥与数据加密密钥（必须显式提供，禁止使用源码默认值）
       SECRET_KEY: "${SECRET_KEY:?错误: 请设置 SECRET_KEY 环境变量（openssl rand -hex 32）}"
+      # RS256/kid：密钥由部署工程 docker/secrets 只读挂载，不入镜像/不入仓库
+      JWT_REQUIRE_ASYMMETRIC: "${JWT_REQUIRE_ASYMMETRIC:-true}"
+      JWT_KEY_ID: "${JWT_KEY_ID:-v1}"
+      JWT_PRIVATE_KEY_PATH: "/run/secrets/jwt_private.pem"
+      JWT_PUBLIC_KEY_PATH: "/run/secrets/jwt_public.pem"
+      JWT_PREVIOUS_KEY_ID: "${JWT_PREVIOUS_KEY_ID:-}"
+      JWT_PREVIOUS_PUBLIC_KEY_PATH: "${JWT_PREVIOUS_PUBLIC_KEY_PATH:-}"
+      JWT_ALLOW_LEGACY_HS256: "${JWT_ALLOW_LEGACY_HS256:-false}"
       DATA_ENCRYPTION_KEY: "${DATA_ENCRYPTION_KEY:-}"
       # 轮换前的旧主密钥（逗号分隔），仅用于解密历史密文
       DATA_ENCRYPTION_OLD_KEYS: "${DATA_ENCRYPTION_OLD_KEYS:-}"
@@ -139,6 +146,10 @@ services:
       CORS_STRICT_STARTUP: "${CORS_STRICT_STARTUP:-false}"
       # 定时任务是否允许执行用户提交的代码块（等同 RCE 能力，生产保持 false）
       SCHEDULER_ALLOW_CODE_EXEC: "${SCHEDULER_ALLOW_CODE_EXEC:-false}"
+      # 1=同一账号新登录踢掉旧会话；0=允许多点登录
+      MAX_SESSIONS_PER_USER: "${MAX_SESSIONS_PER_USER:-1}"
+      # 演示环境（DEMO_ENABLE=true）默认允许多会话；非演示环境保持单会话
+      SINGLE_SESSION_BYPASS_DEMO: "${SINGLE_SESSION_BYPASS_DEMO:-true}"
     ports:
       # 仅绑定本机：数据面不对公网开放，容器之间经 app_network 互联
       - "127.0.0.1:${BACKEND_PORT:-8001}:8001"
@@ -151,6 +162,11 @@ services:
       # 本地存储源根目录持久化（种子节点 host=static/upload）：
       # 必须挂载，否则每次部署重建容器会丢失用户上传的文件
       - ./backend/static/upload:/home/static/upload
+    secrets:
+      - source: jwt_private
+        target: jwt_private.pem
+      - source: jwt_public
+        target: jwt_public.pem
     depends_on:
       mysql:
         condition: service_healthy
@@ -243,3 +259,12 @@ volumes:
 networks:
   app_network:
     driver: bridge
+
+# ==================== Docker Secrets ====================
+# 私钥/公钥由部署工程 docker/secrets 提供，容器内只读挂载到 /run/secrets。
+# 首次部署前执行 ./deploy.sh jwt-keys；不要把 PEM 提交到仓库。
+secrets:
+  jwt_private:
+    file: ./secrets/jwt_private.pem
+  jwt_public:
+    file: ./secrets/jwt_public.pem

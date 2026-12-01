@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import pytest
 
+from types import SimpleNamespace
+
 from app.modules.ai.tools import registry as r
 
 
+def _auth():
+    return SimpleNamespace(user=SimpleNamespace(is_superuser=True), permissions=[])
+
+
 def test_build_tools_names_and_signatures() -> None:
-    tools = r.build_readonly_tools(object(), redis=None)
+    tools = r.build_readonly_tools(_auth(), redis=None)
     assert [t.name for t in tools] == ["server_status", "cron_jobs", "redis_keys"]
 
 
@@ -19,14 +25,14 @@ def test_injected_param_guard() -> None:
 
 
 async def test_redis_keys_without_redis() -> None:
-    tools = {t.name: t for t in r.build_readonly_tools(object(), redis=None)}
+    tools = {t.name: t for t in r.build_readonly_tools(_auth(), redis=None)}
     assert await tools["redis_keys"].func() == {"error": "Redis 不可用"}
 
 
 async def test_server_status_error(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fail(): raise RuntimeError("x")
     monkeypatch.setattr(r.ServerService, "get_server_monitor_info", staticmethod(fail))
-    tools = {t.name: t for t in r.build_readonly_tools(object())}
+    tools = {t.name: t for t in r.build_readonly_tools(_auth())}
     out = await tools["server_status"].func()
     assert out["error"].startswith("查询服务器状态失败")
 
@@ -38,7 +44,7 @@ async def test_cron_jobs_error(monkeypatch: pytest.MonkeyPatch) -> None:
         async def __aenter__(self): return DB()
         async def __aexit__(self, *a): return False
     monkeypatch.setattr(r, "async_db_session", lambda: Ctx())
-    tools = {t.name: t for t in r.build_readonly_tools(object())}
+    tools = {t.name: t for t in r.build_readonly_tools(_auth())}
     out = await tools["cron_jobs"].func()
     assert out[0]["error"].startswith("列出定时任务失败")
 
@@ -50,7 +56,7 @@ async def test_redis_keys_tool(monkeypatch: pytest.MonkeyPatch) -> None:
         async def scan_keys(redis,db,pattern,count):
             return SimpleNamespace(keys=[SimpleNamespace(key="k1")],cursor="c")
     monkeypatch.setattr(r,"RedisBrowserService",B)
-    tools={t.name:t for t in r.build_readonly_tools(object(),redis=object())}
+    tools={t.name:t for t in r.build_readonly_tools(_auth(),redis=object())}
     out=await tools["redis_keys"].func("a*",5)
     assert out=={"keys":["k1"],"cursor":"c"}
 
@@ -66,6 +72,6 @@ async def test_cron_jobs_tool(monkeypatch: pytest.MonkeyPatch) -> None:
         async def __aenter__(self): return DB()
         async def __aexit__(self,*a): return False
     monkeypatch.setattr(r,"async_db_session",lambda: Ctx())
-    tools={t.name:t for t in r.build_readonly_tools(object())}
+    tools={t.name:t for t in r.build_readonly_tools(_auth())}
     out=await tools["cron_jobs"].func(10)
     assert out[0]["job_name"]=="j" and out[0]["trigger_type"]=="cron"

@@ -63,6 +63,7 @@ async def test_logout(monkeypatch: pytest.MonkeyPatch) -> None:
     import app.modules.system.auth.service as mod
     class R:
         def __init__(self): self.deleted=[]
+        async def get(self,k): return None
         async def delete(self,k): self.deleted.append(k); return True
     monkeypatch.setattr(mod,"RedisCURD",lambda r:r)
     monkeypatch.setattr(mod,"decode_access_token",lambda token: SimpleNamespace(sub="s"))

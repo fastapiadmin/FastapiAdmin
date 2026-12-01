@@ -24,18 +24,81 @@ from .schema import (
 class OnlineService:
     """在线用户管理模块服务层"""
 
+    _ONLINE_INDEX = f"{RedisInitKeyConfig.ONLINE_SESSIONS.key}"
+    _ONLINE_READY = f"{RedisInitKeyConfig.ONLINE_SESSIONS.key}:ready"
+
+    @staticmethod
+    async def _members(redis: Redis) -> list[str] | None:
+        try:
+            values = await redis.smembers(OnlineService._ONLINE_INDEX)
+        except (AttributeError, TypeError):
+            return None
+        except Exception:
+            logger.exception("读取在线索引失败，回退 SCAN")
+            return None
+        return [v.decode() if isinstance(v, bytes) else str(v) for v in (values or [])]
+
+    @staticmethod
+    async def _sadd(redis: Redis, *session_ids: str) -> None:
+        if not session_ids:
+            return
+        try:
+            await redis.sadd(OnlineService._ONLINE_INDEX, *session_ids)
+        except (AttributeError, TypeError):
+            pass
+        except Exception:
+            logger.exception("写入在线索引失败（不影响登录）")
+
+    @staticmethod
+    async def _srem(redis: Redis, *session_ids: str) -> None:
+        if not session_ids:
+            return
+        try:
+            await redis.srem(OnlineService._ONLINE_INDEX, *session_ids)
+        except (AttributeError, TypeError):
+            pass
+        except Exception:
+            logger.exception("移除在线索引失败（不影响会话操作）")
+
+    @staticmethod
+    async def _scan_session_ids(redis: Redis) -> list[str]:
+        keys = await RedisCURD(redis).scan_keys(f"{RedisInitKeyConfig.USER_SESSION.key}:*")
+        return [k.decode() if isinstance(k, bytes) else str(k) for k in keys]
+
+    @staticmethod
+    async def _rebuild_index(redis: Redis, keys: list[str]) -> None:
+        ids = [key.split(":")[-1] for key in keys]
+        await OnlineService._sadd(redis, *ids)
+        await RedisCURD(redis).set(OnlineService._ONLINE_READY, "1")
+
     @staticmethod
     async def get_online_list(
         redis: Redis,
         search: OnlineQueryParam | None = None,
         db: AsyncSession | None = None,
     ) -> list[dict]:
-        keys = await RedisCURD(redis).scan_keys(f"{RedisInitKeyConfig.USER_SESSION.key}:*")
+        members = await OnlineService._members(redis)
+        ready = await RedisCURD(redis).get(OnlineService._ONLINE_READY)
+        if members is None:
+            # 测试替身/极旧客户端：退回 SCAN
+            keys = await OnlineService._scan_session_ids(redis)
+        elif not ready or not members:
+            # 上线后首次访问/索引被清空：回填已有 USER_SESSION，之后只读索引
+            scanned = await OnlineService._scan_session_ids(redis)
+            if scanned:
+                await OnlineService._rebuild_index(redis, scanned)
+            else:
+                await RedisCURD(redis).set(OnlineService._ONLINE_READY, "1")
+            keys = list(dict.fromkeys(scanned + [f"{RedisInitKeyConfig.USER_SESSION.key}:{sid}" for sid in members]))
+        else:
+            keys = [f"{RedisInitKeyConfig.USER_SESSION.key}:{sid}" for sid in members]
         sessions = await RedisCURD(redis).mget(keys)
 
         online_users: list[dict] = []
         for key, raw in zip(keys, sessions, strict=True):
             if not raw:
+                sid = (key.decode() if isinstance(key, bytes) else str(key)).split(":")[-1]
+                await OnlineService._srem(redis, sid)
                 continue
             key_str = key.decode() if isinstance(key, bytes) else key
             session_id = key_str.split(":")[-1]
@@ -46,6 +109,7 @@ class OnlineService:
                 online_users.append(data)
             except Exception:
                 # 会话 JSON 损坏：清理同一会话的关联键
+                await OnlineService._srem(redis, session_id)
                 await RedisCURD(redis).delete(key_str)
                 await RedisCURD(redis).delete(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}")
                 await RedisCURD(redis).delete(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}")
@@ -126,6 +190,20 @@ class OnlineService:
 
     @staticmethod
     async def delete_online(redis: Redis, session_id: str) -> None:
+        session_key = f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}"
+        raw_session = await RedisCURD(redis).get(session_key)
+        user_id = None
+        if raw_session:
+            try:
+                user_id = json.loads(raw_session).get("user_id")
+            except Exception:
+                user_id = None
+        if user_id:
+            try:
+                await redis.srem(f"{RedisInitKeyConfig.USER_SESSIONS.key}:{user_id}", session_id)
+            except (AttributeError, TypeError):
+                pass
+        await OnlineService._srem(redis, session_id)
         await RedisCURD(redis).delete(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}")
         await RedisCURD(redis).delete(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}")
         await RedisCURD(redis).delete(f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}")
@@ -133,9 +211,13 @@ class OnlineService:
 
     @staticmethod
     async def clear_online(redis: Redis) -> None:
+        await OnlineService._srem(redis, *await OnlineService._members(redis) or [])
+        await RedisCURD(redis).delete(OnlineService._ONLINE_INDEX)
+        await RedisCURD(redis).delete(OnlineService._ONLINE_READY)
         await RedisCURD(redis).clear(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:*")
         await RedisCURD(redis).clear(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:*")
         await RedisCURD(redis).clear(f"{RedisInitKeyConfig.USER_SESSION.key}:*")
+        await RedisCURD(redis).clear(f"{RedisInitKeyConfig.USER_SESSIONS.key}:*")
         logger.info("清除所有在线用户会话成功")
 
     @staticmethod

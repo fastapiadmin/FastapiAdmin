@@ -31,7 +31,7 @@ defineOptions({ name: "FaWangEditor" });
 
 type InsertFnType = (url: string, alt: string, href: string) => void;
 
-const { VITE_API_URL } = import.meta.env;
+const { VITE_APP_BASE_API } = import.meta.env;
 
 // Props 定义
 interface Props {
@@ -88,7 +88,9 @@ const DEFAULT_UPLOAD_CONFIG = {
 } as const;
 
 // 计算属性：上传服务器地址
-const uploadServer = computed(() => props.uploadConfig?.server || `${VITE_API_URL}/file/upload`);
+const uploadServer = computed(
+  () => props.uploadConfig?.server || `${VITE_APP_BASE_API}/file/upload`
+);
 
 // 合并上传配置
 const mergedUploadConfig = computed(() => ({

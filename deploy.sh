@@ -15,6 +15,7 @@
 #   ./deploy.sh backend-pg          # 只构建并自检 PostgreSQL 版镜像，不切换线上
 #   ./deploy.sh all                 # 三样全发（后端默认 MySQL 版）
 #   ./deploy.sh verify              # 公网四端验证
+#   ./deploy.sh jwt-keys            # 在服务器 docker/secrets 生成 RS256 密钥（不部署）
 #   ./deploy.sh backups             # 列出服务器上的备份
 #   ./deploy.sh rollback web        # 回滚 Web 到最近一次备份
 #   ./deploy.sh rollback app        # 回滚 H5 到最近一次备份
@@ -126,6 +127,49 @@ deploy_app() {
   ok "H5 已上线"
 }
 
+# ---------- JWT 部署密钥 ----------
+# 私钥/公钥只放服务器部署工程 docker/secrets，不进入镜像/仓库。
+ensure_jwt_keys() {
+  log "检查服务器 RS256 部署密钥"
+  ssh_do "
+    set -e
+    d=${REMOTE_ROOT}/docker/secrets
+    mkdir -p "\$d"
+    chmod 700 "\$d"
+    if [ ! -s "\$d/jwt_private.pem" ] || [ ! -s "\$d/jwt_public.pem" ]; then
+      command -v openssl >/dev/null || { echo 'ERROR: 服务器缺少 openssl'; exit 1; }
+      openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "\$d/jwt_private.pem"
+      openssl rsa -pubout -in "\$d/jwt_private.pem" -out "\$d/jwt_public.pem"
+      chmod 600 "\$d/jwt_private.pem"
+      chmod 644 "\$d/jwt_public.pem"
+      echo "  已生成 RS256 密钥: \$d"
+    else
+      echo '  RS256 密钥已存在，保留当前 kid/密钥'
+    fi
+    # compose secrets 在非 Swarm 模式下是 bind mount，需让容器内 UID 1000 可读
+    chown 1000:1000 "$d/jwt_private.pem" "$d/jwt_public.pem"
+    chmod 640 "$d/jwt_private.pem"
+    chmod 644 "$d/jwt_public.pem"
+    printf '  公钥指纹: '; openssl pkey -pubin -in "\$d/jwt_public.pem" -outform DER 2>/dev/null | openssl dgst -sha256 | sed 's/^.* //'
+  "
+}
+
+# ---------- 本机 JWT 密钥 ----------
+ensure_local_jwt_keys() {
+  local d
+  d="$(cd "$(dirname "$0")" && pwd)/docker/secrets"
+  mkdir -p "$d"
+  chmod 700 "$d"
+  if [ ! -s "$d/jwt_private.pem" ] || [ ! -s "$d/jwt_public.pem" ]; then
+    command -v openssl >/dev/null || die "本机缺少 openssl，无法生成本地 RS256 密钥"
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$d/jwt_private.pem"
+    openssl rsa -pubout -in "$d/jwt_private.pem" -out "$d/jwt_public.pem"
+    chmod 640 "$d/jwt_private.pem"
+    chmod 644 "$d/jwt_public.pem"
+    log "已生成本地 RS256 密钥: $d"
+  fi
+}
+
 # ---------- 后端镜像 ----------
 # deploy_backend <mysql|postgres|sqlite> [switch]
 #   switch=1（默认）构建并切换线上；switch=0 只构建+装载+自检，不动生产
@@ -198,7 +242,7 @@ RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin app \\
  && chown -R app:app /home
 USER app
 EXPOSE 8001
-CMD ["python", "main.py", "run", "--env=prod"]
+CMD ["python", "main.py", "run"]
 EOF
   cat > /tmp/fa-ctx/.dockerignore <<'EOF'
 **/__pycache__
@@ -246,6 +290,7 @@ print(\"    自检通过:\", len(mods), \"个 ${db} 驱动\")
     return 0
   fi
 
+  ensure_jwt_keys || die "RS256 部署密钥准备失败"
   log "切换并只重建 backend（MySQL/Redis/Nginx 不动）"
   ssh_do "
     set -e
@@ -383,10 +428,11 @@ case "${1:-}" in
   backend-pg)          deploy_backend postgres 0 ;;   # 只构建+自检，绝不自动切换生产
   all)                 deploy_web; deploy_app; deploy_backend mysql 1; verify; prune ;;
   verify)              verify ;;
+  jwt-keys)            ensure_jwt_keys ;;
   prune)               prune ;;
   backups)             list_backups ;;
   rollback)            rollback "${2:-}" ;;
-  local)               ( cd "$(dirname "$0")/docker" && docker compose up -d --build ) ;;
+  local)               ensure_local_jwt_keys; ( cd "$(dirname "$0")/docker" && docker compose up -d --build ) ;;
   start)               _compose up -d ;;
   stop)                _compose stop ;;
   restart)             _compose restart; _compose ps ;;

@@ -35,7 +35,12 @@ async def test_request_log_default_and_demo(monkeypatch: pytest.MonkeyPatch) -> 
     vals = [
         json.dumps({"status": 0, "config_value": "true"}),
         json.dumps({"status": 0, "config_value": "[]"}),
-        json.dumps({"status": 0, "config_value": '["9.9.9.9"]'}),
+        json.dumps(
+            {
+                "status": 0,
+                "config_value": '[{"value":"9.9.9.9","type":"ip","remark":"测试","enabled":true}]',
+            }
+        ),
     ]
     class C:
         def __init__(self, redis): pass
@@ -51,7 +56,17 @@ async def test_request_log_blacklist(monkeypatch: pytest.MonkeyPatch) -> None:
     mw = _mw()
     class C:
         def __init__(self, redis): pass
-        async def mget(self, keys): return [None, None, json.dumps({"status": 0, "config_value": '["1.2.3.4"]'})]
+        async def mget(self, keys):
+            return [
+                None,
+                None,
+                json.dumps(
+                    {
+                        "status": 0,
+                        "config_value": '[{"value":"1.2.3.4","type":"ip","remark":"测试","enabled":true}]',
+                    }
+                ),
+            ]
     monkeypatch.setattr(M, "RedisCURD", C)
     resp = await mw.dispatch(Req(redis=object()), _next)
     assert resp.status_code == 400

@@ -18,7 +18,7 @@ alembic_cfg: Config = Config(file_="alembic.ini")
     help="启动 FastapiAdmin 服务, 运行 python(或uv run) main.py run --env=dev 不加参数默认 dev 环境",
 )
 def run(
-    env: Annotated[EnvironmentEnum, typer.Option("--env", help="运行环境 (dev, prod)")] = EnvironmentEnum.DEV,
+    env: Annotated[EnvironmentEnum | None, typer.Option("--env", help="运行环境 (dev, prod)；不传读取 ENVIRONMENT")] = None,
 ) -> None:
     """按指定环境加载配置并启动 Uvicorn（dev 环境 DEBUG=True 自动开启 reload）。
 
@@ -28,7 +28,8 @@ def run(
     返回:
     - None
     """
-    os.environ["ENVIRONMENT"] = env.value
+    selected_env = env or EnvironmentEnum(os.getenv("ENVIRONMENT", EnvironmentEnum.DEV.value))
+    os.environ["ENVIRONMENT"] = selected_env.value
 
     from app.utils.banner import worship
     typer.secho(message=f"{worship()}", fg=typer.colors.GREEN)

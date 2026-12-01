@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     SERVER_PORT: int = 8001  # 服务端口
     WORKERS: int = 1  # uvicorn worker 进程数（prod 环境可调大；>1 时确保 Redis 共享 jobstore 不重复调度）
     TRUSTED_PROXY_HOPS: int = 1  # 前置可信反向代理跳数（docker 部署默认单层 nginx；直连公网部署填 0）
+    HTTPS_REDIRECT_ENABLED: bool = True  # prod 是否强制 HTTP→HTTPS（内网/自建反代可关闭）
+    TRUSTED_HOST_ENABLED: bool = True  # prod 是否启用 Host 白名单（内网/自建反代可关闭）
 
     # ================================================= #
     # ******************* API文档配置 ****************** #
@@ -66,15 +68,30 @@ class Settings(BaseSettings):
     # ******************* 登录认证配置 ****************** #
     # ================================================= #
     SECRET_KEY: str = "fastapiadmin-dev-secret-key-do-not-use-in-production"  # JWT密钥（必须通过环境变量 SECRET_KEY 设置，无默认值）
-    ALGORITHM: str = "HS256"  # JWT算法
+    ALGORITHM: str = "HS256"  # JWT算法（未配置非对称密钥时使用）
+    JWT_ALGORITHM: str = "RS256"  # 配置私钥/公钥后使用的非对称算法
+    JWT_KEY_ID: str = "v1"  # 当前签名密钥 kid
+    JWT_PRIVATE_KEY: str = ""  # 可直接注入 PEM；生产建议用 PATH
+    JWT_PUBLIC_KEY: str = ""  # 可直接注入 PEM；生产建议用 PATH
+    JWT_PRIVATE_KEY_PATH: str = ""  # RS256 私钥 PEM 路径
+    JWT_PUBLIC_KEY_PATH: str = ""  # RS256 公钥 PEM 路径
+    JWT_PREVIOUS_KEY_ID: str = ""  # 轮换前旧密钥 kid
+    JWT_PREVIOUS_PUBLIC_KEY_PATH: str = ""  # 轮换前旧公钥 PEM 路径（仅验签）
+    JWT_ALLOW_LEGACY_HS256: bool = False  # 仅迁移期临时允许旧 HS256 token 验签
+    JWT_REQUIRE_ASYMMETRIC: bool = False  # 生产为 True：缺少私钥/公钥时拒绝启动
     ACCESS_TOKEN_EXPIRE_SECONDS: int = 60 * 15  # access_token过期时间(秒)15 分钟
     REFRESH_TOKEN_EXPIRE_SECONDS: int = 60 * 60 * 24 * 7  # refresh_token过期时间(秒)7 天
     TOKEN_TYPE: str = "Bearer"  # token类型（RFC 6750 标准大小写）
     TOKEN_SLIDING_EXPIRE: bool = True  # 是否启用滑动过期(用户操作时自动续期)
     SESSION_MAX_LIFETIME_SECONDS: int = 60 * 60 * 24 * 30  # 会话绝对存活上限(秒)30 天，滑动续期不得超过该上限
+    REFRESH_TOKEN_REUSE_GRACE_SECONDS: int = 10  # refresh token 轮换宽限期：并发标签页重试不误判盗用
+    MAX_SESSIONS_PER_USER: int = 0  # 0=允许多点登录；1=新登录踢掉该用户旧会话
+    SINGLE_SESSION_BYPASS_DEMO: bool = True  # 演示环境（DEMO_ENABLE=true）不执行单会话踢出
+    DEMO_ENABLE: bool = False  # 演示环境开关（compose/env 可覆盖；系统参数 demo_enable 亦有效）
     REFRESH_COOKIE_NAME: str = "fa_refresh_token"  # Web refresh token HttpOnly Cookie 名
     REFRESH_COOKIE_PATH: str = "/api/v1/system/auth"  # Cookie 作用路径（仅认证接口）
-    REFRESH_COOKIE_SAMESITE: str = "lax"  # CSRF 防护：默认 Lax
+    REFRESH_COOKIE_SAMESITE: str = "lax"  # 同站 Lax；前后端跨站部署时设 none（同时必须 HTTPS）
+    REFRESH_COOKIE_DOMAIN: str = ""  # 可选 Cookie 域；同站部署留空即可
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60  # 登录限流窗口(秒)
     LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 10  # 限流窗口内单 IP 最大登录尝试次数
 
@@ -333,8 +350,12 @@ class Settings(BaseSettings):
     @property
     def MIDDLEWARE_LIST(self) -> list[str | None]:
         MIDDLEWARES: list[str | None] = [
-            "app.core.middlewares.CustomHTTPSRedirectMiddleware" if self.ENVIRONMENT == EnvironmentEnum.PROD else None,
-            "app.core.middlewares.CustomTrustedHostMiddleware" if self.ENVIRONMENT == EnvironmentEnum.PROD else None,
+            "app.core.middlewares.CustomHTTPSRedirectMiddleware"
+            if self.ENVIRONMENT == EnvironmentEnum.PROD and self.HTTPS_REDIRECT_ENABLED
+            else None,
+            "app.core.middlewares.CustomTrustedHostMiddleware"
+            if self.ENVIRONMENT == EnvironmentEnum.PROD and self.TRUSTED_HOST_ENABLED
+            else None,
             "app.core.middlewares.CustomCORSMiddleware",
             "app.core.middlewares.RequestLogMiddleware",
             "app.core.middlewares.CustomGZipMiddleware",
