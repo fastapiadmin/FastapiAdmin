@@ -64,7 +64,7 @@
             </div>
             <FaButtonMore
               :list="buildDictMoreItems(row)"
-              @click.stop="(entry: ButtonMoreItem) => runDictTypeAction(row, String(entry.key))"
+              @click="(entry: ButtonMoreItem) => runDictTypeAction(row, String(entry.key))"
             />
           </div>
         </FaSidePanel>
@@ -382,6 +382,7 @@ function buildDictRowActions(row: DictTable): TableOperationAction[] {
       key: "detail",
       label: "详情",
       artType: "view",
+      icon: "ri:eye-line",
       perm: "module_system:dict_type:detail",
       run: () => void handleOpenDictTypeDetail(row.id!),
     },
