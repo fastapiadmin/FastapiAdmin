@@ -27,6 +27,7 @@ const AuthAPI = {
     return request<ApiResponse<JWTOut>>({
       url: `${API_PATH}/token/refresh`,
       method: "post",
+      // 静默续期：成功不弹全局消息（由 http 拦截器排除 token/refresh）
       // Web 不传 body，依赖 HttpOnly Cookie；H5 仍可传字符串
       data: refreshToken || undefined,
       headers: { "X-Auth-Client": "web" },

@@ -323,7 +323,8 @@ request.interceptors.response.use(
     if (
       response.config.method?.toUpperCase() !== "GET" &&
       !response.config.url?.includes("login") &&
-      !response.config.url?.includes("logout")
+      !response.config.url?.includes("logout") &&
+      !response.config.url?.includes("token/refresh")
     ) {
       if (extConfig.showSuccessMessage !== false && data.msg) {
         ElMessage.success(data.msg);
