@@ -34,6 +34,28 @@ from .wx_mini_service import get_qrcode, wx_mini_login, wx_mini_phone_login
 AuthRouter = APIRouter(route_class=OperationLogRoute, prefix="/auth", tags=["认证授权"])
 
 
+def _set_refresh_cookie(response: JSONResponse, refresh_token: str, *, remember: bool = True) -> None:
+    """Web 端 refresh token 只写 HttpOnly Cookie；body 仍返回给 H5 兼容。"""
+    response.set_cookie(
+        key=settings.REFRESH_COOKIE_NAME,
+        value=refresh_token,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_SECONDS if remember else None,
+        httponly=True,
+        secure=settings.ENVIRONMENT.value == "prod",
+        samesite=settings.REFRESH_COOKIE_SAMESITE,
+        path=settings.REFRESH_COOKIE_PATH,
+    )
+
+
+def _clear_refresh_cookie(response: JSONResponse) -> None:
+    response.delete_cookie(
+        key=settings.REFRESH_COOKIE_NAME,
+        path=settings.REFRESH_COOKIE_PATH,
+        secure=settings.ENVIRONMENT.value == "prod",
+        samesite=settings.REFRESH_COOKIE_SAMESITE,
+    )
+
+
 @AuthRouter.post("/login", summary="登录", response_model=LoginOutSchema)
 async def login_for_access_token_controller(
     request: Request,
@@ -47,17 +69,35 @@ async def login_for_access_token_controller(
 
     if settings.DOCS_URL in request.headers.get("referer", ""):
         return login_result
-    return SuccessResponse(data=login_result, msg="登录成功")
+    refresh_token = login_result.refresh_token
+    response_data = login_result
+    if request.headers.get("X-Auth-Client") == "web":
+        # Web 只通过 HttpOnly Cookie 持有 refresh token，JSON 不回传
+        response_data = login_result.model_copy(update={"refresh_token": ""})
+    response = SuccessResponse(data=response_data, msg="登录成功")
+    _set_refresh_cookie(response, refresh_token, remember=login_form.remember)
+    return response
 
 
 @AuthRouter.post("/token/refresh", summary="刷新token", response_model=ResponseSchema[JWTOutSchema])
 async def get_new_token_controller(
+    request: Request,
     db: Annotated[AsyncSession, Depends(db_getter)],
     redis: Annotated[Redis, Depends(redis_getter)],
-    payload: Annotated[str, Body(description="刷新token参数")],
+    payload: Annotated[str | None, Body(description="刷新token参数（H5 兼容；Web 使用 HttpOnly Cookie）")] = None,
 ) -> JSONResponse:
-    new_token: JWTOutSchema = await LoginService.refresh_token(db=db, redis=redis, refresh_token=payload)
-    return SuccessResponse(data=new_token, msg="刷新成功")
+    refresh_token = payload or request.cookies.get(settings.REFRESH_COOKIE_NAME)
+    if not refresh_token:
+        from app.core.exceptions import CustomException
+
+        raise CustomException(msg="刷新凭证不存在，请重新登录")
+    new_token: JWTOutSchema = await LoginService.refresh_token(db=db, redis=redis, refresh_token=refresh_token)
+    response_data = new_token
+    if request.headers.get("X-Auth-Client") == "web":
+        response_data = new_token.model_copy(update={"refresh_token": ""})
+    response = SuccessResponse(data=response_data, msg="刷新成功")
+    _set_refresh_cookie(response, new_token.refresh_token, remember=True)
+    return response
 
 
 @AuthRouter.get("/captcha/get", summary="获取验证码", response_model=ResponseSchema[CaptchaOutSchema])
@@ -81,13 +121,23 @@ async def slider_complete_controller(
 
 @AuthRouter.post("/logout", summary="退出登录", response_model=ResponseSchema[None], dependencies=[Depends(get_current_user)])
 async def logout_controller(
+    request: Request,
     redis: Annotated[Redis, Depends(redis_getter)],
-    payload: Annotated[str, Body(description="退出登录参数")],
+    payload: Annotated[str | None, Body(description="退出登录参数（H5 兼容）")] = None,
 ) -> JSONResponse:
-    if await LoginService.logout(redis=redis, token=payload):
+    token = (
+        payload
+        or request.cookies.get(settings.REFRESH_COOKIE_NAME)
+        or request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    )
+    if token and await LoginService.logout(redis=redis, token=token):
         logger.info("退出成功")
-        return SuccessResponse(msg="退出成功")
-    return ErrorResponse(msg="退出失败")
+        response = SuccessResponse(msg="退出成功")
+        _clear_refresh_cookie(response)
+        return response
+    response = ErrorResponse(msg="退出失败")
+    _clear_refresh_cookie(response)
+    return response
 
 
 @AuthRouter.get("/oauth/{provider}/login", summary="第三方OAuth跳转")
@@ -117,6 +167,7 @@ async def oauth_callback_controller(
     state: Annotated[str | None, Query(description="OAuth 状态参数")] = None,
 ) -> RedirectResponse:
     """处理第三方平台回调并回跳前端登录页（成功携带令牌 / 失败携带原因）。"""
+    refresh_holder: dict[str, str] = {}
     url: str = await finish_oauth_login(
         request=request,
         redis=redis,
@@ -124,8 +175,12 @@ async def oauth_callback_controller(
         provider=provider,
         code=code,
         state=state,
+        on_token=lambda token: refresh_holder.update(refresh=token),
     )
-    return RedirectContentResponse(url, 302)
+    response = RedirectContentResponse(url, 302)
+    if refresh_holder.get("refresh"):
+        _set_refresh_cookie(response, refresh_holder["refresh"], remember=True)
+    return response
 
 
 # =================================================== #

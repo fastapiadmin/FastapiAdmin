@@ -17,16 +17,19 @@ const AuthAPI = {
       method: "post",
       headers: {
         "Content-Type": "multipart/form-data",
+        "X-Auth-Client": "web",
       },
       data: body,
     });
   },
 
-  refreshToken(refreshToken: string) {
+  refreshToken(refreshToken?: string) {
     return request<ApiResponse<JWTOut>>({
       url: `${API_PATH}/token/refresh`,
       method: "post",
-      data: refreshToken,
+      // Web 不传 body，依赖 HttpOnly Cookie；H5 仍可传字符串
+      data: refreshToken || undefined,
+      headers: { "X-Auth-Client": "web" },
     });
   },
 

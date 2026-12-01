@@ -9,6 +9,7 @@
 
 import json
 import secrets
+from collections.abc import Callable
 from typing import Any, Literal
 from urllib.parse import quote, urlencode
 
@@ -49,14 +50,12 @@ def _frontend_error_redirect(frontend_base: str, message: str) -> str:
     return f"{frontend_base}{sep}oauth_error={quote(message, safe='')}"
 
 
-def _frontend_success_redirect(frontend_base: str, access_token: str, refresh_token: str, token_type: str) -> str:
-    q = urlencode(
-        {
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-            "token_type": token_type,
-        },
-    )
+def _frontend_success_redirect(frontend_base: str, access_token: str, refresh_token: str | None, token_type: str) -> str:
+    payload = {"access_token": access_token, "token_type": token_type}
+    if refresh_token:
+        # 兼容非浏览器客户端；Web OAuth 不再把 refresh token 放进 URL
+        payload["refresh_token"] = refresh_token
+    q = urlencode(payload)
     sep = "&" if "?" in frontend_base else "?"
     return f"{frontend_base}{sep}{q}"
 
@@ -465,6 +464,7 @@ async def finish_oauth_login(
     provider: OAuthProvider,
     code: str | None,
     state: str | None,
+    on_token: Callable[[str], None] | None = None,
 ) -> str:
     """OAuth 回调编排：校验参数与 state → 换取令牌 → 查找/自动注册用户 → 签发登录态。
 
@@ -493,9 +493,12 @@ async def finish_oauth_login(
         # 同上：OAuth 回调是浏览器跳转边界，意外故障统一回错误页
         logger.exception("OAuth 回调处理失败")
         return _frontend_error_redirect(await _frontend(), "登录服务暂时不可用，请稍后重试")
+    if on_token:
+        on_token(token.refresh_token)
     return _frontend_success_redirect(
         frontend,
         token.access_token,
-        token.refresh_token,
+        # Web 的 refresh token 已写入 HttpOnly Cookie，不再进入 URL
+        None if on_token else token.refresh_token,
         token.token_type,
     )

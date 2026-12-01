@@ -14,42 +14,48 @@ const AUTH_KEYS = {
   ACCESS_TOKEN: "access_token",
   REFRESH_TOKEN: "refresh_token",
   REMEMBER_ME: "remember_me",
+  HAS_SESSION: "fa_has_session",
 } as const;
+
+/**
+ * Access Token 只驻留内存，避免 XSS 从 localStorage 直接读取。
+ * Refresh Token 由后端写入 HttpOnly Cookie，前端完全接触不到。
+ */
+let accessToken = "";
 
 export class Auth {
   static isLoggedIn(): boolean {
-    return !!Auth.getAccessToken();
+    return !!accessToken;
+  }
+
+  /** 当前标签页是否曾登录，用于刷新后静默续期。 */
+  static hasSession(): boolean {
+    return localStorage.getItem(AUTH_KEYS.HAS_SESSION) === "true";
   }
 
   static getAccessToken(): string {
-    const isRememberMe = Auth.getRememberMe();
-    return isRememberMe
-      ? localStorage.getItem(AUTH_KEYS.ACCESS_TOKEN) || ""
-      : sessionStorage.getItem(AUTH_KEYS.ACCESS_TOKEN) || "";
+    return accessToken;
   }
 
+  /** 兼容旧调用；Web 端 refresh token 不再落 localStorage。 */
   static getRefreshToken(): string {
-    const isRememberMe = Auth.getRememberMe();
-    return isRememberMe
-      ? localStorage.getItem(AUTH_KEYS.REFRESH_TOKEN) || ""
-      : sessionStorage.getItem(AUTH_KEYS.REFRESH_TOKEN) || "";
+    return "";
   }
 
-  static setTokens(accessToken: string, refreshToken: string, rememberMe: boolean): void {
+  static setTokens(accessTokenValue: string, _refreshToken?: string, rememberMe = false): void {
+    accessToken = accessTokenValue;
     localStorage.setItem(AUTH_KEYS.REMEMBER_ME, String(rememberMe));
-
-    if (rememberMe) {
-      localStorage.setItem(AUTH_KEYS.ACCESS_TOKEN, accessToken);
-      localStorage.setItem(AUTH_KEYS.REFRESH_TOKEN, refreshToken);
-    } else {
-      sessionStorage.setItem(AUTH_KEYS.ACCESS_TOKEN, accessToken);
-      sessionStorage.setItem(AUTH_KEYS.REFRESH_TOKEN, refreshToken);
-      localStorage.removeItem(AUTH_KEYS.ACCESS_TOKEN);
-      localStorage.removeItem(AUTH_KEYS.REFRESH_TOKEN);
-    }
+    localStorage.setItem(AUTH_KEYS.HAS_SESSION, "true");
+    // 清理升级前残留的 token 明文
+    localStorage.removeItem(AUTH_KEYS.ACCESS_TOKEN);
+    localStorage.removeItem(AUTH_KEYS.REFRESH_TOKEN);
+    sessionStorage.removeItem(AUTH_KEYS.ACCESS_TOKEN);
+    sessionStorage.removeItem(AUTH_KEYS.REFRESH_TOKEN);
   }
 
   static clearAuth(): void {
+    accessToken = "";
+    localStorage.removeItem(AUTH_KEYS.HAS_SESSION);
     localStorage.removeItem(AUTH_KEYS.ACCESS_TOKEN);
     localStorage.removeItem(AUTH_KEYS.REFRESH_TOKEN);
     sessionStorage.removeItem(AUTH_KEYS.ACCESS_TOKEN);

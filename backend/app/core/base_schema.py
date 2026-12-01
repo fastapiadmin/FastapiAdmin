@@ -117,7 +117,7 @@ class JWTOutSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     access_token: str = Field(..., min_length=1, description="访问token")
-    refresh_token: str = Field(..., min_length=1, description="刷新token")
+    refresh_token: str = Field(default="", description="刷新token；Web 端通过 HttpOnly Cookie 下发，JSON 中为空")
     token_type: str = Field(default="Bearer", description="token类型")
     expires_in: int = Field(..., gt=0, description="过期时间(秒)")
 
