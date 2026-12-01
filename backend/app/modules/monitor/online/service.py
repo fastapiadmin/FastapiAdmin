@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.enums import RedisInitKeyConfig
 from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
-from app.core.security import decode_access_token
 from app.modules.system.log.model import LoginLogModel
 from app.modules.system.user.model import UserModel
 
@@ -31,28 +30,25 @@ class OnlineService:
         search: OnlineQueryParam | None = None,
         db: AsyncSession | None = None,
     ) -> list[dict]:
-        keys = await RedisCURD(redis).scan_keys(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:*")
-        tokens = await RedisCURD(redis).mget(keys)
+        keys = await RedisCURD(redis).scan_keys(f"{RedisInitKeyConfig.USER_SESSION.key}:*")
+        sessions = await RedisCURD(redis).mget(keys)
 
         online_users: list[dict] = []
-        for key, token in zip(keys, tokens, strict=True):
-            if not token:
+        for key, raw in zip(keys, sessions, strict=True):
+            if not raw:
                 continue
+            key_str = key.decode() if isinstance(key, bytes) else key
+            session_id = key_str.split(":")[-1]
             try:
-                payload = decode_access_token(token=token)
-                session_id = payload.sub
-
-                raw = await RedisCURD(redis).get(f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}")
-                if not raw:
-                    continue
-                online_users.append(json.loads(raw))
+                data = json.loads(raw)
+                if not data.get("session_id"):
+                    data["session_id"] = session_id
+                online_users.append(data)
             except Exception:
-                # token 已过期或无效，清理 Redis 中的脏数据
-                key_str = key.decode() if isinstance(key, bytes) else key
-                session_id = key_str.split(":")[-1]
+                # 会话 JSON 损坏：清理同一会话的关联键
                 await RedisCURD(redis).delete(key_str)
                 await RedisCURD(redis).delete(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}")
-                await RedisCURD(redis).delete(f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}")
+                await RedisCURD(redis).delete(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}")
                 continue
 
         # 在线列表展示实时用户资料，避免昵称/手机号等仍显示登录时的快照

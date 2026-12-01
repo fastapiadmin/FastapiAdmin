@@ -15,7 +15,7 @@ def test_build_login_out_with_mobile() -> None:
 
 
 def test_build_session_dict() -> None:
-    user = SimpleNamespace(id=1, is_superuser=False, status=0, name="N", username="u", dept_id=2, mobile=None, email=None, gender=None, avatar=None, last_login=None)
+    user = SimpleNamespace(id=1, is_superuser=False, status=0, name="N", username="u", password="hashed", dept_id=2, mobile=None, email=None, gender=None, avatar=None, last_login=None)
     ua = SimpleNamespace(os=SimpleNamespace(family="mac"), user_agent=SimpleNamespace(family="chrome"), device=SimpleNamespace(family="pc"))
     d = LoginService._build_session_dict(user, "sid", ["p"], [1], "127.0.0.1", "loc", ua, "PC")
     assert d["session_id"] == "sid" and d["permissions"] == ["p"]

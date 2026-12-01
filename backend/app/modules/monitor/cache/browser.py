@@ -72,6 +72,9 @@ class RedisBrowserService:
     def _raw_client_for_db(redis: Redis, db: int) -> Redis:
         """二进制安全客户端：APScheduler 等键的值是 pickle 字节，不能交给 decode_responses 客户端。"""
         kwargs = dict(redis.connection_pool.connection_kwargs)
+        if not kwargs.get("decode_responses", False) and kwargs.get("db") == db:
+            # 已经是二进制安全客户端（测试替身或调用方自带），无需再建连接
+            return redis
         kwargs["db"] = db
         kwargs["decode_responses"] = False
         return Redis(**kwargs)

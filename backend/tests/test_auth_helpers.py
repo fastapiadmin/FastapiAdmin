@@ -12,7 +12,7 @@ from app.modules.system.auth.service import CaptchaService, LoginService
 
 
 def _user(**over):
-    data = dict(id=1, username="u", name="U", avatar=None, is_superuser=False, status=0, dept_id=None, mobile="1", email=None, gender=0, last_login=None, roles=[])
+    data = dict(id=1, username="u", name="U", password="hashed", avatar=None, is_superuser=False, status=0, dept_id=None, mobile="1", email=None, gender=0, last_login=None, roles=[])
     data.update(over)
     return SimpleNamespace(**data)
 

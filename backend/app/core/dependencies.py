@@ -157,11 +157,6 @@ async def _authenticate(
                 key=f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
                 expire=settings.REFRESH_TOKEN_EXPIRE_SECONDS,
             )
-            # access_token 是在线列表的扫描键；滑动会话必须同步续期，否则 12h 后从在线列表消失
-            await crud.expire(
-                key=f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}",
-                expire=settings.REFRESH_TOKEN_EXPIRE_SECONDS,
-            )
 
     username = user_info.get("user_name")
     if not username:

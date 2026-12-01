@@ -27,7 +27,7 @@ class RedisCURD:
 
 
 def _user():
-    return SimpleNamespace(id=1, username="u", name="U", avatar=None, is_superuser=False, status=0, dept_id=None, mobile=None, email=None, gender=0, last_login=None, roles=[])
+    return SimpleNamespace(id=1, username="u", name="U", password="hashed", avatar=None, is_superuser=False, status=0, dept_id=None, mobile=None, email=None, gender=0, last_login=None, roles=[])
 
 
 def _patch_token(monkeypatch, user_override=None):
@@ -49,7 +49,7 @@ async def test_create_token(monkeypatch: pytest.MonkeyPatch) -> None:
     req = SimpleNamespace(headers={"user-agent": "ua"}, client=SimpleNamespace(host="1.1.1.1"))
     out = await LoginService.create_token(req, redis, _user(), "pc")
     assert out.access_token == "tok-access" and out.refresh_token == "tok-refresh"
-    assert len(redis.store) == 3
+    assert len(redis.store) == 2
 
 
 async def test_refresh_success_and_replay(monkeypatch: pytest.MonkeyPatch) -> None:
