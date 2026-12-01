@@ -105,8 +105,8 @@ async def _authenticate(
         if not token:
             raise CustomException(msg="认证已失效", code=RET.UNAUTHORIZED.code)
 
-    # 滑动模式下跳过 JWT exp 校验，由 Redis session TTL 决定实际有效期
-    payload = decode_access_token(token, verify_exp=not settings.TOKEN_SLIDING_EXPIRE)
+    # Access JWT 始终校验 exp：短有效期由客户端 refresh 续期，session 只负责撤销与滑动空闲续期
+    payload = decode_access_token(token, verify_exp=True)
     if not payload or payload.is_refresh:
         raise CustomException(msg="非法凭证", code=RET.INVALID_CREDENTIALS.code)
 
