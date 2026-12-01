@@ -18,7 +18,6 @@ import { useSettingsStore } from "@stores";
 import { echarts, type EChartsOption } from "@/plugins/echarts";
 import OnlineAPI, { type OnlineUserTable } from "@/api/module_monitor/online";
 import worldGeo from "@/assets/map/world.json";
-import chinaGeo from "@/mock/json/chinaMap.json";
 
 defineOptions({ name: "OnlineWorldMap" });
 
@@ -172,16 +171,34 @@ const points = ref<
     selected: boolean;
   }>
 >([]);
+const countryCoords: Record<string, [number, number]> = {
+  China: [104, 35],
+  "United States": [-98, 39],
+  Japan: [138, 36],
+  Singapore: [103.8, 1.35],
+  "United Kingdom": [-1.5, 52.5],
+  Germany: [10.5, 51],
+  Australia: [134, -25],
+  Canada: [-106, 56],
+  France: [2.5, 46],
+  Russia: [100, 60],
+  India: [78, 22],
+  "South Korea": [127.8, 36],
+  Brazil: [-51, -10],
+  Vietnam: [106, 16],
+  Thailand: [101, 15],
+  Malaysia: [102, 4],
+  Indonesia: [113, -2],
+};
+
 function isChinaPoint(point: { value: [number, number, number] }) {
   return (
     point.value[0] >= 73 && point.value[0] <= 135 && point.value[1] >= 18 && point.value[1] <= 54
   );
 }
-const hasDomestic = computed(() => points.value.some(isChinaPoint));
+const hasForeignPoint = computed(() => points.value.some((point) => !isChinaPoint(point)));
 const selectedPoint = computed(() => points.value.find((point) => point.selected));
-const useChinaMap = computed(
-  () => hasDomestic.value && (!selectedPoint.value || isChinaPoint(selectedPoint.value))
-);
+const globalView = computed(() => hasForeignPoint.value);
 function resolveLocation(location?: string): [number, number] | null {
   if (!location) return null;
   for (const [key, coord] of Object.entries(cityCoords)) {
@@ -190,7 +207,8 @@ function resolveLocation(location?: string): [number, number] | null {
   for (const [key, coord] of Object.entries(provinceCoords)) {
     if (location.includes(key)) return coord;
   }
-  return null;
+  const country = countryName(location);
+  return country ? (countryCoords[country] ?? null) : null;
 }
 
 async function loadMapUsers() {
@@ -232,16 +250,38 @@ const countryAliases: Array<[string, string]> = [
   ["越南", "Vietnam"],
   ["泰国", "Thailand"],
   ["马来西亚", "Malaysia"],
+  ["中国", "China"],
+  ["China", "China"],
+  ["United States", "United States"],
+  ["USA", "United States"],
+  ["Japan", "Japan"],
+  ["Singapore", "Singapore"],
+  ["United Kingdom", "United Kingdom"],
+  ["UK", "United Kingdom"],
+  ["Germany", "Germany"],
+  ["Australia", "Australia"],
+  ["Canada", "Canada"],
+  ["France", "France"],
+  ["Russia", "Russia"],
+  ["India", "India"],
+  ["South Korea", "South Korea"],
+  ["Brazil", "Brazil"],
+  ["Vietnam", "Vietnam"],
+  ["Thailand", "Thailand"],
+  ["Malaysia", "Malaysia"],
+  ["印度尼西亚", "Indonesia"],
+  ["Indonesia", "Indonesia"],
 ];
 function countryName(location?: string) {
   if (!location) return "";
   for (const [alias, name] of countryAliases) {
     if (location.includes(alias)) return name;
   }
-  return "China";
+  return "";
 }
 const userCountryRegions = computed(() => {
   const names = new Set(points.value.map((point) => countryName(point.user.login_location)));
+  names.add("China");
   return [...names].filter(Boolean).map((name) => ({ name }));
 });
 
@@ -313,14 +353,14 @@ function render() {
       },
     },
     geo: {
-      map: useChinaMap.value ? "china" : "world",
+      map: "world",
       roam: true,
-      scaleLimit: { min: 1, max: 4 },
+      scaleLimit: { min: 0.8, max: 5 },
       silent: false,
       left: "center",
       top: "center",
-      center: useChinaMap.value ? [104, 36] : [0, 0],
-      zoom: useChinaMap.value ? 1 : 1,
+      center: globalView.value ? [10, 20] : [104, 36],
+      zoom: globalView.value ? 1.1 : 3.2,
       itemStyle: {
         areaColor,
         borderColor,
@@ -329,19 +369,17 @@ function render() {
         shadowColor: dark ? "rgba(0,0,0,.32)" : "rgba(69,102,190,.10)",
         shadowOffsetY: 6,
       },
-      regions: useChinaMap.value
-        ? undefined
-        : userCountryRegions.value.map((region) => ({
-            ...region,
-            label: { show: true, color: labelColor, fontSize: 9 },
-            itemStyle: region.name === "China" ? { areaColor: chinaColor } : undefined,
-          })),
+      regions: userCountryRegions.value.map((region) => ({
+        ...region,
+        label: { show: true, color: labelColor, fontSize: 9 },
+        itemStyle: region.name === "China" ? { areaColor: chinaColor } : undefined,
+      })),
       emphasis: {
         itemStyle: { areaColor: dark ? "#333338" : "#d8dbe0" },
         label: { show: true, color: dark ? "#f0f0f2" : "#3f444b" },
       },
       label: {
-        show: useChinaMap.value,
+        show: false,
         color: labelColor,
         fontSize: 9,
         formatter: (params: any) =>
@@ -351,20 +389,16 @@ function render() {
       },
     },
     series: [
-      ...(useChinaMap.value
-        ? []
-        : [
-            {
-              type: "lines",
-              coordinateSystem: "geo",
-              polyline: true,
-              silent: true,
-              data: graticuleData(),
-              lineStyle: { color: gridColor, width: 0.55, opacity: 0.9 },
-              z: 1,
-              zlevel: 0,
-            },
-          ]),
+      {
+        type: "lines",
+        coordinateSystem: "geo",
+        polyline: true,
+        silent: true,
+        data: graticuleData(),
+        lineStyle: { color: gridColor, width: 0.55, opacity: 0.9 },
+        z: 1,
+        zlevel: 0,
+      },
       {
         type: "effectScatter",
         coordinateSystem: "geo",
@@ -424,7 +458,6 @@ function render() {
 function registerWorld() {
   if (registered) return;
   echarts.registerMap("world", worldGeo as any);
-  echarts.registerMap("china", chinaGeo as any);
   registered = true;
 }
 

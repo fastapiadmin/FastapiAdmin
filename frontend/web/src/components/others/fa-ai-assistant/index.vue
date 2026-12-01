@@ -26,20 +26,12 @@
     </div>
 
     <!-- AI 对话框 -->
-    <ElDialog
+    <FaDialog
       v-model="dialogVisible"
       title="AI 智能助手"
       width="600px"
       :close-on-click-modal="false"
-      draggable
     >
-      <template #header>
-        <div class="flex gap-3 items-center">
-          <FaSvgIcon :icon="resolveIconForFaSvgIcon('ai')" class="w-7 h-7" />
-          <span class="text-lg font-semibold text-(--el-text-color-primary)">AI 智能助手</span>
-        </div>
-      </template>
-
       <!-- 命令输入 -->
       <div class="mb-4">
         <ElInput
@@ -113,7 +105,7 @@
           </ElButton>
         </div>
       </template>
-    </ElDialog>
+    </FaDialog>
   </div>
 </template>
 

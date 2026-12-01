@@ -155,16 +155,15 @@
       </ElCard>
     </div>
 
-    <ElDialog
+    <FaDialog
       v-model="manageVisible"
       title="键空间管理"
       width="min(1280px, 94vw)"
       top="4vh"
-      class="cache-manage-dialog"
-      destroy-on-close
+      dialog-class="cache-manage-dialog"
     >
       <CacheKeyspaceManager />
-    </ElDialog>
+    </FaDialog>
   </div>
 </template>
 

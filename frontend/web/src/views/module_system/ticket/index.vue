@@ -1,52 +1,48 @@
 <template>
   <div class="fa-full-height">
-    <FaSearchBar
-      v-show="showSearchBar"
-      v-model="searchForm"
-      :items="ticketSearchItems"
-      :is-expand="false"
-      :show-expand="true"
-      :show-reset="true"
-      :show-search="true"
-      :disabled-search="false"
-      :default-expanded="false"
-      include-audit
-      @search="handleSearchBarSearch"
-      @reset="onResetSearch"
-    />
-
-    <ElCard
-      class="fa-table-card"
-      :style="{ 'margin-top': showSearchBar ? 'var(--fa-space-4, 16px)' : '0' }"
+    <FaTablePage
+      v-model:show-search-bar="showSearchBar"
+      :loading="loading"
+      layout="search,refresh"
+      @refresh="fetchData"
     >
-      <FaTableHeader
-        v-model:columns="columnChecks"
-        v-model:showSearchBar="showSearchBar"
-        :loading="loading"
-        layout="search,refresh"
-        @refresh="fetchData"
-      >
-        <template #left>
-          <ElButton
-            v-hasPerm="['module_system:ticket:create']"
-            type="primary"
-            @click="handleOpenDialog('create')"
-          >
-            <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
-            提交工单
-          </ElButton>
-          <ElButton
-            v-hasPerm="['module_system:ticket:delete']"
-            v-if="selectedIds.length"
-            type="danger"
-            :loading="batchDeleting"
-            @click="handleBatchDelete"
-          >
-            <ElIcon><FaSvgIcon icon="ri:delete-bin-4-line" /></ElIcon>
-            批量删除
-          </ElButton>
-        </template>
-      </FaTableHeader>
+      <template #search>
+        <FaSearchBar
+          v-show="showSearchBar"
+          v-model="searchForm"
+          :items="ticketSearchItems"
+          :is-expand="false"
+          :show-expand="true"
+          :show-reset="true"
+          :show-search="true"
+          :disabled-search="false"
+          :default-expanded="false"
+          include-audit
+          @search="handleSearchBarSearch"
+          @reset="onResetSearch"
+        />
+      </template>
+
+      <template #header-left>
+        <ElButton
+          v-hasPerm="['module_system:ticket:create']"
+          type="primary"
+          @click="handleOpenDialog('create')"
+        >
+          <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
+          提交工单
+        </ElButton>
+        <ElButton
+          v-hasPerm="['module_system:ticket:delete']"
+          v-if="selectedIds.length"
+          type="danger"
+          :loading="batchDeleting"
+          @click="handleBatchDelete"
+        >
+          <ElIcon><FaSvgIcon icon="ri:delete-bin-4-line" /></ElIcon>
+          批量删除
+        </ElButton>
+      </template>
 
       <FaCardGrid
         :items="data"
@@ -172,7 +168,7 @@
           </ElRow>
         </template>
       </FaCardGrid>
-    </ElCard>
+    </FaTablePage>
 
     <FaDialog
       v-model="dialogVisible.visible"

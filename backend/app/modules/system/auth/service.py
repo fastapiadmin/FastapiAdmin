@@ -404,12 +404,6 @@ class LoginService:
         )
 
         await RedisCURD(redis).set(
-            key=f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}",
-            value=access_token,
-            expire=int(access_expires.total_seconds()),
-        )
-
-        await RedisCURD(redis).set(
             key=f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
             value=refresh_token,
             expire=int(refresh_expires.total_seconds()),
@@ -494,12 +488,6 @@ class LoginService:
                 exp=now + refresh_expires,
                 jti=uuid.uuid4().hex,
             ),
-        )
-
-        await RedisCURD(redis).set(
-            key=f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}",
-            value=access_token,
-            expire=int(access_expires.total_seconds()),
         )
 
         await RedisCURD(redis).set(
