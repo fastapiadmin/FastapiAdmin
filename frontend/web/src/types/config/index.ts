@@ -89,7 +89,6 @@ export interface EnvConfig {
   VITE_VERSION: string;
   VITE_PORT: string;
   VITE_BASE_URL: string;
-  VITE_API_URL: string;
   VITE_USE_MOCK?: string;
   VITE_USE_GZIP?: string;
   VITE_USE_CDN?: string;

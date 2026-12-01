@@ -52,8 +52,20 @@ class _FakeRedis:
         return None
 
 
+def _authorized_tools(redis=None):
+    auth = SimpleNamespace(
+        user=SimpleNamespace(is_superuser=False),
+        permissions=[
+            "module_monitor:server:query",
+            "module_monitor:cache:query",
+            "module_task:cronjob:job:query",
+        ],
+    )
+    return build_readonly_tools(auth, redis)
+
+
 def test_tool_list_is_readonly_and_has_no_injected_params() -> None:
-    tools = build_readonly_tools(None, None)  # type: ignore[arg-type]
+    tools = _authorized_tools()  # type: ignore[arg-type]
     assert [tool.name for tool in tools] == [
         "server_status",
         "cron_jobs",
@@ -67,13 +79,13 @@ def test_tool_list_is_readonly_and_has_no_injected_params() -> None:
 
 
 async def test_redis_keys_returns_names_only() -> None:
-    tools = {tool.name: tool for tool in build_readonly_tools(None, _FakeRedis(["a:1", "b:2"]))}  # type: ignore[arg-type]
+    tools = {tool.name: tool for tool in _authorized_tools(_FakeRedis(["a:1", "b:2"]))}  # type: ignore[arg-type]
     result = await tools["redis_keys"].func(pattern="a*", limit=10)
     assert result["keys"] == ["a:1", "b:2"]
 
 
 async def test_redis_keys_without_redis_returns_error() -> None:
-    tools = {tool.name: tool for tool in build_readonly_tools(None, None)}  # type: ignore[arg-type]
+    tools = {tool.name: tool for tool in _authorized_tools()}  # type: ignore[arg-type]
     result = await tools["redis_keys"].func()
     assert "error" in result
 
@@ -83,7 +95,7 @@ async def test_server_status_error_is_converted(monkeypatch: pytest.MonkeyPatch)
         raise RuntimeError("psutil broken")
 
     monkeypatch.setattr(registry_module.ServerService, "get_server_monitor_info", staticmethod(_boom))
-    tools = {tool.name: tool for tool in build_readonly_tools(None, None)}  # type: ignore[arg-type]
+    tools = {tool.name: tool for tool in _authorized_tools()}  # type: ignore[arg-type]
     result = await tools["server_status"].func()
     assert "error" in result and "psutil broken" in result["error"]
 
@@ -109,7 +121,7 @@ async def test_cron_jobs_returns_compact_rows(monkeypatch: pytest.MonkeyPatch) -
             return False
 
     monkeypatch.setattr(registry_module, "async_db_session", lambda: _FakeSession())
-    tools = {tool.name: tool for tool in build_readonly_tools(None, None)}  # type: ignore[arg-type]
+    tools = {tool.name: tool for tool in _authorized_tools()}  # type: ignore[arg-type]
     rows = await tools["cron_jobs"].func(limit=5)
     assert rows == [{"job_name": "sync", "trigger_type": "cron", "next_run_time": "2026-01-01 00:00", "status": 0}]
 
@@ -144,7 +156,18 @@ def test_agno_factory_injects_tools(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_chat_service_tools_switch_off_keeps_behavior() -> None:
     service = ChatService.__new__(ChatService)
-    setattr(service, "auth", SimpleNamespace(user=SimpleNamespace(is_superuser=True, username="root")))
+    setattr(
+        service,
+        "auth",
+        SimpleNamespace(
+            user=SimpleNamespace(is_superuser=True, username="root"),
+            permissions=[
+                "module_monitor:server:query",
+                "module_monitor:cache:query",
+                "module_task:cronjob:job:query",
+            ],
+        ),
+    )
     setattr(service, "redis", None)
     assert service._chat_tools(False) == []
     enabled = service._chat_tools(True)
@@ -171,3 +194,10 @@ def test_guard_rejects_hallucinated_signature_param(missing: Exception) -> None:
     with pytest.raises(RuntimeError):
         _assert_no_injected_params([spec])
     assert isinstance(missing, Exception)
+
+
+def test_readonly_tools_require_matching_permissions() -> None:
+    auth = SimpleNamespace(user=SimpleNamespace(is_superuser=False), permissions=["module_monitor:server:query"])
+    assert [tool.name for tool in build_readonly_tools(auth, None)] == ["server_status"]
+    superuser = SimpleNamespace(user=SimpleNamespace(is_superuser=True), permissions=[])
+    assert len(build_readonly_tools(superuser, None)) == 3

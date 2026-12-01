@@ -199,6 +199,10 @@ defineOptions({
 
 {% if has_dict_column %}
 const dictStore = useDictStore();
+const dictLabelText = (type: string, value: unknown): string => {
+  const label = dictStore.getDictLabel(type, String(value ?? ""));
+  return typeof label === "string" ? label : label.dict_label;
+};
 {% endif %}
 
 const createInitialFormData = (): {{ class_name }}Form => ({
@@ -471,7 +475,14 @@ const {
         },
       },
       {% elif (column.html_type == "select" or column.html_type == "radio") and column.dict_type %}
-      { prop: "{{ column.column_name }}", label: "{{ comment }}", minWidth: 120, showOverflowTooltip: true },
+      {
+        prop: "{{ column.column_name }}",
+        label: "{{ comment }}",
+        minWidth: 120,
+        showOverflowTooltip: true,
+        formatter: (row: {{ class_name }}Table) =>
+          dictLabelText("{{ column.dict_type }}", row.{{ column.column_name }}),
+      },
       {% else %}
       { prop: "{{ column.column_name }}", label: "{{ comment }}", minWidth: 120, showOverflowTooltip: true },
       {% endif %}
@@ -535,6 +546,12 @@ const detailItems: import("@/components/display/fa-descriptions/index.vue").Desc
   { label: "创建时间", prop: "created_time" },
   {% elif column.column_name == 'updated_time' %}
   { label: "更新时间", prop: "updated_time" },
+  {% elif column.dict_type and (column.html_type == "select" or column.html_type == "radio") %}
+  {
+    label: "{{ comment }}",
+    prop: "{{ column.column_name }}",
+    formatter: (value: unknown) => dictLabelText("{{ column.dict_type }}", value),
+  },
   {% elif column.python_type == 'dict' %}
   { label: "{{ comment }}", prop: "{{ column.column_name }}", slot: "{{ column.column_name }}" },
   {% else %}

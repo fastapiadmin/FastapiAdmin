@@ -61,7 +61,7 @@ async def test_delete_clear_online(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(RedisCURD, "clear", staticmethod(clear))
     await OnlineService.delete_online(object(), "sid")
     await OnlineService.clear_online(object())
-    assert len(calls) == 6
+    assert len(calls) == 9
 
 
 async def test_build_login_trend(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -125,3 +125,36 @@ async def test_online_missing_session_is_skipped(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(RedisCURD, "mget", staticmethod(mget))
     monkeypatch.setattr(RedisCURD, "delete", staticmethod(delete))
     assert await OnlineService.get_online_list(object()) == []
+
+
+async def test_online_list_uses_index_without_scan(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.redis_crud import RedisCURD
+
+    class FakeRedis:
+        async def smembers(self, key):
+            assert key == "online_sessions"
+            return {b"a"}
+
+        async def sadd(self, *args):
+            raise AssertionError("ready 索引不应重建")
+
+        async def srem(self, *args):
+            return None
+
+    async def no_scan(*args, **kwargs):
+        raise AssertionError("已建立索引时不应全量 SCAN")
+
+    async def get(key):
+        if key == "online_sessions:ready":
+            return "1"
+        return None
+
+    async def mget(keys):
+        assert keys == ["user_session:a"]
+        return [json.dumps({"user_id": 1, "name": "Alice", "session_id": "a"})]
+
+    monkeypatch.setattr(RedisCURD, "get", staticmethod(get))
+    monkeypatch.setattr(RedisCURD, "mget", staticmethod(mget))
+    monkeypatch.setattr(RedisCURD, "scan_keys", staticmethod(no_scan))
+    result = await OnlineService.get_online_list(FakeRedis())  # type: ignore[arg-type]
+    assert [item["name"] for item in result] == ["Alice"]

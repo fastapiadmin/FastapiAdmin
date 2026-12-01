@@ -16,6 +16,7 @@ from app.config.setting import settings
 from app.core.exceptions import CustomException
 from app.core.logger import logger, reset_correlation_id, set_correlation_id
 from app.core.redis_crud import RedisCURD
+from app.modules.system.params.access_list import match_ip, parse_access_list
 from app.utils.ip_local_util import get_client_ip
 
 
@@ -45,11 +46,11 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
         try:
             path = request.url.path
             config = await self._load_config(request)
-            is_blacklisted = bool(client_ip and client_ip in config[SysParamKey.IP_BLACK_LIST])
+            is_blacklisted = match_ip(client_ip, config[SysParamKey.IP_BLACK_LIST])
             in_demo = (
-                config.get(SysParamKey.DEMO_ENABLE, False)
+                (config.get(SysParamKey.DEMO_ENABLE, False) or settings.DEMO_ENABLE)
                 and request.method != "GET"
-                and (client_ip is None or client_ip not in config.get(SysParamKey.IP_WHITE_LIST, ()))
+                and not match_ip(client_ip, config.get(SysParamKey.IP_WHITE_LIST, ()))
                 and not any(
                     path.startswith(item.rstrip("*")) if item.endswith("*") else path == item
                     for item in settings.WHITE_API_LIST_PATH
@@ -77,7 +78,11 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
         """加载中间件配置，失败时返回全部默认值。"""
         redis = getattr(request.app.state, "redis", None)
         if not redis:
-            return {SysParamKey.DEMO_ENABLE: False, SysParamKey.IP_WHITE_LIST: (), SysParamKey.IP_BLACK_LIST: ()}
+            return {
+                SysParamKey.DEMO_ENABLE: False,
+                SysParamKey.IP_WHITE_LIST: [],
+                SysParamKey.IP_BLACK_LIST: [],
+            }
         try:
             config_keys = [
                 f"{RedisInitKeyConfig.SYSTEM_CONFIG.key}:{SysParamKey.DEMO_ENABLE.value}",
@@ -96,7 +101,11 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
                 except Exception as e:
                     # DB 回源失败时保留已有键的解析结果，不能把整个配置重置为默认值
                     logger.warning(f"系统配置缓存回源失败，保留已有缓存: {e}")
-            result: dict[str, Any] = {SysParamKey.DEMO_ENABLE: False, SysParamKey.IP_WHITE_LIST: (), SysParamKey.IP_BLACK_LIST: ()}
+            result: dict[str, Any] = {
+                SysParamKey.DEMO_ENABLE: False,
+                SysParamKey.IP_WHITE_LIST: [],
+                SysParamKey.IP_BLACK_LIST: [],
+            }
             raw_demo, raw_white, raw_black = config_values
             for raw, key in ((raw_demo, SysParamKey.DEMO_ENABLE), (raw_white, SysParamKey.IP_WHITE_LIST), (raw_black, SysParamKey.IP_BLACK_LIST)):
                 if not raw:
@@ -113,11 +122,21 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
                     continue
                 if key == SysParamKey.DEMO_ENABLE:
                     result[key.value] = cv in (True, "true", "1", "yes", "on")
+                elif key in (SysParamKey.IP_WHITE_LIST, SysParamKey.IP_BLACK_LIST):
+                    try:
+                        result[key.value] = parse_access_list(cv)
+                    except ValueError as exc:
+                        logger.error("访问控制名单配置无效 {}: {}", key.value, exc)
+                        result[key.value] = []
                 else:
                     result[key.value] = json.loads(cv) if isinstance(cv, str) else cv
             return result
         except Exception:
-            return {SysParamKey.DEMO_ENABLE: False, SysParamKey.IP_WHITE_LIST: (), SysParamKey.IP_BLACK_LIST: ()}
+            return {
+                SysParamKey.DEMO_ENABLE: False,
+                SysParamKey.IP_WHITE_LIST: [],
+                SysParamKey.IP_BLACK_LIST: [],
+            }
 
 
 class CustomGZipMiddleware(GZipMiddleware):

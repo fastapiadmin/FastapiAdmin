@@ -43,6 +43,7 @@ def _set_refresh_cookie(response: JSONResponse, refresh_token: str, *, remember:
         httponly=True,
         secure=settings.ENVIRONMENT.value == "prod",
         samesite=settings.REFRESH_COOKIE_SAMESITE,
+        domain=settings.REFRESH_COOKIE_DOMAIN or None,
         path=settings.REFRESH_COOKIE_PATH,
     )
 
@@ -53,6 +54,7 @@ def _clear_refresh_cookie(response: JSONResponse) -> None:
         path=settings.REFRESH_COOKIE_PATH,
         secure=settings.ENVIRONMENT.value == "prod",
         samesite=settings.REFRESH_COOKIE_SAMESITE,
+        domain=settings.REFRESH_COOKIE_DOMAIN or None,
     )
 
 

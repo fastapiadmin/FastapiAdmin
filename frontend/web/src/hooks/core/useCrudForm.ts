@@ -76,11 +76,27 @@ export function useCrudForm<T extends object>(options: {
 
   const submitLoading = ref(false);
 
+  /**
+   * 用初始表单重置，并删除 initialFormData 之外的残留键。
+   *
+   * update 详情响应包含审计字段，直接 Object.assign 后切到 create 会把这些
+   * 键带进新增请求。这里先清空再合并，保证表单数据始终等于初始结构。
+   */
+  function assignInitialFormData() {
+    const initialKeys = new Set(Object.keys(initialFormData));
+    for (const key of Object.keys(formData.value)) {
+      if (!initialKeys.has(key)) {
+        delete (formData.value as Record<string, unknown>)[key];
+      }
+    }
+    Object.assign(formData.value, initialFormData);
+  }
+
   /** 重置表单 */
   async function resetForm() {
     dataFormRef.value?.resetFields();
     dataFormRef.value?.clearValidate();
-    Object.assign(formData.value, initialFormData);
+    assignInitialFormData();
   }
 
   /** 关闭对话框并重置表单 */
@@ -106,7 +122,7 @@ export function useCrudForm<T extends object>(options: {
       } else if (type === "update") {
         dialogVisible.title = titleMap.update ?? defaultTitles.update;
         // update 时先重置表单，避免闪烁旧数据
-        Object.assign(formData.value, initialFormData);
+        assignInitialFormData();
       }
       formRenderKey.value += 1;
       dialogVisible.visible = true;
@@ -122,7 +138,7 @@ export function useCrudForm<T extends object>(options: {
       }
     } else {
       dialogVisible.title = titleMap.create ?? defaultTitles.create;
-      Object.assign(formData.value, initialFormData);
+      assignInitialFormData();
       (formData.value as Record<string, unknown>).id = undefined;
       if (extra) {
         Object.assign(formData.value, extra);

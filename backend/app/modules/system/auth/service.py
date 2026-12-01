@@ -11,7 +11,7 @@ from fastapi import Request
 from redis.asyncio.client import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.common.enums import EnvironmentEnum, RedisInitKeyConfig
+from app.common.enums import EnvironmentEnum, RedisInitKeyConfig, SysParamKey
 from app.config.setting import settings
 from app.core.base_schema import AuthSchema, JWTOutSchema, JWTPayloadSchema
 from app.core.database import async_db_session
@@ -342,6 +342,90 @@ class LoginService:
         """refresh token 只存不可逆指纹，避免 Redis 泄露后可直接使用。"""
         return hashlib.sha256(token.encode()).hexdigest()
 
+    @staticmethod
+    def single_session_enforced(demo_enabled: bool = False) -> bool:
+        """演示环境允许多人共用账号；非演示环境才执行单会话策略。"""
+        return settings.MAX_SESSIONS_PER_USER == 1 and not (
+            demo_enabled and settings.SINGLE_SESSION_BYPASS_DEMO
+        )
+
+    @staticmethod
+    async def _is_demo_enabled(redis: Redis) -> bool:
+        """读取系统参数 demo_enable；读取失败时按非演示环境处理（安全默认）。"""
+        if settings.DEMO_ENABLE:
+            return True
+        try:
+            raw = await RedisCURD(redis).get(
+                f"{RedisInitKeyConfig.SYSTEM_CONFIG.key}:{SysParamKey.DEMO_ENABLE.value}"
+            )
+            if not raw:
+                return False
+            data = json.loads(raw)
+            if not isinstance(data, dict) or data.get("status", 0) != 0:
+                return False
+            value = data.get("config_value")
+            if isinstance(value, str):
+                try:
+                    value = json.loads(value)
+                except json.JSONDecodeError:
+                    pass
+            return value in (True, 1, "true", "1", "yes", "on")
+        except Exception:
+            return False
+
+    @staticmethod
+    async def _user_session_ids(redis: Redis, user_id: int, *, force_scan: bool = False) -> list[str]:
+        """返回用户已有 session_id；优先用索引，缺失时回填扫描。"""
+        index_key = f"{RedisInitKeyConfig.USER_SESSIONS.key}:{user_id}"
+        try:
+            members = await redis.smembers(index_key)
+        except (AttributeError, TypeError):
+            members = []
+        ids = [m.decode() if isinstance(m, bytes) else str(m) for m in (members or [])]
+        if ids and not force_scan:
+            return ids
+        # 单会话策略下即使索引已有内容也扫描一次，清掉上线前未建索引的存量会话
+        keys = await RedisCURD(redis).scan_keys(f"{RedisInitKeyConfig.USER_SESSION.key}:*")
+        if not keys:
+            return []
+        values = await RedisCURD(redis).mget(keys)
+        for key, raw in zip(keys, values, strict=True):
+            if not raw:
+                continue
+            try:
+                data = json.loads(raw)
+            except Exception:
+                continue
+            if data.get("user_id") != user_id:
+                continue
+            sid = data.get("session_id") or (key.decode() if isinstance(key, bytes) else str(key)).split(":")[-1]
+            ids.append(sid)
+        return ids
+
+    @staticmethod
+    async def _remove_session_index(redis: Redis, user_id: int | None, session_id: str) -> None:
+        if user_id:
+            try:
+                await redis.srem(f"{RedisInitKeyConfig.USER_SESSIONS.key}:{user_id}", session_id)
+            except (AttributeError, TypeError):
+                pass
+        try:
+            await redis.srem(f"{RedisInitKeyConfig.ONLINE_SESSIONS.key}", session_id)
+        except (AttributeError, TypeError):
+            pass
+
+    @classmethod
+    async def _revoke_user_sessions(cls, redis: Redis, user_id: int) -> None:
+        """单会话策略：撤销该用户所有旧会话及其 refresh token。"""
+        old_ids = await cls._user_session_ids(redis, user_id, force_scan=True)
+        for old_sid in old_ids:
+            await RedisCURD(redis).delete(f"{RedisInitKeyConfig.USER_SESSION.key}:{old_sid}")
+            await RedisCURD(redis).delete(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{old_sid}")
+            await RedisCURD(redis).delete(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{old_sid}")
+            await cls._remove_session_index(redis, user_id, old_sid)
+        if old_ids:
+            logger.info(f"单会话策略：用户 {user_id} 已撤销 {len(old_ids)} 个旧会话")
+
     @classmethod
     async def create_token(
         cls,
@@ -384,6 +468,11 @@ class LoginService:
         session_dict["created_at"] = datetime.now(UTC).isoformat()
         session_info = json.dumps(session_dict, default=str)
 
+        # 单会话策略：演示环境允许多人共用账号；非演示环境先撤销旧会话
+        demo_enabled = await LoginService._is_demo_enabled(redis)
+        if LoginService.single_session_enforced(demo_enabled):
+            await LoginService._revoke_user_sessions(redis, user.id)
+
         # 会话信息存 Redis（完整 JSON），JWT sub 仅含 session_id
         await RedisCURD(redis).set(
             key=f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}",
@@ -408,9 +497,24 @@ class LoginService:
             ),
         )
 
+        try:
+            await redis.sadd(f"{RedisInitKeyConfig.ONLINE_SESSIONS.key}", session_id)
+            user_index_key = f"{RedisInitKeyConfig.USER_SESSIONS.key}:{user.id}"
+            await redis.sadd(user_index_key, session_id)
+            await redis.expire(user_index_key, int(refresh_expires.total_seconds()))
+        except (AttributeError, TypeError):
+            pass
+
         await RedisCURD(redis).set(
             key=f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
-            value=LoginService._refresh_fingerprint(refresh_token),
+            value=json.dumps(
+                {
+                    "family_id": session_id,
+                    "current": LoginService._refresh_fingerprint(refresh_token),
+                    "previous": "",
+                    "rotated_at": int(time.time()),
+                }
+            ),
             expire=int(refresh_expires.total_seconds()),
         )
 
@@ -439,23 +543,46 @@ class LoginService:
         if not session_info:
             raise CustomException(msg="会话已过期，请重新登录")
 
-        # refresh token 轮换校验：必须与会话当前有效的 refresh token 一致，
-        # 旧 token 被再次使用视为泄露/重放 → 撤销整个会话，强制重新登录
+        # refresh token family：
+        # - current 匹配：正常轮换
+        # - previous 在宽限期内：视为并发标签页重试，允许再轮换
+        # - 其他情况：判定重放，撤销整个 family/session
         crud = RedisCURD(redis)
         refresh_key = f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}"
         stored_refresh = await crud.get(refresh_key)
         if isinstance(stored_refresh, bytes):
             stored_refresh = stored_refresh.decode()
+
+        state: dict = {}
+        if stored_refresh:
+            try:
+                parsed = json.loads(stored_refresh)
+                state = parsed if isinstance(parsed, dict) else {}
+            except (TypeError, json.JSONDecodeError):
+                # 兼容上线前的纯哈希/明文值，首次刷新后升级为 family JSON
+                state = {"current": stored_refresh, "previous": "", "rotated_at": 0}
+
         incoming_fingerprint = LoginService._refresh_fingerprint(refresh_token)
-        valid_refresh = bool(
-            stored_refresh
+        current = str(state.get("current") or "")
+        previous = str(state.get("previous") or "")
+        is_current = bool(
+            current
             and (
-                secrets.compare_digest(stored_refresh, incoming_fingerprint)
-                # 兼容上线前存明文 refresh token 的存量会话；刷新后自动升级为指纹
-                or secrets.compare_digest(stored_refresh, refresh_token)
+                secrets.compare_digest(current, incoming_fingerprint)
+                or secrets.compare_digest(current, refresh_token)
             )
         )
-        if not valid_refresh:
+        rotated_at = int(state.get("rotated_at") or 0)
+        is_previous_grace = bool(
+            previous
+            and (
+                secrets.compare_digest(previous, incoming_fingerprint)
+                or secrets.compare_digest(previous, refresh_token)
+            )
+            and rotated_at > 0
+            and int(time.time()) - rotated_at <= settings.REFRESH_TOKEN_REUSE_GRACE_SECONDS
+        )
+        if not (is_current or is_previous_grace):
             await crud.delete(
                 session_key,
                 refresh_key,
@@ -506,7 +633,14 @@ class LoginService:
 
         await RedisCURD(redis).set(
             key=f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
-            value=LoginService._refresh_fingerprint(refresh_token_new),
+            value=json.dumps(
+                {
+                    "family_id": state.get("family_id") or session_id,
+                    "current": LoginService._refresh_fingerprint(refresh_token_new),
+                    "previous": current,
+                    "rotated_at": int(time.time()),
+                }
+            ),
             expire=int(refresh_expires.total_seconds()),
         )
 
@@ -526,9 +660,18 @@ class LoginService:
         if not session_id:
             raise CustomException(msg="非法凭证,无法获取会话编号")
 
+        session_key = f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}"
+        raw_session = await RedisCURD(redis).get(session_key)
+        user_id = None
+        if raw_session:
+            try:
+                user_id = json.loads(raw_session).get("user_id")
+            except Exception:
+                user_id = None
         await RedisCURD(redis).delete(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}")
         await RedisCURD(redis).delete(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}")
-        await RedisCURD(redis).delete(f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}")
+        await RedisCURD(redis).delete(session_key)
+        await LoginService._remove_session_index(redis, user_id, session_id)
 
         logger.info(f"用户退出登录成功,会话编号:{session_id}")
 

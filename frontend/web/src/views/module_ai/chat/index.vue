@@ -91,7 +91,8 @@ const sidebarRef = ref<{ loadSessions: () => void }>();
 
 // WebSocket
 let ws: WebSocket | null = null;
-const WS_URL = import.meta.env.VITE_APP_WS_ENDPOINT;
+// 未配置时自动使用当前访问域名，避免构建期写死单一地址
+const WS_URL = import.meta.env.VITE_APP_WS_ENDPOINT?.trim() || undefined;
 
 // ============ WebSocket 操作 ============
 const connectWebSocket = () => {
@@ -103,7 +104,12 @@ const connectWebSocket = () => {
   error.value = "";
 
   try {
-    const url = new URL("/api/v1/ai/chat/ws", WS_URL);
+    const url = WS_URL
+      ? new URL("/api/v1/ai/chat/ws", WS_URL)
+      : new URL(
+          "/api/v1/ai/chat/ws",
+          `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`
+        );
     const token = Auth.getAccessToken();
     // 令牌经 Sec-WebSocket-Protocol 传递，避免出现在 URL 与服务端 access log 中
     ws = token

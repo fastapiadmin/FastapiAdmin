@@ -43,8 +43,18 @@ def _error(action: str, exc: BaseException) -> dict[str, Any]:
     return {"error": f"{action}失败: {type(exc).__name__}: {exc}"[:300]}
 
 
+def _has_permission(auth: AuthSchema | None, permission: str) -> bool:
+    """工具必须与对应接口使用同一权限，不能只靠聊天权限绕过。"""
+    if auth is None:
+        return False
+    user = getattr(auth, "user", None)
+    if getattr(user, "is_superuser", False):
+        return True
+    return permission in (auth.permissions or [])
+
+
 def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[ReadonlyToolSpec]:
-    """构造当前用户可用的只读工具列表（auth/redis 以闭包捕获）。"""
+    """构造当前用户可用的只读工具列表；按接口权限逐项授权。"""
 
     async def server_status() -> dict[str, Any]:
         """查询服务器资源状态：CPU、内存、磁盘使用率。"""
@@ -94,11 +104,13 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         except Exception as exc:
             return _error("浏览 Redis 键", exc)
 
-    tools = [
-        ReadonlyToolSpec("server_status", "查询服务器 CPU/内存/磁盘使用率", server_status),
-        ReadonlyToolSpec("cron_jobs", "列出最近的定时任务及其状态", cron_jobs),
-        ReadonlyToolSpec("redis_keys", "按模式浏览 Redis 键名（只读，不读取值）", redis_keys),
-    ]
+    tools: list[ReadonlyToolSpec] = []
+    if _has_permission(auth, "module_monitor:server:query"):
+        tools.append(ReadonlyToolSpec("server_status", "查询服务器 CPU/内存/磁盘使用率", server_status))
+    if _has_permission(auth, "module_task:cronjob:job:query"):
+        tools.append(ReadonlyToolSpec("cron_jobs", "列出最近的定时任务及其状态", cron_jobs))
+    if _has_permission(auth, "module_monitor:cache:query"):
+        tools.append(ReadonlyToolSpec("redis_keys", "按模式浏览 Redis 键名（只读，不读取值）", redis_keys))
     _assert_no_injected_params(tools)
     return tools
 

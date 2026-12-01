@@ -10,7 +10,7 @@
       :validate-on-rule-change="false"
       @keyup.enter="$emit('submit')"
     >
-      <ElFormItem>
+      <ElFormItem v-if="accounts.length > 0">
         <ElSelect
           :model-value="demoAccountKey"
           class="custom-height w-full"

@@ -74,7 +74,6 @@ async def get_detail_controller(
 
 @OrchestrationRouter.post(
     "/create",
-    status_code=status.HTTP_201_CREATED,
     summary="创建编排",
     response_model=ResponseSchema[OrchestrationDetailSchema],
 )

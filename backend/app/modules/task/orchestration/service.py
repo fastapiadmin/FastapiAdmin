@@ -37,6 +37,8 @@ class OrchestrationService:
     def _graph(self, row: OrchestrationModel) -> GraphSchema:
         try:
             return GraphSchema.model_validate(row.graph or {"nodes": [], "edges": []})
+        except CustomException:
+            raise
         except Exception as exc:  # noqa: BLE001
             raise CustomException(msg=f"编排「{row.name}」的画布数据已损坏：{exc}") from exc
 

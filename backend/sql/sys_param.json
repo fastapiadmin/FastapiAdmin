@@ -10,7 +10,7 @@
   {
     "config_name": "演示访问IP白名单",
     "config_key": "ip_white_list",
-    "config_value": "[\"127.0.0.1\"]",
+    "config_value": "[{\"value\":\"127.0.0.1\",\"type\":\"ip\",\"remark\":\"本地回环地址\",\"enabled\":true}]",
     "config_type": true,
     "status": 0,
     "description": "演示模式下允许访问的IP列表"

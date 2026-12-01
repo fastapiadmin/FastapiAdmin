@@ -50,9 +50,10 @@ async def test_create_token(monkeypatch: pytest.MonkeyPatch) -> None:
     out = await LoginService.create_token(req, redis, _user(), "pc")
     assert out.access_token == "tok-access" and out.refresh_token == "tok-refresh"
     assert len(redis.store) == 2
-    stored_refresh = next(v for k, v in redis.store.items() if k.startswith("refresh_token:"))
-    assert stored_refresh != out.refresh_token, "refresh token 不应明文存 Redis"
-    assert len(stored_refresh) == 64
+    stored_state = json.loads(next(v for k, v in redis.store.items() if k.startswith("refresh_token:")))
+    assert stored_state["current"] != out.refresh_token, "refresh token 不应明文存 Redis"
+    assert len(stored_state["current"]) == 64
+    assert stored_state["family_id"]
 
 
 async def test_refresh_success_and_replay(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -94,3 +95,78 @@ async def test_logout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mod, "decode_access_token", lambda token: SimpleNamespace(sub=None))
     with pytest.raises(CustomException):
         await LoginService.logout(redis, "x")
+
+
+async def test_refresh_family_grace_and_replay(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_token(monkeypatch)
+    import app.modules.system.auth.service as mod
+    redis = Redis()
+    sid = "s1"
+    monkeypatch.setattr(mod, "decode_access_token", lambda token: SimpleNamespace(is_refresh=True, sub=sid))
+    redis.store["user_session:s1"] = json.dumps({"user_id": 1})
+    current = LoginService._refresh_fingerprint("new-refresh")
+    previous = LoginService._refresh_fingerprint("old-refresh")
+    redis.store["refresh_token:s1"] = json.dumps(
+        {"family_id": sid, "current": current, "previous": previous, "rotated_at": int(__import__("time").time())}
+    )
+    # previous 在宽限期内：并发标签页重试允许，不撤销会话
+    out = await LoginService.refresh_token(object(), redis, "old-refresh")
+    assert out.access_token == "tok-access"
+    state = json.loads(redis.store["refresh_token:s1"])
+    assert state["previous"] == current
+    # 超过宽限期：旧 previous 视为重放，撤销会话
+    state["rotated_at"] = int(__import__("time").time()) - mod.settings.REFRESH_TOKEN_REUSE_GRACE_SECONDS - 1
+    redis.store["refresh_token:s1"] = json.dumps(state)
+    redis.store["user_session:s1"] = json.dumps({"user_id": 1})
+    with pytest.raises(CustomException, match="失效"):
+        await LoginService.refresh_token(object(), redis, "old-refresh")
+    assert "user_session:s1" in redis.deleted
+
+
+async def test_single_session_revokes_all_old_sessions(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.system.auth.service as mod
+    from app.core.redis_crud import RedisCURD
+
+    class R:
+        def __init__(self) -> None:
+            self.removed: list[tuple[str, str]] = []
+
+        async def smembers(self, key):
+            return {"old-1"}
+
+        async def srem(self, key, member):
+            self.removed.append((key, member))
+
+    deleted: list[str] = []
+
+    async def scan(_):
+        return ["user_session:old-1", "user_session:old-2"]
+
+    async def mget(_):
+        return [
+            json.dumps({"user_id": 1, "session_id": "old-1"}),
+            json.dumps({"user_id": 1, "session_id": "old-2"}),
+        ]
+
+    async def delete(*keys):
+        deleted.extend(keys)
+
+    monkeypatch.setattr(RedisCURD, "scan_keys", staticmethod(scan))
+    monkeypatch.setattr(RedisCURD, "mget", staticmethod(mget))
+    monkeypatch.setattr(RedisCURD, "delete", staticmethod(delete))
+    monkeypatch.setattr(mod.settings, "MAX_SESSIONS_PER_USER", 1)
+    redis = R()
+    await mod.LoginService._revoke_user_sessions(redis, 1)
+    assert "user_session:old-1" in deleted and "user_session:old-2" in deleted
+    assert ("user_sessions:1", "old-1") in redis.removed
+    assert ("user_sessions:1", "old-2") in redis.removed
+
+
+def test_single_session_policy_bypasses_demo(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.system.auth.service as mod
+    monkeypatch.setattr(mod.settings, "MAX_SESSIONS_PER_USER", 1)
+    monkeypatch.setattr(mod.settings, "SINGLE_SESSION_BYPASS_DEMO", True)
+    assert mod.LoginService.single_session_enforced(demo_enabled=True) is False
+    assert mod.LoginService.single_session_enforced(demo_enabled=False) is True
+    monkeypatch.setattr(mod.settings, "SINGLE_SESSION_BYPASS_DEMO", False)
+    assert mod.LoginService.single_session_enforced(demo_enabled=True) is True
