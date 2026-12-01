@@ -69,3 +69,18 @@ async def test_disabled_user(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(D, "RedisCURD", lambda _: r)
     with pytest.raises(CustomException):
         await D._authenticate("x", None, object())
+
+
+async def test_access_jwt_exp_is_always_verified(monkeypatch: pytest.MonkeyPatch) -> None:
+    """滑动会话只影响 session TTL，不能跳过 access JWT exp 校验。"""
+    captured = {}
+    def decode(token, verify_exp=True):
+        captured["verify_exp"] = verify_exp
+        return _payload()
+    monkeypatch.setattr(D, "decode_access_token", decode)
+    monkeypatch.setattr(D.settings, "TOKEN_SLIDING_EXPIRE", True)
+    r = R(None)
+    monkeypatch.setattr(D, "RedisCURD", lambda _: r)
+    with pytest.raises(CustomException):
+        await D._authenticate("x", None, object())
+    assert captured["verify_exp"] is True
