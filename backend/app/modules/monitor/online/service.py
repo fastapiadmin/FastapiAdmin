@@ -107,7 +107,14 @@ class OnlineService:
                 ]
 
         online_users.sort(key=lambda x: x.get("login_time", ""), reverse=True)
-        return online_users
+
+        # 在线列表是公开运维视图：裁剪内部会话字段，避免 pwd_fingerprint/权限快照等外泄。
+        public_fields = (
+            "session_id", "user_id", "is_superuser", "user_status", "name", "user_name",
+            "dept_id", "mobile", "email", "gender", "avatar", "ipaddr", "login_location",
+            "os", "browser", "login_time", "login_type",
+        )
+        return [{key: item.get(key) for key in public_fields} for item in online_users]
 
     @staticmethod
     async def get_current_user_sessions(
