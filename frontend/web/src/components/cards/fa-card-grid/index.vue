@@ -215,16 +215,25 @@ function handlePaginationEvent(payload: { page: number; limit: number }) {
   border-top: 1px solid var(--el-border-color-lighter);
 }
 
-/* 卡片紧凑布局 */
+/* 统一卡片壳层：所有 FaCardGrid 页面共用 */
+.fa-card {
+  display: flex;
+  flex-direction: column;
+}
+
 .fa-card :deep(.el-card__header) {
-  padding: 8px 16px;
+  min-height: 52px;
+  padding: 12px 16px;
 }
 
 .fa-card :deep(.el-card__body) {
-  padding: 8px 16px;
+  flex: 1;
+  padding: 14px 16px;
 }
 
 .fa-card :deep(.el-card__footer) {
-  padding: 8px 16px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 </style>

@@ -1129,3 +1129,18 @@ html.dark .el-card {
     display: none !important;
   }
 }
+
+// ── FaCardGrid 底部操作区（工单/定时任务等统一）──
+.fa-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+
+  .el-button {
+    margin-left: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+}
