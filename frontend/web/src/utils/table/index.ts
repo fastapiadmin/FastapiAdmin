@@ -474,6 +474,8 @@ export const createErrorHandler = (
 
 export const DEFAULT_MAX_INLINE_TABLE_OPERATIONS = 3;
 
+export type OperationTone = "primary" | "success" | "warning" | "danger" | "info" | "secondary";
+
 export interface TableOperationAction {
   key: string | number;
   label: string;
@@ -481,8 +483,8 @@ export interface TableOperationAction {
   icon?: string;
   perm?: string;
   disabled?: boolean;
-  iconColor?: string;
-  color?: string;
+  /** 语义色；不传时按 artType 使用统一默认色 */
+  tone?: OperationTone;
   run: () => void;
 }
 
@@ -504,22 +506,30 @@ function iconForOperation(a: TableOperationAction): string {
   return a.icon ?? ART_TYPE_DEFAULT_ICONS[a.artType];
 }
 
+// 操作语义色：全系统表格统一，页面不再单独传 iconColor 覆盖
 const ART_TYPE_ICON_COLORS: Record<TableOperationAction["artType"], string> = {
   add: "var(--el-color-primary)",
-  edit: "var(--el-text-color-regular)",
+  edit: "var(--el-color-primary)",
   delete: "var(--el-color-danger)",
-  view: "var(--el-text-color-regular)",
+  view: "var(--el-color-info)",
   more: "var(--el-text-color-regular)",
 };
 
-function iconColorForOperation(a: TableOperationAction): string | undefined {
-  if (a.iconColor != null) return a.iconColor;
-  return ART_TYPE_ICON_COLORS[a.artType];
+const TONE_COLORS: Record<OperationTone, string> = {
+  primary: "var(--el-color-primary)",
+  success: "var(--el-color-success)",
+  warning: "var(--el-color-warning)",
+  danger: "var(--el-color-danger)",
+  info: "var(--el-color-info)",
+  secondary: "var(--el-text-color-regular)",
+};
+
+function iconColorForOperation(a: TableOperationAction): string {
+  return a.tone ? TONE_COLORS[a.tone] : ART_TYPE_ICON_COLORS[a.artType];
 }
 
-function defaultMoreItemColor(a: TableOperationAction): string | undefined {
-  if (a.color != null) return a.color;
-  return String(a.key) === "delete" ? "var(--el-color-danger)" : undefined;
+function defaultMoreItemColor(a: TableOperationAction): string {
+  return a.tone ? TONE_COLORS[a.tone] : ART_TYPE_ICON_COLORS[a.artType];
 }
 
 export function renderTableOperationCell(
