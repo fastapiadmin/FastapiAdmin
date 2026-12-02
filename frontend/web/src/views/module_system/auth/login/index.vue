@@ -75,6 +75,7 @@
                         v-else-if="loginFlowMode === 'mobile'"
                         @back="backToAccountLogin"
                         @register="setAuthPanel('register')"
+                        @success="handleMobileLoginSuccess"
                       />
 
                       <FaLoginQrPanel
@@ -270,6 +271,10 @@ function backToAccountLogin() {
 
 function handleOAuthLogin(provider: OAuthProvider) {
   startOAuthLogin(provider);
+}
+
+async function handleMobileLoginSuccess() {
+  await router.replace(resolveRedirectTarget(route.query));
 }
 
 async function tryConsumeOAuthCallback() {

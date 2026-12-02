@@ -34,6 +34,23 @@ const AuthAPI = {
     });
   },
 
+  sendSmsCode(phone: string) {
+    return request<ApiResponse>({
+      url: `${API_PATH}/sms/send`,
+      method: "post",
+      data: { phone },
+    });
+  },
+
+  smsLogin(phone: string, code: string) {
+    return request<ApiResponse<LoginResult>>({
+      url: `${API_PATH}/sms/login`,
+      method: "post",
+      headers: { "X-Auth-Client": "web" },
+      data: { phone, code },
+    });
+  },
+
   getCaptcha() {
     return request<ApiResponse<CaptchaInfo>>({
       url: `${API_PATH}/captcha/get`,

@@ -189,6 +189,19 @@ class Settings(BaseSettings):
     WX_PHONE_AUTO_REGISTER: bool = True  # 微信手机号登录未匹配用户时是否自动注册
 
     # ================================================= #
+    # *************** 阿里云短信登录（可选）************* #
+    # ================================================= #
+    SMS_PROVIDER: str = "aliyun"  # 当前仅实现阿里云短信
+    SMS_ACCESS_KEY_ID: str = ""
+    SMS_ACCESS_KEY_SECRET: str = ""
+    SMS_SIGN_NAME: str = ""  # 短信签名
+    SMS_TEMPLATE_CODE: str = ""  # 验证码模板 CODE
+    SMS_CODE_TTL_SECONDS: int = 300
+    SMS_SEND_INTERVAL_SECONDS: int = 60
+    SMS_MAX_VERIFY_ATTEMPTS: int = 5
+    SMS_DAILY_LIMIT_PER_PHONE: int = 10
+
+    # ================================================= #
     # ******************* 外部 HTTP（httpx）******************* #
     # ================================================= #
     HTTPX_DEFAULT_TIMEOUT: float = 10.0  # 对外 HTTP 请求默认超时（秒）

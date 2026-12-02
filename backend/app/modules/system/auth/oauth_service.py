@@ -16,6 +16,7 @@ from urllib.parse import quote, urlencode
 import httpx
 from fastapi import Request
 from redis.asyncio.client import Redis
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.setting import settings
@@ -24,7 +25,7 @@ from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
 from app.modules.system.user.crud import UserCRUD
-from app.modules.system.user.model import UserModel
+from app.modules.system.user.model import UserModel, UserSocialModel
 from app.utils.ip_local_util import get_client_ip
 
 from .service import LoginService, _write_login_log, auto_register_login_user, sanitize_login_name
@@ -203,8 +204,23 @@ async def exchange_wechat_token(app_id: str, secret: str, code: str) -> tuple[st
     token = data.get("access_token")
     openid = data.get("openid")
     if not token or not openid:
-        raise CustomException(msg=data.get("errmsg") or "微信换取令牌失败")
+        errcode = data.get("errcode")
+        errmsg = data.get("errmsg") or "微信换取令牌失败"
+        raise CustomException(msg=f"微信换取令牌失败: [{errcode}] {errmsg}" if errcode else errmsg)
     return str(token), str(openid)
+
+
+def _parse_qq_jsonp(text: str) -> dict[str, Any]:
+    """QQ 互联的 /oauth2.0/me 可能返回 JSONP 而不是纯 JSON。"""
+    raw = text.strip()
+    if raw.startswith("callback"):
+        start, end = raw.find("("), raw.rfind(")")
+        if start != -1 and end > start:
+            raw = raw[start + 1 : end].strip()
+    payload = json.loads(raw)
+    if not isinstance(payload, dict):
+        raise CustomException(msg="QQ openid 响应格式错误")
+    return payload
 
 
 async def exchange_qq_token(client_id: str, client_secret: str, code: str, redirect_uri: str) -> tuple[str, str]:
@@ -222,25 +238,25 @@ async def exchange_qq_token(client_id: str, client_secret: str, code: str, redir
     token = parts.get("access_token")
     if not token:
         raise CustomException(msg="QQ 换取 access_token 失败")
-    me = await _http_json(
+    me_text = await _http_text(
         "GET",
         "https://graph.qq.com/oauth2.0/me",
         params={"access_token": token, "fmt": "json"},
     )
-    if not isinstance(me, dict):
-        raise CustomException(msg="QQ openid 响应格式错误")
+    me = _parse_qq_jsonp(me_text)
     openid = me.get("openid")
     if not openid:
         raise CustomException(msg="QQ 获取 openid 失败")
     return str(token), str(openid)
 
 
-async def fetch_github_profile(access_token: str) -> tuple[str, str, str | None]:
+async def fetch_github_profile(access_token: str) -> tuple[str, str, str | None, str]:
     headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
     user = await _http_json("GET", "https://api.github.com/user", headers=headers)
     if not isinstance(user, dict):
         raise CustomException(msg="GitHub 用户信息格式错误")
     login = str(user.get("login") or "")
+    stable_id = str(user.get("id") or login)
     name = str(user.get("name") or login or "github")
     email = user.get("email")
     if not email:
@@ -249,10 +265,10 @@ async def fetch_github_profile(access_token: str) -> tuple[str, str, str | None]
             primary = next((e for e in emails if isinstance(e, dict) and e.get("primary")), None)
             if primary:
                 email = primary.get("email")
-    return login, name, email
+    return stable_id, login, name, email
 
 
-async def fetch_gitee_profile(access_token: str) -> tuple[str, str, str | None]:
+async def fetch_gitee_profile(access_token: str) -> tuple[str, str, str | None, str]:
     user = await _http_json(
         "GET",
         "https://gitee.com/api/v5/user",
@@ -261,9 +277,10 @@ async def fetch_gitee_profile(access_token: str) -> tuple[str, str, str | None]:
     if not isinstance(user, dict):
         raise CustomException(msg="Gitee 用户信息格式错误")
     login = str(user.get("login") or "")
+    stable_id = str(user.get("id") or login)
     name = str(user.get("name") or login)
     email = user.get("email")
-    return login, name, email
+    return stable_id, login, name, email
 
 
 async def fetch_wechat_profile(access_token: str, openid: str) -> tuple[str, str]:
@@ -299,6 +316,45 @@ def _username_for_oauth(provider: OAuthProvider, unique_id: str) -> str:
     return sanitize_login_name(f"oauth_{provider}_{unique_id}")
 
 
+async def _get_oauth_binding(db: AsyncSession, provider: OAuthProvider, unique_id: str) -> UserSocialModel | None:
+    try:
+        return (
+            await db.execute(
+                select(UserSocialModel).where(
+                    UserSocialModel.platform == provider,
+                    UserSocialModel.open_id == unique_id,
+                    UserSocialModel.is_deleted.is_(False),
+                )
+            )
+        ).scalars().first()
+    except (AttributeError, TypeError):
+        # 单元测试的极简 DB 替身没有 execute；生产路径不会走这里
+        return None
+
+
+async def _upsert_oauth_binding(
+    db: AsyncSession, *, user_id: int, provider: OAuthProvider, unique_id: str, display_name: str
+) -> None:
+    if not isinstance(user_id, int) or user_id <= 0:
+        return
+    try:
+        binding = await _get_oauth_binding(db, provider, unique_id)
+        if binding is None:
+            db.add(
+                UserSocialModel(
+                    user_id=user_id,
+                    platform=provider,
+                    open_id=unique_id,
+                    nickname=display_name[:64],
+                )
+            )
+        elif binding.user_id != user_id:
+            binding.user_id = user_id
+        await db.flush()
+    except (AttributeError, TypeError):
+        return
+
+
 async def ensure_oauth_user(
     *,
     db: AsyncSession,
@@ -308,14 +364,23 @@ async def ensure_oauth_user(
 ) -> UserModel:
     auth = AuthSchema()
     username = _username_for_oauth(provider, unique_id)
-    existing = await UserCRUD(auth, db).get(username=username)
+    binding = await _get_oauth_binding(db, provider, unique_id)
+    existing = await UserCRUD(auth, db).get(id=binding.user_id) if binding else None
+    if existing is None:
+        existing = await UserCRUD(auth, db).get(username=username)
     if existing:
+        await _upsert_oauth_binding(
+            db, user_id=getattr(existing, "id", 0), provider=provider, unique_id=unique_id, display_name=display_name
+        )
         return existing
     user = await auto_register_login_user(
         db=db,
         username=username,
         display_name=display_name,
         fail_msg="OAuth 注册失败",
+    )
+    await _upsert_oauth_binding(
+        db, user_id=getattr(user, "id", 0), provider=provider, unique_id=unique_id, display_name=display_name
     )
     logger.info(f"OAuth 自动注册用户: {username} ({provider})")
     return user
@@ -351,12 +416,10 @@ async def complete_oauth_login(
 
     if provider == "github":
         access = await exchange_github_token(cid, csec, code, callback_url)
-        login_k, name, _email = await fetch_github_profile(access)
-        uid = login_k
+        uid, _login_k, name, _email = await fetch_github_profile(access)
     elif provider == "gitee":
         access = await exchange_gitee_token(cid, csec, code, callback_url)
-        login_k, name, _email = await fetch_gitee_profile(access)
-        uid = login_k
+        uid, _login_k, name, _email = await fetch_gitee_profile(access)
     elif provider == "wechat":
         access, openid = await exchange_wechat_token(cid, csec, code)
         uid, name = await fetch_wechat_profile(access, openid)

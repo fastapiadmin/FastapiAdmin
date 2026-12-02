@@ -262,6 +262,23 @@ export const useUserStore = defineStore(
     }
 
     /**
+     * 手机验证码登录
+     */
+    async function smsLogin(phone: string, code: string) {
+      const response = await AuthAPI.smsLogin(phone, code);
+      const data = response.data.data;
+      const accessToken = data?.access_token || "";
+      if (!accessToken) throw new Error("登录响应缺少 access_token");
+
+      resetRouteInitState();
+      Auth.setTokens(accessToken, undefined, rememberMe.value);
+      setToken(accessToken, "");
+      await getUserInfo();
+      await useConfigStore().getConfig(true);
+      setLoginStatus(true);
+    }
+
+    /**
      * 登出：有 token 时请求后端；统一清理状态；默认跳转登录页并带 redirect
      */
     async function logout(options?: LogoutOptions) {
@@ -408,6 +425,7 @@ export const useUserStore = defineStore(
       setRoute,
       setPermissions,
       login,
+      smsLogin,
       logout,
       checkAndClearWorktabs,
       clearUserInfo,
