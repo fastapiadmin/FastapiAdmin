@@ -397,6 +397,8 @@ async def get_wx_phone_login_user(*, db: AsyncSession, phone: str) -> UserModel:
     user = await UserCRUD(AuthSchema(), db).get(mobile=phone)
 
     if not user:
+        if not settings.WX_PHONE_AUTO_REGISTER:
+            raise CustomException(msg="该手机号尚未注册，请联系管理员绑定账号")
         # 未找到用户 → 自动注册（以手机号派生唯一登录名）
         username = sanitize_login_name(f"wxphone_{phone[-4:]}_{secrets.token_hex(4)}")
         user = await auto_register_login_user(

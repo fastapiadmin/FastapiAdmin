@@ -186,6 +186,7 @@ class Settings(BaseSettings):
     WX_MINI_APP_ID: str = ""  # 小程序 AppID
     WX_MINI_APP_SECRET: str = ""  # 小程序 AppSecret
     WX_MINI_ACCESS_TOKEN_CACHE_TTL: int = 7000  # access_token Redis 缓存秒数（微信上限 7200，留 200s 余量）
+    WX_PHONE_AUTO_REGISTER: bool = True  # 微信手机号登录未匹配用户时是否自动注册
 
     # ================================================= #
     # ******************* 外部 HTTP（httpx）******************* #
