@@ -28,6 +28,7 @@ from app.modules.system.user.crud import UserCRUD
 from app.modules.system.user.model import UserModel, UserSocialModel
 from app.utils.ip_local_util import get_client_ip
 
+from .identity_service import IdentityService
 from .service import LoginService, _write_login_log, auto_register_login_user, sanitize_login_name
 
 OAuthProvider = Literal["wechat", "qq", "github", "gitee"]
@@ -49,6 +50,11 @@ def _callback_url(request: Request, provider: OAuthProvider) -> str:
 def _frontend_error_redirect(frontend_base: str, message: str) -> str:
     sep = "&" if "?" in frontend_base else "?"
     return f"{frontend_base}{sep}oauth_error={quote(message, safe='')}"
+
+
+def _frontend_bound_redirect(frontend_base: str, provider: str) -> str:
+    sep = "&" if "?" in frontend_base else "?"
+    return f"{frontend_base}{sep}oauth_bound={quote(provider, safe='')}"
 
 
 def _frontend_success_redirect(frontend_base: str, access_token: str, refresh_token: str | None, token_type: str) -> str:
@@ -323,7 +329,6 @@ async def _get_oauth_binding(db: AsyncSession, provider: OAuthProvider, unique_i
                 select(UserSocialModel).where(
                     UserSocialModel.platform == provider,
                     UserSocialModel.open_id == unique_id,
-                    UserSocialModel.is_deleted.is_(False),
                 )
             )
         ).scalars().first()
@@ -350,6 +355,8 @@ async def _upsert_oauth_binding(
             )
         elif binding.user_id != user_id:
             binding.user_id = user_id
+        binding.is_deleted = False
+        binding.deleted_time = None
         await db.flush()
     except (AttributeError, TypeError):
         return
@@ -394,7 +401,7 @@ async def complete_oauth_login(
     provider: OAuthProvider,
     code: str,
     state: str,
-) -> tuple[JWTOutSchema, str]:
+) -> tuple[JWTOutSchema | None, str]:
     rc = RedisCURD(redis)
     raw = await rc.get(f"{STATE_PREFIX}{state}")
     # 安全加固：state 一次性消费（read-then-delete）— 防止重放 / 跨上下文劫持
@@ -406,6 +413,7 @@ async def complete_oauth_login(
     payload = json.loads(raw)
     if payload.get("provider") != provider:
         raise CustomException(msg="OAuth 状态不匹配")
+    bind_user_id = payload.get("bind_user_id")
 
     frontend = str(payload.get("frontend_redirect") or "").strip()
     if not frontend:
@@ -429,6 +437,16 @@ async def complete_oauth_login(
     else:
         raise CustomException(msg="不支持的 OAuth 渠道")
 
+    if bind_user_id:
+        await IdentityService.bind_identity(
+            db,
+            user_id=int(bind_user_id),
+            provider=provider,
+            provider_user_id=uid,
+            nickname=name,
+        )
+        return None, frontend
+
     user = await ensure_oauth_user(db=db, provider=provider, unique_id=uid, display_name=name)
     try:
         user = await LoginService.prepare_user_for_login(db=db, user=user)
@@ -450,17 +468,53 @@ async def complete_oauth_login(
         await rc.delete(f"{STATE_PREFIX}{state}")
 
 
+async def start_oauth_bind(
+    *,
+    request: Request,
+    redis: Redis,
+    provider: OAuthProvider,
+    user_id: int,
+    redirect_uri: str | None,
+) -> str:
+    """已登录用户发起 OAuth 绑定，不创建新会话。"""
+    fallback = settings.OAUTH_FRONTEND_FALLBACK
+    if not user_id:
+        raise CustomException(msg="未登录")
+    if not redirect_uri:
+        raise CustomException(msg="缺少前端回调地址")
+    state = secrets.token_urlsafe(32)
+    await save_oauth_state(
+        redis=redis,
+        state=state,
+        provider=provider,
+        frontend_redirect=redirect_uri,
+        bind_user_id=user_id,
+    )
+    return build_authorize_url(
+        provider=provider,
+        callback_url=_callback_url(request, provider),
+        state=state,
+    )
+
+
 async def save_oauth_state(
     *,
     redis: Redis,
     state: str,
     provider: OAuthProvider,
     frontend_redirect: str,
+    bind_user_id: int | None = None,
 ) -> None:
     rc = RedisCURD(redis)
     ok = await rc.set(
         f"{STATE_PREFIX}{state}",
-        json.dumps({"provider": provider, "frontend_redirect": frontend_redirect}),
+        json.dumps(
+            {
+                "provider": provider,
+                "frontend_redirect": frontend_redirect,
+                **({"bind_user_id": bind_user_id} if bind_user_id else {}),
+            }
+        ),
         expire=settings.OAUTH_STATE_TTL,
     )
     if not ok:
@@ -556,6 +610,8 @@ async def finish_oauth_login(
         # 同上：OAuth 回调是浏览器跳转边界，意外故障统一回错误页
         logger.exception("OAuth 回调处理失败")
         return _frontend_error_redirect(await _frontend(), "登录服务暂时不可用，请稍后重试")
+    if token is None:
+        return _frontend_bound_redirect(frontend, provider)
     if on_token:
         on_token(token.refresh_token)
     return _frontend_success_redirect(

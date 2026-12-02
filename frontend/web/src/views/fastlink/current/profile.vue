@@ -165,6 +165,7 @@
       <!-- 右侧表单 -->
       <div class="flex-1 overflow-hidden max-md:w-full max-md:mt-3.5">
         <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          <IdentityBindings />
           <div class="fa-card-sm flex h-full flex-col">
             <h1 class="p-4 text-xl font-normal border-b border-line">基本设置</h1>
 
@@ -340,6 +341,7 @@ import type { OnlineUserTable } from "@/api/module_monitor/online";
 import { useUserStore, useDictStore } from "@stores";
 import { Camera } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
+import IdentityBindings from "./components/IdentityBindings.vue";
 import { useI18n } from "vue-i18n";
 import { redirectToLogin, dataURLToFile, formatToDateTime } from "@utils";
 import type { ColumnOption } from "@/types/component";

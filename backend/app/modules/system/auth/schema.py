@@ -87,3 +87,16 @@ class SmsLoginSchema(BaseModel):
 
     phone: str = Field(..., min_length=11, max_length=11, pattern=r"^1\d{10}$", description="手机号")
     code: str = Field(..., min_length=4, max_length=6, description="短信验证码")
+
+
+class PhoneBindSendSchema(BaseModel):
+    """绑定手机号发送验证码。"""
+
+    phone: str = Field(..., min_length=11, max_length=11, pattern=r"^1\d{10}$", description="手机号")
+
+
+class PhoneBindSchema(BaseModel):
+    """绑定手机号。"""
+
+    phone: str = Field(..., min_length=11, max_length=11, pattern=r"^1\d{10}$", description="手机号")
+    code: str = Field(..., min_length=4, max_length=6, description="短信验证码")
