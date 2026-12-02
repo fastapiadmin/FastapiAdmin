@@ -13,3 +13,9 @@ location ~* ^/(web|app|docs)/[^/]*\.(?:png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot
     add_header Cache-Control "public, max-age=2592000";
     access_log off;
 }
+
+# SPA 入口不进长缓存：避免升级后浏览器继续使用旧 index.html / 旧 bundle
+location ~* ^/(web|app|docs)/(index\.html)?$ {
+    add_header Cache-Control "no-cache, no-store, must-revalidate";
+    add_header Pragma "no-cache";
+}
