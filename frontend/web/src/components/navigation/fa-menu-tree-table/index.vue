@@ -10,7 +10,9 @@
         size="small"
       />
       <ElButton type="primary" size="small" plain @click="toggleExpandAll">
-        <template #icon><SwitchIcon /></template>
+        <template #icon>
+          <FaSvgIcon :icon="isExpanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" />
+        </template>
         {{ isExpanded ? "收起" : "展开" }}
       </ElButton>
       <ElCheckbox v-model="parentChildLinked">父子联动</ElCheckbox>
@@ -216,3 +218,14 @@ watch(filterText, (val) => {
   }
 });
 </script>
+
+<style scoped>
+:deep(.el-tree-node__expand-icon) {
+  color: var(--el-text-color-secondary);
+  font-size: 16px;
+}
+
+:deep(.el-tree-node__expand-icon.is-leaf) {
+  color: transparent;
+}
+</style>

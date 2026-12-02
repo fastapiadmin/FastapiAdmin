@@ -139,7 +139,7 @@
               size="small"
               @click="handleOpenDialog('update', item.id!)"
             >
-              处理
+              <FaSvgIcon icon="ri:edit-2-line" class="mr-1" />处理
             </ElButton>
             <ElButton
               v-if="item.status! < 3"
@@ -149,7 +149,7 @@
               size="small"
               @click="closeTicket(item.id!)"
             >
-              关闭
+              <FaSvgIcon icon="ri:close-circle-line" class="mr-1" />关闭
             </ElButton>
             <ElButton
               v-hasPerm="['module_system:ticket:delete']"
@@ -158,7 +158,7 @@
               size="small"
               @click="deleteTicketRow(item.id!, item.title ?? '')"
             >
-              删除
+              <FaSvgIcon icon="ri:delete-bin-4-line" class="mr-1" />删除
             </ElButton>
           </div>
         </template>
