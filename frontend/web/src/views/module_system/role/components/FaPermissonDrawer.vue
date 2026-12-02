@@ -4,6 +4,7 @@
     v-model="drawerVisible"
     :title="'【' + props.roleName + '】权限分配'"
     :size="drawerSize"
+    drawer-class="role-permission-drawer"
     destroy-on-close
     @close="handleCancel"
   >
