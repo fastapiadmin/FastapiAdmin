@@ -144,7 +144,7 @@
 
       <!-- 右侧表单 -->
       <div class="flex-1 overflow-hidden max-md:w-full max-md:mt-3.5">
-        <div class="grid grid-cols-1 gap-5">
+        <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
           <div class="fa-card-sm flex h-full flex-col">
             <h1 class="p-4 text-xl font-normal border-b border-line">基本设置</h1>
 
