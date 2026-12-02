@@ -16,6 +16,7 @@ from app.core.base_schema import AuthSchema, CoreUserSchema
 from app.core.database import async_db_session
 from app.core.exceptions import CustomException
 from app.core.permission import collect_role_permissions
+from app.core.permission_cache import get_permission_cache, set_permission_cache
 from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
 from app.core.security import OAuth2Schema, decode_access_token
@@ -175,17 +176,13 @@ async def _authenticate(
     from app.modules.system.role.model import RoleModel  # 延迟导入：core 导入期不依赖业务层
     from app.modules.system.user.model import UserModel
 
-    user_obj = (
-        (
-            await db.execute(
-                select(UserModel)
-                .options(selectinload(UserModel.roles).selectinload(RoleModel.menus))
-                .where(UserModel.id == user_id, UserModel.is_deleted == False)  # noqa: E712
-            )
-        )
-        .scalars()
-        .first()
+    cached_permissions = await get_permission_cache(redis, user_id)
+    user_stmt = select(UserModel).where(
+        UserModel.id == user_id, UserModel.is_deleted == False  # noqa: E712
     )
+    if cached_permissions is None:
+        user_stmt = user_stmt.options(selectinload(UserModel.roles).selectinload(RoleModel.menus))
+    user_obj = (await db.execute(user_stmt)).scalars().first()
     if not user_obj:
         raise CustomException(msg="用户不存在", code=RET.UNAUTHORIZED.code)
 
@@ -202,8 +199,12 @@ async def _authenticate(
         await _revoke_session(crud, session_id)
         raise CustomException(msg="密码已变更，请重新登录", code=RET.UNAUTHORIZED.code)
 
-    # 角色/菜单/按钮权限每次从数据库重算，收回权限立即生效
-    live_permissions, live_menu_ids = collect_role_permissions(user_obj)
+    if cached_permissions is None:
+        # 缓存未命中时重算，并写入短 TTL 缓存；写操作会主动失效。
+        live_permissions, live_menu_ids = collect_role_permissions(user_obj)
+        await set_permission_cache(redis, user_id, live_permissions, live_menu_ids)
+    else:
+        live_permissions, live_menu_ids = cached_permissions
 
     # 同步会话快照：权限、状态、资料变化后在线列表和后续请求都拿到新值
     snapshot = {

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema
 from app.core.exceptions import CustomException
+from app.core.permission_cache import clear_permission_cache
 from app.modules.system.menu.crud import MenuCRUD
 from app.utils.common_util import search_to_dict
 from app.utils.excel_util import ExcelUtil
@@ -131,6 +132,7 @@ class RoleService:
         if exist_code and exist_code.id != id:
             raise CustomException(msg="更新失败，角色编码已存在")
         await RoleCRUD(self.auth, self.db).update(id=id, data=data)
+        await clear_permission_cache()
         return await self.detail(id=id)
 
     async def delete(self, ids: list[int]) -> None:
@@ -151,6 +153,7 @@ class RoleService:
             raise CustomException(msg="删除失败，部分ID不存在")
 
         await RoleCRUD(self.auth, self.db).delete(ids=ids)
+        await clear_permission_cache()
 
     async def set_permission(self, data: RolePermissionSettingSchema) -> None:
         """设置角色权限（菜单 + 数据权限范围）
@@ -180,6 +183,7 @@ class RoleService:
             missing = sorted(set(menu_ids) - {m.id for m in menus})
             raise CustomException(msg=f"菜单不存在: {missing}")
         await RoleCRUD(self.auth, self.db).set_role_menus_crud(role_objs=roles, menu_objs=menus)
+        await clear_permission_cache()
 
     async def set_available(self, data: BatchSetAvailable) -> None:
         """设置角色可用状态
@@ -196,6 +200,7 @@ class RoleService:
             if rid not in role_map:
                 raise CustomException(msg="该数据不存在")
         await RoleCRUD(self.auth, self.db).set(ids=data.ids, status=data.status)
+        await clear_permission_cache()
 
     @staticmethod
     async def export_list(role_list: list[dict[str, Any]]) -> bytes:
