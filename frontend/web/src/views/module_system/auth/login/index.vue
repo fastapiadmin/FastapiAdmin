@@ -277,13 +277,53 @@ async function handleMobileLoginSuccess() {
   await router.replace(resolveRedirectTarget(route.query));
 }
 
+function oauthRedirectTarget(query: Record<string, unknown>): RouteLocationRaw {
+  const rest: Record<string, unknown> = { ...query };
+  delete rest.oauth_error;
+  delete rest.access_token;
+  delete rest.refresh_token;
+  delete rest.token_type;
+  return resolveRedirectTarget(rest as LocationQuery);
+}
+
+function handleOAuthMessage(event: MessageEvent) {
+  if (event.origin !== window.location.origin) return;
+  if (event.data?.type !== "fastapiadmin:oauth") return;
+  const q = (event.data.query ?? {}) as Record<string, unknown>;
+  const oauthError = q.oauth_error as string | undefined;
+  const access = q.access_token as string | undefined;
+  if (oauthError) {
+    ElMessage.error(decodeURIComponent(oauthError));
+    return;
+  }
+  if (!access) return;
+  Auth.setTokens(access as string, undefined, true);
+  userStore.setToken(access as string, "");
+  userStore.setLoginStatus(true);
+  ElNotification({
+    title: t("login.oauthNoticeTitle"),
+    message: t("login.oauthLoginSuccess"),
+    type: "success",
+  });
+  void router.replace(oauthRedirectTarget(q));
+}
+
 async function tryConsumeOAuthCallback() {
   const q = route.query;
   const oauthError = q.oauth_error as string | undefined;
   const access = q.access_token as string | undefined;
-  const refresh = q.refresh_token as string | undefined;
 
   if (!oauthError && !access) return;
+
+  // OAuth 弹窗：把结果交给主窗口后自动关闭，不加载主应用布局。
+  if (window.opener && window.opener !== window) {
+    window.opener.postMessage(
+      { type: "fastapiadmin:oauth", query: { ...q } },
+      window.location.origin
+    );
+    window.close();
+    return;
+  }
 
   const rest: Record<string, unknown> = { ...q };
   delete rest.oauth_error;
@@ -308,7 +348,7 @@ async function tryConsumeOAuthCallback() {
         message: t("login.oauthLoginSuccess"),
         type: "success",
       });
-      await router.replace(resolveRedirectTarget(rest as LocationQuery));
+      await router.replace(oauthRedirectTarget(rest as Record<string, unknown>));
       if (settingStore.showGuide) {
         appStore.showGuide(true);
       }
@@ -557,6 +597,7 @@ function resolveRedirectTarget(query: LocationQuery): RouteLocationRaw {
 }
 
 onMounted(async () => {
+  window.addEventListener("message", handleOAuthMessage);
   if (showDemoLogin) setupAccount("super");
   await configStore.getConfig(true);
   await tryConsumeOAuthCallback();
@@ -565,6 +606,10 @@ onMounted(async () => {
     return;
   }
   getCaptcha();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("message", handleOAuthMessage);
 });
 
 onActivated(() => {
