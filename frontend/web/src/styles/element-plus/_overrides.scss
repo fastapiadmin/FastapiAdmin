@@ -135,7 +135,7 @@ html.dark .el-card {
   .el-dialog__header {
     padding: 16px 16px 8px !important;
     margin-right: 0 !important;
-    border-bottom: 1px solid var(--fa-gray-200);
+    border-bottom: 1px solid var(--el-border-color-lighter);
   }
 }
 
@@ -197,7 +197,7 @@ html.dark .el-card {
 .el-drawer__header {
   padding: 16px 16px 12px !important;
   margin-bottom: 0 !important;
-  border-bottom: 1px solid var(--fa-gray-200);
+  border-bottom: 1px solid var(--el-border-color-lighter);
 
   .el-drawer__title {
     font-size: 16px;
@@ -221,13 +221,11 @@ html.dark .el-card {
     flex-direction: column;
     min-height: 0;
     overflow: hidden;
-    background: var(--el-bg-color);
   }
 
   .drawer-perm-content {
     flex: 1;
     min-height: 0;
-    background: var(--el-bg-color);
   }
 
   .el-container {
