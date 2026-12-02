@@ -7,11 +7,11 @@
       </div>
     </div>
 
-    <div v-loading="loading" class="mt-4 space-y-2">
+    <div v-loading="loading" class="mt-4 grid grid-cols-2 gap-2">
       <div
         v-for="provider in bindingProviders"
         :key="provider.key"
-        class="flex items-center gap-3 rounded-lg border border-line px-3 py-2"
+        class="flex min-w-0 items-center gap-2 rounded-lg border border-line px-2.5 py-2"
       >
         <FaSvgIcon
           :icon="provider.icon"
@@ -19,8 +19,8 @@
           :style="{ color: providerColor(provider.key) }"
         />
         <div class="min-w-0 flex-1">
-          <div class="text-sm font-medium">{{ provider.label }}</div>
-          <div class="truncate text-xs text-g-500">
+          <div class="truncate text-xs font-medium">{{ provider.label }}</div>
+          <div class="truncate text-[11px] text-g-500">
             {{
               identityFor(provider.key)?.display_name ||
               identityFor(provider.key)?.provider_user_id ||

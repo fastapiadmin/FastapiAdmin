@@ -57,46 +57,48 @@
             {{ infoFormState.roles?.map((r) => r.name).join("、") || " " }}
           </p>
 
-          <div class="relative z-10 w-75 mx-auto mt-7.5 text-left">
-            <div class="mt-2.5 flex items-start">
-              <FaSvgIcon icon="ri:user-3-line" class="text-g-700 shrink-0 mt-0.5" />
-              <span class="ml-2 text-sm">{{ infoFormState.username || "—" }}</span>
-            </div>
-            <div class="mt-2.5 flex items-start">
-              <FaSvgIcon icon="ri:checkbox-circle-line" class="text-g-700 shrink-0 mt-0.5" />
-              <FaStatusTag
-                :type="infoFormState.status === 0 ? 'success' : 'danger'"
-                size="small"
-                :label="infoFormState.status === 0 ? '启用' : '停用'"
-              />
-            </div>
-            <div class="mt-2.5 flex items-start">
-              <FaSvgIcon icon="ri:mail-line" class="text-g-700 shrink-0 mt-0.5" />
-              <span class="ml-2 text-sm break-all">{{ infoFormState.email || "—" }}</span>
-            </div>
-            <div class="mt-2.5 flex items-start">
-              <FaSvgIcon icon="ri:map-pin-line" class="text-g-700 shrink-0 mt-0.5" />
-              <span class="ml-2 text-sm">{{ infoFormState.dept?.name || "—" }}</span>
-            </div>
-            <div class="mt-2.5 flex items-start">
-              <FaSvgIcon icon="ri:briefcase-line" class="text-g-700 shrink-0 mt-0.5" />
-              <span class="ml-2 text-sm">
-                {{ infoFormState.positions?.map((p) => p.name).join("、") || "—" }}
-              </span>
-            </div>
-            <div class="mt-2.5 flex items-start">
-              <FaSvgIcon icon="ri:calendar-line" class="text-g-700 shrink-0 mt-0.5" />
-              <span class="ml-2 text-sm">
-                注册:
-                {{ infoFormState.created_time ? formatDate(infoFormState.created_time) : "—" }}
-              </span>
-            </div>
-            <div class="mt-2.5 flex items-start">
-              <FaSvgIcon icon="ri:time-line" class="text-g-700 shrink-0 mt-0.5" />
-              <span class="ml-2 text-sm">
-                更新:
-                {{ infoFormState.updated_time ? formatDate(infoFormState.updated_time) : "—" }}
-              </span>
+          <div class="relative z-10 w-full mt-7.5 text-left">
+            <div class="grid grid-cols-2 gap-x-3 gap-y-2.5">
+              <div class="flex items-start min-w-0">
+                <FaSvgIcon icon="ri:user-3-line" class="text-g-700 shrink-0 mt-0.5" />
+                <span class="ml-2 text-xs break-all">{{ infoFormState.username || "—" }}</span>
+              </div>
+              <div class="flex items-start min-w-0">
+                <FaSvgIcon icon="ri:checkbox-circle-line" class="text-g-700 shrink-0 mt-0.5" />
+                <FaStatusTag
+                  :type="infoFormState.status === 0 ? 'success' : 'danger'"
+                  size="small"
+                  :label="infoFormState.status === 0 ? '启用' : '停用'"
+                />
+              </div>
+              <div class="flex items-start min-w-0">
+                <FaSvgIcon icon="ri:mail-line" class="text-g-700 shrink-0 mt-0.5" />
+                <span class="ml-2 text-xs break-all">{{ infoFormState.email || "—" }}</span>
+              </div>
+              <div class="flex items-start min-w-0">
+                <FaSvgIcon icon="ri:map-pin-line" class="text-g-700 shrink-0 mt-0.5" />
+                <span class="ml-2 text-xs break-all">{{ infoFormState.dept?.name || "—" }}</span>
+              </div>
+              <div class="flex items-start min-w-0">
+                <FaSvgIcon icon="ri:briefcase-line" class="text-g-700 shrink-0 mt-0.5" />
+                <span class="ml-2 text-xs break-all">
+                  {{ infoFormState.positions?.map((p) => p.name).join("、") || "—" }}
+                </span>
+              </div>
+              <div class="flex items-start min-w-0">
+                <FaSvgIcon icon="ri:calendar-line" class="text-g-700 shrink-0 mt-0.5" />
+                <span class="ml-2 text-xs break-all">
+                  注册:
+                  {{ infoFormState.created_time ? formatDate(infoFormState.created_time) : "—" }}
+                </span>
+              </div>
+              <div class="flex items-start min-w-0">
+                <FaSvgIcon icon="ri:time-line" class="text-g-700 shrink-0 mt-0.5" />
+                <span class="ml-2 text-xs break-all">
+                  更新:
+                  {{ infoFormState.updated_time ? formatDate(infoFormState.updated_time) : "—" }}
+                </span>
+              </div>
             </div>
           </div>
           <IdentityBindings embedded class="relative z-10" />
