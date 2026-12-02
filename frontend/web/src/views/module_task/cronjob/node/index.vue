@@ -101,54 +101,66 @@
 
       <template #footer="{ item }">
         <div class="cronjob-card__actions" @click.stop>
-          <ElButton
-            v-hasPerm="['module_task:cronjob:node:execute']"
-            link
-            type="primary"
-            size="small"
-            @click="item.id != null && handleExecuteOnce(item.id)"
-          >
-            <FaSvgIcon icon="ri:play-circle-line" class="mr-1" />立即执行
-          </ElButton>
-          <ElButton
-            v-hasPerm="['module_task:cronjob:node:update']"
-            link
-            :type="item.status === 1 ? 'success' : 'warning'"
-            size="small"
-            @click="handleToggleRowStatus(item)"
-          >
-            <FaSvgIcon
-              :icon="item.status === 1 ? 'ri:play-line' : 'ri:pause-circle-line'"
-              class="mr-1"
-            />{{ item.status === 1 ? "启用" : "停用" }}
-          </ElButton>
-          <ElButton
-            v-hasPerm="['module_task:cronjob:job:query']"
-            link
-            type="info"
-            size="small"
-            @click="handleCardCommand('logs', item)"
-          >
-            <FaSvgIcon icon="ri:file-list-3-line" class="mr-1" />记录
-          </ElButton>
-          <ElButton
-            v-hasPerm="['module_task:cronjob:node:update']"
-            link
-            type="primary"
-            size="small"
-            @click="handleCardCommand('edit', item)"
-          >
-            <FaSvgIcon icon="ri:edit-2-line" class="mr-1" />编辑
-          </ElButton>
-          <ElButton
-            v-hasPerm="['module_task:cronjob:node:delete']"
-            link
-            type="danger"
-            size="small"
-            @click="handleCardCommand('delete', item)"
-          >
-            <FaSvgIcon icon="ri:delete-bin-4-line" class="mr-1" />删除
-          </ElButton>
+          <ElTooltip content="立即执行" placement="top">
+            <ElButton
+              v-hasPerm="['module_task:cronjob:node:execute']"
+              link
+              type="primary"
+              size="small"
+              aria-label="立即执行"
+              @click="item.id != null && handleExecuteOnce(item.id)"
+            >
+              <FaSvgIcon icon="ri:play-circle-line" />
+            </ElButton>
+          </ElTooltip>
+          <ElTooltip :content="item.status === 1 ? '启用' : '停用'" placement="top">
+            <ElButton
+              v-hasPerm="['module_task:cronjob:node:update']"
+              link
+              :type="item.status === 1 ? 'success' : 'warning'"
+              size="small"
+              :aria-label="item.status === 1 ? '启用' : '停用'"
+              @click="handleToggleRowStatus(item)"
+            >
+              <FaSvgIcon :icon="item.status === 1 ? 'ri:play-line' : 'ri:pause-circle-line'" />
+            </ElButton>
+          </ElTooltip>
+          <ElTooltip content="执行记录" placement="top">
+            <ElButton
+              v-hasPerm="['module_task:cronjob:job:query']"
+              link
+              type="info"
+              size="small"
+              aria-label="执行记录"
+              @click="handleCardCommand('logs', item)"
+            >
+              <FaSvgIcon icon="ri:file-list-3-line" />
+            </ElButton>
+          </ElTooltip>
+          <ElTooltip content="编辑" placement="top">
+            <ElButton
+              v-hasPerm="['module_task:cronjob:node:update']"
+              link
+              type="primary"
+              size="small"
+              aria-label="编辑"
+              @click="handleCardCommand('edit', item)"
+            >
+              <FaSvgIcon icon="ri:edit-2-line" />
+            </ElButton>
+          </ElTooltip>
+          <ElTooltip content="删除" placement="top">
+            <ElButton
+              v-hasPerm="['module_task:cronjob:node:delete']"
+              link
+              type="danger"
+              size="small"
+              aria-label="删除"
+              @click="handleCardCommand('delete', item)"
+            >
+              <FaSvgIcon icon="ri:delete-bin-4-line" />
+            </ElButton>
+          </ElTooltip>
         </div>
       </template>
     </FaCardGrid>
