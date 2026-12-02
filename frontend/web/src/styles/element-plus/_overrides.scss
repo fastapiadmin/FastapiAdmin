@@ -182,9 +182,16 @@ html.dark .el-card {
 
 // ── Drawer 优化 ──
 .el-drawer {
+  // 统一使用 Element 主题背景，避免根元素使用 drawer 专属色导致头/底与 body 不一致
+  background-color: var(--el-bg-color) !important;
   box-shadow:
     -4px 0 24px rgb(0 0 0 / 6%),
     0 2px 8px rgb(0 0 0 / 4%) !important;
+}
+
+.el-drawer__header,
+.el-drawer__footer {
+  background-color: transparent;
 }
 
 .el-drawer__header {
