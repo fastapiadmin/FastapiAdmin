@@ -51,11 +51,15 @@ async def test_ensure_wx_user_existing(monkeypatch: pytest.MonkeyPatch) -> None:
     from types import SimpleNamespace
     class U:
         def __init__(self,*a): pass
-        async def get(self,**kw): return SimpleNamespace(mobile=None,name="old",avatar=None)
+        async def get(self,**kw): return SimpleNamespace(id=3,mobile=None,name="old",avatar=None)
     class DB:
         def __init__(self): self.flushed=False
         async def flush(self): self.flushed=True
     monkeypatch.setattr(wx,"UserCRUD",U)
+    async def no_binding(*a, **k): return None
+    async def noop_upsert(**k): return None
+    monkeypatch.setattr(wx, "_get_social_binding", no_binding)
+    monkeypatch.setattr(wx, "_upsert_social_binding", noop_upsert)
     db=DB()
     user=await wx.ensure_wx_user(db=db,openid="openid123",nickname="new",mobile="13800000000",avatar="a")
     assert user.name=="new" and user.mobile=="13800000000" and db.flushed
@@ -65,9 +69,16 @@ async def test_ensure_wx_user_new(monkeypatch: pytest.MonkeyPatch) -> None:
     class U:
         def __init__(self,*a): pass
         async def get(self,**kw): return None
-    async def auto(**kw): return "new-user"
+    async def auto(**kw): return SimpleNamespace(id=5, wx_login=None)
+    async def no_binding(*a, **k): return None
+    async def noop_upsert(**k): return None
     monkeypatch.setattr(wx,"UserCRUD",U); monkeypatch.setattr(wx,"auto_register_login_user",auto)
-    assert await wx.ensure_wx_user(db=object(),openid="openid123")=="new-user"
+    monkeypatch.setattr(wx, "_get_social_binding", no_binding)
+    monkeypatch.setattr(wx, "_upsert_social_binding", noop_upsert)
+    class DB:
+        async def flush(self): return None
+    user = await wx.ensure_wx_user(db=DB(),openid="openid123")
+    assert user.id == 5
 
 
 async def test_qrcode(monkeypatch: pytest.MonkeyPatch) -> None:
