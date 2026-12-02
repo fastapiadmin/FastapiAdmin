@@ -18,6 +18,7 @@ from urllib.parse import urlencode
 import httpx
 from fastapi import Request
 from redis.asyncio.client import Redis
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import RedisInitKeyConfig
@@ -27,7 +28,7 @@ from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
 from app.modules.system.user.crud import UserCRUD
-from app.modules.system.user.model import UserModel
+from app.modules.system.user.model import UserModel, UserSocialModel
 from app.utils.ip_local_util import get_client_ip
 
 from .schema import LoginOutSchema
@@ -241,6 +242,57 @@ def _username_for_wx_mini(openid: str) -> str:
     return sanitize_login_name(f"wxmini_{openid[:20]}")
 
 
+_WX_PLATFORM = "wx_mini"
+
+
+async def _get_social_binding(db: AsyncSession, openid: str, unionid: str | None = None) -> UserSocialModel | None:
+    stmt = select(UserSocialModel).where(
+        UserSocialModel.platform == _WX_PLATFORM,
+        UserSocialModel.is_deleted.is_(False),
+        or_(UserSocialModel.open_id == openid, UserSocialModel.union_id == unionid)
+        if unionid
+        else UserSocialModel.open_id == openid,
+    )
+    return (await db.execute(stmt)).scalars().first()
+
+
+async def _upsert_social_binding(
+    *,
+    db: AsyncSession,
+    user_id: int,
+    openid: str,
+    unionid: str | None,
+    session_key: str | None,
+    nickname: str | None,
+    avatar: str | None,
+) -> UserSocialModel:
+    binding = await _get_social_binding(db, openid, unionid)
+    if binding is None:
+        binding = UserSocialModel(
+            user_id=user_id,
+            platform=_WX_PLATFORM,
+            open_id=openid,
+            union_id=unionid,
+            session_key=session_key,
+            nickname=nickname,
+            avatar=avatar,
+        )
+        db.add(binding)
+    else:
+        binding.user_id = user_id
+        binding.open_id = openid
+        if unionid:
+            binding.union_id = unionid
+        if session_key:
+            binding.session_key = session_key
+        if nickname:
+            binding.nickname = nickname[:64]
+        if avatar:
+            binding.avatar = avatar
+    await db.flush()
+    return binding
+
+
 async def ensure_wx_user(
     *,
     db: AsyncSession,
@@ -248,26 +300,20 @@ async def ensure_wx_user(
     nickname: str | None = None,
     avatar: str | None = None,
     mobile: str | None = None,
+    unionid: str | None = None,
+    session_key: str | None = None,
 ) -> UserModel:
-    """通过 openid 查找或自动注册用户。
+    """通过社交绑定查找/注册用户，并同步 openid/unionid/session_key。
 
-    用户名规则：wxmini_{openid前20位}，与 OAuth 模块保持一致的风格。
-    如果用户已存在但提供了新的手机号/昵称/头像，则更新这些字段。
-
-    参数:
-    - db (AsyncSession): 数据库会话
-    - openid (str): 微信小程序用户唯一标识
-    - nickname (str | None): 昵称
-    - avatar (str | None): 头像 URL
-    - mobile (str | None): 手机号
-
-    返回:
-    - UserModel: 用户对象
+    绑定表是首选事实源；旧版 wx_login 仅在绑定缺失时作为迁移兼容入口。
     """
     auth = AuthSchema()
     username = _username_for_wx_mini(openid)
     crud = UserCRUD(auth, db)
-    existing = await crud.get(wx_login=openid) or await crud.get(username=username)
+    binding = await _get_social_binding(db, openid, unionid)
+    existing = await crud.get(id=binding.user_id) if binding else None
+    if existing is None:
+        existing = await crud.get(wx_login=openid) or await crud.get(username=username)
 
     if existing:
         # 已有用户：补写完整 openid，并按需更新手机号 / 昵称 / 头像
@@ -287,6 +333,15 @@ async def ensure_wx_user(
         if avatar and existing.avatar != avatar:
             existing.avatar = avatar
             updated = True
+        await _upsert_social_binding(
+            db=db,
+            user_id=existing.id,
+            openid=openid,
+            unionid=unionid,
+            session_key=session_key,
+            nickname=nickname,
+            avatar=avatar,
+        )
         if updated:
             await db.flush()
         return existing
@@ -295,7 +350,7 @@ async def ensure_wx_user(
     user = await auto_register_login_user(
         db=db,
         username=username,
-        display_name=nickname or username,
+        display_name=nickname or "微信用户",
         mobile=mobile,
         avatar=avatar,
         fail_msg="微信小程序用户注册失败",
@@ -303,6 +358,15 @@ async def ensure_wx_user(
     if getattr(user, "wx_login", None) != openid and hasattr(user, "wx_login"):
         user.wx_login = openid
         await db.flush()
+    await _upsert_social_binding(
+        db=db,
+        user_id=user.id,
+        openid=openid,
+        unionid=unionid,
+        session_key=session_key,
+        nickname=nickname,
+        avatar=avatar,
+    )
     logger.info(f"微信小程序自动注册用户: {username}")
     return user
 
@@ -313,9 +377,18 @@ async def get_wx_login_user(
     openid: str,
     nickname: str | None = None,
     avatar: str | None = None,
+    unionid: str | None = None,
+    session_key: str | None = None,
 ) -> UserModel:
     """小程序登录用户准备入口：查找/注册用户 + 状态校验 + 更新最后登录时间。"""
-    user = await ensure_wx_user(db=db, openid=openid, nickname=nickname, avatar=avatar)
+    user = await ensure_wx_user(
+        db=db,
+        openid=openid,
+        nickname=nickname,
+        avatar=avatar,
+        unionid=unionid,
+        session_key=session_key,
+    )
     return await LoginService.prepare_user_for_login(db=db, user=user)
 
 
@@ -329,7 +402,7 @@ async def get_wx_phone_login_user(*, db: AsyncSession, phone: str) -> UserModel:
         user = await auto_register_login_user(
             db=db,
             username=username,
-            display_name=f"用户{phone[-4:]}",
+            display_name=f"微信用户{phone[-4:]}",
             mobile=phone,
             fail_msg="手机号用户注册失败",
         )
@@ -351,9 +424,17 @@ async def wx_mini_login(
 
     登录类型记为 wx_mini。
     """
+    await LoginService._check_login_rate_limit(redis=redis, request_ip=None if request is None else get_client_ip(request))
     session_data = await code2session(code=code)
     openid = session_data["openid"]
-    user = await get_wx_login_user(db=db, openid=openid, nickname=nickname, avatar=avatar)
+    user = await get_wx_login_user(
+        db=db,
+        openid=openid,
+        nickname=nickname,
+        avatar=avatar,
+        unionid=session_data.get("unionid"),
+        session_key=session_data.get("session_key"),
+    )
     token = await LoginService.create_token(
         request=request,
         redis=redis,
@@ -386,6 +467,7 @@ async def wx_mini_phone_login(
 
     登录类型记为 wx_mini_phone；响应额外携带手机号字段 mobile。
     """
+    await LoginService._check_login_rate_limit(redis=redis, request_ip=None if request is None else get_client_ip(request))
     phone = await get_phone_number(redis=redis, code=code)
     user = await get_wx_phone_login_user(db=db, phone=phone)
     token = await LoginService.create_token(

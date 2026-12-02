@@ -16,7 +16,7 @@ from app.modules.system.dict.model import DictDataModel, DictTypeModel
 from app.modules.system.menu.model import MenuModel
 from app.modules.system.params.model import ParamsModel
 from app.modules.system.role.model import RoleModel
-from app.modules.system.user.model import UserModel, UserRolesModel
+from app.modules.system.user.model import UserModel, UserRolesModel, UserSocialModel
 from app.modules.system.versions.model import VersionModel
 from app.modules.task.cronjob.node.model import NodeModel
 from app.utils.import_util import ImportUtil
@@ -38,6 +38,7 @@ class InitializeData:
         DictDataModel,
         UserModel,
         UserRolesModel,
+        UserSocialModel,
         VersionModel,
         NodeModel,
     ]
