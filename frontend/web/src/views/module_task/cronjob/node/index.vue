@@ -108,7 +108,7 @@
             size="small"
             @click="item.id != null && handleExecuteOnce(item.id)"
           >
-            立即执行
+            <FaSvgIcon icon="ri:play-circle-line" class="mr-1" />立即执行
           </ElButton>
           <ElButton
             v-hasPerm="['module_task:cronjob:node:update']"
@@ -117,7 +117,10 @@
             size="small"
             @click="handleToggleRowStatus(item)"
           >
-            {{ item.status === 1 ? "启用" : "停用" }}
+            <FaSvgIcon
+              :icon="item.status === 1 ? 'ri:play-line' : 'ri:pause-circle-line'"
+              class="mr-1"
+            />{{ item.status === 1 ? "启用" : "停用" }}
           </ElButton>
           <ElButton
             v-hasPerm="['module_task:cronjob:job:query']"
@@ -126,7 +129,7 @@
             size="small"
             @click="handleCardCommand('logs', item)"
           >
-            记录
+            <FaSvgIcon icon="ri:file-list-3-line" class="mr-1" />记录
           </ElButton>
           <ElButton
             v-hasPerm="['module_task:cronjob:node:update']"
@@ -135,7 +138,7 @@
             size="small"
             @click="handleCardCommand('edit', item)"
           >
-            编辑
+            <FaSvgIcon icon="ri:edit-2-line" class="mr-1" />编辑
           </ElButton>
           <ElButton
             v-hasPerm="['module_task:cronjob:node:delete']"
@@ -144,7 +147,7 @@
             size="small"
             @click="handleCardCommand('delete', item)"
           >
-            删除
+            <FaSvgIcon icon="ri:delete-bin-4-line" class="mr-1" />删除
           </ElButton>
         </div>
       </template>

@@ -63,7 +63,9 @@
             <FaEmptyState icon="ri:inbox-line" title="没有扫描到键" compact />
           </template>
           <template #operation="{ row }">
-            <ElButton link type="danger" @click.stop="removeKey(row)">删除</ElButton>
+            <ElButton link type="danger" @click.stop="removeKey(row)">
+              <FaSvgIcon icon="ri:delete-bin-4-line" class="mr-1" />删除
+            </ElButton>
           </template>
         </FaTable>
       </section>
