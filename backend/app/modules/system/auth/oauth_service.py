@@ -57,6 +57,12 @@ def _frontend_bound_redirect(frontend_base: str, provider: str) -> str:
     return f"{frontend_base}{sep}oauth_bound={quote(provider, safe='')}"
 
 
+def _frontend_session_redirect(frontend_base: str) -> str:
+    """OAuth 成功后只回跳会话标记；access 由前端用 HttpOnly Cookie 静默刷新。"""
+    sep = "&" if "?" in frontend_base else "?"
+    return f"{frontend_base}{sep}oauth=1"
+
+
 def _frontend_success_redirect(frontend_base: str, access_token: str, refresh_token: str | None, token_type: str) -> str:
     payload = {"access_token": access_token, "token_type": token_type}
     if refresh_token:
@@ -615,10 +621,11 @@ async def finish_oauth_login(
         return _frontend_bound_redirect(frontend, provider)
     if on_token:
         on_token(token.refresh_token)
+        # Web：token 不进 URL，前端靠 HttpOnly Cookie 静默恢复
+        return _frontend_session_redirect(frontend)
     return _frontend_success_redirect(
         frontend,
         token.access_token,
-        # Web 的 refresh token 已写入 HttpOnly Cookie，不再进入 URL
-        None if on_token else token.refresh_token,
+        token.refresh_token,
         token.token_type,
     )

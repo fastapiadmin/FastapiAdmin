@@ -161,8 +161,8 @@ async def test_finish_oauth_login(monkeypatch: pytest.MonkeyPatch) -> None:
         access_token="a"; refresh_token="r"; token_type="bearer"
     async def ok(**kw): return T(), "https://f"
     monkeypatch.setattr(o,"complete_oauth_login",ok)
-    out = await o.finish_oauth_login(request=object(),redis=object(),db=object(),provider="github",code="c",state="s")
-    assert "access_token=a" in out
+    out = await o.finish_oauth_login(request=object(),redis=object(),db=object(),provider="github",code="c",state="s",on_token=lambda _: None)
+    assert "oauth=1" in out and "access_token" not in out
 
 
 async def test_start_oauth_login_success(monkeypatch: pytest.MonkeyPatch) -> None:

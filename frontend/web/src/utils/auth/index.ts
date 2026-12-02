@@ -109,25 +109,12 @@ export async function redirectToLogin(message: string = "请重新登录"): Prom
 // ── OAuth 第三方登录 ──
 
 /**
- * 打开小弹窗完成 OAuth；回调页会把结果 postMessage 给当前窗口并自动关闭。
+ * 整页跳转至后端 OAuth 入口；回调仅带 oauth=1，前端用 HttpOnly Cookie 恢复会话。
  */
 export function startOAuthLogin(provider: OAuthProvider): void {
   const base = (import.meta.env.VITE_APP_BASE_API || "/api/v1").replace(/\/$/, "");
   const basePath = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
-  const redirectUri = `${window.location.origin}${basePath}/#/login?oauth_popup=1`;
+  const redirectUri = `${window.location.origin}${basePath}/#/login`;
   const url = `${base}/system/auth/oauth/${provider}/login?redirect_uri=${encodeURIComponent(redirectUri)}`;
-  const width = 520;
-  const height = 680;
-  const left = window.screenX + Math.max(0, (window.outerWidth - width) / 2);
-  const top = window.screenY + Math.max(0, (window.outerHeight - height) / 2);
-  const popup = window.open(
-    "about:blank",
-    "fastapiadmin-oauth",
-    `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
-  );
-  if (!popup) {
-    ElMessage.warning("浏览器阻止了授权弹窗，请允许本站弹出窗口");
-    return;
-  }
-  popup.location.href = url;
+  window.location.href = url;
 }

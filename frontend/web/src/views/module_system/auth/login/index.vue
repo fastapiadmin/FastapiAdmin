@@ -332,8 +332,9 @@ async function tryConsumeOAuthCallback() {
   const q = route.query;
   const oauthError = q.oauth_error as string | undefined;
   const access = q.access_token as string | undefined;
+  const oauthSession = q.oauth === "1";
 
-  if (!oauthError && !access) return;
+  if (!oauthError && !access && !oauthSession) return;
 
   // OAuth 弹窗：跨域授权后 opener 可能被 COOP 断开，用同源 localStorage 事件回传。
   if (window.name === "fastapiadmin-oauth" || q.oauth_popup === "1") {
@@ -355,11 +356,35 @@ async function tryConsumeOAuthCallback() {
   delete rest.access_token;
   delete rest.refresh_token;
   delete rest.token_type;
+  delete rest.oauth;
   delete rest.oauth_popup;
 
   if (oauthError) {
     ElMessage.error(decodeURIComponent(oauthError));
     await router.replace({ path: route.path, query: rest as LocationQuery });
+    return;
+  }
+
+  if (oauthSession) {
+    try {
+      await userStore.refreshTokenFn();
+      await userStore.getUserInfo();
+      await configStore.getConfig(true);
+      userStore.setLoginStatus(true);
+      ElNotification({
+        title: t("login.oauthNoticeTitle"),
+        message: t("login.oauthLoginSuccess"),
+        type: "success",
+      });
+      await router.replace(oauthRedirectTarget(rest as Record<string, unknown>));
+      if (settingStore.showGuide) {
+        appStore.showGuide(true);
+      }
+    } catch (error) {
+      console.error("[Login] OAuth session:", error);
+      ElMessage.error(t("login.oauthLoginFailed"));
+      await router.replace({ path: route.path, query: rest as LocationQuery });
+    }
     return;
   }
 
