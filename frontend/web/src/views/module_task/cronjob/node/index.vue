@@ -26,18 +26,15 @@
     </template>
 
     <template #header-left>
-      <FaTableHeaderLeft
-        :remove-ids="selectedIds"
-        :perm-create="['module_task:cronjob:node:create']"
-        :perm-delete="['module_task:cronjob:node:delete']"
-        :perm-patch="['module_task:cronjob:node:update']"
-        :delete-loading="batchDeleting"
-        :more-loading="moreLoading"
-        :create-loading="createLoading"
-        @add="handleAdd"
-        @delete="handleBatchDelete"
-        @more="handleBatchMoreStatus"
-      />
+      <ElButton
+        v-hasPerm="['module_task:cronjob:node:create']"
+        type="primary"
+        :loading="createLoading"
+        @click="handleAdd"
+      >
+        <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
+        新增
+      </ElButton>
     </template>
 
     <FaCardGrid
@@ -61,13 +58,6 @@
     >
       <template #header="{ item }">
         <div class="cronjob-card__head">
-          <ElCheckbox
-            :model-value="selectedIds.includes(item.id as number)"
-            @change="
-              (value: string | number | boolean) => toggleCardSelection(item, Boolean(value))
-            "
-            @click.stop
-          />
           <div class="cronjob-card__identity">
             <strong>{{ item.name }}</strong>
             <span>{{ item.code || "未设置节点编码" }}</span>
@@ -765,14 +755,6 @@ function lastRunMeta(row: NodeTable): {
   return { type: meta.type as "success" | "info" | "warning" | "danger", label: meta.label };
 }
 
-function toggleCardSelection(row: NodeTable, checked: boolean) {
-  if (checked) {
-    if (!selectedRows.value.some((item) => item.id === row.id)) selectedRows.value.push(row);
-    return;
-  }
-  selectedRows.value = selectedRows.value.filter((item) => item.id !== row.id);
-}
-
 function handleCardClick(row: NodeTable) {
   handleCardCommand("logs", row);
 }
@@ -826,23 +808,16 @@ const nodeSearchItems = computed<SearchFormItem[]>(() => [
   },
 ]);
 
-const selectedRows = ref<NodeTable[]>([]);
 const logVisible = ref(false);
 const logJobName = ref("");
 const logNodeId = ref<number | undefined>(undefined);
-const selectedIds = computed(() =>
-  selectedRows.value.map((r) => r.id).filter((id): id is number => typeof id === "number")
-);
-const batchDeleting = ref(false);
-const moreLoading = ref(false);
 
 async function deleteNodeRow(id: number | undefined, name: string | number) {
   if (id == null) return;
   try {
     await confirmDelete(`确定删除节点「${name}」吗？`);
     await NodeAPI.deleteNode([id]);
-    selectedRows.value = [];
-    await refreshRemove();
+    await refreshData();
   } catch {
     // 用户取消
   }
@@ -933,48 +908,11 @@ async function handleToggleRowStatus(row: NodeTable) {
   }
 }
 
-/** 批量启停联动 */
-async function handleBatchMoreStatus(type: "enable" | "disable") {
-  const ids = selectedIds.value;
-  if (ids.length === 0) return;
-  try {
-    await confirmToggleStatus(type);
-    moreLoading.value = true;
-    await NodeAPI.batchNode({ ids, status: type === "enable" ? 0 : 1 });
-    selectedRows.value = [];
-    selectedRows.value = [];
-    await refreshData();
-  } catch {
-    // 用户取消
-  } finally {
-    moreLoading.value = false;
-  }
-}
-
 function formatNodeOperationCell(row: NodeTable) {
   return renderTableOperationCell(buildNodeRowActions(row), {
     wrapperClass:
       "inline-flex items-center justify-center gap-1 whitespace-nowrap cronjob-node-table-actions",
   });
-}
-
-async function handleBatchDelete() {
-  const ids = selectedIds.value;
-  if (ids.length === 0) return;
-  try {
-    await confirmBatchDelete(
-      ids.length,
-      selectedRows.value.map((r) => String(r?.name ?? r?.id ?? ""))
-    );
-    batchDeleting.value = true;
-    await NodeAPI.deleteNode(ids);
-    selectedRows.value = [];
-    await refreshRemove();
-  } catch {
-    // 用户取消
-  } finally {
-    batchDeleting.value = false;
-  }
 }
 
 const {
@@ -990,7 +928,6 @@ const {
   refreshData,
   refreshCreate,
   refreshUpdate,
-  refreshRemove,
 } = useTable({
   core: {
     apiFn: NodeAPI.listNode,
