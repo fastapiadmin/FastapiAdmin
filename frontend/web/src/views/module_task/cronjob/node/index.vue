@@ -991,7 +991,7 @@ const {
     apiFn: NodeAPI.listNode,
     apiParams: {
       page_no: 1,
-      page_size: 10,
+      page_size: 12,
     },
     columnsFactory: () => [],
   },
@@ -1580,18 +1580,6 @@ defineExpose({ refreshData });
   }
 }
 
-.cronjob-card {
-  border-radius: 12px;
-}
-.cronjob-card :deep(.el-card__header) {
-  padding: 12px 14px;
-}
-.cronjob-card :deep(.el-card__body) {
-  padding: 12px 14px;
-}
-.cronjob-card :deep(.el-card__footer) {
-  padding: 9px 14px;
-}
 .cronjob-card__head {
   display: flex;
   gap: 9px;
@@ -1676,9 +1664,10 @@ defineExpose({ refreshData });
 }
 .cronjob-card__actions {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 10px;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   white-space: nowrap;
 }
 .cronjob-card__actions :deep(.el-button) {

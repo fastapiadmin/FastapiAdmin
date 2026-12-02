@@ -48,7 +48,11 @@
         :items="data"
         :pagination="{ current: pageNo, size: pageSize, total }"
         :loading="loading"
-        :lg="4"
+        :xl="6"
+        :lg="6"
+        :md="8"
+        :sm="12"
+        :xs="24"
         empty-text="暂无工单"
         @pagination:size-change="onPageSizeChange"
         @pagination:current-change="onPageCurrentChange"
@@ -126,46 +130,37 @@
         </template>
 
         <template #footer="{ item }">
-          <ElRow :gutter="6" @click.stop>
-            <ElCol :span="8">
-              <ElButton
-                v-if="item.status! < 3"
-                v-hasPerm="['module_system:ticket:update']"
-                size="small"
-                plain
-                type="primary"
-                class="w-full"
-                @click="handleOpenDialog('update', item.id!)"
-              >
-                处理
-              </ElButton>
-            </ElCol>
-            <ElCol :span="8">
-              <ElButton
-                v-if="item.status! < 3"
-                v-hasPerm="['module_system:ticket:update']"
-                size="small"
-                plain
-                type="warning"
-                class="w-full"
-                @click="closeTicket(item.id!)"
-              >
-                关闭
-              </ElButton>
-            </ElCol>
-            <ElCol :span="8">
-              <ElButton
-                v-hasPerm="['module_system:ticket:delete']"
-                size="small"
-                plain
-                type="danger"
-                class="w-full"
-                @click="deleteTicketRow(item.id!, item.title ?? '')"
-              >
-                删除
-              </ElButton>
-            </ElCol>
-          </ElRow>
+          <div class="fa-card-actions" @click.stop>
+            <ElButton
+              v-if="item.status! < 3"
+              v-hasPerm="['module_system:ticket:update']"
+              link
+              type="primary"
+              size="small"
+              @click="handleOpenDialog('update', item.id!)"
+            >
+              处理
+            </ElButton>
+            <ElButton
+              v-if="item.status! < 3"
+              v-hasPerm="['module_system:ticket:update']"
+              link
+              type="warning"
+              size="small"
+              @click="closeTicket(item.id!)"
+            >
+              关闭
+            </ElButton>
+            <ElButton
+              v-hasPerm="['module_system:ticket:delete']"
+              link
+              type="danger"
+              size="small"
+              @click="deleteTicketRow(item.id!, item.title ?? '')"
+            >
+              删除
+            </ElButton>
+          </div>
         </template>
       </FaCardGrid>
     </FaTablePage>
