@@ -114,7 +114,7 @@ export async function redirectToLogin(message: string = "请重新登录"): Prom
 export function startOAuthLogin(provider: OAuthProvider): void {
   const base = (import.meta.env.VITE_APP_BASE_API || "/api/v1").replace(/\/$/, "");
   const basePath = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
-  const redirectUri = `${window.location.origin}${basePath}/#/login`;
+  const redirectUri = `${window.location.origin}${basePath}/#/login?oauth_popup=1`;
   const url = `${base}/system/auth/oauth/${provider}/login?redirect_uri=${encodeURIComponent(redirectUri)}`;
   const width = 520;
   const height = 680;
