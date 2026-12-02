@@ -131,35 +131,42 @@
 
         <template #footer="{ item }">
           <div class="fa-card-actions" @click.stop>
-            <ElButton
-              v-if="item.status! < 3"
-              v-hasPerm="['module_system:ticket:update']"
-              link
-              type="primary"
-              size="small"
-              @click="handleOpenDialog('update', item.id!)"
-            >
-              <FaSvgIcon icon="ri:edit-2-line" class="mr-1" />处理
-            </ElButton>
-            <ElButton
-              v-if="item.status! < 3"
-              v-hasPerm="['module_system:ticket:update']"
-              link
-              type="warning"
-              size="small"
-              @click="closeTicket(item.id!)"
-            >
-              <FaSvgIcon icon="ri:close-circle-line" class="mr-1" />关闭
-            </ElButton>
-            <ElButton
-              v-hasPerm="['module_system:ticket:delete']"
-              link
-              type="danger"
-              size="small"
-              @click="deleteTicketRow(item.id!, item.title ?? '')"
-            >
-              <FaSvgIcon icon="ri:delete-bin-4-line" class="mr-1" />删除
-            </ElButton>
+            <ElTooltip v-if="item.status! < 3" content="处理" placement="top">
+              <ElButton
+                v-hasPerm="['module_system:ticket:update']"
+                link
+                type="primary"
+                size="small"
+                aria-label="处理"
+                @click="handleOpenDialog('update', item.id!)"
+              >
+                <FaSvgIcon icon="ri:edit-2-line" />
+              </ElButton>
+            </ElTooltip>
+            <ElTooltip v-if="item.status! < 3" content="关闭" placement="top">
+              <ElButton
+                v-hasPerm="['module_system:ticket:update']"
+                link
+                type="warning"
+                size="small"
+                aria-label="关闭"
+                @click="closeTicket(item.id!)"
+              >
+                <FaSvgIcon icon="ri:close-circle-line" />
+              </ElButton>
+            </ElTooltip>
+            <ElTooltip content="删除" placement="top">
+              <ElButton
+                v-hasPerm="['module_system:ticket:delete']"
+                link
+                type="danger"
+                size="small"
+                aria-label="删除"
+                @click="deleteTicketRow(item.id!, item.title ?? '')"
+              >
+                <FaSvgIcon icon="ri:delete-bin-4-line" />
+              </ElButton>
+            </ElTooltip>
           </div>
         </template>
       </FaCardGrid>
