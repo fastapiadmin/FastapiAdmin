@@ -3,6 +3,7 @@
     v-model="visible"
     :size="size"
     :direction="direction"
+    :with-header="showHeader"
     :show-close="false"
     :class="drawerClassMerged"
     destroy-on-close
@@ -69,6 +70,8 @@ interface Props {
   title?: string;
   size?: string | number;
   direction?: "rtl" | "ltr" | "ttb" | "btt";
+  /** 是否显示统一标题栏；系统设置等无标题抽屉设为 false */
+  showHeader?: boolean;
   /** 透传到 el-drawer 的 class */
   drawerClass?: string;
   /** 表单模式：detail 仅显示关闭；create/update 显示取消+确定 */
@@ -87,6 +90,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   direction: "rtl",
+  showHeader: true,
   confirmText: "确定",
   cancelText: "取消",
   showSubmitAndContinue: false,
