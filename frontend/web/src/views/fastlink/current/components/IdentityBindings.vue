@@ -1,8 +1,8 @@
 <template>
-  <div class="fa-card-sm p-5">
+  <div :class="embedded ? 'identity-bindings-embedded mt-8 text-left' : 'fa-card-sm p-5'">
     <div class="flex items-center justify-between gap-3 border-b border-line pb-3">
       <div>
-        <h2 class="text-lg font-medium">账号安全</h2>
+        <h2 :class="embedded ? 'text-sm font-medium' : 'text-lg font-medium'">账号安全</h2>
         <p class="mt-1 text-xs text-g-500">一个系统账号可绑定多个第三方平台和手机号。</p>
       </div>
     </div>
@@ -14,7 +14,11 @@
         :key="identity.id"
         class="flex items-center gap-3 rounded-lg border border-line px-3 py-2"
       >
-        <FaSvgIcon :icon="providerIcon(identity.provider)" class="text-lg" />
+        <FaSvgIcon
+          :icon="providerIcon(identity.provider)"
+          class="text-lg"
+          :style="{ color: providerColor(identity.provider) }"
+        />
         <div class="min-w-0 flex-1">
           <div class="text-sm font-medium">{{ providerLabel(identity.provider) }}</div>
           <div class="truncate text-xs text-g-500">
@@ -36,11 +40,19 @@
           :loading="bindingProvider === provider.key"
           @click="bindOAuth(provider.key)"
         >
-          <FaSvgIcon :icon="provider.icon" class="mr-1" />
+          <FaSvgIcon
+            :icon="provider.icon"
+            class="mr-1"
+            :style="{ color: providerColor(provider.key) }"
+          />
           {{ provider.label }}
         </ElButton>
         <ElButton plain size="small" @click="phoneDialogVisible = true">
-          <FaSvgIcon icon="ri:smartphone-line" class="mr-1" />
+          <FaSvgIcon
+            icon="ri:smartphone-line"
+            class="mr-1"
+            :style="{ color: providerColor('phone') }"
+          />
           绑定手机号
         </ElButton>
       </div>
@@ -88,6 +100,8 @@ import AuthAPI, { type IdentityItem } from "@/api/module_system/auth";
 
 defineOptions({ name: "IdentityBindings" });
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
+
 const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
@@ -112,6 +126,18 @@ function providerLabel(provider: string) {
   return (
     { wechat: "微信", qq: "QQ", github: "GitHub", gitee: "Gitee", phone: "手机号" }[provider] ??
     provider
+  );
+}
+
+function providerColor(provider: string) {
+  return (
+    {
+      wechat: "#07C160",
+      qq: "#12B7F5",
+      github: "var(--el-text-color-primary)",
+      gitee: "#C71D23",
+      phone: "var(--el-color-primary)",
+    }[provider] ?? "var(--el-text-color-secondary)"
   );
 }
 
