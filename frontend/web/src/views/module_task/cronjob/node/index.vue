@@ -1664,8 +1664,8 @@ defineExpose({ refreshData });
 }
 .cronjob-card__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  flex-wrap: nowrap;
+  gap: 8px;
   align-items: center;
   justify-content: flex-end;
   white-space: nowrap;
