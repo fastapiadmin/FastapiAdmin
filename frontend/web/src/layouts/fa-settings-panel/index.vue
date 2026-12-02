@@ -66,12 +66,6 @@ onUnmounted(() => {
   background: transparent !important;
 
   .el-drawer {
-    // 背景滤镜效果
-    background: var(--fa-drawer-bg) !important;
-    box-shadow: 0 0 30px rgb(0 0 0 / 10%) !important;
-
-    @include backdropBlur();
-
     .setting-box-wrap {
       display: flex;
       flex-wrap: wrap;
@@ -132,13 +126,9 @@ onUnmounted(() => {
 
 .dark {
   .setting-modal {
-    .el-drawer {
-      background: var(--fa-drawer-bg) !important;
-
-      .setting-item {
-        .box {
-          border: 2px solid transparent;
-        }
+    .setting-item {
+      .box {
+        border: 2px solid transparent;
       }
     }
   }
