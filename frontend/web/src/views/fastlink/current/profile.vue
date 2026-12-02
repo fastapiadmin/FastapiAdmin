@@ -99,6 +99,8 @@
               </span>
             </div>
           </div>
+          <IdentityBindings embedded class="relative z-10" />
+
           <div v-if="roleTagList.length" class="relative z-10 mt-10">
             <h3 class="text-sm font-medium">角色</h3>
             <div class="flex flex-wrap justify-center mt-3.5">
@@ -108,28 +110,6 @@
                 class="py-1 px-1.5 mr-2.5 mb-2.5 text-xs border border-line rounded"
               >
                 {{ item }}
-              </div>
-            </div>
-          </div>
-
-          <div v-if="hasThirdPartyBindings" class="relative z-10 mt-10">
-            <h3 class="text-sm font-medium">第三方账号</h3>
-            <div class="flex flex-wrap justify-center mt-3.5 gap-3">
-              <div v-if="infoFormState.github_login" class="flex items-center text-xs text-g-600">
-                <FaSvgIcon icon="ri:github-fill" class="mr-1" />
-                {{ infoFormState.github_login }}
-              </div>
-              <div v-if="infoFormState.gitee_login" class="flex items-center text-xs text-g-600">
-                <FaSvgIcon icon="ri:gitee-fill" class="mr-1" />
-                {{ infoFormState.gitee_login }}
-              </div>
-              <div v-if="infoFormState.wx_login" class="flex items-center text-xs text-g-600">
-                <FaSvgIcon icon="ri:wechat-fill" class="mr-1" />
-                {{ infoFormState.wx_login }}
-              </div>
-              <div v-if="infoFormState.qq_login" class="flex items-center text-xs text-g-600">
-                <FaSvgIcon icon="ri:qq-fill" class="mr-1" />
-                {{ infoFormState.qq_login }}
               </div>
             </div>
           </div>
@@ -164,8 +144,7 @@
 
       <!-- 右侧表单 -->
       <div class="flex-1 overflow-hidden max-md:w-full max-md:mt-3.5">
-        <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          <IdentityBindings />
+        <div class="grid grid-cols-1 gap-5">
           <div class="fa-card-sm flex h-full flex-col">
             <h1 class="p-4 text-xl font-normal border-b border-line">基本设置</h1>
 
@@ -395,16 +374,6 @@ async function fetchCurrentSessions() {
     loadingSessions.value = false;
   }
 }
-
-const hasThirdPartyBindings = computed(
-  () =>
-    !!(
-      infoFormState.github_login ||
-      infoFormState.gitee_login ||
-      infoFormState.wx_login ||
-      infoFormState.qq_login
-    )
-);
 
 function formatDate(dateStr: string | undefined): string {
   if (!dateStr) return "—";
