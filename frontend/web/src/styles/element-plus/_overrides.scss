@@ -207,6 +207,46 @@ html.dark .el-card {
   padding: 16px !important;
 }
 
+// ── 角色授权抽屉：统一主题背景，滚动条限制在菜单树内部 ──
+.role-permission-drawer {
+  .el-drawer__body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--el-bg-color);
+  }
+
+  .drawer-perm-content {
+    flex: 1;
+    min-height: 0;
+    background: var(--el-bg-color);
+  }
+
+  .el-container {
+    min-height: 0;
+  }
+
+  .el-aside,
+  .el-main {
+    background: transparent;
+  }
+
+  .el-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .el-main > .mt-3 {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+}
+
 // 全局消息必须高于 ElDialog/遮罩层（ElConfigProvider z-index 3000）
 .el-message,
 .el-notification {
