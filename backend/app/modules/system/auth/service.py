@@ -9,6 +9,7 @@ from typing import Any, NewType
 import ua_parser
 from fastapi import Request
 from redis.asyncio.client import Redis
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import EnvironmentEnum, RedisInitKeyConfig, SysParamKey
@@ -27,6 +28,7 @@ from app.core.security import (
 from app.modules.system.auth.captcha_puzzle import build_puzzle
 from app.modules.system.log.crud import LoginLogCRUD
 from app.modules.system.log.schema import LoginLogCreateSchema
+from app.modules.system.role.model import RoleModel
 from app.modules.system.user.crud import UserCRUD
 from app.modules.system.user.model import UserModel
 from app.modules.system.user.schema import UserCreateSchema
@@ -56,6 +58,31 @@ def sanitize_login_name(raw: str) -> str:
     return name if name[0].isalpha() else "u" + name[:31]
 
 
+async def _resolve_oauth_default_role_ids(db: AsyncSession) -> list[int]:
+    """按角色 code 解析第三方登录默认角色；不依赖自增 ID，缺失时记录错误并降级为空。"""
+    codes = [code.strip().upper() for code in settings.OAUTH_DEFAULT_ROLE_CODES if code.strip()]
+    if not codes:
+        return []
+    try:
+        rows = (
+            await db.execute(
+                select(RoleModel.id, RoleModel.code).where(
+                    RoleModel.code.in_(codes),
+                    RoleModel.status == 0,
+                    RoleModel.is_deleted.is_(False),
+                )
+            )
+        ).all()
+    except Exception as exc:
+        logger.error(f"解析第三方默认角色失败，本次注册不授予角色: {exc}")
+        return []
+    found = {str(code).upper(): int(role_id) for role_id, code in rows}
+    missing = [code for code in codes if code not in found]
+    if missing:
+        logger.error(f"第三方默认角色不存在或已停用: {missing}")
+    return [found[code] for code in codes if code in found]
+
+
 async def auto_register_login_user(
     *,
     db: AsyncSession,
@@ -65,7 +92,7 @@ async def auto_register_login_user(
     avatar: str | None = None,
     fail_msg: str,
 ) -> UserModel:
-    """自动注册第三方登录用户：随机密码 + 默认角色（OAUTH_DEFAULT_ROLE_IDS）。
+    """自动注册第三方登录用户：随机密码 + 按 code 解析的默认角色。
 
     并发创建触发唯一约束等异常时，回退为按登录名再查一次（登录场景以拿到用户为准）。
     """
@@ -76,7 +103,7 @@ async def auto_register_login_user(
         name=(display_name or username)[:32],
         mobile=mobile,
         avatar=avatar,
-        role_ids=list(settings.OAUTH_DEFAULT_ROLE_IDS),
+        role_ids=await _resolve_oauth_default_role_ids(db),
     )
     try:
         await UserService(auth, db).create(data=reg)

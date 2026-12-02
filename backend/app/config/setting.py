@@ -92,6 +92,7 @@ class Settings(BaseSettings):
     REFRESH_COOKIE_PATH: str = "/api/v1/system/auth"  # Cookie 作用路径（仅认证接口）
     REFRESH_COOKIE_SAMESITE: str = "lax"  # 同站 Lax；前后端跨站部署时设 none（同时必须 HTTPS）
     REFRESH_COOKIE_DOMAIN: str = ""  # 可选 Cookie 域；同站部署留空即可
+    REFRESH_COOKIE_SECURE: bool | None = None  # None=prod 自动 Secure；内网纯 HTTP 部署显式 false
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60  # 登录限流窗口(秒)
     LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 10  # 限流窗口内单 IP 最大登录尝试次数
 
@@ -164,7 +165,7 @@ class Settings(BaseSettings):
     # ***************** 第三方 OAuth 登录（可选）********* #
     # ================================================= #
     # 第三方自动注册默认角色：3=普通用户，禁止默认赋予管理员 [2]
-    OAUTH_DEFAULT_ROLE_IDS: list[int] = [3]
+    OAUTH_DEFAULT_ROLE_CODES: list[str] = ["USER"]  # 第三方自动注册默认角色 code（不依赖自增 ID）
     OAUTH_FRONTEND_FALLBACK: str = "http://127.0.0.1:5173/login"
     OAUTH_GITHUB_CLIENT_ID: str = ""
     OAUTH_GITHUB_CLIENT_SECRET: str = ""

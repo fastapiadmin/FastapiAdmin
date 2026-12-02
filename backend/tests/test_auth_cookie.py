@@ -26,3 +26,12 @@ def test_clear_refresh_cookie_expires() -> None:
     cookie = _cookie_header(response)
     assert "Max-Age=0" in cookie
     assert f"Path={settings.REFRESH_COOKIE_PATH}" in cookie
+
+
+def test_refresh_cookie_secure_can_be_overridden(monkeypatch) -> None:
+    from app.modules.system.auth import controller as auth_controller
+
+    monkeypatch.setattr(auth_controller.settings, "REFRESH_COOKIE_SECURE", False)
+    response = JSONResponse({"ok": True})
+    _set_refresh_cookie(response, "value", remember=True)
+    assert "Secure" not in _cookie_header(response)

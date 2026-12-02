@@ -34,6 +34,13 @@ from .wx_mini_service import get_qrcode, wx_mini_login, wx_mini_phone_login
 AuthRouter = APIRouter(route_class=OperationLogRoute, prefix="/auth", tags=["认证授权"])
 
 
+def _refresh_cookie_secure() -> bool:
+    """Cookie Secure：显式配置优先；未配置时生产默认 true。"""
+    if settings.REFRESH_COOKIE_SECURE is not None:
+        return settings.REFRESH_COOKIE_SECURE
+    return settings.ENVIRONMENT.value == "prod"
+
+
 def _set_refresh_cookie(response: JSONResponse, refresh_token: str, *, remember: bool = True) -> None:
     """Web 端 refresh token 只写 HttpOnly Cookie；body 仍返回给 H5 兼容。"""
     response.set_cookie(
@@ -41,7 +48,7 @@ def _set_refresh_cookie(response: JSONResponse, refresh_token: str, *, remember:
         value=refresh_token,
         max_age=settings.REFRESH_TOKEN_EXPIRE_SECONDS if remember else None,
         httponly=True,
-        secure=settings.ENVIRONMENT.value == "prod",
+        secure=_refresh_cookie_secure(),
         samesite=settings.REFRESH_COOKIE_SAMESITE,
         domain=settings.REFRESH_COOKIE_DOMAIN or None,
         path=settings.REFRESH_COOKIE_PATH,
@@ -52,7 +59,7 @@ def _clear_refresh_cookie(response: JSONResponse) -> None:
     response.delete_cookie(
         key=settings.REFRESH_COOKIE_NAME,
         path=settings.REFRESH_COOKIE_PATH,
-        secure=settings.ENVIRONMENT.value == "prod",
+        secure=_refresh_cookie_secure(),
         samesite=settings.REFRESH_COOKIE_SAMESITE,
         domain=settings.REFRESH_COOKIE_DOMAIN or None,
     )

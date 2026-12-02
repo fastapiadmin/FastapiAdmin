@@ -123,7 +123,15 @@ class Permission:
         from app.modules.system.role.model import RoleModel  # 延迟导入：core 导入期不依赖业务层（守卫不变式 3）
         from app.modules.system.user.model import UserModel
 
-        stmt = select(RoleModel.data_scope).join(RoleModel.users).where(UserModel.id == self.auth.user.id)
+        stmt = (
+            select(RoleModel.data_scope)
+            .join(RoleModel.users)
+            .where(
+                UserModel.id == self.auth.user.id,
+                RoleModel.status == 0,
+                RoleModel.is_deleted.is_(False),
+            )
+        )
         rows = (await self.db.execute(stmt)).scalars().all()
         return {int(scope) for scope in rows}
 
