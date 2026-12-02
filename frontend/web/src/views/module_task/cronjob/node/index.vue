@@ -55,6 +55,7 @@
       :xs="24"
       card-class="cronjob-card"
       empty-text="暂无定时任务节点"
+      @item-click="handleCardClick"
       @pagination:size-change="handleSizeChange"
       @pagination:current-change="handleCurrentChange"
     >
@@ -109,7 +110,7 @@
       </template>
 
       <template #footer="{ item }">
-        <div class="cronjob-card__actions">
+        <div class="cronjob-card__actions" @click.stop>
           <ElButton
             v-hasPerm="['module_task:cronjob:node:execute']"
             link
@@ -770,6 +771,10 @@ function toggleCardSelection(row: NodeTable, checked: boolean) {
     return;
   }
   selectedRows.value = selectedRows.value.filter((item) => item.id !== row.id);
+}
+
+function handleCardClick(row: NodeTable) {
+  handleCardCommand("logs", row);
 }
 
 function handleCardCommand(command: string, row: NodeTable) {
@@ -1662,6 +1667,10 @@ defineExpose({ refreshData });
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.cronjob-card {
+  cursor: pointer;
+}
+
 .cronjob-card__actions {
   display: flex;
   flex-wrap: nowrap;
