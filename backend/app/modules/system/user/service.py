@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config.setting import settings
 from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema
 from app.core.exceptions import CustomException
+from app.core.permission_cache import clear_permission_cache
 from app.core.logger import logger
 from app.modules.system.dept.crud import DeptCRUD
 from app.modules.system.menu.crud import MenuCRUD
@@ -139,6 +140,7 @@ class UserService:
         await UserCRUD(self.auth, self.db).update(id=id, data=update_data)
         await self._set_user_roles(user_ids=[id], role_ids=data.role_ids or [], clear_when_empty=True)
         await self._set_user_positions(user_ids=[id], position_ids=data.position_ids or [], clear_when_empty=True)
+        await clear_permission_cache(user_id=id)
 
         return await self.detail(id=id)
 
@@ -166,6 +168,7 @@ class UserService:
         await UserCRUD(self.auth, self.db).set_user_roles(user_objs=users, role_objs=[])
         await UserCRUD(self.auth, self.db).set_user_positions(user_objs=users, position_objs=[])
         await UserCRUD(self.auth, self.db).delete(ids=ids)
+        await clear_permission_cache()
 
     async def _load_users(self, user_ids: list[int], preload: list[str]) -> Sequence[UserModel]:
         """加载用户并校验存在性。"""
@@ -277,6 +280,7 @@ class UserService:
             if user.is_superuser:
                 raise CustomException(msg="超级管理员状态不能修改")
         await UserCRUD(self.auth, self.db).set(ids=data.ids, status=data.status)
+        await clear_permission_cache()
 
     async def change_password(self, data: UserChangePasswordSchema) -> UserOutSchema:
         user_id = self.auth.user.id
@@ -289,6 +293,7 @@ class UserService:
 
         new_password_hash = await PwdUtil.ahash_password(password=data.new_password)
         await UserCRUD(self.auth, self.db).change_password(id=user_id, password_hash=new_password_hash)
+        await clear_permission_cache(user_id=user_id)
         return await self.detail(id=user_id)
 
     async def reset_password(self, data: ResetPasswordSchema) -> UserOutSchema:
@@ -298,6 +303,7 @@ class UserService:
 
         new_password_hash = await PwdUtil.ahash_password(password=data.password)
         await UserCRUD(self.auth, self.db).change_password(id=data.id, password_hash=new_password_hash)
+        await clear_permission_cache(user_id=data.id)
         return await self.detail(id=data.id)
 
     async def forget_password(self, data: UserForgetPasswordSchema) -> None:
