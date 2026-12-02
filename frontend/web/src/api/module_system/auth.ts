@@ -51,6 +51,44 @@ const AuthAPI = {
     });
   },
 
+  getIdentities() {
+    return request<ApiResponse<IdentityItem[]>>({
+      url: `${API_PATH}/identities`,
+      method: "get",
+    });
+  },
+
+  unbindIdentity(id: number) {
+    return request<ApiResponse>({
+      url: `${API_PATH}/identities/${id}`,
+      method: "delete",
+    });
+  },
+
+  getOAuthBindUrl(provider: OAuthProvider, redirectUri: string) {
+    return request<ApiResponse<{ url: string }>>({
+      url: `${API_PATH}/oauth/${provider}/bind-url`,
+      method: "get",
+      params: { redirect_uri: redirectUri },
+    });
+  },
+
+  sendPhoneBindCode(phone: string) {
+    return request<ApiResponse>({
+      url: `${API_PATH}/identities/phone/send`,
+      method: "post",
+      data: { phone },
+    });
+  },
+
+  bindPhone(phone: string, code: string) {
+    return request<ApiResponse>({
+      url: `${API_PATH}/identities/phone/bind`,
+      method: "post",
+      data: { phone, code },
+    });
+  },
+
   getCaptcha() {
     return request<ApiResponse<CaptchaInfo>>({
       url: `${API_PATH}/captcha/get`,
@@ -112,4 +150,12 @@ export interface CaptchaInfo {
   piece_height: number;
   bg_width: number;
   bg_height: number;
+}
+
+export interface IdentityItem {
+  id: number;
+  provider: string;
+  provider_user_id: string;
+  display_name: string;
+  created_time?: string;
 }

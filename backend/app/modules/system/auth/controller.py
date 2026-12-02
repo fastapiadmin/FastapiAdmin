@@ -1,23 +1,26 @@
 import base64
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Path, Query, Request
+from fastapi import APIRouter, Body, Depends, Path, Query, Request, Security
 from fastapi.responses import JSONResponse, RedirectResponse
 from redis.asyncio.client import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ErrorResponse, RedirectContentResponse, ResponseSchema, SuccessResponse
 from app.config.setting import settings
-from app.core.base_schema import JWTOutSchema
+from app.core.base_schema import AuthSchema, JWTOutSchema
 from app.core.dependencies import db_getter, get_current_user, redis_getter
 from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
 from app.core.security import CustomOAuth2PasswordRequestForm
 
-from .oauth_service import OAuthProvider, finish_oauth_login, start_oauth_login
+from .identity_service import IdentityService
+from .oauth_service import OAuthProvider, finish_oauth_login, start_oauth_bind, start_oauth_login
 from .schema import (
     CaptchaOutSchema,
+    PhoneBindSchema,
+    PhoneBindSendSchema,
     SmsLoginSchema,
     SmsSendSchema,
     LoginOutSchema,
@@ -93,6 +96,64 @@ async def login_for_access_token_controller(
     response = SuccessResponse(data=response_data, msg="登录成功")
     _set_refresh_cookie(response, refresh_token, remember=login_form.remember)
     return response
+
+
+@AuthRouter.get("/oauth/{provider}/bind-url", summary="获取第三方账号绑定地址")
+async def oauth_bind_url_controller(
+    request: Request,
+    redis: Annotated[Redis, Depends(redis_getter)],
+    auth: Annotated[AuthSchema, Security(get_current_user)],
+    provider: Annotated[OAuthProvider, Path(description="wechat | qq | github | gitee")],
+    redirect_uri: Annotated[str, Query(description="绑定完成后返回的前端地址")],
+) -> JSONResponse:
+    url = await start_oauth_bind(
+        request=request,
+        redis=redis,
+        provider=provider,
+        user_id=int(auth.user.id or 0),
+        redirect_uri=redirect_uri,
+    )
+    return SuccessResponse(data={"url": url}, msg="获取绑定地址成功")
+
+
+@AuthRouter.get("/identities", summary="当前用户登录身份列表")
+async def identities_controller(
+    auth: Annotated[AuthSchema, Security(get_current_user)],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+) -> JSONResponse:
+    return SuccessResponse(data=await IdentityService.list_identities(auth, db), msg="获取身份列表成功")
+
+
+@AuthRouter.delete("/identities/{identity_id}", summary="解绑当前用户登录身份")
+async def unbind_identity_controller(
+    auth: Annotated[AuthSchema, Security(get_current_user)],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    identity_id: Annotated[int, Path(ge=1)],
+) -> JSONResponse:
+    await IdentityService.unbind_identity(auth, db, identity_id)
+    return SuccessResponse(msg="解绑成功")
+
+
+@AuthRouter.post("/identities/phone/send", summary="绑定手机号发送验证码")
+async def send_phone_bind_code_controller(
+    auth: Annotated[AuthSchema, Security(get_current_user)],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    body: Annotated[PhoneBindSendSchema, Body(description="手机号")],
+) -> JSONResponse:
+    await IdentityService.send_phone_bind_code(auth, db, redis, body.phone)
+    return SuccessResponse(msg="验证码已发送")
+
+
+@AuthRouter.post("/identities/phone/bind", summary="绑定手机号")
+async def bind_phone_controller(
+    auth: Annotated[AuthSchema, Security(get_current_user)],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    body: Annotated[PhoneBindSchema, Body(description="手机号 + 验证码")],
+) -> JSONResponse:
+    await IdentityService.bind_phone(auth, db, redis, body.phone, body.code)
+    return SuccessResponse(msg="手机号绑定成功")
 
 
 @AuthRouter.post("/sms/send", summary="发送手机验证码", response_model=ResponseSchema[None])
