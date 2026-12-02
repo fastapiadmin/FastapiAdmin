@@ -8,52 +8,43 @@
     </div>
 
     <div v-loading="loading" class="mt-4 space-y-2">
-      <div v-if="!identities.length" class="text-xs text-g-500">尚未绑定任何第三方身份。</div>
       <div
-        v-for="identity in identities"
-        :key="identity.id"
+        v-for="provider in bindingProviders"
+        :key="provider.key"
         class="flex items-center gap-3 rounded-lg border border-line px-3 py-2"
       >
         <FaSvgIcon
-          :icon="providerIcon(identity.provider)"
+          :icon="provider.icon"
           class="text-lg"
-          :style="{ color: providerColor(identity.provider) }"
+          :style="{ color: providerColor(provider.key) }"
         />
         <div class="min-w-0 flex-1">
-          <div class="text-sm font-medium">{{ providerLabel(identity.provider) }}</div>
+          <div class="text-sm font-medium">{{ provider.label }}</div>
           <div class="truncate text-xs text-g-500">
-            {{ identity.display_name || identity.provider_user_id }}
+            {{
+              identityFor(provider.key)?.display_name ||
+              identityFor(provider.key)?.provider_user_id ||
+              "未绑定"
+            }}
           </div>
         </div>
-        <ElButton link type="danger" size="small" @click="unbind(identity)">解绑</ElButton>
-      </div>
-    </div>
-
-    <div class="mt-5 border-t border-line pt-4">
-      <div class="mb-2 text-xs text-g-500">绑定新的登录方式</div>
-      <div class="flex flex-wrap gap-2">
         <ElButton
-          v-for="provider in oauthProviders"
-          :key="provider.key"
+          v-if="identityFor(provider.key)"
+          link
+          type="danger"
+          size="small"
+          @click="unbind(identityFor(provider.key)!)"
+        >
+          解绑
+        </ElButton>
+        <ElButton
+          v-else
           plain
           size="small"
           :loading="bindingProvider === provider.key"
-          @click="bindOAuth(provider.key)"
+          @click="bindProvider(provider.key)"
         >
-          <FaSvgIcon
-            :icon="provider.icon"
-            class="mr-1"
-            :style="{ color: providerColor(provider.key) }"
-          />
-          {{ provider.label }}
-        </ElButton>
-        <ElButton plain size="small" @click="phoneDialogVisible = true">
-          <FaSvgIcon
-            icon="ri:smartphone-line"
-            class="mr-1"
-            :style="{ color: providerColor('phone') }"
-          />
-          绑定手机号
+          绑定
         </ElButton>
       </div>
     </div>
@@ -115,12 +106,19 @@ let timer: number | undefined;
 
 const phoneForm = reactive({ phone: "", code: "" });
 
-const oauthProviders = [
+const bindingProviders = [
   { key: "wechat" as const, label: "微信", icon: "ri:wechat-fill" },
   { key: "qq" as const, label: "QQ", icon: "ri:qq-fill" },
   { key: "github" as const, label: "GitHub", icon: "ri:github-fill" },
   { key: "gitee" as const, label: "Gitee", icon: "ri:gitee-fill" },
+  { key: "phone" as const, label: "手机号", icon: "ri:smartphone-line" },
 ];
+
+type BindingProviderKey = (typeof bindingProviders)[number]["key"];
+
+function identityFor(provider: BindingProviderKey) {
+  return identities.value.find((identity) => identity.provider === provider);
+}
 
 function providerLabel(provider: string) {
   return (
@@ -174,6 +172,14 @@ async function unbind(identity: IdentityItem) {
   await AuthAPI.unbindIdentity(identity.id);
   ElMessage.success("解绑成功");
   await load();
+}
+
+async function bindProvider(provider: BindingProviderKey) {
+  if (provider === "phone") {
+    phoneDialogVisible.value = true;
+    return;
+  }
+  await bindOAuth(provider);
 }
 
 async function bindOAuth(provider: "wechat" | "qq" | "github" | "gitee") {
