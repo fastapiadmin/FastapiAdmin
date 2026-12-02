@@ -178,8 +178,10 @@ async def exchange_github_token(client_id: str, client_secret: str, code: str, r
 
 
 async def exchange_gitee_token(client_id: str, client_secret: str, code: str, redirect_uri: str) -> str:
-    qs = urlencode(
-        {
+    data = await _http_json(
+        "POST",
+        "https://gitee.com/oauth/token",
+        data={
             "grant_type": "authorization_code",
             "code": code,
             "client_id": client_id,
@@ -187,14 +189,12 @@ async def exchange_gitee_token(client_id: str, client_secret: str, code: str, re
             "redirect_uri": redirect_uri,
         },
     )
-    data = await _http_json("GET", f"https://gitee.com/oauth/token?{qs}")
     if not isinstance(data, dict):
         raise CustomException(msg="Gitee token 响应格式错误")
     token = data.get("access_token")
     if not token:
         raise CustomException(msg=data.get("error_description") or "Gitee 换取令牌失败")
     return str(token)
-
 
 async def exchange_wechat_token(app_id: str, secret: str, code: str) -> tuple[str, str]:
     qs = urlencode(

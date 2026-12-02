@@ -336,3 +336,18 @@ def test_parse_qq_jsonp() -> None:
         "openid": "openid-1",
     }
     assert o._parse_qq_jsonp('{"openid":"openid-2"}') == {"openid": "openid-2"}
+
+
+async def test_gitee_token_uses_post_form(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = {}
+
+    async def fake(method, url, **kw):
+        seen.update(method=method, url=url, data=kw.get("data"))
+        return {"access_token": "gitee-token"}
+
+    monkeypatch.setattr(o, "_http_json", fake)
+    assert await o.exchange_gitee_token("id", "secret", "code", "https://cb") == "gitee-token"
+    assert seen["method"] == "POST"
+    assert seen["url"] == "https://gitee.com/oauth/token"
+    assert seen["data"]["client_secret"] == "secret"
+    assert "secret" not in seen["url"]
