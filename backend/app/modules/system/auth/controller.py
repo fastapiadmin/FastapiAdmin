@@ -10,6 +10,7 @@ from app.common.response import ErrorResponse, RedirectContentResponse, Response
 from app.config.setting import settings
 from app.core.base_schema import JWTOutSchema
 from app.core.dependencies import db_getter, get_current_user, redis_getter
+from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
 from app.core.security import CustomOAuth2PasswordRequestForm
@@ -17,6 +18,8 @@ from app.core.security import CustomOAuth2PasswordRequestForm
 from .oauth_service import OAuthProvider, finish_oauth_login, start_oauth_login
 from .schema import (
     CaptchaOutSchema,
+    SmsLoginSchema,
+    SmsSendSchema,
     LoginOutSchema,
     SliderCompleteOutSchema,
     SliderCompleteSchema,
@@ -28,7 +31,11 @@ from .schema import (
 from .service import (
     CaptchaService,
     LoginService,
+    _write_login_log,
+    auto_register_login_user,
+    sanitize_login_name,
 )
+from .sms_service import SmsService
 from .wx_mini_service import get_qrcode, wx_mini_login, wx_mini_phone_login
 
 AuthRouter = APIRouter(route_class=OperationLogRoute, prefix="/auth", tags=["认证授权"])
@@ -85,6 +92,55 @@ async def login_for_access_token_controller(
         response_data = login_result.model_copy(update={"refresh_token": ""})
     response = SuccessResponse(data=response_data, msg="登录成功")
     _set_refresh_cookie(response, refresh_token, remember=login_form.remember)
+    return response
+
+
+@AuthRouter.post("/sms/send", summary="发送手机验证码", response_model=ResponseSchema[None])
+async def send_sms_code_controller(
+    body: Annotated[SmsSendSchema, Body(description="手机号")],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    request: Request,
+) -> JSONResponse:
+    await SmsService.send_code(redis=redis, phone=body.phone, client_ip=request.client.host if request.client else None)
+    return SuccessResponse(msg="验证码已发送")
+
+
+@AuthRouter.post("/sms/login", summary="手机验证码登录", response_model=ResponseSchema[LoginOutSchema])
+async def sms_login_controller(
+    body: Annotated[SmsLoginSchema, Body(description="手机号 + 验证码")],
+    request: Request,
+    redis: Annotated[Redis, Depends(redis_getter)],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+) -> JSONResponse:
+    from app.core.base_schema import AuthSchema
+    from app.modules.system.user.crud import UserCRUD
+
+    await SmsService.verify_code(redis=redis, phone=body.phone, code=body.code)
+    user = await UserCRUD(AuthSchema(), db).get(mobile=body.phone)
+    if user is None:
+        user = await auto_register_login_user(
+            db=db,
+            username=sanitize_login_name(f"sms_{body.phone}"),
+            display_name=f"用户{body.phone[-4:]}",
+            mobile=body.phone,
+            fail_msg="手机号自动注册失败",
+        )
+    user = await LoginService.prepare_user_for_login(db=db, user=user)
+    token = await LoginService.create_token(
+        request=request, redis=redis, user=user, login_type="sms"
+    )
+    await _write_login_log(
+        username=getattr(user, "username", str(user)),
+        status=1,
+        login_ip=request.client.host if request.client else None,
+        msg="手机验证码登录成功",
+    )
+    result = LoginService.build_login_out(token=token, user=user, with_mobile=True)
+    response_data = result
+    if request.headers.get("X-Auth-Client") == "web":
+        response_data = result.model_copy(update={"refresh_token": ""})
+    response = SuccessResponse(data=response_data, msg="登录成功")
+    _set_refresh_cookie(response, result.refresh_token, remember=True)
     return response
 
 

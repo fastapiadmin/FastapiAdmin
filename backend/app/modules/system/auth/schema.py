@@ -74,3 +74,16 @@ class WxQrCodeOutSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     url: str = Field(..., description="小程序码图片 URL（已上传 OSS / 本地文件路径）")
+
+
+class SmsSendSchema(BaseModel):
+    """发送手机验证码请求。"""
+
+    phone: str = Field(..., min_length=11, max_length=11, pattern=r"^1\d{10}$", description="手机号")
+
+
+class SmsLoginSchema(BaseModel):
+    """手机验证码登录请求。"""
+
+    phone: str = Field(..., min_length=11, max_length=11, pattern=r"^1\d{10}$", description="手机号")
+    code: str = Field(..., min_length=4, max_length=6, description="短信验证码")

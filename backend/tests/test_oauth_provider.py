@@ -18,9 +18,11 @@ async def test_exchange_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
     async def wechat(method, url, **kw): return {"access_token": "w", "openid": "oid"}
     monkeypatch.setattr(o, "_http_json", wechat)
     assert await o.exchange_wechat_token("i", "s", "c") == ("w", "oid")
-    async def text(method, url, **kw): return "access_token=q&x=1"
-    async def me(method, url, **kw): return {"openid": "qid"}
-    monkeypatch.setattr(o, "_http_text", text); monkeypatch.setattr(o, "_http_json", me)
+    async def text(method, url, **kw):
+        if "graph.qq.com/oauth2.0/me" in url:
+            return 'callback( {"openid":"qid"} );'
+        return "access_token=q&x=1"
+    monkeypatch.setattr(o, "_http_text", text)
     assert await o.exchange_qq_token("i", "s", "c", "r") == ("q", "qid")
 
 
@@ -31,7 +33,10 @@ async def test_exchange_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     async def no_token(method, url, **kw): return {}
     monkeypatch.setattr(o, "_http_json", no_token)
     with pytest.raises(CustomException): await o.exchange_wechat_token("i", "s", "c")
-    async def text(method, url, **kw): return "x=1"
+    async def text(method, url, **kw):
+        if "graph.qq.com/oauth2.0/me" in url:
+            return 'callback( {"ret":0} );'
+        return "x=1"
     monkeypatch.setattr(o, "_http_text", text)
     with pytest.raises(CustomException): await o.exchange_qq_token("i", "s", "c", "r")
 
@@ -39,12 +44,12 @@ async def test_exchange_errors(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_profiles(monkeypatch: pytest.MonkeyPatch) -> None:
     async def gh(method, url, **kw):
         if url.endswith("/emails"): return [{"primary": True, "email": "e@x"}]
-        return {"login": "l", "name": "N"}
+        return {"id": 42, "login": "l", "name": "N"}
     monkeypatch.setattr(o, "_http_json", gh)
-    assert await o.fetch_github_profile("t") == ("l", "N", "e@x")
-    async def gitee(method, url, **kw): return {"login": "l", "email": "e"}
+    assert await o.fetch_github_profile("t") == ("42", "l", "N", "e@x")
+    async def gitee(method, url, **kw): return {"id": 7, "login": "l", "email": "e"}
     monkeypatch.setattr(o, "_http_json", gitee)
-    assert await o.fetch_gitee_profile("t") == ("l", "l", "e")
+    assert await o.fetch_gitee_profile("t") == ("7", "l", "l", "e")
     async def wx(method, url, **kw): return {"nickname": "W", "unionid": "u"}
     monkeypatch.setattr(o, "_http_json", wx)
     assert await o.fetch_wechat_profile("t", "o") == ("u", "W")
@@ -90,7 +95,7 @@ async def test_complete_oauth_login_success(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(o,"_callback_url",cb)
     monkeypatch.setattr(o,"_require_credentials",lambda p:("i","s"))
     async def gt(*a): return "a"
-    async def fp(tok): return ("login","Name",None)
+    async def fp(tok): return ("42","login","Name",None)
     async def ensure(**kw): return "user"
     async def prep(**kw): return "user"
     async def token(**kw): return "tok"
@@ -286,7 +291,7 @@ async def _complete_for(monkeypatch, provider, exchange, fetch, fetch_name=None,
 
 async def test_complete_gitee(monkeypatch: pytest.MonkeyPatch) -> None:
     async def gt(*a): return "a"
-    async def fp(t): return ("l","N",None)
+    async def fp(t): return ("7","l","N",None)
     async def full(monkeypatch=monkeypatch):
         import json
         class R:
@@ -316,8 +321,18 @@ async def test_oauth_specific_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(o,"_http_json",wx)
     with pytest.raises(CustomException, match="wx bad"):
         await o.exchange_wechat_token("i","s","c")
-    async def text(method,url,**kw): return "access_token=q"
-    async def me(method,url,**kw): return {"ret":0}
-    monkeypatch.setattr(o,"_http_text",text); monkeypatch.setattr(o,"_http_json",me)
+    async def text(method,url,**kw):
+        if "graph.qq.com/oauth2.0/me" in url:
+            return 'callback( {"ret":0} );'
+        return "access_token=q"
+    monkeypatch.setattr(o,"_http_text",text)
     with pytest.raises(CustomException, match="openid"):
         await o.exchange_qq_token("i","s","c","r")
+
+
+def test_parse_qq_jsonp() -> None:
+    assert o._parse_qq_jsonp('callback( {"client_id":"1","openid":"openid-1"} );') == {
+        "client_id": "1",
+        "openid": "openid-1",
+    }
+    assert o._parse_qq_jsonp('{"openid":"openid-2"}') == {"openid": "openid-2"}
