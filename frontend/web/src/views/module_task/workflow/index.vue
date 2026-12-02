@@ -184,6 +184,7 @@ const cardMoreItems: ButtonMoreItem[] = [
     key: "edit",
     label: "编辑",
     icon: "ri:edit-2-line",
+    color: "var(--el-color-primary)",
     auth: "module_task:workflow:update",
   },
   {

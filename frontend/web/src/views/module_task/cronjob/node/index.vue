@@ -851,7 +851,7 @@ function buildNodeRowActions(row: NodeTable): TableOperationAction[] {
       label: "立即执行",
       artType: "more",
       icon: "ri:play-circle-line",
-      iconColor: "var(--el-color-primary)",
+      tone: "primary",
       perm: "module_task:cronjob:node:execute",
       run: () => {
         if (row.id != null) void handleExecuteOnce(row.id);
@@ -862,7 +862,7 @@ function buildNodeRowActions(row: NodeTable): TableOperationAction[] {
       label: disabled ? "启用" : "停用",
       artType: "more",
       icon: disabled ? "ri:play-line" : "ri:pause-circle-line",
-      iconColor: disabled ? "var(--el-color-success)" : "var(--el-color-warning)",
+      tone: disabled ? "success" : "warning",
       perm: "module_task:cronjob:node:update",
       run: () => {
         if (row.id != null) void handleToggleRowStatus(row);
@@ -873,7 +873,7 @@ function buildNodeRowActions(row: NodeTable): TableOperationAction[] {
       label: "执行记录",
       artType: "more",
       icon: "ri:file-list-3-line",
-      iconColor: "var(--el-color-info)",
+      tone: "info",
       perm: "module_task:cronjob:job:query",
       run: () => {
         logNodeId.value = row.id;
