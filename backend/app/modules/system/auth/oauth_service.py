@@ -108,6 +108,7 @@ def build_authorize_url(
             "client_id": cid,
             "redirect_uri": callback_url,
             "response_type": "code",
+            "scope": "user_info",
             "state": state,
         }
         return "https://gitee.com/oauth/authorize?" + urlencode(params)
