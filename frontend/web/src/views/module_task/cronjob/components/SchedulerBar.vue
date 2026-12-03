@@ -1,22 +1,28 @@
 <!-- 定时任务顶部：调度器状态与全局控制 -->
 <template>
-  <div class="scheduler-bar">
+  <div class="scheduler-bar" :class="{ 'is-vertical': vertical }">
     <div class="scheduler-bar__status">
-      <span class="scheduler-bar__caption">调度器</span>
-      <FaStatusTag :type="statusType" size="small" effect="dark" :label="statusLabel" />
-      <span v-if="status.status === '暂停'" class="scheduler-bar__paused">
+      <div class="scheduler-bar__metric">
+        <span class="scheduler-bar__caption">调度器</span>
+        <FaStatusTag :type="statusType" size="small" effect="dark" :label="statusLabel" />
+      </div>
+      <div v-if="status.status === '暂停'" class="scheduler-bar__paused">
         暂停期间所有任务不会执行
-      </span>
-      <span class="scheduler-bar__caption">运行中</span>
-      <FaStatusTag
-        :type="status.is_running ? 'success' : 'info'"
-        size="small"
-        effect="dark"
-        :label="status.is_running ? '是' : '否'"
-      />
-      <span class="scheduler-bar__caption">任务</span>
-      <span class="scheduler-bar__count">{{ status.job_count }}</span>
-      <template v-if="status.unschedulable_count">
+      </div>
+      <div class="scheduler-bar__metric">
+        <span class="scheduler-bar__caption">运行中</span>
+        <FaStatusTag
+          :type="status.is_running ? 'success' : 'info'"
+          size="small"
+          effect="dark"
+          :label="status.is_running ? '是' : '否'"
+        />
+      </div>
+      <div class="scheduler-bar__metric">
+        <span class="scheduler-bar__caption">任务</span>
+        <span class="scheduler-bar__count">{{ status.job_count }}</span>
+      </div>
+      <div v-if="status.unschedulable_count" class="scheduler-bar__metric">
         <span class="scheduler-bar__caption">配置异常</span>
         <ElTooltip
           content="已启用但当前不会执行，请在列表的「运行状态」列查看具体原因"
@@ -24,7 +30,7 @@
         >
           <span class="scheduler-bar__alert">{{ status.unschedulable_count }}</span>
         </ElTooltip>
-      </template>
+      </div>
     </div>
 
     <div class="scheduler-bar__actions">
@@ -33,7 +39,6 @@
         type="primary"
         :icon="VideoPlay"
         :disabled="status.status !== '停止'"
-        size="small"
         @click="handleStart"
       >
         启动
@@ -42,7 +47,6 @@
         v-hasPerm="['module_task:cronjob:job:scheduler']"
         :icon="VideoPause"
         :disabled="status.status !== '运行中'"
-        size="small"
         @click="handlePause"
       >
         暂停
@@ -51,7 +55,6 @@
         v-hasPerm="['module_task:cronjob:job:scheduler']"
         :icon="RefreshRight"
         :disabled="status.status !== '暂停'"
-        size="small"
         @click="handleResume"
       >
         恢复
@@ -62,14 +65,11 @@
         plain
         :icon="SwitchButton"
         :disabled="status.status === '停止'"
-        size="small"
         @click="handleShutdown"
       >
         停止
       </ElButton>
-      <ElButton :icon="Refresh" size="small" :loading="loading" @click="handleRefresh">
-        刷新
-      </ElButton>
+      <ElButton :icon="Refresh" :loading="loading" @click="handleRefresh"> 刷新 </ElButton>
     </div>
   </div>
 </template>
@@ -84,6 +84,8 @@ import {
 } from "@element-plus/icons-vue";
 import JobAPI, { type SchedulerStatus } from "@/api/module_task/cronjob/job";
 import { confirmDelete } from "@/hooks/core/useConfirm";
+
+withDefaults(defineProps<{ vertical?: boolean }>(), { vertical: false });
 
 const emit = defineEmits<{ refresh: [] }>();
 
@@ -154,15 +156,12 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .scheduler-bar {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   gap: 10px 16px;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  margin-bottom: 12px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: var(--custom-radius);
+  min-width: 0;
 }
 
 .scheduler-bar__status {
@@ -173,27 +172,34 @@ onUnmounted(() => {
   min-width: 0;
 }
 
+.scheduler-bar__metric {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
 .scheduler-bar__caption {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--el-text-color-secondary);
 }
 
 .scheduler-bar__count {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 650;
   line-height: 1;
   color: var(--el-color-warning);
 }
 
 .scheduler-bar__alert {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 650;
   line-height: 1;
   color: var(--el-color-danger);
 }
 
 .scheduler-bar__paused {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--el-color-warning);
 }
 
@@ -202,6 +208,42 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+.scheduler-bar.is-vertical {
+  flex: 1;
+  align-content: flex-start;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 18px;
+}
+
+.scheduler-bar.is-vertical .scheduler-bar__status {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+
+.scheduler-bar.is-vertical .scheduler-bar__metric {
+  justify-content: space-between;
+  width: 100%;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+
+.scheduler-bar.is-vertical .scheduler-bar__paused {
+  width: 100%;
+}
+
+.scheduler-bar.is-vertical .scheduler-bar__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+
+.scheduler-bar.is-vertical .scheduler-bar__actions :deep(.el-button) {
+  width: 100%;
+  margin-left: 0;
 }
 
 @media (width <= 640px) {

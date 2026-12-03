@@ -245,6 +245,8 @@ async function handleClearAll() {
   min-height: 0;
 }
 .online-side-tabs :deep(.el-tab-pane) {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
 }
@@ -253,6 +255,7 @@ async function handleClearAll() {
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
   gap: 10px;
 }
 .online-side-tabs {

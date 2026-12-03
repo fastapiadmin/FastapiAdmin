@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * 品牌素材单一来源：design/assets
+ * 品牌素材单一来源：skills/fastapiadmin-dev/assets
  * 将 logo / favicon 同步到官网、Web、小程序与后端验证码。
  */
 import { copyFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-const root = resolve(import.meta.dirname, "..");
-const source = resolve(root, "design/assets");
+const root = resolve(import.meta.dirname, "../../..");
+const source = resolve(root, "skills/fastapiadmin-dev/assets");
 
 const targets = [
   ["logo.svg", "frontend/web/public/logo.svg"],

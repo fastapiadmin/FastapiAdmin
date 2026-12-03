@@ -1,10 +1,12 @@
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema
 from app.core.exceptions import CustomException
-from app.utils.common_util import search_to_dict
+from app.modules.system.user.model import UserModel, UserPositionsModel
+from app.utils.common_util import format_bound_names, search_to_dict
 from app.utils.excel_util import ExcelUtil
 
 from .crud import PositionCRUD
@@ -59,10 +61,26 @@ class PositionService:
         )
 
     async def create(self, data: PositionCreateSchema) -> PositionOutSchema:
-        position = await PositionCRUD(self.auth, self.db).get(name=data.name)
+        crud = PositionCRUD(self.auth, self.db)
+
+        # 软删除不会释放 code 的唯一约束：同编码的旧记录存在时直接恢复，
+        # 否则用户删除后重新创建会撞唯一索引，被误报为“重复”。
+        deleted = await crud.get(code=data.code, include_deleted=True)
+        if deleted:
+            if not getattr(deleted, "is_deleted", False):
+                raise CustomException(msg="创建失败，该数据已存在")
+            active_name = await crud.get(name=data.name)
+            if active_name and active_name.id != deleted.id:
+                raise CustomException(msg="创建失败，该数据已存在")
+            restored = await crud.restore(
+                id=deleted.id, data=data.model_dump(exclude_none=True)
+            )
+            return await self.detail(id=restored.id)
+
+        position = await crud.get(name=data.name)
         if position:
             raise CustomException(msg="创建失败，该数据已存在")
-        new_position = await PositionCRUD(self.auth, self.db).create(data=data)
+        new_position = await crud.create(data=data)
         return await self.detail(id=new_position.id)
 
     async def update(self, id: int, data: PositionUpdateSchema) -> PositionOutSchema:
@@ -81,6 +99,36 @@ class PositionService:
         for pid in ids:
             if pid not in position_map:
                 raise CustomException(msg="删除失败，该数据不存在")
+
+        position_name_map = {position.id: position.name for position in positions}
+        rows = (
+            await self.db.execute(
+                select(
+                    UserPositionsModel.position_id,
+                    UserModel.name,
+                    UserModel.username,
+                )
+                .join(UserModel, UserModel.id == UserPositionsModel.user_id)
+                .where(
+                    UserPositionsModel.position_id.in_(ids),
+                    UserModel.is_deleted.is_(False),
+                )
+            )
+        ).all()
+        users_by_position: dict[int, list[str]] = {}
+        for position_id, name, username in rows:
+            label = f"{name}({username})" if name and username else (name or username or "未知用户")
+            users_by_position.setdefault(position_id, []).append(label)
+
+        messages: list[str] = []
+        for position_id, users in users_by_position.items():
+            position_name = position_name_map.get(position_id, str(position_id))
+            messages.append(
+                f"岗位「{position_name}」已分配给用户：{format_bound_names(users)}"
+            )
+        if messages:
+            raise CustomException(msg="；".join(messages) + "，请先解除用户岗位绑定")
+
         await PositionCRUD(self.auth, self.db).delete(ids=ids)
 
     async def set_available(self, data: BatchSetAvailable) -> None:

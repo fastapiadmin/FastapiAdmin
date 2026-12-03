@@ -32,6 +32,7 @@
         :show-reset="true"
         :show-search="true"
         :disabled-search="false"
+        include-audit
         :default-expanded="false"
         :audit-item-options="userAuditOptions"
         @search="handleSearchBarSearch"
@@ -579,6 +580,8 @@ const userAuditOptions = {
   updatedTimeSpan: 7,
   createdByPlaceholder: "选择",
   updatedByPlaceholder: "选择",
+  showCreatedBy: false,
+  showUpdatedBy: false,
 };
 
 const userSearchItems = computed<SearchFormItem[]>(() => [

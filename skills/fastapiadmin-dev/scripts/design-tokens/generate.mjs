@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * 从 design/tokens.json 生成三端 token 文件。
- * 运行：node scripts/design-tokens/generate.mjs
+ * 从 skills/fastapiadmin-dev/assets/tokens.json 生成三端 token 文件。
+ * 运行：node skills/fastapiadmin-dev/scripts/design-tokens/generate.mjs
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-const root = resolve(import.meta.dirname, "../..");
-const tokens = JSON.parse(readFileSync(resolve(root, "design/tokens.json"), "utf8"));
+const root = resolve(import.meta.dirname, "../../../..");
+const tokens = JSON.parse(readFileSync(resolve(root, "skills/fastapiadmin-dev/assets/tokens.json"), "utf8"));
 const { brand, brandRamp, neutral, radius, space, font, fontFamily, shadow, control, table, layout, component } = tokens;
 
 function write(path, content) {
@@ -32,7 +32,7 @@ const controlVars = Object.entries(control)
 // ---- Web ----
 write(
   resolve(root, "frontend/web/src/styles/core/_brand-tokens.generated.scss"),
-  `// 由 design/tokens.json 生成，请勿手改。
+  `// 由 skills/fastapiadmin-dev/assets/tokens.json 生成，请勿手改。
 :root {
   --fa-brand-blue: ${brand.blue};
   --fa-brand-violet: ${brand.violet};
@@ -84,7 +84,7 @@ html.dark {
 // ---- Docs ----
 write(
   resolve(root, "frontend/docs/.vitepress/theme/styles/brand-tokens.generated.css"),
-  `/* 由 design/tokens.json 生成，请勿手改。 */
+  `/* 由 skills/fastapiadmin-dev/assets/tokens.json 生成，请勿手改。 */
 :root {
   --fa-brand-blue: ${brand.blue};
   --fa-brand-violet: ${brand.violet};
@@ -110,7 +110,7 @@ write(
 // ---- App（CSS 变量，App.vue 引入一次）----
 write(
   resolve(root, "frontend/app/src/styles/brand-tokens.generated.scss"),
-  `/* 由 design/tokens.json 生成，请勿手改。 */
+  `/* 由 skills/fastapiadmin-dev/assets/tokens.json 生成，请勿手改。 */
 page {
   --fa-canvas: ${neutral.canvas};
   --fa-brand-blue: ${brand.blue};
@@ -141,7 +141,7 @@ ${Object.entries(brandRamp).map(([k,v]) => `  --wot-primary-${k}: ${v};`).join("
 // ---- App dark（wot 主题变量覆写，单独引入一次）----
 write(
   resolve(root, "frontend/app/src/styles/brand-dark.generated.scss"),
-  `/* 由 design/tokens.json 生成，请勿手改。 */
+  `/* 由 skills/fastapiadmin-dev/assets/tokens.json 生成，请勿手改。 */
 .wot-theme-dark {
   --wot-filled-content: ${neutral.darkSurface1};
   --wot-filled-bottom: #101216;

@@ -39,6 +39,7 @@
       :md="8"
       :sm="12"
       :xs="24"
+      skeleton-height="220px"
       empty-text="暂无编排"
       @pagination:size-change="onPageSizeChange"
       @pagination:current-change="onPageCurrentChange"

@@ -6,7 +6,7 @@
 
 > 版本 v2.0 · 2026-10
 > 适用范围：产品界面、官网/文档、演示材料、应用图标。
-> 配套：[界面规范](#界面规范)· 资源目录：[docs/brand](./brand)
+> 配套：[界面规范](#界面规范)· 资源目录：[docs/brand](../assets/brand)
 
 ## 1. 品牌核心
 
@@ -180,7 +180,7 @@ Logo 由三部分组成：
 
 | 资源 | 路径 |
 | --- | --- |
-| 品牌资源 | `docs/brand/` |
+| 品牌资源 | `skills/fastapiadmin-dev/assets/brand/` |
 | 前端内置 Logo | `frontend/web/src/assets/fa_imgs/logo.svg` |
 | 站点图标 | `frontend/web/public/logo.svg`、`public/favicon.ico` |
 | 后端静态 Logo | `backend/static/image/logo.svg`、`favicon.ico` |
@@ -407,12 +407,12 @@ Logo 由三部分组成：
 
 验收图：
 
-- 三端浅色 / 深色：[`brand/acceptance.png`](./brand/acceptance.png)
-- 三端暗色：[`brand/dark-consistency.png`](./brand/dark-consistency.png)
+- 三端浅色 / 深色：[`brand/acceptance.png`](../assets/brand/acceptance.png)
+- 三端暗色：[`brand/dark-consistency.png`](../assets/brand/dark-consistency.png)
 
 ### 检查清单
 
-- [ ] 三端颜色、圆角、间距、字号全部来自 `design/tokens.json`
+- [ ] 三端颜色、圆角、间距、字号全部来自 `skills/fastapiadmin-dev/assets/tokens.json`
 - [ ] Logo 使用 v2 燕尾 F，品牌名统一 `FastapiAdmin`
 - [ ] 主色阶一致（Web 主题色 / 官网渐变 / 小程序 wot-primary）
 - [ ] 浅色表面 `#FFF` / `#F5F6F8`，深色表面 `#15181E` / `#191D24`
@@ -437,12 +437,12 @@ Logo 由三部分组成：
 
 ## 唯一来源
 
-`design/tokens.json` 是颜色、圆角、间距、字号、断点的唯一来源。**不要直接改生成文件。**
+`skills/fastapiadmin-dev/assets/tokens.json` 是颜色、圆角、间距、字号、断点的唯一来源。**不要直接改生成文件。**
 
 ## 生成
 
 ```bash
-node scripts/design-tokens/generate.mjs
+node skills/fastapiadmin-dev/scripts/design-tokens/generate.mjs
 ```
 
 生成结果：
@@ -483,7 +483,7 @@ node scripts/design-tokens/generate.mjs
 2. 页面与组件不写十六进制颜色，不写魔法圆角/间距。
 3. Web 的 `--fa-*` 继续作为全站变量名；官网映射到 `--vp-brand-gradient`；小程序使用 `$fa-*`。
 4. 生成文件顶部有「请勿手改」注释；提交前跑一次生成，保证三端一致。
-5. Brand 专属资产（Logo、单色版）仍以 `docs/brand/` 与 `docs/DESIGN-SPEC.md` 为准。
+5. Brand 专属资产（Logo、单色版）仍以 `skills/fastapiadmin-dev/assets/brand/` 与 `skills/fastapiadmin-dev/references/DESIGN-SPEC.md` 为准。
 
 ## 暗色模式现状
 
@@ -495,38 +495,38 @@ node scripts/design-tokens/generate.mjs
 
 ## 验收材料
 
-- 三端浅色/深色对比：[`docs/brand/three-platform.png`](../docs/brand/three-platform.png)
-- 三端暗色对比：[`docs/brand/dark-consistency.png`](../docs/brand/dark-consistency.png)
-- 三端浅/深验收：[`docs/brand/acceptance.png`](../docs/brand/acceptance.png)
+- 三端浅色/深色对比：[`skills/fastapiadmin-dev/assets/brand/three-platform.png`](../assets/brand/three-platform.png)
+- 三端暗色对比：[`skills/fastapiadmin-dev/assets/brand/dark-consistency.png`](../assets/brand/dark-consistency.png)
+- 三端浅/深验收：[`skills/fastapiadmin-dev/assets/brand/acceptance.png`](../assets/brand/acceptance.png)
 
 ## 与规范的关系
 
-- 界面规范：[`docs/DESIGN-SPEC.md`](../docs/DESIGN-SPEC.md)
-- 品牌规范：[`docs/DESIGN-SPEC.md`](../docs/DESIGN-SPEC.md)
+- 界面规范：[`skills/fastapiadmin-dev/references/UI-ENGINEERING-SPEC.md`](./UI-ENGINEERING-SPEC.md)
+- 品牌规范：[`skills/fastapiadmin-dev/references/DESIGN-SPEC.md`](./DESIGN-SPEC.md)
 
 ---
 
 ## UI 规范（强制）
 
-所有 Web UI 新增与修改必须遵守 [DESIGN-SPEC.md](../docs/DESIGN-SPEC.md)：布局、间距、断点、表格、移动卡片、弹窗、颜色语义、i18n、提交检查清单。
+所有 Web UI 新增与修改必须遵守 [DESIGN-SPEC.md](./DESIGN-SPEC.md)：布局、间距、断点、表格、移动卡片、弹窗、颜色语义、i18n、提交检查清单。
 
 ---
 
 ## 品牌素材（单一来源）
 
-- Logo / favicon 统一放在 `design/assets/`。
+- Logo / favicon 统一放在 `skills/fastapiadmin-dev/assets/`。
 - 同步到官网、Web、小程序、后端验证码：
 
 ```bash
-node scripts/sync-brand-assets.mjs
+node skills/fastapiadmin-dev/scripts/sync-brand-assets.mjs
 ```
 
-不要在 `frontend/*/public`、`frontend/app/src/static` 等目录单独修改 Logo；改 `design/assets/` 后执行同步脚本。
+不要在 `frontend/*/public`、`frontend/app/src/static` 等目录单独修改 Logo；改 `skills/fastapiadmin-dev/assets/` 后执行同步脚本。
 
 ## 一致性检查
 
 ```bash
-node scripts/check-brand-consistency.mjs
+node skills/fastapiadmin-dev/scripts/check-brand-consistency.mjs
 ```
 
 检查三端 Logo 哈希、旧品牌色、旧间距/圆角类；CI 或提交前执行。

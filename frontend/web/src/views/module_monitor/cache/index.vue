@@ -43,116 +43,118 @@
         </div>
       </section>
 
-      <section class="monitor-kpis">
-        <FaKpiCard
-          v-for="kpi in cacheKpis"
-          :key="kpi.key"
-          :label="kpi.label"
-          :value="kpi.value"
-          :suffix="kpi.suffix"
-          :icon="kpi.icon"
-          :detail="kpi.detail"
-          :note="kpi.note"
-        />
-      </section>
-
-      <div class="cache-grid">
-        <ElCard shadow="never" class="monitor-panel cache-chart-card">
-          <template #header>
-            <div class="monitor-panel__head">
-              <div class="monitor-panel__title">
-                <FaSvgIcon icon="ri:bar-chart-2-line" />
-                <span>命令统计</span>
-              </div>
-              <span class="monitor-panel__hint">Top 8 + 其他</span>
-            </div>
-          </template>
-          <div ref="commandstats" class="cache-chart" />
-          <FaEmptyState
-            v-if="!cache.command_stats?.length"
-            class="cache-chart__empty"
-            icon="ri:bar-chart-2-line"
-            title="暂无命令统计"
-            compact
+      <div class="cache-monitor__body">
+        <section class="monitor-kpis">
+          <FaKpiCard
+            v-for="kpi in cacheKpis"
+            :key="kpi.key"
+            :label="kpi.label"
+            :value="kpi.value"
+            :suffix="kpi.suffix"
+            :icon="kpi.icon"
+            :detail="kpi.detail"
+            :note="kpi.note"
           />
-        </ElCard>
+        </section>
 
-        <ElCard shadow="never" class="monitor-panel cache-memory-card">
+        <div class="cache-grid">
+          <ElCard shadow="never" class="monitor-panel cache-chart-card">
+            <template #header>
+              <div class="monitor-panel__head">
+                <div class="monitor-panel__title">
+                  <FaSvgIcon icon="ri:bar-chart-2-line" />
+                  <span>命令统计</span>
+                </div>
+                <span class="monitor-panel__hint">Top 8 + 其他</span>
+              </div>
+            </template>
+            <div ref="commandstats" class="cache-chart" />
+            <FaEmptyState
+              v-if="!cache.command_stats?.length"
+              class="cache-chart__empty"
+              icon="ri:bar-chart-2-line"
+              title="暂无命令统计"
+              compact
+            />
+          </ElCard>
+
+          <ElCard shadow="never" class="monitor-panel cache-memory-card">
+            <template #header>
+              <div class="monitor-panel__head">
+                <div class="monitor-panel__title">
+                  <FaSvgIcon icon="ri:pie-chart-2-line" />
+                  <span>内存与连接</span>
+                </div>
+                <FaStatusTag
+                  v-if="maxMemoryBytes > 0"
+                  :label="memoryLevelText"
+                  :type="memoryLevel"
+                  size="small"
+                />
+              </div>
+            </template>
+            <div class="cache-memory">
+              <div class="cache-memory__main">
+                <span>已用内存</span>
+                <strong>{{ cache.info?.used_memory_human || "-" }}</strong>
+                <small>上限 {{ maxmemoryLabel }}</small>
+              </div>
+              <ElProgress
+                v-if="maxMemoryBytes > 0"
+                :percentage="memoryPercent"
+                :status="memoryProgressStatus"
+                :stroke-width="8"
+                :show-text="false"
+              />
+              <p v-else class="cache-memory__hint">
+                未设置 maxmemory，Redis 会按需使用内存；可结合宿主机内存关注增长趋势。
+              </p>
+              <div class="cache-memory__facts">
+                <div>
+                  <span>客户端</span><strong>{{ cache.info?.connected_clients || 0 }}</strong>
+                </div>
+                <div>
+                  <span>Key 总数</span><strong>{{ cache.db_size || 0 }}</strong>
+                </div>
+                <div>
+                  <span>网络入</span
+                  ><strong>{{ cache.info?.instantaneous_input_kbps || 0 }} kbps</strong>
+                </div>
+                <div>
+                  <span>网络出</span
+                  ><strong>{{ cache.info?.instantaneous_output_kbps || 0 }} kbps</strong>
+                </div>
+              </div>
+            </div>
+          </ElCard>
+        </div>
+
+        <ElCard shadow="never" class="monitor-panel cache-instance-card">
           <template #header>
             <div class="monitor-panel__head">
               <div class="monitor-panel__title">
-                <FaSvgIcon icon="ri:pie-chart-2-line" />
-                <span>内存与连接</span>
+                <FaSvgIcon icon="ri:database-2-line" />
+                <span>实例概览</span>
               </div>
-              <FaStatusTag
-                v-if="maxMemoryBytes > 0"
-                :label="memoryLevelText"
-                :type="memoryLevel"
-                size="small"
-              />
+              <div class="cache-health">
+                <span :class="aofEnabled ? 'is-ok' : 'is-off'">
+                  <i />AOF {{ aofEnabled ? "开启" : "关闭" }}
+                </span>
+                <span :class="rdbHealthy ? 'is-ok' : 'is-danger'">
+                  <i />RDB
+                  {{ rdbHealthy ? "正常" : cache.info?.rdb_last_bgsave_status || "未知" }}
+                </span>
+              </div>
             </div>
           </template>
-          <div class="cache-memory">
-            <div class="cache-memory__main">
-              <span>已用内存</span>
-              <strong>{{ cache.info?.used_memory_human || "-" }}</strong>
-              <small>上限 {{ maxmemoryLabel }}</small>
-            </div>
-            <ElProgress
-              v-if="maxMemoryBytes > 0"
-              :percentage="memoryPercent"
-              :status="memoryProgressStatus"
-              :stroke-width="8"
-              :show-text="false"
-            />
-            <p v-else class="cache-memory__hint">
-              未设置 maxmemory，Redis 会按需使用内存；可结合宿主机内存关注增长趋势。
-            </p>
-            <div class="cache-memory__facts">
-              <div>
-                <span>客户端</span><strong>{{ cache.info?.connected_clients || 0 }}</strong>
-              </div>
-              <div>
-                <span>Key 总数</span><strong>{{ cache.db_size || 0 }}</strong>
-              </div>
-              <div>
-                <span>网络入</span
-                ><strong>{{ cache.info?.instantaneous_input_kbps || 0 }} kbps</strong>
-              </div>
-              <div>
-                <span>网络出</span
-                ><strong>{{ cache.info?.instantaneous_output_kbps || 0 }} kbps</strong>
-              </div>
+          <div class="cache-instance">
+            <div v-for="item in instanceItems" :key="item.label" class="cache-instance__item">
+              <span>{{ item.label }}</span>
+              <strong :title="item.value">{{ item.value }}</strong>
             </div>
           </div>
         </ElCard>
       </div>
-
-      <ElCard shadow="never" class="monitor-panel cache-instance-card">
-        <template #header>
-          <div class="monitor-panel__head">
-            <div class="monitor-panel__title">
-              <FaSvgIcon icon="ri:database-2-line" />
-              <span>实例概览</span>
-            </div>
-            <div class="cache-health">
-              <span :class="aofEnabled ? 'is-ok' : 'is-off'">
-                <i />AOF {{ aofEnabled ? "开启" : "关闭" }}
-              </span>
-              <span :class="rdbHealthy ? 'is-ok' : 'is-danger'">
-                <i />RDB
-                {{ rdbHealthy ? "正常" : cache.info?.rdb_last_bgsave_status || "未知" }}
-              </span>
-            </div>
-          </div>
-        </template>
-        <div class="cache-instance">
-          <div v-for="item in instanceItems" :key="item.label" class="cache-instance__item">
-            <span>{{ item.label }}</span>
-            <strong :title="item.value">{{ item.value }}</strong>
-          </div>
-        </div>
-      </ElCard>
     </div>
 
     <FaDialog
@@ -1009,11 +1011,27 @@ onUnmounted(() => {
   min-width: 0;
   min-height: 0;
   height: 100%;
-  overflow-y: auto;
-  padding-right: 2px;
+  overflow: hidden;
 }
 
 .cache-monitor > * {
+  flex-shrink: 0;
+}
+
+.cache-monitor__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding-right: 2px;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.cache-monitor__body > * {
   flex-shrink: 0;
 }
 

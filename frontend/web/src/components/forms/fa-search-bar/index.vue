@@ -174,6 +174,7 @@ import { useWindowSize, onKeyStroke } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { translateFormLabels } from "@utils/table/columnLabelI18n";
 import { useRoute } from "vue-router";
+import { safeGet, safeRemove, safeSet } from "@/utils/storage/safe";
 import { type Component } from "vue";
 import FaDatePicker from "@/components/forms/fa-search-bar/FaDatePicker.vue";
 import FaUserTableSelect from "./FaUserTableSelect.vue";
@@ -363,11 +364,21 @@ const getSlots = getSlotsShared;
  * 是否展开状态：按路由记忆用户选择，刷新/切回后保持
  */
 const route = useRoute();
-const expandedStorageKey = computed(() => `fa:search-expanded:${route.path}`);
+const expandedStorageKey = computed(
+  () => `fa:v1:search-expanded:${String(route.name || route.path)}`
+);
+const legacyExpandedStorageKey = computed(() => `fa:search-expanded:${route.path}`);
 const readStoredExpanded = (): boolean | null => {
   if (!props.showExpand || props.isExpand) return null;
   try {
-    const v = localStorage.getItem(expandedStorageKey.value);
+    let v = safeGet(expandedStorageKey.value);
+    if (v === null) {
+      v = safeGet(legacyExpandedStorageKey.value);
+      if (v !== null) {
+        safeSet(expandedStorageKey.value, v);
+        safeRemove(legacyExpandedStorageKey.value);
+      }
+    }
     return v === "1" ? true : v === "0" ? false : null;
   } catch {
     return null;
@@ -377,7 +388,7 @@ const isExpanded = ref(readStoredExpanded() ?? props.defaultExpanded);
 watch(isExpanded, (v) => {
   if (!props.showExpand || props.isExpand) return;
   try {
-    localStorage.setItem(expandedStorageKey.value, v ? "1" : "0");
+    safeSet(expandedStorageKey.value, v ? "1" : "0");
   } catch {
     // 隐私模式忽略
   }

@@ -62,8 +62,9 @@ frontend/web/.env
 frontend/web/.env.development
 frontend/web/.env.production
 
-# frontend/docs/*
-!frontend/docs/.gitkeep
+# frontend/docs 构建缓存与产物
+frontend/docs/.vitepress/cache
+frontend/docs/dist
 
 # frontend/app/*
 !frontend/app/.gitkeep

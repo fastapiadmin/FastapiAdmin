@@ -283,49 +283,7 @@ function oauthRedirectTarget(query: Record<string, unknown>): RouteLocationRaw {
   delete rest.access_token;
   delete rest.refresh_token;
   delete rest.token_type;
-  delete rest.oauth_popup;
   return resolveRedirectTarget(rest as LocationQuery);
-}
-
-const OAUTH_RESULT_KEY = "fastapiadmin:oauth_result";
-let oauthResultHandled = false;
-
-function consumeOAuthResult(q: Record<string, unknown>) {
-  if (oauthResultHandled) return;
-  oauthResultHandled = true;
-  const oauthError = q.oauth_error as string | undefined;
-  const access = q.access_token as string | undefined;
-  if (oauthError) {
-    ElMessage.error(decodeURIComponent(oauthError));
-    return;
-  }
-  if (!access) return;
-  Auth.setTokens(access as string, undefined, true);
-  userStore.setToken(access as string, "");
-  userStore.setLoginStatus(true);
-  ElNotification({
-    title: t("login.oauthNoticeTitle"),
-    message: t("login.oauthLoginSuccess"),
-    type: "success",
-  });
-  void router.replace(oauthRedirectTarget(q));
-}
-
-function handleOAuthMessage(event: MessageEvent) {
-  if (event.origin !== window.location.origin) return;
-  if (event.data?.type !== "fastapiadmin:oauth") return;
-  consumeOAuthResult((event.data.query ?? {}) as Record<string, unknown>);
-}
-
-function handleOAuthStorage(event: StorageEvent) {
-  if (event.key !== OAUTH_RESULT_KEY || !event.newValue) return;
-  try {
-    consumeOAuthResult(JSON.parse(event.newValue) as Record<string, unknown>);
-  } catch {
-    /* ignore malformed cross-window payload */
-  } finally {
-    localStorage.removeItem(OAUTH_RESULT_KEY);
-  }
 }
 
 async function tryConsumeOAuthCallback() {
@@ -336,28 +294,12 @@ async function tryConsumeOAuthCallback() {
 
   if (!oauthError && !access && !oauthSession) return;
 
-  // OAuth 弹窗：跨域授权后 opener 可能被 COOP 断开，用同源 localStorage 事件回传。
-  if (window.name === "fastapiadmin-oauth" || q.oauth_popup === "1") {
-    const payload = { ...q };
-    try {
-      localStorage.setItem(OAUTH_RESULT_KEY, JSON.stringify(payload));
-    } catch {
-      window.opener?.postMessage(
-        { type: "fastapiadmin:oauth", query: payload },
-        window.location.origin
-      );
-    }
-    window.close();
-    return;
-  }
-
   const rest: Record<string, unknown> = { ...q };
   delete rest.oauth_error;
   delete rest.access_token;
   delete rest.refresh_token;
   delete rest.token_type;
   delete rest.oauth;
-  delete rest.oauth_popup;
 
   if (oauthError) {
     ElMessage.error(decodeURIComponent(oauthError));
@@ -648,8 +590,6 @@ function resolveRedirectTarget(query: LocationQuery): RouteLocationRaw {
 }
 
 onMounted(async () => {
-  window.addEventListener("message", handleOAuthMessage);
-  window.addEventListener("storage", handleOAuthStorage);
   if (showDemoLogin) setupAccount("super");
   await configStore.getConfig(true);
   await tryConsumeOAuthCallback();
@@ -658,11 +598,6 @@ onMounted(async () => {
     return;
   }
   getCaptcha();
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("message", handleOAuthMessage);
-  window.removeEventListener("storage", handleOAuthStorage);
 });
 
 onActivated(() => {

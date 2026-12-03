@@ -34,7 +34,7 @@
       layout="prev, pager, next"
       :total="total"
       :pager-count="5"
-      small
+      size="small"
       @current-change="load"
     />
   </div>

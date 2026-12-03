@@ -21,8 +21,9 @@
               :show-reset="true"
               :show-search="true"
               :disabled-search="false"
+              include-audit
               :default-expanded="false"
-                    :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
+              :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
               @search="handleOpSearch"
               @reset="onOpResetSearch"
             />
@@ -192,7 +193,7 @@
               :show-search="true"
               :disabled-search="false"
               :default-expanded="false"
-                    :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
+              :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
               @search="handleLoginSearch"
               @reset="onLoginResetSearch"
             />

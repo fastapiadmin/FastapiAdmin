@@ -39,7 +39,7 @@ FastapiAdmin/
 ├─ frontend/              # 前端工程
 │   ├── web/              # Web 前端 (Vue3 + Element Plus)
 │   ├── app/              # 移动端 (UniApp)
-│   └── docs/             # 文档网站 (VitePress)
+│   └── docs/       # 文档网站 (VitePress)
 ├─ docker/                # Docker 部署配置
 │   ├── backend/          # 后端 Dockerfile
 │   ├── nginx/            # Nginx 配置和静态文件

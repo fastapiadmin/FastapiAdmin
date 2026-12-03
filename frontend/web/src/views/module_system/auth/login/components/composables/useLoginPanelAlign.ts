@@ -1,13 +1,22 @@
 import { ref, watch } from "vue";
+import { safeGet, safeRemove, safeSet } from "@/utils/storage/safe";
 
 /** 左侧插画背景与右侧登录区的分栏比例 */
 export type LoginPanelAlign = "left" | "center" | "right";
 
-const STORAGE_KEY = "login-panel-align";
+const STORAGE_KEY = "fa:v1:login-panel-align";
+const LEGACY_STORAGE_KEY = "login-panel-align";
 
 function readInitial(): LoginPanelAlign {
   try {
-    const v = localStorage.getItem(STORAGE_KEY);
+    let v = safeGet(STORAGE_KEY);
+    if (v === null) {
+      v = safeGet(LEGACY_STORAGE_KEY);
+      if (v !== null) {
+        safeSet(STORAGE_KEY, v);
+        safeRemove(LEGACY_STORAGE_KEY);
+      }
+    }
     if (v === "left" || v === "center" || v === "right") return v;
   } catch {
     /* ignore */
@@ -26,7 +35,7 @@ export function useLoginPanelAlign() {
 
   watch(panelAlign, (v) => {
     try {
-      localStorage.setItem(STORAGE_KEY, v);
+      safeSet(STORAGE_KEY, v);
     } catch {
       /* ignore */
     }

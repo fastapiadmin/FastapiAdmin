@@ -18,6 +18,8 @@
         :show-reset="true"
         :show-search="true"
         :disabled-search="false"
+        include-audit
+        :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
         :default-expanded="false"
         @search="handleSearchBarSearch"
         @reset="onResetSearch"
@@ -266,8 +268,8 @@ function noticeStatusMeta(status?: number) {
 }
 
 const noticeMoreActions: { label: string; value: "enable" | "disable"; icon: string }[] = [
-  { label: "批量发布", value: "enable", icon: "Promotion" },
-  { label: "批量转草稿", value: "disable", icon: "EditPen" },
+  { label: "批量发布", value: "enable", icon: "ri:send-plane-line" },
+  { label: "批量转草稿", value: "disable", icon: "ri:edit-2-line" },
 ];
 
 const noticeTypeSearchOptions = computed(() =>

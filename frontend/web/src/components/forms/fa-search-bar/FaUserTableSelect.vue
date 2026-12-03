@@ -31,6 +31,8 @@ defineOptions({ name: "FaUserTableSelect" });
 interface Props {
   modelValue?: number;
   placeholder?: string;
+  /** 编辑回显用：未在本组件内重新选择时显示已有用户 */
+  displayText?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -139,6 +141,8 @@ watch(
 );
 
 const text = computed(() => {
-  return selectedUser.value ? `${selectedUser.value.username} - ${selectedUser.value.name}` : "";
+  return selectedUser.value
+    ? `${selectedUser.value.username} - ${selectedUser.value.name}`
+    : props.displayText || "";
 });
 </script>

@@ -3,7 +3,8 @@
   <div class="mx-auto pt-5 mb-5">
     <h3 class="text-2xl font-medium text-g-900 mb-8">{{ $t("menus.changelog.title") }}</h3>
 
-    <div v-loading="loading" class="space-y-5">
+    <FaSkeleton v-if="loading" :rows="6" animated />
+    <div v-else class="space-y-5">
       <div
         v-for="item in upgradeLogList"
         :key="item.version"

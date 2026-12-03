@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.core.base_schema import BaseQueryParam, BaseSchema, UserByQueryParam, UserBySchema
+from app.core.base_schema import BaseQueryParam, BaseSchema, CommonSchema, UserByQueryParam, UserBySchema
 from app.core.validator import validate_required_code
 
 
@@ -11,6 +11,9 @@ class DeptCreateSchema(BaseModel):
     order: int = Field(default=1, ge=0, description="显示顺序")
     code: str = Field(..., min_length=2, max_length=64, description="部门编码")
     parent_id: int | None = Field(default=None, ge=1, description="父部门ID")
+    leader_id: int | None = Field(default=None, ge=1, description="部门负责人ID")
+    contact_phone: str | None = Field(default=None, max_length=32, description="部门联系电话")
+    contact_email: str | None = Field(default=None, max_length=128, description="部门邮箱")
     status: int = Field(default=0, ge=0, le=1, description="状态(0:启动 1:停用)")
     description: str | None = Field(default=None, max_length=255, description="备注")
 
@@ -39,6 +42,7 @@ class DeptOutSchema(DeptCreateSchema, BaseSchema, UserBySchema):
     model_config = ConfigDict(from_attributes=True)
 
     parent_name: str | None = Field(default=None, max_length=64, description="父部门名称")
+    leader: CommonSchema | None = Field(default=None, description="部门负责人")
 
 
 class DeptTreeOutSchema(DeptOutSchema):

@@ -266,6 +266,32 @@ class CRUDBase[ModelType: ModelMixin, CreateSchemaType, UpdateSchemaType]:
             logger.exception('更新失败')
             raise
 
+    async def restore(self, id: int, data: dict[str, Any] | None = None) -> ModelType:
+        """恢复软删除记录，并可选地覆盖字段。"""
+        if not self._supports_soft_delete:
+            raise CustomException(msg="该数据不支持恢复")
+        obj = await self.get(id=id, include_deleted=True)
+        if not obj:
+            raise CustomException(msg="恢复失败，该数据不存在")
+        values: dict[str, Any] = dict(data or {})
+        values.update(is_deleted=False, deleted_time=None, deleted_id=None)
+        user = self.auth.user
+        if user.id and hasattr(self.model, "updated_id"):
+            values["updated_id"] = user.id
+        try:
+            pk = self._get_pk_col()
+            await self.db.execute(update(self.model).where(pk == id).values(**values))
+            await self.db.flush()
+            restored = await self.get(id=id)
+            if not restored:
+                raise CustomException(msg="恢复失败，该数据不存在")
+            return restored
+        except CustomException:
+            raise
+        except Exception:
+            logger.exception('恢复失败')
+            raise
+
     async def delete(self, ids: list[int]) -> None:
         """软删除优先，无软删除则物理删除。"""
         try:

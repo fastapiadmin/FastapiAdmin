@@ -67,6 +67,10 @@ export interface DeptTable extends BaseType {
   children?: DeptTable[];
   status?: number;
   description?: string;
+  leader_id?: number;
+  leader?: { id: number; name: string; status?: number };
+  contact_phone?: string;
+  contact_email?: string;
 }
 
 export interface DeptForm extends BaseFormType {
@@ -76,4 +80,8 @@ export interface DeptForm extends BaseFormType {
   order?: number;
   status?: number;
   description?: string;
+  leader_id?: number;
+  leader?: { id: number; name: string; status?: number };
+  contact_phone?: string;
+  contact_email?: string;
 }

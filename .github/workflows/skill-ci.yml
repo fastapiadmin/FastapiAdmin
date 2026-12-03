@@ -1,0 +1,28 @@
+name: skill
+
+on:
+  push:
+    paths:
+      - "skills/fastapiadmin-dev/**"
+      - ".github/workflows/skill-ci.yml"
+  pull_request:
+    paths:
+      - "skills/fastapiadmin-dev/**"
+      - ".github/workflows/skill-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: skill（结构 + 品牌）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Skill 标准结构
+        run: node skills/fastapiadmin-dev/scripts/validate-skill.mjs
+      - name: 工程结构与工具自检
+        run: node skills/fastapiadmin-dev/scripts/doctor.mjs
+      - name: 品牌一致性
+        run: node skills/fastapiadmin-dev/scripts/check-brand-consistency.mjs

@@ -51,7 +51,69 @@
   </head>
 
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="app-boot-loading" role="status" aria-label="页面加载中">
+        <div class="app-boot-loading__bars">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
+
+    <style>
+      /* 首屏 loading：Vue 挂载后会被替换掉，避免刷新时短暂白屏 */
+      .app-boot-loading {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fafbfc;
+      }
+
+      html.dark .app-boot-loading {
+        background: #070707;
+      }
+
+      .app-boot-loading__bars {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        justify-content: center;
+        height: 40px;
+      }
+
+      .app-boot-loading__bars span {
+        width: 4px;
+        height: 24px;
+        background: #498cff;
+        border-radius: 2px;
+        animation: app-boot-loading-bar 1.2s ease-in-out infinite;
+      }
+
+      .app-boot-loading__bars span:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+
+      .app-boot-loading__bars span:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+
+      @keyframes app-boot-loading-bar {
+        0%,
+        100% {
+          opacity: 0.3;
+          transform: scaleY(0.5);
+        }
+
+        50% {
+          opacity: 1;
+          transform: scaleY(1.2);
+        }
+      }
+    </style>
   </body>
 </html>

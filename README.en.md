@@ -39,7 +39,7 @@ English | [简体中文](./README.md)
 </div>
 
 <p align="center">
-  <img src="./docs/assets/demo.gif" alt="30-second demo: one table to Web / H5 / mini program CRUD" width="880" />
+  <img src="./skills/fastapiadmin-dev/assets/docs/demo.gif" alt="30-second demo: one table to Web / H5 / mini program CRUD" width="880" />
 </p>
 <p align="center">
   <b>30 seconds: one table → typed backend + frontend code → Web / H5 / mini program</b><br/>
@@ -58,7 +58,7 @@ English | [简体中文](./README.md)
 
 **Workflow orchestration (demo)**: canvas, branches, node config and run panel
 
-![Workflow orchestration](./docs/assets/workflow-demo.gif)
+![Workflow orchestration](./skills/fastapiadmin-dev/assets/docs/workflow-demo.gif)
 
 **Mobile (H5 / Mini Program / App from one codebase)**
 
@@ -146,9 +146,11 @@ FastapiAdmin/            # Monorepo full-stack project
 ├─ frontend/
 │   ├── web/             # Vue3 Web (Element Plus + TypeScript)
 │   ├── app/             # UniApp Mobile (H5 + Mini Program + App)
-│   └── docs/            # VitePress documentation
+│   └── docs/            # VitePress website/documentation
 ├─ docker/               # Docker Compose deploy (Nginx + SSL)
 ├─ deploy.sh             # One-click deploy script
+├─ skills/
+│  └─ fastapiadmin-dev/                    # AI skills, design tokens, docs and maintenance scripts
 └─ LICENSE               # MIT
 ```
 
@@ -232,7 +234,7 @@ Every deploy backs up to `backups/<tag>-<timestamp>` first; backup failure abort
 
 ### Known gaps
 
-See [`docs/COVERAGE-PLAN.md`](docs/COVERAGE-PLAN.md). Remaining: data-scope coverage on delete/clear/status paths, frontend i18n consistency and about 63% backend coverage.
+See [`skills/fastapiadmin-dev/references/COVERAGE-PLAN.md`](skills/fastapiadmin-dev/references/COVERAGE-PLAN.md). Remaining: data-scope coverage on delete/clear/status paths, frontend i18n consistency and about 63% backend coverage.
 
 </details>
 

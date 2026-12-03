@@ -16,8 +16,10 @@
           :show-reset="true"
           :show-search="true"
           :disabled-search="false"
+          include-audit
+          :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
           :default-expanded="false"
-            @search="handleSearchBarSearch"
+          @search="handleSearchBarSearch"
           @reset="onResetSearch"
         />
       </template>
@@ -450,6 +452,8 @@ type TicketSearchForm = {
   created_id?: number;
   updated_id?: number;
   assigned_id?: number;
+  created_time?: string[];
+  updated_time?: string[];
 };
 
 const searchForm = ref<TicketSearchForm>({
@@ -586,6 +590,8 @@ async function onResetSearch() {
     created_id: undefined,
     updated_id: undefined,
     assigned_id: undefined,
+    created_time: undefined,
+    updated_time: undefined,
   };
   pageNo.value = 1;
   await fetchData();

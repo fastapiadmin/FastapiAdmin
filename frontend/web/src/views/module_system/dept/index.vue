@@ -18,6 +18,8 @@
         :show-reset="true"
         :show-search="true"
         :disabled-search="false"
+        include-audit
+        :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
         :default-expanded="false"
         @search="handleSearchBarSearch"
         @reset="onResetSearch"
@@ -90,6 +92,8 @@
           <span class="col-span-2 truncate"
             >{{ $t("common.parent") }}：{{ row.parent_name || "—" }}</span
           >
+          <span class="truncate">负责人：{{ row.leader?.name || "—" }}</span>
+          <span class="truncate">电话：{{ row.contact_phone || "—" }}</span>
           <span class="col-span-2"
             >{{ $t("common.create") }}：{{ formatDateTime(row.created_time) }}</span
           >
@@ -155,6 +159,15 @@
             :show-submit="false"
             class="crud-dialog-art-form"
           >
+            <template #leader_id>
+              <FaUserTableSelect
+                v-model="formData.leader_id"
+                :display-text="leaderDisplayName"
+                placeholder="请选择部门负责人"
+                @confirm-click="handleLeaderConfirm"
+                @clear-click="handleLeaderClear"
+              />
+            </template>
           </FaForm>
         </template>
       </FaDialog>
@@ -309,6 +322,22 @@ const loading = ref(false);
 const isExpanded = ref(false);
 const deptOptions = ref<OptionType[]>([]);
 
+/** 编辑时排除当前部门及其所有子部门，避免把上级部门设成自己或后代 */
+function pruneParentOptions(nodes: OptionType[], excludedId?: number): OptionType[] {
+  if (!excludedId) return nodes;
+  return nodes.flatMap((node) => {
+    if (Number(node.value) === excludedId) return [];
+    return [
+      {
+        ...node,
+        children: node.children ? pruneParentOptions(node.children, excludedId) : undefined,
+      },
+    ];
+  });
+}
+
+const parentDeptOptions = computed(() => pruneParentOptions(deptOptions.value, formData.value.id));
+
 // ─── 表格多选 ───
 const { selectedRows, selectedIds, batchDeleting, onTableSelectionChange } =
   useTableSelection<DeptTable>();
@@ -352,6 +381,9 @@ const deptDetailItems: import("@/components/display/fa-descriptions/index.vue").
     { label: "部门名称", prop: "name" },
     { label: "部门编码", prop: "code" },
     { label: "上级部门", prop: "parent_name" },
+    { label: "部门负责人", prop: "leader.name" },
+    { label: "联系电话", prop: "contact_phone" },
+    { label: "部门邮箱", prop: "contact_email" },
     {
       label: "状态",
       prop: "status",
@@ -375,6 +407,10 @@ const formData = ref<DeptForm>({
   parent_id: undefined,
   status: 0,
   description: undefined,
+  leader_id: undefined,
+  leader: undefined,
+  contact_phone: undefined,
+  contact_email: undefined,
 });
 
 const CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,15}$/;
@@ -402,6 +438,10 @@ function createInitialFormData(): DeptForm {
     parent_id: undefined,
     status: 0,
     description: undefined,
+    leader_id: undefined,
+    leader: undefined,
+    contact_phone: undefined,
+    contact_email: undefined,
   };
 }
 
@@ -409,6 +449,24 @@ const initialFormData = createInitialFormData();
 
 const dataFormRef = ref<InstanceType<typeof FaForm> | null>(null);
 const deptFormRenderKey = ref(0);
+const leaderDisplayName = ref("");
+
+function handleLeaderConfirm(users: Array<{ username?: string; name?: string }>) {
+  const user = users[0];
+  leaderDisplayName.value = user ? `${user.username || ""} - ${user.name || ""}`.trim() : "";
+}
+
+function handleLeaderClear() {
+  leaderDisplayName.value = "";
+}
+
+watch(
+  () => formData.value.leader,
+  (leader) => {
+    leaderDisplayName.value = leader?.name || "";
+  },
+  { immediate: true }
+);
 
 // ─── CRUD 表单 ───
 const { submitLoading, handleCloseDialog, handleOpenDialog, handleSubmit } = useCrudForm<DeptForm>({
@@ -487,6 +545,15 @@ const { columnChecks, columns } = useTableColumns<DeptTable>(
     { type: "globalIndex", width: 56, label: "序号" },
     { prop: "name", label: "部门名称", minWidth: 120, showOverflowTooltip: true },
     { prop: "code", label: "部门编码", minWidth: 120, showOverflowTooltip: true },
+    { prop: "leader.name", label: "负责人", minWidth: 100, showOverflowTooltip: true },
+    { prop: "contact_phone", label: "联系电话", minWidth: 130, showOverflowTooltip: true },
+    {
+      prop: "contact_email",
+      label: "部门邮箱",
+      minWidth: 160,
+      showOverflowTooltip: true,
+      visible: false,
+    },
     {
       prop: "status",
       label: "状态",
@@ -553,11 +620,32 @@ const deptDialogFormItems = computed<FormItem[]>(() => [
     type: "treeselect",
     props: {
       placeholder: "请选择上级部门",
-      data: deptOptions.value,
+      data: parentDeptOptions.value,
       filterable: true,
       checkStrictly: true,
       renderAfterExpand: false,
     },
+  },
+  {
+    label: "部门负责人",
+    key: "leader_id",
+    span: 12,
+    type: "input",
+    props: { placeholder: "请选择部门负责人" },
+  },
+  {
+    label: "联系电话",
+    key: "contact_phone",
+    span: 12,
+    type: "input",
+    props: { placeholder: "请输入部门联系电话", maxlength: 32 },
+  },
+  {
+    label: "部门邮箱",
+    key: "contact_email",
+    span: 12,
+    type: "input",
+    props: { placeholder: "请输入部门邮箱", maxlength: 128 },
   },
   {
     label: "排序",
