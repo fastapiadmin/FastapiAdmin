@@ -1,11 +1,10 @@
 <template>
   <section class="fa-card online-map-card" :class="{ 'is-dark': settingsStore.isDark }">
     <div class="online-map-main">
-      <div ref="chartRef" class="online-map-canvas">
-        <div v-if="!points.length && !loading" class="online-map-empty">
-          <FaSvgIcon icon="ri:map-pin-line" />
-          <span>暂无登录位置数据</span>
-        </div>
+      <div ref="chartRef" class="online-map-canvas"></div>
+      <div v-if="!points.length && !loading" class="online-map-empty">
+        <FaSvgIcon icon="ri:map-pin-line" />
+        <span>暂无登录位置数据</span>
       </div>
     </div>
   </section>
@@ -495,6 +494,7 @@ onUnmounted(() => {
 }
 
 .online-map-main {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -521,6 +521,8 @@ onUnmounted(() => {
 .online-map-empty {
   position: absolute;
   inset: 0;
+  z-index: 2;
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
