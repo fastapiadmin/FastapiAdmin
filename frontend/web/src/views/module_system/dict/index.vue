@@ -45,7 +45,7 @@
               {{ $t("common.retry") }}
             </ElButton>
           </div>
-          <div v-else-if="!data.length" class="dict-type-empty">暂无字典类型</div>
+          <FaEmptyState v-else-if="!data.length" title="暂无字典类型" compact />
           <div
             v-for="row in data"
             :key="row.id"

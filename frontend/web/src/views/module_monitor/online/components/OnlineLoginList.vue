@@ -24,7 +24,7 @@
         </div>
         <div v-if="item.msg" class="online-login-msg">{{ item.msg }}</div>
       </div>
-      <div v-if="!rows.length && !loading" class="online-login-empty">暂无登录记录</div>
+      <FaEmptyState v-if="!rows.length && !loading" title="暂无登录记录" compact />
     </div>
 
     <ElPagination
