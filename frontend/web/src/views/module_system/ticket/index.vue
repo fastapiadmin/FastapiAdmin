@@ -17,8 +17,7 @@
           :show-search="true"
           :disabled-search="false"
           :default-expanded="false"
-          include-audit
-          @search="handleSearchBarSearch"
+            @search="handleSearchBarSearch"
           @reset="onResetSearch"
         />
       </template>
