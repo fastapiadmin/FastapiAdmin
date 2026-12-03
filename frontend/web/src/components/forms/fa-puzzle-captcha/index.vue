@@ -109,9 +109,9 @@ const startProgress = ref(0);
 watch(
   () => props.bgImage,
   () => {
+    // 父组件流程是“取新图 → 打开弹窗”，这里不能关闭 panel，否则会与 open() 竞态。
     progress.value = 0;
     dragging.value = false;
-    panelOpen.value = false;
   }
 );
 
