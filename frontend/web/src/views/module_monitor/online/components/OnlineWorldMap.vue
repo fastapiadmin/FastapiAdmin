@@ -2,10 +2,12 @@
   <section class="fa-card online-map-card" :class="{ 'is-dark': settingsStore.isDark }">
     <div class="online-map-main">
       <div ref="chartRef" class="online-map-canvas"></div>
-      <div v-if="!points.length && !loading" class="online-map-empty">
-        <FaSvgIcon icon="ri:map-pin-line" />
-        <span>暂无登录位置数据</span>
-      </div>
+      <FaEmptyState
+        v-if="!points.length && !loading"
+        class="online-map-empty"
+        title="暂无登录位置数据"
+        compact
+      />
     </div>
   </section>
 </template>

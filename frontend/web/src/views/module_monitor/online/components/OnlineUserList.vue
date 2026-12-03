@@ -43,7 +43,7 @@
           强退
         </span>
       </button>
-      <div v-if="!rows.length" class="online-user-empty">暂无在线用户</div>
+      <FaEmptyState v-if="!rows.length" title="暂无在线用户" compact />
     </div>
     <ElPagination
       v-model:current-page="pageNo"
