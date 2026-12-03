@@ -17,8 +17,8 @@ from app.config.setting import settings
 from app.core.base_schema import AuthSchema, JWTOutSchema, JWTPayloadSchema
 from app.core.database import async_db_session
 from app.core.exceptions import CustomException
-from app.core.permission import collect_role_permissions
 from app.core.logger import logger
+from app.core.permission import collect_role_permissions
 from app.core.redis_crud import RedisCURD
 from app.core.security import (
     CustomOAuth2PasswordRequestForm,

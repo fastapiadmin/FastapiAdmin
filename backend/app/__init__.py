@@ -22,8 +22,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     from app.core.ap_scheduler import SchedulerUtil
     from app.core.database import async_engine
     from app.core.permission_cache import bind_permission_cache_redis
-    from app.core.security import validate_jwt_configuration
     from app.core.redis_crud import redis_connect
+    from app.core.security import validate_jwt_configuration
     from app.modules.ai.chat.crud import init_agno_tables
     from app.modules.system.dict.service import DictDataService
     from app.modules.system.params.service import ParamsService

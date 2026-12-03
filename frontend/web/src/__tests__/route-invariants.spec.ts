@@ -14,7 +14,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, it, expect, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 // ────────────── 隔离应用模块图 ──────────────
 // `router/routes.ts` 直接 import 了各视图与 Layout，这些 .vue 依赖构建期的自动导入
@@ -26,6 +26,9 @@ vi.mock("@views/dashboard/workplace/index.vue", () => ({
 }));
 vi.mock("@views/dashboard/analysis/index.vue", () => ({ default: { name: "DashboardAnalysis" } }));
 vi.mock("@views/dashboard/home/index.vue", () => ({ default: { name: "DashboardHome" } }));
+vi.mock("@views/module_monitor/cache/index.vue", () => ({
+  default: { name: "DashboardCache" },
+}));
 vi.mock("@views/redirect/index.vue", () => ({ default: { name: "RedirectView" } }));
 vi.mock("@views/module_system/auth/login/index.vue", () => ({ default: { name: "LoginView" } }));
 vi.mock("@views/exception/401/index.vue", () => ({ default: { name: "Exception401" } }));
@@ -37,6 +40,24 @@ vi.mock("@views/fastlink/changelog/index.vue", () => ({ default: { name: "Fastli
 vi.mock("@views/fastlink/pricing/index.vue", () => ({ default: { name: "FastlinkPricing" } }));
 vi.mock("@views/fastlink/tutorial/index.vue", () => ({ default: { name: "FastlinkTutorial" } }));
 vi.mock("@views/fastlink/fachat/index.vue", () => ({ default: { name: "FastlinkFachat" } }));
+
+beforeAll(() => {
+  if (!window.matchMedia) {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    });
+  }
+});
 
 type AnyRoute = {
   path?: string;

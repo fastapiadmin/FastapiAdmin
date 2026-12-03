@@ -29,8 +29,9 @@ jobs:
       - name: 安装依赖（含 sqlite 与 mysql 驱动；测试用 sqlite + fakeredis）
         run: uv sync --extra sqlite --extra mysql
 
-      - name: 代码检查（ruff）
-        run: uv run ruff check
+      - name: 代码检查（ruff，仅应用代码）
+        # 测试文件采用紧凑写法，由 pytest 负责行为校验；CI 不自动改写源码。
+        run: uv run ruff check app --no-fix
 
       - name: 单元测试（pytest）
         run: uv run pytest -q

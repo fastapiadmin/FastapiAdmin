@@ -484,7 +484,6 @@ class DictDataService:
 
         # DB 更新后再刷新；类型变更时旧类型也必须刷掉已移走的数据
         old_key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{old_type}"
-        new_key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{data.dict_type}"
         try:
             if old_type != data.dict_type:
                 await RedisCURD(redis).delete(old_key)
