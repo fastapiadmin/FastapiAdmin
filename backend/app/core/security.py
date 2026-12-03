@@ -1,6 +1,6 @@
+import uuid
 from datetime import datetime
 from pathlib import Path
-import uuid
 
 import jwt
 from fastapi import Form, Request

@@ -484,7 +484,6 @@ async def start_oauth_bind(
     redirect_uri: str | None,
 ) -> str:
     """已登录用户发起 OAuth 绑定，不创建新会话。"""
-    fallback = settings.OAUTH_FRONTEND_FALLBACK
     if not user_id:
         raise CustomException(msg="未登录")
     if not redirect_uri:

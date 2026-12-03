@@ -10,7 +10,6 @@ from app.common.response import ErrorResponse, RedirectContentResponse, Response
 from app.config.setting import settings
 from app.core.base_schema import AuthSchema, JWTOutSchema
 from app.core.dependencies import db_getter, get_current_user, redis_getter
-from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
 from app.core.security import CustomOAuth2PasswordRequestForm
@@ -19,13 +18,13 @@ from .identity_service import IdentityService
 from .oauth_service import OAuthProvider, finish_oauth_login, start_oauth_bind, start_oauth_login
 from .schema import (
     CaptchaOutSchema,
+    LoginOutSchema,
     PhoneBindSchema,
     PhoneBindSendSchema,
-    SmsLoginSchema,
-    SmsSendSchema,
-    LoginOutSchema,
     SliderCompleteOutSchema,
     SliderCompleteSchema,
+    SmsLoginSchema,
+    SmsSendSchema,
     WxLoginSchema,
     WxPhoneLoginSchema,
     WxQrCodeOutSchema,

@@ -36,7 +36,7 @@ class AccessListEntry(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def validate_network(self) -> "AccessListEntry":
+    def validate_network(self) -> AccessListEntry:
         try:
             if self.type == "cidr":
                 ip_network(self.value, strict=True)

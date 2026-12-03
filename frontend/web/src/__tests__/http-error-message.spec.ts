@@ -125,8 +125,13 @@ async function captureError(promise: Promise<unknown>): Promise<unknown> {
   throw new Error("预期请求失败，但请求成功了");
 }
 
+let fakeNow = 0;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  // notifyError 有 1.5s 去重窗口；测试用例连续执行时推进时钟，保证每个用例可断言
+  fakeNow += 5000;
+  vi.spyOn(Date, "now").mockImplementation(() => fakeNow);
   presets = [];
   seenConfigs = [];
   mocks.getAccessToken.mockReturnValue("token-1");
@@ -435,8 +440,9 @@ describe("401 静默续期", () => {
 
     const response = await request.get("/demo");
 
-    expect(mocks.refreshToken).toHaveBeenCalledWith("refresh-1");
-    expect(mocks.setTokens).toHaveBeenCalledWith("new-token", "new-refresh", false);
+    expect(mocks.refreshToken).toHaveBeenCalledTimes(1);
+    expect(mocks.refreshToken).toHaveBeenCalledWith();
+    expect(mocks.setTokens).toHaveBeenCalledWith("new-token", undefined, false);
     expect(response.data).toEqual({ code: 0, msg: "ok", data: { hit: true } });
     expect(mocks.error).not.toHaveBeenCalled();
     // 第二次请求（重放）带着新令牌

@@ -9,8 +9,6 @@ from app.core.logger import logger
 from app.utils.common_util import get_child_id_map, get_child_recursion
 
 
-
-
 def collect_role_permissions(user: Any) -> tuple[list[str], list[int]]:
     """从已加载的用户/角色/菜单对象收集启用权限。
 
