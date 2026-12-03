@@ -170,7 +170,8 @@ class OnlineService:
                     if kw in item.get("login_location", "").lower()
                 ]
 
-        online_users.sort(key=lambda x: x.get("login_time", ""), reverse=True)
+        # 会话刚创建或旧会话可能没有 login_time，不能拿 None 参与字符串比较
+        online_users.sort(key=lambda x: x.get("login_time") or "", reverse=True)
 
         # 在线列表是公开运维视图：裁剪内部会话字段，避免 pwd_fingerprint/权限快照等外泄。
         public_fields = (
