@@ -18,13 +18,14 @@
         <div class="home-banner__copy">
           <p class="home-banner__eyebrow">WELCOME BACK · FASTAPIADMIN</p>
           <h2 class="home-banner__title">{{ timefix }}，{{ currentUser.name }}</h2>
-          <p class="home-banner__subtitle">
+          <p v-if="showAdmin" class="home-banner__subtitle">
             系统运行平稳 · 当前在线
             <strong>{{ onlineUsers }}</strong>
             人 · 今日登录
             <strong>{{ todayLogin }}</strong>
             次
           </p>
+          <p v-else class="home-banner__subtitle">欢迎回来，这里是你的个人工作台。</p>
 
           <div class="home-banner__identity">
             <ElAvatar v-if="currentUser.avatar" :size="34" :src="currentUser.avatar" />
@@ -37,7 +38,7 @@
             </div>
           </div>
 
-          <div class="home-banner__actions">
+          <div v-if="showAdmin" class="home-banner__actions">
             <button
               type="button"
               class="home-banner__action is-primary"
@@ -56,7 +57,7 @@
           </div>
         </div>
 
-        <div class="home-banner__live">
+        <div v-if="showAdmin" class="home-banner__live">
           <div class="home-banner__live-head">
             <span class="home-banner__live-dot"></span>
             实时运行概览
@@ -83,7 +84,7 @@
       </section>
     </ElCarouselItem>
 
-    <ElCarouselItem>
+    <ElCarouselItem v-if="showAdmin">
       <section class="home-banner home-banner--scheduler">
         <div class="home-banner__meteors" aria-hidden="true">
           <span
@@ -110,7 +111,7 @@
           <p class="home-banner__subtitle">
             {{ jobCount }} 个任务已注册 · 最近执行与登录动态同步到日历
           </p>
-          <div class="home-banner__actions">
+          <div v-if="showAdmin" class="home-banner__actions">
             <button type="button" class="home-banner__action" @click="go('/task/cronjob')">
               打开定时任务
               <FaSvgIcon icon="ri:arrow-right-s-line" />
@@ -159,6 +160,8 @@ import { formatDateTime, greetings } from "@utils";
 import { useHomeData } from "../composables/useHomeData";
 
 defineOptions({ name: "HomeBanner" });
+
+const props = withDefaults(defineProps<{ showAdmin?: boolean }>(), { showAdmin: true });
 
 const router = useRouter();
 const userStore = useUserStore();

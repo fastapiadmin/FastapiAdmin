@@ -10,6 +10,7 @@ import OperationLogAPI, {
   type LoginLogTable,
 } from "@/api/module_system/log";
 import JobAPI, { type JobLogTable, type SchedulerStatus } from "@/api/module_task/cronjob/job";
+import { checkPerm } from "@/utils/checkPerm";
 
 interface HomeState {
   loading: boolean;
@@ -50,46 +51,65 @@ async function loadHomeData(force = false): Promise<void> {
   started = true;
   inflight = (async () => {
     state.loading = true;
-    const results = await Promise.allSettled([
-      DashboardAPI.getStats(),
-      UserAPI.listUser({ page_no: 1, page_size: 50 }),
-      TicketAPI.listTicket({ page_no: 1, page_size: 20 }),
-      NoticeAPI.listNoticeAvailable(),
-      LoginLogAPI.list({ page_no: 1, page_size: 100 }),
-      OperationLogAPI.list({ page_no: 1, page_size: 100 }),
-      JobAPI.getJobLogList({ page_no: 1, page_size: 100 }),
-      JobAPI.getSchedulerStatus(),
-    ]);
-    const [stats, users, tickets, notices, logins, operations, jobs, scheduler] = results;
-    if (stats.status === "fulfilled") state.stats = stats.value.data.data ?? null;
-    if (users.status === "fulfilled")
-      state.users = sortByCreated(users.value.data.data?.items ?? []);
-    if (tickets.status === "fulfilled")
-      state.tickets = sortByCreated(tickets.value.data.data?.items ?? []);
-    if (notices.status === "fulfilled") state.notices = notices.value.data.data ?? [];
-    if (logins.status === "fulfilled") {
-      let items = logins.value.data.data?.items ?? [];
-      const total = Number(logins.value.data.data?.total ?? 0);
-      if (total > 100) {
-        const lastPage = Math.ceil(total / 100);
-        const latest = await LoginLogAPI.list({ page_no: lastPage, page_size: 100 });
-        items = latest.data.data?.items ?? items;
-      }
-      state.recentLogins = sortByCreated(items);
+
+    // 首页对全部登录用户开放：只请求当前用户有权查看的数据，避免 403 和越权。
+    const entries: Array<{ key: string; task: Promise<any> }> = [];
+    const add = (key: string, task: Promise<any>) => entries.push({ key, task });
+
+    if (checkPerm("module_monitor:online:query")) add("stats", DashboardAPI.getStats());
+    if (checkPerm("module_system:user:query")) {
+      add("users", UserAPI.listUser({ page_no: 1, page_size: 50 }));
     }
-    if (operations.status === "fulfilled") {
-      let items = operations.value.data.data?.items ?? [];
-      const total = Number(operations.value.data.data?.total ?? 0);
-      if (total > 100) {
-        const lastPage = Math.ceil(total / 100);
-        const latest = await OperationLogAPI.list({ page_no: lastPage, page_size: 100 });
-        items = latest.data.data?.items ?? items;
-      }
-      state.recentOperations = sortByCreated(items);
+    if (checkPerm("module_system:ticket:query")) {
+      add("tickets", TicketAPI.listTicket({ page_no: 1, page_size: 20 }));
     }
-    if (jobs.status === "fulfilled")
-      state.jobLogs = sortByCreated(jobs.value.data.data?.items ?? []);
-    if (scheduler.status === "fulfilled") state.scheduler = scheduler.value.data.data ?? null;
+    // /notice/available 只要求登录，所有用户都可以看到已启用公告
+    add("notices", NoticeAPI.listNoticeAvailable());
+    if (checkPerm("module_system:login_log:query")) {
+      add("recentLogins", LoginLogAPI.list({ page_no: 1, page_size: 100 }));
+    }
+    if (checkPerm("module_system:log:query")) {
+      add("recentOperations", OperationLogAPI.list({ page_no: 1, page_size: 100 }));
+    }
+    if (checkPerm("module_task:cronjob:job:query")) {
+      add("jobLogs", JobAPI.getJobLogList({ page_no: 1, page_size: 100 }));
+      add("scheduler", JobAPI.getSchedulerStatus());
+    }
+
+    const results = await Promise.allSettled(entries.map((entry) => entry.task));
+
+    for (let index = 0; index < entries.length; index += 1) {
+      const { key } = entries[index]!;
+      const result = results[index]!;
+      if (result.status !== "fulfilled") continue;
+      const data = result.value?.data?.data;
+
+      if (key === "stats") state.stats = data ?? null;
+      else if (key === "users") state.users = sortByCreated(data?.items ?? []);
+      else if (key === "tickets") state.tickets = sortByCreated(data?.items ?? []);
+      else if (key === "notices") state.notices = data ?? [];
+      else if (key === "recentLogins") {
+        let items = data?.items ?? [];
+        const total = Number(data?.total ?? 0);
+        if (total > 100) {
+          const lastPage = Math.ceil(total / 100);
+          const latest = await LoginLogAPI.list({ page_no: lastPage, page_size: 100 });
+          items = latest.data.data?.items ?? items;
+        }
+        state.recentLogins = sortByCreated(items);
+      } else if (key === "recentOperations") {
+        let items = data?.items ?? [];
+        const total = Number(data?.total ?? 0);
+        if (total > 100) {
+          const lastPage = Math.ceil(total / 100);
+          const latest = await OperationLogAPI.list({ page_no: lastPage, page_size: 100 });
+          items = latest.data.data?.items ?? items;
+        }
+        state.recentOperations = sortByCreated(items);
+      } else if (key === "jobLogs") state.jobLogs = sortByCreated(data?.items ?? []);
+      else if (key === "scheduler") state.scheduler = data ?? null;
+    }
+
     state.loading = false;
     inflight = null;
   })();

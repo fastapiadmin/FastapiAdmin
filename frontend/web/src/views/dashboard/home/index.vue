@@ -5,21 +5,22 @@
       <!-- 左列：主内容区 | 右列：侧边栏 -->
       <ElRow :gutter="16">
         <ElCol :xs="24" :md="16">
-          <Banner class="mb-4" />
+          <Banner class="mb-4" :show-admin="canMonitor" />
 
           <ElRow :gutter="16">
             <ElCol :xs="24" :md="24">
               <ElRow :gutter="16">
                 <ElCol :xs="24" :sm="24" :md="24">
-                  <CardList />
+                  <CardList v-if="canMonitor" />
                 </ElCol>
               </ElRow>
             </ElCol>
           </ElRow>
 
-          <div class="home-pair">
+          <div v-if="canCalendar || canUsers" class="home-pair">
             <div>
               <ElCard
+                v-if="canCalendar"
                 shadow="hover"
                 class="fa-card overflow-hidden border border-(--el-border-color-lighter) rounded-xl flex flex-col h-138"
               >
@@ -52,14 +53,15 @@
                 </div>
               </ElCard>
             </div>
-            <div>
+            <div v-if="canUsers">
               <NewUser />
             </div>
           </div>
         </ElCol>
 
-        <ElCol :xs="24" :md="8" class="flex flex-col gap-4">
+        <ElCol v-if="canLogins || canTickets" :xs="24" :md="8" class="flex flex-col gap-4">
           <FaTimelineListCard
+            v-if="canLogins"
             class="mb-4 home-timeline"
             :list="timelineData"
             title="最近登录"
@@ -67,16 +69,16 @@
             :max-count="4"
             icon="ri:time-line"
           />
-          <TodoList class="mb-4" />
+          <TodoList v-if="canTickets" class="mb-4" />
         </ElCol>
       </ElRow>
 
       <ElRow :gutter="16">
         <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
-          <NoticeCard />
+          <NoticeCard :show-link="checkPerm('module_system:notice:query')" />
         </ElCol>
         <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
-          <SystemStatus />
+          <SystemStatus v-if="canTasks" />
         </ElCol>
         <ElCol :xs="24" :sm="12" :md="12" class="mb-4">
           <AboutProject />
@@ -98,9 +100,18 @@ import TodoList from "./modules/todo-list.vue";
 import CardList from "./modules/card-list.vue";
 import AboutProject from "./modules/about-project.vue";
 import SystemStatus from "./modules/system-status.vue";
+import { checkPerm } from "@/utils/checkPerm";
 
 const { state, calendarEvents } = useHomeData();
 const loading = ref(false);
+
+const canMonitor = computed(() => checkPerm("module_monitor:online:query"));
+const canUsers = computed(() => checkPerm("module_system:user:query"));
+const canTickets = computed(() => checkPerm("module_system:ticket:query"));
+const canLogins = computed(() => checkPerm("module_system:login_log:query"));
+const canLogs = computed(() => checkPerm("module_system:log:query"));
+const canTasks = computed(() => checkPerm("module_task:cronjob:job:query"));
+const canCalendar = computed(() => canLogins.value || canTasks.value);
 
 const timelineData = computed(() =>
   state.recentLogins.slice(0, 5).map((item) => ({

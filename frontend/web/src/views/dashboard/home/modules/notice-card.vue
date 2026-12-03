@@ -5,7 +5,7 @@
         <span class="home-panel-head__icon"><FaSvgIcon icon="ri:notification-3-line" /></span>
         最新公告
       </h4>
-      <ElButton link type="primary" @click="goNotices">全部公告</ElButton>
+      <ElButton v-if="showLink" link type="primary" @click="goNotices">全部公告</ElButton>
     </div>
 
     <template v-if="featured">
@@ -42,6 +42,8 @@ import { formatDateTime } from "@utils";
 import { useHomeData } from "../composables/useHomeData";
 
 defineOptions({ name: "HomeNoticeCard" });
+
+withDefaults(defineProps<{ showLink?: boolean }>(), { showLink: true });
 
 const router = useRouter();
 const { state } = useHomeData();
