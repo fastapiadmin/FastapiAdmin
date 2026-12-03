@@ -348,8 +348,14 @@ export function mergeShellRoutesIntoMenu(menuList: AppRouteRecord[]): AppRouteRe
   };
 
   tryPush(mergeShellHomeMenu);
+
+  // 监控兜底只对超管或拥有监控权限的用户开放；普通用户无权限时不能看到监控菜单。
+  const userStore = useUserStore();
+  const canAccessMonitor =
+    userStore.info?.is_superuser === true ||
+    userStore.prems.some((permission) => permission.startsWith("module_monitor:"));
   // 数据库已恢复结构化监控菜单时，不再追加静态 /dashboard，避免侧栏重复。
-  if (!paths.has("/dashboard") && !paths.has("/monitor")) {
+  if (canAccessMonitor && !paths.has("/dashboard") && !paths.has("/monitor")) {
     tryPush(dashboardRoutesToShellMenu(getDashboardMenuTreeForMerge()));
   }
 

@@ -15,7 +15,6 @@
           class="custom-height"
           clearable
           :placeholder="$t('login.placeholder.username')"
-          @keyup.enter="$emit('submit')"
           :aria-label="$t('login.placeholder.username')"
         >
           <template #prefix>
