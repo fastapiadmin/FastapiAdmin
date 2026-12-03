@@ -43,11 +43,7 @@
         </template>
       </ElTableColumn>
       <template #empty>
-        <FaEmptyState
-          icon="ri:shield-keyhole-line"
-          title="暂无访问控制记录"
-          description="添加 IP 或 CIDR 后立即生效"
-        />
+        <FaEmptyState compact />
       </template>
     </ElTable>
   </div>
@@ -135,5 +131,9 @@ watch(
 
 .access-list-editor__table {
   width: 100%;
+}
+
+.access-list-editor__table :deep(.el-table__empty-block) {
+  min-height: 96px;
 }
 </style>

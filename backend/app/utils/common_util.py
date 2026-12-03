@@ -486,3 +486,13 @@ class SnakeCaseUtil:
         - Any: 下划线键名的序列化结果。
         """
         return SqlalchemyUtil.serialize_result(result=result, transform_case="camel_to_snake")
+
+
+def format_bound_names(names: list[str] | set[str] | tuple[str, ...], limit: int = 5) -> str:
+    """格式化绑定对象名称，超出 limit 时显示“等 N 个”。"""
+    values = [str(name) for name in names if name not in (None, "")]
+    if not values:
+        return ""
+    shown = values[:limit]
+    suffix = f" 等 {len(values)} 个" if len(values) > limit else ""
+    return "、".join(shown) + suffix

@@ -1,11 +1,14 @@
 ---
 name: "fastapiadmin-dev"
-description: "FastapiAdmin full-stack dev guide: repo map, run/verify commands, backend module & frontend web conventions. Invoke before writing code, creating modules/pages, debugging, or running builds/tests in this repo."
+description: "Use this skill when working inside the FastapiAdmin repository: backend FastAPI/SQLAlchemy/Alembic modules, Vue3 Web pages and components, UniApp mobile, permissions and menus, database migrations, tests, deployment, or debugging. Read before writing code, changing UI, running builds/tests, or touching the demo/production environment."
 ---
 
 # FastapiAdmin 全栈开发指南
 
 在本仓库做任何开发、调试、构建之前，先按本 skill 对齐工程结构与约定，避免跨端改漏、命名错位。
+
+> 快速入口：[`references/AI-QUICKSTART.md`](./references/AI-QUICKSTART.md) · [`references/DESIGN-SPEC.md`](./references/DESIGN-SPEC.md) · `node skills/fastapiadmin-dev/scripts/doctor.mjs`。
+> 新接手项目先读快速上手，再按任务读本文对应章节。
 
 ## 0. 协作红线（优先于后续章节）
 
@@ -14,7 +17,7 @@ description: "FastapiAdmin full-stack dev guide: repo map, run/verify commands, 
 - **未经当次明确确认**，不得修改服务器密码、切换/关闭/开启 SSH 认证方式、轮换任何凭据（root 口令、数据库/Redis 口令、`SECRET_KEY`、`DATA_ENCRYPTION_KEY`、第三方 Key）。
 - 如确需变更，必须在同一条消息中写清：改了什么、旧凭据何时失效、新凭据如何获得、用户下次登录步骤、回滚办法与备份位置。
 - 绝不把口令、私钥、可复用的登录信息写进仓库、文档、提交信息或长期文件。
-- 服务器具体登录信息只保留在本地受控位置，**不进入本 skill/仓库**。
+- 服务器具体登录信息只保留在本地受控位置，**不进入本 skill 仓库**。
 
 ### 0.2 不可逆动作
 
@@ -46,7 +49,7 @@ description: "FastapiAdmin full-stack dev guide: repo map, run/verify commands, 
 | `plugin/` | 独立插件目录（如 `plugin/module_example/demo`），与 modules 同构、可插拔 |
 | `api/v1/routers.py` | 全部路由的注册处 |
 | `core/` | 基建：database、base_crud、base_model、security、permission、dependencies、exceptions、ap_scheduler（定时任务）、sse_manager、middlewares |
-| `scripts/initialize.py` | 启动时自动执行迁移并导入 `sql/*.json` 种子数据 |
+| `backend/app/scripts/initialize.py` | 启动时自动执行迁移并导入 `sql/*.json` 种子数据 |
 | `sql/*.json` | 菜单/角色/用户/部门/字典/参数等种子数据 |
 | `templates/{python,ts,vue}/` | 代码生成器 jinja2 模板 |
 | `tests/` | pytest（conftest 自建临时库并初始化数据） |
@@ -225,7 +228,7 @@ grep -oE '.{0,60}readyState.{0,60}' <chunk> | grep -i websocket       # 核守�
 - `backend/tests/test_input_domain_boundaries.py`：输入域/边界值/正交组合，约 120 个参数化用例；
 - `backend/tests/`：服务层、SQL 控制台、SSH、调度器、存储、时区等回归；
 - `frontend/web/src/__tests__/`：路由/HTTP/冒烟测试；
-- `docs/TEST-COVERAGE.md`：覆盖矩阵、执行记录和剩余缺口，改测试状态时同步更新。
+- `skills/fastapiadmin-dev/references/COVERAGE-PLAN.md`：覆盖矩阵、执行记录和剩余缺口，改测试状态时同步更新。
 
 ### 11.3 测试数据
 
@@ -279,7 +282,7 @@ cd frontend/web && pnpm test && pnpm ts:check && pnpm build
 
 ## 15. AI 协作流程
 
-1. 先读本 skill 与 `docs/TEST-COVERAGE.md`，确认现有覆盖和已知缺口；
+1. 先读本 skill 与 `skills/fastapiadmin-dev/references/COVERAGE-PLAN.md`，确认现有覆盖和已知缺口；
 2. 修改前先查现有组件/套件，避免重复造轮子；
 3. 改完执行对应验证，至少“单元/接口 + 类型/构建”两类；
 4. 涉及生产写操作、部署、master、凭据时先获得当次明确确认；

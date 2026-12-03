@@ -10,7 +10,7 @@ from app.core.database import async_db_session
 from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
-from app.utils.common_util import search_to_dict
+from app.utils.common_util import format_bound_names, search_to_dict
 
 from .crud import DictDataCRUD, DictTypeCRUD
 from .schema import (
@@ -103,13 +103,27 @@ class DictTypeService:
         返回:
         - DictTypeOutSchema: 字典类型响应模型
         """
-        exist_obj = await DictTypeCRUD(self.auth, self.db).get(dict_name=data.dict_name)
-        if exist_obj:
-            raise CustomException(msg="创建失败，该数据已存在")
-        exist_code = await DictTypeCRUD(self.auth, self.db).get(dict_type=data.dict_type)
-        if exist_code:
-            raise CustomException(msg="创建失败，字典编码已存在")
-        obj = await DictTypeCRUD(self.auth, self.db).create(data=data)
+        crud = DictTypeCRUD(self.auth, self.db)
+
+        # 软删除保留 dict_type 唯一键：同类型时恢复旧记录，避免重建撞唯一索引。
+        deleted = await crud.get(dict_type=data.dict_type, include_deleted=True)
+        if deleted:
+            if not getattr(deleted, "is_deleted", False):
+                raise CustomException(msg="创建失败，字典编码已存在")
+            active_name = await crud.get(dict_name=data.dict_name)
+            if active_name and active_name.id != deleted.id:
+                raise CustomException(msg="创建失败，该数据已存在")
+            obj = await crud.restore(
+                id=deleted.id, data=data.model_dump(exclude_none=True)
+            )
+        else:
+            exist_obj = await crud.get(dict_name=data.dict_name)
+            if exist_obj:
+                raise CustomException(msg="创建失败，该数据已存在")
+            exist_code = await crud.get(dict_type=data.dict_type)
+            if exist_code:
+                raise CustomException(msg="创建失败，字典编码已存在")
+            obj = await crud.create(data=data)
 
         new_obj_dict = DictTypeOutSchema.model_validate(obj)
 
@@ -199,18 +213,31 @@ class DictTypeService:
             raise CustomException(msg="删除失败，删除对象不能为空")
         existing = await DictTypeCRUD(self.auth, self.db).get_list(search={"id": ("in", ids)})
         existing_map = {obj.id: obj for obj in existing}
-        # 收集所有 dict_type 去重后批量查询是否有字典数据
+        # 收集所有 dict_type 及具体字典数据，删除失败时精确提示
         dict_types = {obj.dict_type for obj in existing if obj.id in ids}
-        dict_type_has_data: set[str] = set()
+        dict_data_labels: dict[str, list[str]] = {}
         for dt in dict_types:
-            if await DictDataCRUD(self.auth, self.db).get_list(search={"dict_type": dt}):
-                dict_type_has_data.add(dt)
+            rows = await DictDataCRUD(self.auth, self.db).get_list(search={"dict_type": dt})
+            if rows:
+                dict_data_labels[dt] = [
+                    getattr(row, "dict_label", None)
+                    or getattr(row, "dict_value", None)
+                    or str(getattr(row, "id", ""))
+                    for row in rows
+                ]
+
+        messages: list[str] = []
         for nid in ids:
             if nid not in existing_map:
                 raise CustomException(msg="删除失败，该数据不存在")
             exist_obj = existing_map[nid]
-            if exist_obj.dict_type in dict_type_has_data:
-                raise CustomException(msg="删除失败，该数据字典类型下存在字典数据")
+            labels = dict_data_labels.get(exist_obj.dict_type)
+            if labels:
+                messages.append(
+                    f"字典类型「{getattr(exist_obj, 'dict_name', exist_obj.dict_type)}」下存在字典数据：{format_bound_names(labels)}"
+                )
+        if messages:
+            raise CustomException(msg="；".join(messages) + "，请先删除字典数据")
         # 验证通过后统一删除 Redis 缓存
         existing_dict_types = {obj.dict_type for obj in existing if obj.id in ids}
         for dt in existing_dict_types:

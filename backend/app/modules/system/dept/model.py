@@ -20,7 +20,19 @@ class DeptModel(ModelMixin, UserMixin):
     description: Mapped[str | None] = mapped_column(Text, default=None, nullable=True, comment="备注")
     order: Mapped[int] = mapped_column(Integer, nullable=False, default=999, index=True, comment="显示排序")
     code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, comment="部门编码")
-    leader_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, comment="部门负责人ID")
+    leader_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("sys_user.id", ondelete="SET NULL", onupdate="CASCADE"),
+        nullable=True,
+        index=True,
+        comment="部门负责人ID",
+    )
+    contact_phone: Mapped[str | None] = mapped_column(
+        String(32), nullable=True, comment="部门联系电话"
+    )
+    contact_email: Mapped[str | None] = mapped_column(
+        String(128), nullable=True, comment="部门邮箱"
+    )
     parent_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("sys_dept.id", ondelete="SET NULL", onupdate="CASCADE"),
@@ -36,3 +48,6 @@ class DeptModel(ModelMixin, UserMixin):
     )
     children: Mapped[list["DeptModel"]] = relationship(back_populates="parent", foreign_keys=[parent_id])
     users: Mapped[list["UserModel"]] = relationship(back_populates="dept", foreign_keys="UserModel.dept_id")
+    leader: Mapped["UserModel | None"] = relationship(
+        foreign_keys=[leader_id], lazy="selectin"
+    )

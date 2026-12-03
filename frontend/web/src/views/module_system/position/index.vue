@@ -18,6 +18,8 @@
         :show-reset="true"
         :show-search="true"
         :disabled-search="false"
+        include-audit
+        :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
         :default-expanded="false"
         @search="handleSearchBarSearch"
         @reset="onResetSearch"

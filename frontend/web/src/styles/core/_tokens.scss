@@ -1,6 +1,6 @@
 // ============================================================
 // 基础语义 Token
-// 品牌色、圆角、间距、字号、阴影的唯一来源是 design/tokens.json
+// 品牌色、圆角、间距、字号、阴影的唯一来源是 skills/fastapiadmin-dev/assets/tokens.json
 // （构建后生成 _brand-tokens.generated.scss）；这里只保留生成文件未覆盖的
 // 表面、文字层级、图标、终端与空状态语义，避免同名 token 双写后互相覆盖。
 // 规则：views 与 components 不再写十六进制颜色，统一引用这里或 EP 变量。

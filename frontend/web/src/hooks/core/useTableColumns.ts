@@ -10,6 +10,7 @@ import { useRoute } from "vue-router";
 import { $t } from "@/locales";
 import type { ColumnOption } from "@/types/component";
 import { withAuditColumns } from "@/components/tables/fa-table/audit-columns";
+import { safeGet, safeGetJSON, safeRemove, safeSet } from "@/utils/storage/safe";
 /** selection / expand / index 等占位 prop，避免与业务列冲突 */
 const SPECIAL_COLUMNS: Record<string, { prop: string; label: string }> = {
   selection: { prop: "__selection__", label: $t("table.column.selection") },
@@ -107,8 +108,9 @@ export function useTableColumns<T = any>(
 } & DynamicColumnConfig<T> {
   const route = useRoute();
 
-  /** localStorage 存储 key */
-  const storageKey = computed(() => `table-${route.path}`);
+  /** localStorage 存储 key（统一前缀 + 稳定 route name） */
+  const storageKey = computed(() => `fa:v1:table-columns:${String(route.name || route.path)}`);
+  const legacyStorageKey = computed(() => `table-${route.path}`);
 
   /** 保存列设置到 localStorage */
   function saveColumnSettings() {
@@ -119,7 +121,7 @@ export function useTableColumns<T = any>(
           columnChecks.value.map((c) => [getColumnKey(c), getColumnVisibility(c)])
         ),
       };
-      localStorage.setItem(storageKey.value, JSON.stringify(settings));
+      safeSet(storageKey.value, JSON.stringify(settings));
     } catch {
       // localStorage 可能不可用，静默忽略
     }
@@ -128,9 +130,21 @@ export function useTableColumns<T = any>(
   /** 从 localStorage 恢复列设置 */
   function restoreColumnSettings() {
     try {
-      const raw = localStorage.getItem(storageKey.value);
+      let raw = safeGet(storageKey.value);
+      if (!raw) {
+        // 迁移旧 key：table-/system/user
+        raw = safeGet(legacyStorageKey.value);
+        if (raw) {
+          safeSet(storageKey.value, raw);
+          safeRemove(legacyStorageKey.value);
+        }
+      }
       if (!raw) return;
-      const settings = JSON.parse(raw) as { order: string[]; visibility: Record<string, boolean> };
+      const settings = safeGetJSON<{ order: string[]; visibility: Record<string, boolean> }>(
+        storageKey.value,
+        { order: [], visibility: {} }
+      );
+      if (!settings.order.length) return;
       if (!settings?.order?.length) return;
 
       const defaultCols = withAuditColumns(columnsFactory());
@@ -295,7 +309,7 @@ export function useTableColumns<T = any>(
      */
     resetColumns: () => {
       try {
-        localStorage.removeItem(storageKey.value);
+        safeRemove(storageKey.value);
       } catch {
         // 静默忽略
       }

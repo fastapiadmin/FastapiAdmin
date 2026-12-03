@@ -435,3 +435,20 @@ body {
     grid-column: 1 / -1;
   }
 }
+
+/* ── 统一页面滚动：页面固定高度，头部固定，内容区独立滚动 ── */
+.fa-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.fa-page__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}

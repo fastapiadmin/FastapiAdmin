@@ -2,12 +2,6 @@
   <section class="fa-card online-map-card" :class="{ 'is-dark': settingsStore.isDark }">
     <div class="online-map-main">
       <div ref="chartRef" class="online-map-canvas"></div>
-      <FaEmptyState
-        v-if="!points.length && !loading"
-        class="online-map-empty"
-        title="暂无登录位置数据"
-        compact
-      />
     </div>
   </section>
 </template>
@@ -197,9 +191,11 @@ function isChinaPoint(point: { value: [number, number, number] }) {
     point.value[0] >= 73 && point.value[0] <= 135 && point.value[1] >= 18 && point.value[1] <= 54
   );
 }
-const hasForeignPoint = computed(() => points.value.some((point) => !isChinaPoint(point)));
 const selectedPoint = computed(() => points.value.find((point) => point.selected));
-const globalView = computed(() => hasForeignPoint.value);
+// 默认聚焦中国；只有选中境外用户时才切换到全球视图。
+const globalView = computed(() =>
+  Boolean(selectedPoint.value && !isChinaPoint(selectedPoint.value))
+);
 function resolveLocation(location?: string): [number, number] | null {
   if (!location) return null;
   for (const [key, coord] of Object.entries(cityCoords)) {
@@ -342,6 +338,9 @@ function render() {
   const selectedColor = dark ? "#88d9f2" : "#1d4ed8";
   const option: EChartsOption = {
     backgroundColor: "transparent",
+    animationDuration: 600,
+    animationDurationUpdate: 450,
+    animationEasingUpdate: "cubicOut",
     tooltip: {
       trigger: "item",
       backgroundColor: dark ? "#1b1e24" : "#fff",
@@ -520,24 +519,6 @@ onUnmounted(() => {
   position: relative;
   z-index: 1;
 }
-.online-map-empty {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  color: var(--fa-text-3);
-}
-.online-map-empty .fa-svg-icon {
-  font-size: 26px;
-  opacity: 0.45;
-}
-
 @media (width <= 640px) {
   .online-map-canvas {
     height: 250px;

@@ -72,6 +72,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useMenuVisited } from "@/hooks/core/useMenuVisited";
 import { formatMenuTitle, handleMenuJump } from "@utils";
 import { useSettingsStore } from "@stores";
 import type { AppRouteRecord } from "@/types/router";
@@ -121,32 +122,10 @@ const filteredMenuItems = computed(() => filterRoutes(props.list));
  * 跳转到指定页面
  * @param item 菜单项数据
  */
-const visitedVersion = ref(0);
-const visitedKey = (item: AppRouteRecord): string =>
-  `fa:menu-visited:${item.path || item.meta?.title || ""}`;
-
-/** 菜单是否已访问过（用于隐藏 NEW 角标） */
-function isVisited(item: AppRouteRecord): boolean {
-  // 建立响应式依赖：visitedVersion 变化时重新读取
-  void visitedVersion.value;
-  try {
-    return localStorage.getItem(visitedKey(item)) === "1";
-  } catch {
-    return false;
-  }
-}
+const { isVisited, markVisited } = useMenuVisited();
 
 function hasVisitedChild(item: AppRouteRecord): boolean {
   return (item.children || []).some((child) => isVisited(child));
-}
-
-function markVisited(item: AppRouteRecord): void {
-  try {
-    localStorage.setItem(visitedKey(item), "1");
-    visitedVersion.value += 1;
-  } catch {
-    // 隐私模式忽略
-  }
 }
 
 const goPage = (item: AppRouteRecord): void => {

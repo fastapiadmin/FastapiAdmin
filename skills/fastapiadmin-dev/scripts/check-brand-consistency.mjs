@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * 品牌一致性检查：Logo 哈希一致、无旧色值、无旧间距类。
- * 用法：node scripts/check-brand-consistency.mjs
+ * 用法：node skills/fastapiadmin-dev/scripts/check-brand-consistency.mjs
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 
-const root = resolve(import.meta.dirname, "..");
+const root = resolve(import.meta.dirname, "../../..");
 const errors = [];
 
 function hash(file) {
@@ -16,9 +16,9 @@ function hash(file) {
 }
 
 const logoGroups = [
-  ["design/assets/logo.svg", "frontend/web/public/logo.svg", "frontend/docs/src/public/logo.svg", "frontend/web/src/assets/fa_imgs/logo.svg", "backend/app/modules/system/auth/assets/logo.svg"],
-  ["design/assets/logo.png", "frontend/web/public/logo.png", "frontend/app/src/static/logo.png"],
-  ["design/assets/favicon.ico", "frontend/web/public/favicon.ico", "frontend/docs/src/public/favicon.ico", "frontend/app/src/static/favicon.ico"],
+  ["skills/fastapiadmin-dev/assets/logo.svg", "frontend/web/public/logo.svg", "frontend/docs/src/public/logo.svg", "frontend/web/src/assets/fa_imgs/logo.svg", "backend/app/modules/system/auth/assets/logo.svg"],
+  ["skills/fastapiadmin-dev/assets/logo.png", "frontend/web/public/logo.png", "frontend/app/src/static/logo.png"],
+  ["skills/fastapiadmin-dev/assets/favicon.ico", "frontend/web/public/favicon.ico", "frontend/docs/src/public/favicon.ico", "frontend/app/src/static/favicon.ico"],
 ];
 
 for (const group of logoGroups) {

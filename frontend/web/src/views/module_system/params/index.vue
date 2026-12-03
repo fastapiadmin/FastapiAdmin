@@ -21,6 +21,7 @@
           <ParamTabPane
             v-if="activeTab === 'brand'"
             :title="$t('common.params.brand')"
+            description="品牌 Logo、Favicon 与登录背景图"
             :modified="brandModified"
             @save-group="saveGroup(fieldsMap.brand)"
           >
@@ -46,6 +47,7 @@
           <ParamTabPane
             v-if="activeTab === 'website'"
             :title="$t('common.params.siteInfo')"
+            description="系统名称、登录页文案与版权信息"
             :modified="websiteModified"
             @save-group="saveGroup(fieldsMap.website)"
           >
@@ -70,6 +72,7 @@
           <ParamTabPane
             v-if="activeTab === 'security'"
             :title="$t('common.params.externalLinks')"
+            description="隐私政策与用户协议地址"
             :modified="securityModified"
             @save-group="saveGroup(fieldsMap.security)"
           >
@@ -94,6 +97,7 @@
           <ParamTabPane
             v-if="activeTab === 'access'"
             :title="$t('common.params.security')"
+            description="IP 归属地查询与访问黑名单"
             :modified="accessModified"
             @save-group="saveGroup(fieldsMap.access)"
           >
@@ -125,6 +129,7 @@
               <ParamFieldCard
                 :label="fieldsMap.access[1]!.label"
                 :modified="fieldsMap.access[1]!.modified"
+                multiline
                 @save="saveField(fieldsMap.access[1]!)"
               >
                 <AccessListEditor
@@ -139,6 +144,7 @@
           <ParamTabPane
             v-if="activeTab === 'demo'"
             :title="$t('common.params.demoEnv')"
+            description="演示模式与 IP 白名单"
             :modified="demoModified"
             @save-group="saveGroup(fieldsMap.demo)"
           >
@@ -170,6 +176,7 @@
               <ParamFieldCard
                 :label="fieldsMap.demo[1]!.label"
                 :modified="fieldsMap.demo[1]!.modified"
+                multiline
                 @save="saveField(fieldsMap.demo[1]!)"
               >
                 <AccessListEditor

@@ -1,10 +1,12 @@
 from typing import Any
 
+from sqlalchemy import delete as sql_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_schema import AuthSchema, BatchSetAvailable
 from app.core.exceptions import CustomException
 from app.core.permission_cache import clear_permission_cache
+from app.modules.system.role.model import RoleMenusModel
 from app.utils.common_util import (
     get_child_id_map,
     get_child_recursion,
@@ -139,6 +141,10 @@ class MenuService:
             delete_ids_set.update(all_descendants)
 
         delete_ids = list(delete_ids_set)
+        # 菜单删除后角色授权自然失效，先清理关联，避免 sys_role_menus 留下陈旧记录。
+        await self.db.execute(
+            sql_delete(RoleMenusModel).where(RoleMenusModel.menu_id.in_(delete_ids))
+        )
         await MenuCRUD(self.auth, self.db).delete(ids=delete_ids)
         await clear_permission_cache()
 

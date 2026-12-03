@@ -302,7 +302,10 @@ async def test_delete_success(monkeypatch: pytest.MonkeyPatch) -> None:
         async def set_user_roles(self,**kw): self.roles=True
         async def set_user_positions(self,**kw): self.pos=True
         async def delete(self,ids): self.deleted=ids
+    class DB:
+        async def execute(self, *a, **k): return None
     s=_svc(monkeypatch,U)
+    s.db=DB()
     await s.delete([1])
 
 

@@ -2,7 +2,7 @@
 
 > 版本 v1.0 · 2026-11 · 适用 `frontend/web`（Vue 3 + Element Plus + Tailwind v4）
 >
-> 配套文档：[`DESIGN-SPEC.md`](./DESIGN-SPEC.md)（品牌与视觉）、[`design/tokens.json`](../design/tokens.json)（token 源）。
+> 配套文档：[`DESIGN-SPEC.md`](./DESIGN-SPEC.md)（品牌与视觉）、[`skills/fastapiadmin-dev/assets/tokens.json`](../assets/tokens.json)（token 源）。
 > 本文是**工程契约**：评审时以本文判断实现是否合格；视觉气质、Logo、品牌色以 `DESIGN-SPEC.md` 为准。两份文档冲突时，工程实现以本文为准，并回改 `DESIGN-SPEC.md`，不保留两套说法。
 
 ## 0. 适用范围与原则
@@ -21,7 +21,7 @@
 
 | 层 | 位置 | 规则 |
 | --- | --- | --- |
-| 设计源 | `design/tokens.json` | 品牌色、圆角、间距、字号、阴影、控件高度的唯一来源 |
+| 设计源 | `skills/fastapiadmin-dev/assets/tokens.json` | 品牌色、圆角、间距、字号、阴影、控件高度的唯一来源 |
 | 生成产物 | `frontend/web/src/styles/core/_brand-tokens.generated.scss`、`frontend/app/...`、`frontend/docs/...` | **禁止手改**；改源后运行生成脚本 |
 | Web 语义补充 | `frontend/web/src/styles/core/_tokens.scss` | 只放生成文件未覆盖的 surface/text/icon/terminal/empty 语义；不得重复定义 radius/space/font/shadow |
 | 工具类映射 | `frontend/web/src/styles/tailwind.css` 的 `@theme` | 把字号、颜色映射成 `text-*` / `bg-*`；新增档位必须同时有设计值 |
@@ -30,7 +30,7 @@
 生成命令（在仓库根目录）：
 
 ```bash
-node scripts/design-tokens/generate.mjs
+node skills/fastapiadmin-dev/scripts/design-tokens/generate.mjs
 ```
 
 改完 token 必须检查生成 diff，三端（web/app/docs）应同步变化；只改 Web 生成文件属于违规。
@@ -282,7 +282,7 @@ pnpm build
 改了 token 时，先在仓库根目录执行：
 
 ```bash
-node scripts/design-tokens/generate.mjs
+node skills/fastapiadmin-dev/scripts/design-tokens/generate.mjs
 ```
 
 `pnpm build` 已包含 `vue-tsc --noEmit`，但评审仍要求单独跑 `type-check`，便于定位。`pnpm lint` 会写文件，提交前按需执行，不要把它当作唯一验证。

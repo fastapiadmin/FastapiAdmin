@@ -18,6 +18,8 @@
         :show-reset="true"
         :show-search="true"
         :disabled-search="false"
+        include-audit
+        :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
         :default-expanded="false"
         @search="handleSearchBarSearch"
         @reset="onResetSearch"
@@ -25,15 +27,18 @@
     </template>
 
     <template #header-left>
-      <ElButton
-        v-hasPerm="['module_task:cronjob:node:create']"
-        type="primary"
-        :loading="createLoading"
-        @click="handleAdd"
-      >
-        <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
-        新增
-      </ElButton>
+      <div class="cronjob-toolbar">
+        <ElButton
+          v-hasPerm="['module_task:cronjob:node:create']"
+          type="primary"
+          :loading="createLoading"
+          @click="handleAdd"
+        >
+          <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
+          新增
+        </ElButton>
+        <slot name="scheduler" />
+      </div>
     </template>
 
     <FaCardGrid
@@ -1424,6 +1429,15 @@ defineExpose({ refreshData });
 </script>
 
 <style scoped lang="scss">
+.cronjob-toolbar {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+
 .node-form {
   :deep(.el-form-item) {
     margin-bottom: 16px;

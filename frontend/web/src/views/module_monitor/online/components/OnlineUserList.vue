@@ -52,7 +52,7 @@
       layout="prev, pager, next"
       :total="total"
       :pager-count="5"
-      small
+      size="small"
       @current-change="loadRows"
     />
     <div class="online-status-bottom">

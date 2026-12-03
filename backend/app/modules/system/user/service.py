@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from fastapi import UploadFile
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.setting import settings
@@ -10,6 +11,7 @@ from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.permission_cache import clear_permission_cache
 from app.modules.system.dept.crud import DeptCRUD
+from app.modules.system.dept.model import DeptModel
 from app.modules.system.menu.crud import MenuCRUD
 from app.modules.system.menu.schema import MenuOutSchema, MenuTreeOutSchema
 from app.modules.system.position.crud import PositionCRUD
@@ -101,6 +103,10 @@ class UserService:
             raise CustomException(msg="不允许创建超级管理员")
         if await UserCRUD(self.auth, self.db).get(username=data.username):
             raise CustomException(msg="已存在相同用户名称的账号")
+        if await UserCRUD(self.auth, self.db).get(
+            username=data.username, include_deleted=True
+        ):
+            raise CustomException(msg="该账号已被删除，请使用其他账号或先恢复账号")
 
         if data.dept_id and not await DeptCRUD(self.auth, self.db).get(id=data.dept_id):
             raise CustomException(msg="该数据不存在")
@@ -164,9 +170,12 @@ class UserService:
         if errors:
             raise CustomException(msg="; ".join(errors))
 
-        # 先解除角色/岗位关联，再删除用户
+        # 先解除角色/岗位关联，并清空这些用户负责的部门，避免软删除后留下负责人
         await UserCRUD(self.auth, self.db).set_user_roles(user_objs=users, role_objs=[])
         await UserCRUD(self.auth, self.db).set_user_positions(user_objs=users, position_objs=[])
+        await self.db.execute(
+            update(DeptModel).where(DeptModel.leader_id.in_(ids)).values(leader_id=None)
+        )
         await UserCRUD(self.auth, self.db).delete(ids=ids)
         await clear_permission_cache()
 

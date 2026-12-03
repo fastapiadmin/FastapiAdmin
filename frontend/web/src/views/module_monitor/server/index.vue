@@ -28,178 +28,180 @@
       </div>
     </section>
 
-    <section class="monitor-kpis">
-      <FaKpiCard
-        v-for="kpi in kpis"
-        :key="kpi.key"
-        :label="kpi.label"
-        :value="kpi.value"
-        :suffix="kpi.suffix"
-        :icon="kpi.icon"
-        :detail="kpi.detail"
-        :note="kpi.note"
-        :level="kpi.level"
-        :percent="kpi.percent"
-        :progress-status="kpi.progressStatus"
-        :state-text="levelText(kpi.level)"
-      />
-    </section>
+    <div class="monitor-page__body">
+      <section class="monitor-kpis">
+        <FaKpiCard
+          v-for="kpi in kpis"
+          :key="kpi.key"
+          :label="kpi.label"
+          :value="kpi.value"
+          :suffix="kpi.suffix"
+          :icon="kpi.icon"
+          :detail="kpi.detail"
+          :note="kpi.note"
+          :level="kpi.level"
+          :percent="kpi.percent"
+          :progress-status="kpi.progressStatus"
+          :state-text="levelText(kpi.level)"
+        />
+      </section>
 
-    <ElRow :gutter="16" class="monitor-row">
-      <ElCol :xs="24" :lg="12">
-        <ElCard shadow="never" class="monitor-panel">
-          <template #header>
-            <div class="monitor-panel__head">
-              <div class="monitor-panel__title">
-                <FaSvgIcon icon="ri:cpu-line" />
-                <span>CPU 使用情况</span>
+      <ElRow :gutter="16" class="monitor-row">
+        <ElCol :xs="24" :lg="12">
+          <ElCard shadow="never" class="monitor-panel">
+            <template #header>
+              <div class="monitor-panel__head">
+                <div class="monitor-panel__title">
+                  <FaSvgIcon icon="ri:cpu-line" />
+                  <span>CPU 使用情况</span>
+                </div>
+                <FaStatusTag :label="levelText(cpuLevel)" :type="cpuLevel" size="small" />
               </div>
-              <FaStatusTag :label="levelText(cpuLevel)" :type="cpuLevel" size="small" />
-            </div>
-          </template>
-          <div class="resource-body">
-            <ElProgress
-              type="circle"
-              :percentage="cpuUsage"
-              :width="128"
-              :stroke-width="10"
-              :status="progressStatus(cpuLevel)"
-            >
-              <div class="resource-ring__value">{{ cpuUsage.toFixed(1) }}<small>%</small></div>
-              <div class="resource-ring__label">使用率</div>
-            </ElProgress>
-            <div class="resource-metrics">
-              <div v-for="item in cpuMetrics" :key="item.label" class="resource-metric">
-                <span>{{ item.label }}</span>
-                <strong>{{ item.value }}</strong>
-              </div>
-            </div>
-          </div>
-          <div class="monitor-legend">
-            <span><i class="ok" />正常 &lt;60%</span>
-            <span><i class="warn" />警告 60–80%</span>
-            <span><i class="danger" />危险 &gt;80%</span>
-          </div>
-        </ElCard>
-      </ElCol>
-
-      <ElCol :xs="24" :lg="12">
-        <ElCard shadow="never" class="monitor-panel">
-          <template #header>
-            <div class="monitor-panel__head">
-              <div class="monitor-panel__title">
-                <FaSvgIcon icon="ri:ram-line" />
-                <span>内存使用情况</span>
-              </div>
-              <FaStatusTag :label="levelText(memLevel)" :type="memLevel" size="small" />
-            </div>
-          </template>
-          <div class="resource-body">
-            <ElProgress
-              type="circle"
-              :percentage="memUsage"
-              :width="128"
-              :stroke-width="10"
-              :status="progressStatus(memLevel)"
-            >
-              <div class="resource-ring__value">{{ memUsage.toFixed(1) }}<small>%</small></div>
-              <div class="resource-ring__label">使用率</div>
-            </ElProgress>
-            <div class="resource-metrics">
-              <div v-for="item in memMetrics" :key="item.label" class="resource-metric">
-                <span>{{ item.label }}</span>
-                <strong>{{ item.value }}</strong>
+            </template>
+            <div class="resource-body">
+              <ElProgress
+                type="circle"
+                :percentage="cpuUsage"
+                :width="128"
+                :stroke-width="10"
+                :status="progressStatus(cpuLevel)"
+              >
+                <div class="resource-ring__value">{{ cpuUsage.toFixed(1) }}<small>%</small></div>
+                <div class="resource-ring__label">使用率</div>
+              </ElProgress>
+              <div class="resource-metrics">
+                <div v-for="item in cpuMetrics" :key="item.label" class="resource-metric">
+                  <span>{{ item.label }}</span>
+                  <strong>{{ item.value }}</strong>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="monitor-legend">
-            <span><i class="ok" />正常 &lt;60%</span>
-            <span><i class="warn" />警告 60–80%</span>
-            <span><i class="danger" />危险 &gt;80%</span>
-          </div>
-        </ElCard>
-      </ElCol>
-    </ElRow>
+            <div class="monitor-legend">
+              <span><i class="ok" />正常 &lt;60%</span>
+              <span><i class="warn" />警告 60–80%</span>
+              <span><i class="danger" />危险 &gt;80%</span>
+            </div>
+          </ElCard>
+        </ElCol>
 
-    <ElCard shadow="never" class="monitor-panel">
-      <template #header>
-        <div class="monitor-panel__head">
-          <div class="monitor-panel__title">
-            <FaSvgIcon icon="ri:hard-drive-2-line" />
-            <span>磁盘使用情况</span>
-            <span class="monitor-panel__sub">
-              {{ sortedDisks.length }} 个挂载点 · 最高 {{ diskUsage.toFixed(1) }}%
-            </span>
-          </div>
-          <span class="monitor-panel__hint">按使用率从高到低</span>
-        </div>
-      </template>
-      <FaTable :data="sortedDisks" :columns="diskColumns" class="monitor-disk-table">
-        <template #empty>
-          <FaEmptyState icon="ri:inbox-line" :title="$t('common.noData')" compact />
-        </template>
-        <template #usage="{ row }">
-          <div class="disk-usage">
-            <ElProgress
-              class="flex-1"
-              :percentage="Number(row.usage) || 0"
-              :status="progressStatus(levelOf(Number(row.usage) || 0))"
-              :stroke-width="8"
-              :show-text="false"
-            />
-            <span class="disk-usage__value">{{ (Number(row.usage) || 0).toFixed(1) }}%</span>
-            <FaStatusTag
-              :label="levelText(levelOf(Number(row.usage) || 0))"
-              :type="levelOf(Number(row.usage) || 0)"
-              size="small"
-            />
-          </div>
-        </template>
-        <template #used="{ row }">
-          <span class="fa-tnum">{{ row.used }} / {{ row.total }}</span>
-        </template>
-      </FaTable>
-    </ElCard>
+        <ElCol :xs="24" :lg="12">
+          <ElCard shadow="never" class="monitor-panel">
+            <template #header>
+              <div class="monitor-panel__head">
+                <div class="monitor-panel__title">
+                  <FaSvgIcon icon="ri:ram-line" />
+                  <span>内存使用情况</span>
+                </div>
+                <FaStatusTag :label="levelText(memLevel)" :type="memLevel" size="small" />
+              </div>
+            </template>
+            <div class="resource-body">
+              <ElProgress
+                type="circle"
+                :percentage="memUsage"
+                :width="128"
+                :stroke-width="10"
+                :status="progressStatus(memLevel)"
+              >
+                <div class="resource-ring__value">{{ memUsage.toFixed(1) }}<small>%</small></div>
+                <div class="resource-ring__label">使用率</div>
+              </ElProgress>
+              <div class="resource-metrics">
+                <div v-for="item in memMetrics" :key="item.label" class="resource-metric">
+                  <span>{{ item.label }}</span>
+                  <strong>{{ item.value }}</strong>
+                </div>
+              </div>
+            </div>
+            <div class="monitor-legend">
+              <span><i class="ok" />正常 &lt;60%</span>
+              <span><i class="warn" />警告 60–80%</span>
+              <span><i class="danger" />危险 &gt;80%</span>
+            </div>
+          </ElCard>
+        </ElCol>
+      </ElRow>
 
-    <ElRow :gutter="16" class="monitor-row">
-      <ElCol :xs="24" :lg="12">
-        <ElCard shadow="never" class="monitor-panel monitor-panel--muted">
-          <template #header>
+      <ElCard shadow="never" class="monitor-panel">
+        <template #header>
+          <div class="monitor-panel__head">
             <div class="monitor-panel__title">
-              <FaSvgIcon icon="ri:server-line" />
-              <span>节点信息</span>
+              <FaSvgIcon icon="ri:hard-drive-2-line" />
+              <span>磁盘使用情况</span>
+              <span class="monitor-panel__sub">
+                {{ sortedDisks.length }} 个挂载点 · 最高 {{ diskUsage.toFixed(1) }}%
+              </span>
+            </div>
+            <span class="monitor-panel__hint">按使用率从高到低</span>
+          </div>
+        </template>
+        <FaTable :data="sortedDisks" :columns="diskColumns" class="monitor-disk-table">
+          <template #empty>
+            <FaEmptyState icon="ri:inbox-line" :title="$t('common.noData')" compact />
+          </template>
+          <template #usage="{ row }">
+            <div class="disk-usage">
+              <ElProgress
+                class="flex-1"
+                :percentage="Number(row.usage) || 0"
+                :status="progressStatus(levelOf(Number(row.usage) || 0))"
+                :stroke-width="8"
+                :show-text="false"
+              />
+              <span class="disk-usage__value">{{ (Number(row.usage) || 0).toFixed(1) }}%</span>
+              <FaStatusTag
+                :label="levelText(levelOf(Number(row.usage) || 0))"
+                :type="levelOf(Number(row.usage) || 0)"
+                size="small"
+              />
             </div>
           </template>
-          <div class="info-grid">
-            <div v-for="item in nodeInfo" :key="item.label" class="info-item">
-              <span>{{ item.label }}</span>
-              <strong :title="item.value">{{ item.value }}</strong>
-            </div>
-          </div>
-        </ElCard>
-      </ElCol>
-      <ElCol :xs="24" :lg="12">
-        <ElCard shadow="never" class="monitor-panel monitor-panel--muted">
-          <template #header>
-            <div class="monitor-panel__title">
-              <FaSvgIcon icon="ri:code-s-slash-line" />
-              <span>Python 运行环境</span>
-            </div>
+          <template #used="{ row }">
+            <span class="fa-tnum">{{ row.used }} / {{ row.total }}</span>
           </template>
-          <div class="info-grid">
-            <div
-              v-for="item in pythonInfo"
-              :key="item.label"
-              class="info-item"
-              :class="{ 'is-wide': item.wide }"
-            >
-              <span>{{ item.label }}</span>
-              <strong :title="item.value">{{ item.value }}</strong>
+        </FaTable>
+      </ElCard>
+
+      <ElRow :gutter="16" class="monitor-row">
+        <ElCol :xs="24" :lg="12">
+          <ElCard shadow="never" class="monitor-panel monitor-panel--muted">
+            <template #header>
+              <div class="monitor-panel__title">
+                <FaSvgIcon icon="ri:server-line" />
+                <span>节点信息</span>
+              </div>
+            </template>
+            <div class="info-grid">
+              <div v-for="item in nodeInfo" :key="item.label" class="info-item">
+                <span>{{ item.label }}</span>
+                <strong :title="item.value">{{ item.value }}</strong>
+              </div>
             </div>
-          </div>
-        </ElCard>
-      </ElCol>
-    </ElRow>
+          </ElCard>
+        </ElCol>
+        <ElCol :xs="24" :lg="12">
+          <ElCard shadow="never" class="monitor-panel monitor-panel--muted">
+            <template #header>
+              <div class="monitor-panel__title">
+                <FaSvgIcon icon="ri:code-s-slash-line" />
+                <span>Python 运行环境</span>
+              </div>
+            </template>
+            <div class="info-grid">
+              <div
+                v-for="item in pythonInfo"
+                :key="item.label"
+                class="info-item"
+                :class="{ 'is-wide': item.wide }"
+              >
+                <span>{{ item.label }}</span>
+                <strong :title="item.value">{{ item.value }}</strong>
+              </div>
+            </div>
+          </ElCard>
+        </ElCol>
+      </ElRow>
+    </div>
   </div>
 </template>
 
@@ -423,12 +425,28 @@ onUnmounted(stopRefreshTimer);
   gap: 16px;
   min-width: 0;
   min-height: 0;
-  overflow-y: auto;
-  /* ElRow 的负 gutter 会让内容比容器宽 8px；这里只允许纵向滚动，避免出现横向滚动条 */
-  overflow-x: clip;
+  height: 100%;
+  overflow: hidden;
 }
 
 .monitor-page > * {
+  flex-shrink: 0;
+}
+
+.monitor-page__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding-right: 2px;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.monitor-page__body > * {
   flex-shrink: 0;
 }
 

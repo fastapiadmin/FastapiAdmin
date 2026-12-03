@@ -28,7 +28,7 @@ FastapiAdmin/
 ├─ frontend/              # Frontend projects
 │   ├── web/              # Web frontend (Vue3 + Element Plus)
 │   ├── app/              # Mobile (UniApp)
-│   └── docs/             # Documentation site (VitePress)
+│   └── docs/       # Documentation site (VitePress)
 ├─ docker/                # Docker deployment config
 │   ├── backend/          # Backend Dockerfile
 │   ├── nginx/            # Nginx config + static files

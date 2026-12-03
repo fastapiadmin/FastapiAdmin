@@ -18,6 +18,7 @@
         :show-reset="true"
         :show-search="true"
         :disabled-search="false"
+        include-audit
         :default-expanded="false"
         :audit-item-options="{ showCreatedBy: false, showUpdatedBy: false }"
         @search="handleSearchBarSearch"
@@ -27,11 +28,6 @@
 
     <template #header-left>
       <div class="inline-flex flex-wrap items-center gap-2">
-        <ElSegmented
-          v-model="menuClientTab"
-          :options="menuSegmentedOptions"
-          @change="handleMenuClientTabChange"
-        />
         <FaTableHeaderLeft
           :remove-ids="selectedIds"
           :perm-create="['module_system:menu:create']"
@@ -363,6 +359,7 @@ const userStore = useUserStore();
 
 type MenuSearchForm = {
   name?: string;
+  scope?: "web" | "app";
   status?: number;
   created_time?: string[];
   updated_time?: string[];
@@ -371,6 +368,7 @@ type MenuSearchForm = {
 function buildMenuListQuery(p: MenuSearchForm): MenuPageQuery {
   return {
     name: p.name,
+    scope: p.scope,
     status: p.status,
     created_time:
       Array.isArray(p.created_time) && p.created_time.length === 2 ? p.created_time : undefined,
@@ -429,13 +427,9 @@ function formatMenuOperationCell(row: MenuTable, ctx: Parameters<typeof buildMen
       "inline-flex items-center justify-center gap-1 whitespace-nowrap menu-table-actions align-middle",
   });
 }
-const menuClientTab = ref<"pc" | "app">("pc");
-const menuSegmentedOptions = [
-  { label: "Web 菜单", value: "pc" },
-  { label: "APP 菜单", value: "app" },
-];
 const searchForm = ref<MenuSearchForm>({
   name: undefined,
+  scope: undefined,
   status: undefined,
   created_time: undefined,
   updated_time: undefined,
@@ -456,6 +450,20 @@ const menuSearchItems = computed<SearchFormItem[]>(() => [
     type: "input",
     placeholder: "请输入菜单名称",
     clearable: true,
+    span: 6,
+  },
+  {
+    label: "终端",
+    key: "scope",
+    type: "select",
+    props: {
+      placeholder: "请选择终端",
+      options: [
+        { label: "Web", value: "web" },
+        { label: "APP", value: "app" },
+      ],
+      clearable: true,
+    },
     span: 6,
   },
   {
@@ -840,10 +848,7 @@ function filterMenuTypes(nodes: MenuTable[]): MenuTable[] {
 async function loadMenuData() {
   loading.value = true;
   try {
-    const res = await MenuAPI.listMenu({
-      ...buildMenuListQuery(searchForm.value),
-      scope: menuClientTab.value === "pc" ? "web" : ("app" as const),
-    });
+    const res = await MenuAPI.listMenu(buildMenuListQuery(searchForm.value));
     const tree = res.data.data || [];
     fullMenuTree.value = tree;
     tableData.value = tree;
@@ -855,11 +860,6 @@ async function loadMenuData() {
   }
 }
 
-async function handleMenuClientTabChange(name: string | number) {
-  menuClientTab.value = name === "app" ? "app" : "pc";
-  await loadMenuData();
-}
-
 async function handleSearchBarSearch(params: MenuSearchForm) {
   await searchBarRef.value?.validate?.();
   searchForm.value = { ...params };
@@ -869,6 +869,7 @@ async function handleSearchBarSearch(params: MenuSearchForm) {
 async function onResetSearch() {
   searchForm.value = {
     name: undefined,
+    scope: undefined,
     status: undefined,
     created_time: undefined,
     updated_time: undefined,
@@ -975,16 +976,16 @@ const { columnChecks, columns } = useTableColumns<MenuTable>(
     {
       prop: "name",
       label: "菜单名称",
-      minWidth: 180,
+      minWidth: 200,
       showOverflowTooltip: true,
+      className: "menu-name-column",
       formatter: (row: MenuTable) => {
         const isButton = row.type === MenuTypeEnum.BUTTON;
         if (isButton || !row.icon) return row.name ?? "—";
-        const iconVNode = h(FaMenuRouteIcon, {
-          icon: row.icon,
-          style: { verticalAlign: "-0.15em", marginRight: "6px" },
-        });
-        return h("span", null, [iconVNode, row.name]);
+        return h("span", { class: "menu-name-cell" }, [
+          h(FaMenuRouteIcon, { icon: row.icon, class: "menu-name-icon" }),
+          h("span", { class: "menu-name-text" }, row.name),
+        ]);
       },
     },
     {
@@ -1246,7 +1247,7 @@ const initialFormData: MenuForm = {
   id: undefined,
   name: undefined,
   type: MenuTypeEnum.MENU,
-  icon: undefined,
+  icon: "ri:menu-line",
   order: 1,
   permission: "",
   route_name: "",
@@ -1333,7 +1334,7 @@ async function handleOpenDialog(
     if (parentRow?.id != null) {
       formData.value.parent_id = parentRow.id;
       formData.value.scope =
-        (parentRow.scope as MenuClientEnum) || (menuClientTab.value === "pc" ? "web" : "app");
+        (parentRow.scope as MenuClientEnum) || searchForm.value.scope || MenuClientEnum.PC;
       if (parentRow.type === MenuTypeEnum.MENU) {
         createParentLocked.value = true;
         formData.value.type = MenuTypeEnum.BUTTON;
@@ -1341,7 +1342,7 @@ async function handleOpenDialog(
         formData.value.type = MenuTypeEnum.MENU;
       }
     } else {
-      formData.value.scope = menuClientTab.value === "pc" ? "web" : "app";
+      formData.value.scope = searchForm.value.scope || MenuClientEnum.PC;
     }
   }
   dialogVisible.visible = true;
@@ -1435,3 +1436,34 @@ onMounted(() => {
   void loadMenuData();
 });
 </script>
+
+<style lang="scss">
+/* formatter 生成的 VNode 不属于菜单页 scoped 作用域，这里用菜单专用类做全局样式 */
+.menu-name-column .cell {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.menu-name-column .el-table__expand-icon {
+  vertical-align: middle;
+}
+
+.menu-name-cell {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.menu-name-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.menu-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

@@ -10,18 +10,24 @@
       <div v-if="loading && isEmpty" class="fa-card-grid__skeleton">
         <ElSkeleton animated>
           <template #template>
-            <div
-              :style="{ gridTemplateColumns: `repeat(auto-fill, minmax(${cardMinWidth}, 1fr))` }"
-              class="grid gap-4"
-            >
-              <div v-for="i in skeletonCount" :key="i" :style="{ height: skeletonHeight }">
+            <ElRow :gutter="gutter">
+              <ElCol
+                v-for="i in skeletonItems"
+                :key="i"
+                :xs="xs"
+                :sm="sm"
+                :md="md"
+                :lg="lg"
+                :xl="xl"
+                class="mb-4"
+              >
                 <ElSkeletonItem
                   variant="rect"
-                  class="w-full h-full"
-                  style="border-radius: var(--custom-radius)"
+                  class="w-full"
+                  :style="{ height: skeletonHeight, borderRadius: 'var(--custom-radius)' }"
                 />
-              </div>
-            </div>
+              </ElCol>
+            </ElRow>
           </template>
         </ElSkeleton>
       </div>
@@ -150,7 +156,7 @@ const props = withDefaults(defineProps<Props>(), {
   bodyClass: "",
   footerClass: "",
   skeletonMinWidth: 320,
-  skeletonCount: 6,
+  skeletonCount: undefined,
   skeletonHeight: "340px",
 });
 
@@ -174,7 +180,7 @@ const mergedPaginationOptions = computed(() => ({
 
 const isEmpty = computed(() => !props.items?.length);
 const showPagination = computed(() => !!props.pagination);
-const cardMinWidth = computed(() => `${props.skeletonMinWidth}px`);
+const skeletonItems = computed(() => props.skeletonCount ?? props.pagination?.size ?? 6);
 
 function handlePaginationEvent(payload: { page: number; limit: number }) {
   const p = props.pagination;

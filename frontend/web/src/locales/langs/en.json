@@ -378,7 +378,9 @@
       "presetZhipu": "Zhipu GLM",
       "presetOllama": "Ollama (local)"
     },
-    "switchLanguage": "Switch language"
+    "switchLanguage": "Switch language",
+    "enable": "Enable",
+    "disable": "Disable"
   },
   "search": {
     "placeholder": "Search page",

@@ -10,21 +10,24 @@
       <div v-if="loading && isEmpty" class="fa-table-skeleton">
         <ElSkeleton animated>
           <template #template>
-            <div class="fa-table-skeleton__header">
-              <ElSkeletonItem variant="rect" class="sk-c-1" />
-              <ElSkeletonItem variant="rect" class="sk-c-2" />
-              <ElSkeletonItem variant="rect" class="sk-c-3" />
-              <ElSkeletonItem variant="rect" class="sk-c-4" />
-              <ElSkeletonItem variant="rect" class="sk-c-5" />
-              <ElSkeletonItem variant="rect" class="sk-c-6" />
+            <div class="fa-table-skeleton__header" :style="skeletonGridStyle">
+              <ElSkeletonItem
+                v-for="(_, index) in skeletonColumns"
+                :key="'skeleton-head-' + index"
+                variant="rect"
+              />
             </div>
-            <div v-for="i in 8" :key="i" class="fa-table-skeleton__row">
-              <ElSkeletonItem variant="text" class="sk-c-1" />
-              <ElSkeletonItem variant="text" class="sk-c-2" />
-              <ElSkeletonItem variant="text" class="sk-c-3" />
-              <ElSkeletonItem variant="text" class="sk-c-4" />
-              <ElSkeletonItem variant="text" class="sk-c-5" />
-              <ElSkeletonItem variant="text" class="sk-c-6" />
+            <div
+              v-for="i in skeletonRowCount"
+              :key="i"
+              class="fa-table-skeleton__row"
+              :style="skeletonGridStyle"
+            >
+              <ElSkeletonItem
+                v-for="(_, index) in skeletonColumns"
+                :key="'skeleton-cell-' + i + '-' + index"
+                variant="text"
+              />
             </div>
           </template>
         </ElSkeleton>
@@ -227,6 +230,7 @@ import { useI18n } from "vue-i18n";
 import { translateColumnLabels } from "@utils/table/columnLabelI18n";
 import type { ElTable, TableInstance, TableProps } from "element-plus";
 import { useRoute } from "vue-router";
+import { safeGet, safeRemove, safeSet } from "@/utils/storage/safe";
 import { storeToRefs } from "pinia";
 
 import { useTableStore } from "@stores";
@@ -339,7 +343,8 @@ const route = useRoute();
 
 // ── 树形表格展开状态记忆 ──
 /** localStorage 存储 key */
-const expandStorageKey = computed(() => `table-expand-${route.path}`);
+const expandStorageKey = computed(() => `fa:v1:table-expand:${String(route.name || route.path)}`);
+const legacyExpandStorageKey = computed(() => `table-expand-${route.path}`);
 
 /** 当前展开的行 key 集合 */
 const expandRowKeys = ref<(string | number)[]>([]);
@@ -347,7 +352,7 @@ const expandRowKeys = ref<(string | number)[]>([]);
 /** 保存展开状态到 localStorage */
 function saveExpandState(keys: (string | number)[]) {
   try {
-    localStorage.setItem(expandStorageKey.value, JSON.stringify(keys));
+    safeSet(expandStorageKey.value, JSON.stringify(keys));
   } catch {
     // 静默忽略
   }
@@ -356,7 +361,14 @@ function saveExpandState(keys: (string | number)[]) {
 /** 从 localStorage 恢复展开状态 */
 function restoreExpandState(): (string | number)[] {
   try {
-    const raw = localStorage.getItem(expandStorageKey.value);
+    let raw = safeGet(expandStorageKey.value);
+    if (!raw) {
+      raw = safeGet(legacyExpandStorageKey.value);
+      if (raw) {
+        safeSet(expandStorageKey.value, raw);
+        safeRemove(legacyExpandStorageKey.value);
+      }
+    }
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -444,6 +456,29 @@ const stripe = computed(() => props.stripe ?? isZebra.value);
 const size = computed(() => props.size ?? tableSize.value);
 const { t: translate } = useI18n();
 const displayColumns = computed(() => translateColumnLabels(props.columns ?? [], translate));
+const skeletonColumns = computed(() => {
+  const columns = displayColumns.value;
+  if (!columns.length) return ["48px", "1fr", "1fr", "120px", "1fr", "100px"];
+  return columns.map((col) => {
+    if (col.type === "selection") return "48px";
+    if (col.type === "globalIndex") return "56px";
+    if (col.width != null)
+      return typeof col.width === "number" ? `${col.width}px` : String(col.width);
+    if (col.minWidth != null) {
+      return typeof col.minWidth === "number"
+        ? `minmax(${col.minWidth}px, 1fr)`
+        : String(col.minWidth);
+    }
+    return "minmax(80px, 1fr)";
+  });
+});
+const skeletonGridStyle = computed(() => ({
+  gridTemplateColumns: skeletonColumns.value.join(" "),
+}));
+const skeletonRowCount = computed(() => {
+  const pageSize = Number(props.pagination?.size);
+  return Math.min(Math.max(Number.isFinite(pageSize) && pageSize > 0 ? pageSize : 8, 5), 10);
+});
 const mobileCardsActive = computed(() => props.mobileCards && width.value < 1025);
 
 function getRowValue(row: Record<string, unknown>, path: string): unknown {
@@ -1003,7 +1038,6 @@ defineExpose({
 
     .fa-table-skeleton__header {
       display: grid;
-      grid-template-columns: 56px 1fr 1fr 120px 1fr 100px;
       gap: 4px;
       padding: 10px 16px;
       margin-bottom: 4px;
@@ -1016,35 +1050,10 @@ defineExpose({
 
     .fa-table-skeleton__row {
       display: grid;
-      grid-template-columns: 56px 1fr 1fr 120px 1fr 100px;
       gap: 4px;
       align-items: center;
+      min-height: 51px;
       padding: 12px 16px;
-    }
-
-    /* 每行 6 列宽度的别名 */
-    .sk-c-1 {
-      grid-column: 1;
-    }
-
-    .sk-c-2 {
-      grid-column: 2;
-    }
-
-    .sk-c-3 {
-      grid-column: 3;
-    }
-
-    .sk-c-4 {
-      grid-column: 4;
-    }
-
-    .sk-c-5 {
-      grid-column: 5;
-    }
-
-    .sk-c-6 {
-      grid-column: 6;
     }
   }
 

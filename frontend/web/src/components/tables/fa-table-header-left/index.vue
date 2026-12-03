@@ -57,9 +57,10 @@
           v-hasPerm="permPatch"
           trigger="click"
           type="info"
+          popper-class="fa-table-toolbar-more-popper"
           :disabled="removeIds.length === 0 || deleteLoading || moreLoading"
         >
-          <ElButton :loading="moreLoading">
+          <ElButton :loading="moreLoading" :disabled="removeIds.length === 0 || deleteLoading">
             {{ $t("common.more") }}
             <ElIcon class="el-icon--right">
               <ArrowDown />
@@ -70,10 +71,12 @@
               <ElDropdownItem
                 v-for="action in resolvedMoreActions"
                 :key="action.value"
-                :icon="action.icon"
                 @click="$emit('more', action.value)"
               >
-                {{ action.label }}
+                <span class="fa-table-more-action">
+                  <FaSvgIcon v-if="action.icon" :icon="action.icon" />
+                  <span>{{ action.label }}</span>
+                </span>
               </ElDropdownItem>
             </ElDropdownMenu>
           </template>
@@ -95,7 +98,7 @@ interface MoreAction {
   label: string;
   /** 回传给业务页的动作标识（沿用启用/停用语义，文案可自定义） */
   value: "enable" | "disable";
-  /** Element Plus 图标名 */
+  /** Iconify 图标名 */
   icon?: string;
 }
 
@@ -141,8 +144,8 @@ const { t } = useI18n();
 const resolvedMoreActions = computed<MoreAction[]>(() => {
   if (props.moreActions?.length) return props.moreActions;
   return [
-    { label: t("common.batchEnable"), value: "enable", icon: "Check" },
-    { label: t("common.batchDisable"), value: "disable", icon: "CircleClose" },
+    { label: t("common.enable"), value: "enable", icon: "ri:play-circle-line" },
+    { label: t("common.disable"), value: "disable", icon: "ri:pause-circle-line" },
   ];
 });
 
@@ -156,3 +159,17 @@ interface Emits {
 
 defineEmits<Emits>();
 </script>
+
+<style scoped lang="scss">
+.fa-table-more-action {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.fa-table-more-action .fa-svg-icon {
+  font-size: 14px;
+  color: var(--fa-text-3);
+}
+</style>

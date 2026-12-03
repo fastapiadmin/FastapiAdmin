@@ -31,10 +31,12 @@ class C:
     async def delete(self, ids): self.deleted = ids
     async def get_list(self, **kw): return [self]
     async def set(self, **kw): return None
+    async def scalar(self, *a, **kw): return 0
+    async def execute(self, *a, **kw): return SimpleNamespace(all=lambda: [])
 
 
 async def test_role_create_update_delete(monkeypatch: pytest.MonkeyPatch) -> None:
-    c = C(); s = _svc(monkeypatch, c)
+    c = C(); s = _svc(monkeypatch, c); s.db = c
     async def detail(id): return "ok"
     s.detail = detail
     assert await s.create(RoleCreateSchema(name="r", code="r1")) == "ok"

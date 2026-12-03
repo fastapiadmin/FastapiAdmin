@@ -1,90 +1,92 @@
 <template>
-  <div class="flex flex-col relative last:mb-0">
-    <FaDashboardSkeleton v-if="loading" />
-    <template v-else>
-      <!-- 左列：主内容区 | 右列：侧边栏 -->
-      <ElRow :gutter="16">
-        <ElCol :xs="24" :md="16">
-          <Banner class="mb-4" :show-admin="canMonitor" />
+  <div class="fa-page home-page">
+    <div class="home-page__body">
+      <FaDashboardSkeleton v-if="loading" />
+      <template v-else>
+        <!-- 左列：主内容区 | 右列：侧边栏 -->
+        <ElRow :gutter="16">
+          <ElCol :xs="24" :md="16">
+            <Banner class="mb-4" :show-admin="canMonitor" />
 
-          <ElRow :gutter="16">
-            <ElCol :xs="24" :md="24">
-              <ElRow :gutter="16">
-                <ElCol :xs="24" :sm="24" :md="24">
-                  <CardList v-if="canMonitor" />
-                </ElCol>
-              </ElRow>
-            </ElCol>
-          </ElRow>
+            <ElRow :gutter="16">
+              <ElCol :xs="24" :md="24">
+                <ElRow :gutter="16">
+                  <ElCol :xs="24" :sm="24" :md="24">
+                    <CardList v-if="canMonitor" />
+                  </ElCol>
+                </ElRow>
+              </ElCol>
+            </ElRow>
 
-          <div v-if="canCalendar || canUsers" class="home-pair">
-            <div>
-              <ElCard
-                v-if="canCalendar"
-                shadow="hover"
-                class="fa-card overflow-hidden border border-(--el-border-color-lighter) rounded-xl flex flex-col h-138"
-              >
-                <template #header>
-                  <div class="flex flex-wrap gap-3 items-start justify-between w-full">
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <span
-                          class="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-theme/10 text-theme"
+            <div v-if="canCalendar || canUsers" class="home-pair">
+              <div>
+                <ElCard
+                  v-if="canCalendar"
+                  shadow="hover"
+                  class="fa-card overflow-hidden border border-(--el-border-color-lighter) rounded-xl flex flex-col h-138"
+                >
+                  <template #header>
+                    <div class="flex flex-wrap gap-3 items-start justify-between w-full">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span
+                            class="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-theme/10 text-theme"
+                          >
+                            <FaSvgIcon icon="ri:calendar-line" />
+                          </span>
+                          <span
+                            class="text-base font-semibold tracking-[0.02em]"
+                            style="color: var(--el-text-color-primary)"
+                            >系统动态日历</span
+                          >
+                        </div>
+                        <p
+                          class="mt-0.5 text-xs font-normal leading-[1.45]"
+                          style="color: var(--el-text-color-secondary)"
                         >
-                          <FaSvgIcon icon="ri:calendar-line" />
-                        </span>
-                        <span
-                          class="text-base font-semibold tracking-[0.02em]"
-                          style="color: var(--el-text-color-primary)"
-                          >系统动态日历</span
-                        >
+                          最近任务执行与登录记录
+                        </p>
                       </div>
-                      <p
-                        class="mt-0.5 text-xs font-normal leading-[1.45]"
-                        style="color: var(--el-text-color-secondary)"
-                      >
-                        最近任务执行与登录记录
-                      </p>
                     </div>
+                  </template>
+                  <div>
+                    <FaCalendar :initial-events="calendarEvents" readonly :demo="false" />
                   </div>
-                </template>
-                <div>
-                  <FaCalendar :initial-events="calendarEvents" readonly :demo="false" />
-                </div>
-              </ElCard>
+                </ElCard>
+              </div>
+              <div v-if="canUsers">
+                <NewUser />
+              </div>
             </div>
-            <div v-if="canUsers">
-              <NewUser />
-            </div>
-          </div>
-        </ElCol>
+          </ElCol>
 
-        <ElCol v-if="canLogins || canTickets" :xs="24" :md="8" class="flex flex-col gap-4">
-          <FaTimelineListCard
-            v-if="canLogins"
-            class="mb-4 home-timeline"
-            :list="timelineData"
-            title="最近登录"
-            subtitle="实时登录日志"
-            :max-count="4"
-            icon="ri:time-line"
-          />
-          <TodoList v-if="canTickets" class="mb-4" />
-        </ElCol>
-      </ElRow>
+          <ElCol v-if="canLogins || canTickets" :xs="24" :md="8" class="flex flex-col gap-4">
+            <FaTimelineListCard
+              v-if="canLogins"
+              class="mb-4 home-timeline"
+              :list="timelineData"
+              title="最近登录"
+              subtitle="实时登录日志"
+              :max-count="4"
+              icon="ri:time-line"
+            />
+            <TodoList v-if="canTickets" class="mb-4" />
+          </ElCol>
+        </ElRow>
 
-      <ElRow :gutter="16">
-        <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
-          <NoticeCard :show-link="checkPerm('module_system:notice:query')" />
-        </ElCol>
-        <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
-          <SystemStatus v-if="canTasks" />
-        </ElCol>
-        <ElCol :xs="24" :sm="12" :md="12" class="mb-4">
-          <AboutProject />
-        </ElCol>
-      </ElRow>
-    </template>
+        <ElRow :gutter="16">
+          <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
+            <NoticeCard :show-link="checkPerm('module_system:notice:query')" />
+          </ElCol>
+          <ElCol :xs="24" :sm="6" :md="6" class="mb-4">
+            <SystemStatus v-if="canTasks" />
+          </ElCol>
+          <ElCol :xs="24" :sm="12" :md="12" class="mb-4">
+            <AboutProject />
+          </ElCol>
+        </ElRow>
+      </template>
+    </div>
   </div>
 </template>
 
@@ -127,6 +129,26 @@ const FaTimelineListCard = defineAsyncComponent(
 );
 </script>
 <style scoped>
+.home-page {
+  height: 100%;
+  min-height: 0;
+}
+
+.home-page__body {
+  flex: 1;
+  min-height: 0;
+  padding-right: 2px;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* 最后一行不再叠加 mb-4，底部只保留页面统一间距 */
+.home-page__body > .el-row:last-child > .el-col {
+  margin-bottom: 0 !important;
+}
+
 .home-timeline {
   height: 356px;
 }

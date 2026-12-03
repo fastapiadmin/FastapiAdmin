@@ -62,10 +62,12 @@
               <div class="dict-type-name">{{ row.dict_name }}</div>
               <div class="dict-type-code">{{ row.dict_type }}</div>
             </div>
-            <FaButtonMore
-              :list="buildDictMoreItems(row)"
-              @click="(entry: ButtonMoreItem) => runDictTypeAction(row, String(entry.key))"
-            />
+            <span class="dict-type-more" @click.stop @keydown.stop>
+              <FaButtonMore
+                :list="buildDictMoreItems(row)"
+                @click="(entry: ButtonMoreItem) => runDictTypeAction(row, String(entry.key))"
+              />
+            </span>
           </div>
         </FaSidePanel>
       </template>
@@ -408,13 +410,27 @@ function buildDictRowActions(row: DictTable): TableOperationAction[] {
   return all;
 }
 
+function dictActionColor(action: TableOperationAction): string {
+  if (action.tone === "danger") return "var(--el-color-danger)";
+  if (action.tone === "success") return "var(--el-color-success)";
+  if (action.tone === "warning") return "var(--el-color-warning)";
+  if (action.artType === "delete") return "var(--el-color-danger)";
+  if (action.artType === "edit" || action.artType === "add") return "var(--el-color-primary)";
+  return "var(--el-color-info)";
+}
+
 function buildDictMoreItems(row: DictTable): ButtonMoreItem[] {
-  return buildDictRowActions(row).map((action) => ({
-    key: action.key,
-    label: action.label,
-    icon: action.icon,
-    auth: action.perm,
-  }));
+  return buildDictRowActions(row).map((action) => {
+    const color = dictActionColor(action);
+    return {
+      key: action.key,
+      label: action.label,
+      icon: action.icon,
+      iconColor: color,
+      color,
+      auth: action.perm,
+    };
+  });
 }
 
 function runDictTypeAction(row: DictTable, key: string): void {
@@ -541,6 +557,11 @@ watch(data, (newData) => {
 
 .dict-type-row.is-active {
   background: var(--el-color-primary-light-9);
+}
+
+.dict-type-more {
+  display: inline-flex;
+  flex: none;
 }
 
 .dict-type-row:focus-visible {

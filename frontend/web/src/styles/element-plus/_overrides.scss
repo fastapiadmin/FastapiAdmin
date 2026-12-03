@@ -291,6 +291,12 @@ html.dark .el-card {
 }
 
 // 修改 el-dropdown 样式
+// 表格工具栏「更多」菜单：默认 240px 过宽，收窄到内容尺度
+.fa-table-toolbar-more-popper .el-dropdown-menu {
+  min-width: 116px;
+  max-width: 180px;
+}
+
 // 表格行内「更多」菜单：按内容自适应，避免过宽
 .fa-button-more-popper .el-dropdown-menu {
   min-width: 104px;

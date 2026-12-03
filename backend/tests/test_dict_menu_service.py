@@ -110,7 +110,9 @@ async def test_menu_crud_branches(monkeypatch: pytest.MonkeyPatch) -> None:
         async def delete(self, ids): self.deleted = ids
         async def set(self, **kw): self.set_data = kw
     monkeypatch.setattr(mod, "MenuCRUD", M)
-    s = MenuService.__new__(MenuService); s.auth = object(); s.db = object()
+    class DB:
+        async def execute(self, *a, **k): return None
+    s = MenuService.__new__(MenuService); s.auth = object(); s.db = DB()
     async def noop(*a, **k): return None
     s._validate_parent_child_type = noop; s._validate_parent_child_scope = noop
     assert (await s.detail(1)).name == "n"
@@ -154,7 +156,9 @@ async def test_menu_delete_descendants_and_update_status(monkeypatch: pytest.Mon
         async def delete(self, ids): self.deleted = ids
         async def set(self, **kw): return None
     monkeypatch.setattr(mod, "MenuCRUD", M)
-    s = MenuService.__new__(MenuService); s.auth = object(); s.db = object()
+    class DB:
+        async def execute(self, *a, **k): return None
+    s = MenuService.__new__(MenuService); s.auth = object(); s.db = DB()
     async def noop(*a, **k): return None
     s._validate_parent_child_type = noop; s._validate_parent_child_scope = noop
     async def avail(data): return None

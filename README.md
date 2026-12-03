@@ -39,7 +39,7 @@
 </div>
 
 <p align="center">
-  <img src="./docs/assets/demo.gif" alt="30 秒演示：一张表生成 Web / H5 / 小程序三端 CRUD" width="880" />
+  <img src="./skills/fastapiadmin-dev/assets/docs/demo.gif" alt="30 秒演示：一张表生成 Web / H5 / 小程序三端 CRUD" width="880" />
 </p>
 <p align="center">
   <b>30 秒看懂：一张表 → 前后端代码 → Web / H5 / 小程序</b><br/>
@@ -52,7 +52,7 @@
 
 ## 🤖 让 AI 在这个项目里干活
 
-把这个仓库交给 AI 时，先让它读根目录的 [`SKILL.md`](./SKILL.md)：
+把这个仓库交给 AI 时，先让它读 [`AI 快速上手`](./skills/fastapiadmin-dev/references/AI-QUICKSTART.md)，再按任务查 [`SKILL.md`](./skills/fastapiadmin-dev/SKILL.md)：
 
 - 工程地图与前后端约定；
 - 本地启动、测试、构建命令；
@@ -61,7 +61,9 @@
 - 生产部署、备份和不可逆操作边界；
 - 当前已统一的账号/角色编码契约。
 
-测试覆盖与执行记录见 [`docs/COVERAGE-PLAN.md`](./docs/COVERAGE-PLAN.md)。AI 不应只凭“页面能打开”判断功能通过，写操作必须真实执行并清理测试数据。
+环境自检：`node skills/fastapiadmin-dev/scripts/validate-skill.mjs` / `node skills/fastapiadmin-dev/scripts/doctor.mjs`；快速上手：`skills/fastapiadmin-dev/references/AI-QUICKSTART.md`。
+
+测试覆盖与执行记录见 [`skills/fastapiadmin-dev/references/COVERAGE-PLAN.md`](./skills/fastapiadmin-dev/references/COVERAGE-PLAN.md)。AI 不应只凭“页面能打开”判断功能通过，写操作必须真实执行并清理测试数据。
 
 ## 🖥️ 界面一览
 
@@ -72,7 +74,7 @@
 
 **流程编排（录屏）**：画布、条件分支、节点配置与运行面板
 
-![Workflow orchestration](./docs/assets/workflow-demo.gif)
+![Workflow orchestration](./skills/fastapiadmin-dev/assets/docs/workflow-demo.gif)
 
 
 **移动端（H5 / 小程序 / App 同一套代码）**
@@ -161,9 +163,11 @@ FastapiAdmin/            # Monorepo 全栈工程
 ├─ frontend/
 │   ├── web/             # Vue3 Web 前端（Element Plus + TypeScript）
 │   ├── app/             # UniApp 移动端（H5 + 小程序 + App）
-│   └── docs/            # VitePress 文档网站
+│   └── docs/            # VitePress 官网/文档站
 ├─ docker/               # Docker Compose 一键部署（Nginx + SSL）
 ├─ deploy.sh             # 一键部署脚本
+├─ skills/
+│  └─ fastapiadmin-dev/                    # AI 技能、设计 token、文档与维护脚本
 └─ LICENSE               # MIT 开源协议
 ```
 
@@ -365,7 +369,7 @@ docker compose up -d --force-recreate backend
 
 ## 8. 已知遗留问题
 
-当前覆盖基线与剩余缺口见 [`docs/COVERAGE-PLAN.md`](docs/COVERAGE-PLAN.md)。仍需关注：
+当前覆盖基线与剩余缺口见 [`skills/fastapiadmin-dev/references/COVERAGE-PLAN.md`](skills/fastapiadmin-dev/references/COVERAGE-PLAN.md)。仍需关注：
 
 1. 会话失效机制：停用/改密/收回权限已在下一个请求生效；
 2. 数据权限注入完整性：删除/清空/改状态等路径需继续核验；
