@@ -257,45 +257,8 @@
   padding: 32px 20px;
   color: var(--fa-gray-500);
 
-  .el-empty__description {
-    margin-top: 4px;
-  }
-
-  .fa-empty-state__title {
-    margin-bottom: var(--fa-space-2, 8px);
-    font-size: var(--fa-font-md, 14px);
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-  }
-
-  .fa-empty-state__desc {
-    font-size: var(--fa-font-sm, 12px);
-    color: var(--el-text-color-secondary);
-  }
-
-  .fa-empty-state__actions {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-    margin-top: 16px;
-  }
-
   &.fa-empty-state--compact {
     padding: 12px;
-
-    .fa-empty-state__title {
-      margin-bottom: 4px;
-      font-size: 13px;
-    }
-
-    .fa-empty-state__desc {
-      font-size: 12px;
-      text-align: center;
-    }
-
-    .fa-empty-state__actions {
-      margin-top: 10px;
-    }
   }
 }
 
