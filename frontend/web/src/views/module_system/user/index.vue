@@ -33,7 +33,6 @@
         :show-search="true"
         :disabled-search="false"
         :default-expanded="false"
-        include-audit
         :audit-item-options="userAuditOptions"
         @search="handleSearchBarSearch"
         @reset="onResetSearch"

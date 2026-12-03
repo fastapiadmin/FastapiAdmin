@@ -9,6 +9,7 @@ import { ref, computed, watch, type ComputedRef, type Ref } from "vue";
 import { useRoute } from "vue-router";
 import { $t } from "@/locales";
 import type { ColumnOption } from "@/types/component";
+import { withAuditColumns } from "@/components/tables/fa-table/audit-columns";
 /** selection / expand / index 等占位 prop，避免与业务列冲突 */
 const SPECIAL_COLUMNS: Record<string, { prop: string; label: string }> = {
   selection: { prop: "__selection__", label: $t("table.column.selection") },
@@ -132,7 +133,7 @@ export function useTableColumns<T = any>(
       const settings = JSON.parse(raw) as { order: string[]; visibility: Record<string, boolean> };
       if (!settings?.order?.length) return;
 
-      const defaultCols = columnsFactory();
+      const defaultCols = withAuditColumns(columnsFactory());
       const defaultKeys = defaultCols.map((c) => getColumnKey(c));
 
       // 按保存的顺序重排默认列，仅保留仍然存在的列
@@ -170,7 +171,7 @@ export function useTableColumns<T = any>(
     }
   }
 
-  const dynamicColumns = ref<ColumnOption<T>[]>(columnsFactory());
+  const dynamicColumns = ref<ColumnOption<T>[]>(withAuditColumns(columnsFactory()));
   const columnChecks = ref<ColumnOption<T>[]>(getColumnChecks(dynamicColumns.value));
 
   // 挂载时恢复列设置

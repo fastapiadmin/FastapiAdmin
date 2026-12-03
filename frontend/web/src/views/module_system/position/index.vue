@@ -19,7 +19,6 @@
         :show-search="true"
         :disabled-search="false"
         :default-expanded="false"
-        include-audit
         @search="handleSearchBarSearch"
         @reset="onResetSearch"
       />
@@ -366,12 +365,14 @@ const {
       {
         prop: "created_id",
         label: "创建人",
+        visible: false,
         minWidth: 100,
         formatter: (row: PositionTable) => row.created_by?.name ?? "—",
       },
       {
         prop: "updated_id",
         label: "更新人",
+        visible: false,
         minWidth: 100,
         formatter: (row: PositionTable) => row.updated_by?.name ?? "—",
       },
