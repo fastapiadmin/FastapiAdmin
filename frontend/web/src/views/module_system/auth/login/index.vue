@@ -614,7 +614,8 @@ watch(
 );
 
 const handleSubmit = async () => {
-  if (!accountFormRef.value) return;
+  if (loading.value || !accountFormRef.value) return;
+  loading.value = true;
 
   try {
     const valid = await accountFormRef.value.validate?.();
@@ -624,8 +625,6 @@ const handleSubmit = async () => {
       isClickPass.value = true;
       return;
     }
-
-    loading.value = true;
 
     await userStore.login(loginForm);
     await router.replace(resolveRedirectTarget(route.query));
@@ -651,14 +650,15 @@ const handleSubmit = async () => {
 };
 
 async function submitRegister() {
+  if (registerLoading.value) return;
   if (!registerAgreementRead.value) {
     ElMessage.warning(t("login.message.agree.required"));
     return;
   }
   if (!registerPanelRef.value) return;
+  registerLoading.value = true;
   try {
     await registerPanelRef.value.validate?.();
-    registerLoading.value = true;
     await UserAPI.register(registerForm);
     // 注册成功后自动填充登录表单并提交
     loginForm.username = registerForm.username;
@@ -678,10 +678,10 @@ async function submitRegister() {
 }
 
 async function submitForget() {
-  if (!forgetPanelRef.value) return;
+  if (forgetLoading.value || !forgetPanelRef.value) return;
+  forgetLoading.value = true;
   try {
     await forgetPanelRef.value.validate?.();
-    forgetLoading.value = true;
     await UserAPI.forgetPassword(forgetForm);
     forgetForm.username = "";
     setAuthPanel("login");
