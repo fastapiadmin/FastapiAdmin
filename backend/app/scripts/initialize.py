@@ -226,6 +226,10 @@ class InitializeData:
         for menu_id in sorted(task_ids):
             if menu_id not in existing:
                 db.add(RoleMenusModel(role_id=role.id, menu_id=menu_id))
+        # 历史上 AI 助手菜单被设为隐藏，已有数据库不会重新读取种子；启动时幂等恢复。
+        ai_menu = next((menu for menu in menus if menu.route_path == "ai/chat"), None)
+        if ai_menu and ai_menu.hidden:
+            ai_menu.hidden = False
         await db.flush()
         logger.info("✅️ 已确保普通用户拥有任务管理菜单权限")
 
