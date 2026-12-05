@@ -3,168 +3,180 @@
 <!-- 写法同 ElementPlus 官方文档组件，把属性写在 props 里面就可以了 -->
 <template>
   <section class="fa-search-bar fa-card-xs" :class="{ 'is-expanded': isExpanded }">
-    <ElForm
-      ref="formRef"
-      :model="modelValue"
-      :label-position="labelPosition"
-      @keyup.enter="emit('search', modelValue)"
-      v-bind="{ ...$attrs }"
-    >
-      <ElRow :gutter="gutter">
-        <template v-for="(item, index) in visibleFormItems" :key="item.key">
-          <div
-            v-if="item.expandOnly && (index === 0 || !visibleFormItems[index - 1]?.expandOnly)"
-            class="fa-search-bar__audit-break"
-          />
-          <ElCol
-            :class="{ 'fa-search-bar__col--audit': item.expandOnly }"
-            :data-key="item.key"
-            :xs="getColSpan(item.span, 'xs')"
-            :sm="getColSpan(item.span, 'sm')"
-            :md="getColSpan(item.span, 'md')"
-            :lg="getColSpan(item.span, 'lg')"
-            :xl="getColSpan(item.span, 'xl')"
-          >
-            <ElFormItem
-              :prop="item.key"
-              :label-width="item.label ? item.labelWidth || labelWidth : undefined"
+    <div class="fa-search-bar__layout">
+      <ElForm
+        class="fa-search-bar__form"
+        ref="formRef"
+        :model="modelValue"
+        :label-position="labelPosition"
+        @keyup.enter="emit('search', modelValue)"
+        v-bind="{ ...$attrs }"
+      >
+        <ElRow :gutter="gutter">
+          <template v-for="(item, index) in visibleFormItems" :key="item.key">
+            <div v-if="shouldBreakBefore(item, index)" class="fa-search-bar__row-break" />
+            <ElCol
+              :class="{
+                'fa-search-bar__col--audit': item.expandOnly,
+                'fa-search-bar__col--extra': isExtraItem(item),
+              }"
+              :data-key="item.key"
+              :xs="getColSpan(fieldSpan(item), 'xs')"
+              :sm="getColSpan(fieldSpan(item), 'sm')"
+              :md="getColSpan(fieldSpan(item), 'md')"
+              :lg="getColSpan(fieldSpan(item), 'lg')"
+              :xl="getColSpan(fieldSpan(item), 'xl')"
+              :style="fieldColStyle(item)"
             >
-              <template #label v-if="item.label">
-                <component v-if="typeof item.label !== 'string'" :is="item.label" />
-                <span v-else>{{ item.label }}</span>
-              </template>
-              <!-- 创建人插槽 -->
-              <template v-if="item.key === 'created_id' && !$slots.created_id">
-                <div class="w-full min-w-0">
-                  <FaUserTableSelect
-                    :placeholder="item.props?.placeholder"
-                    :model-value="
-                      modelValue?.created_id == null ? undefined : modelValue.created_id
-                    "
-                    @update:model-value="
-                      (v: number | undefined) => {
-                        modelValue['created_id'] = v;
-                      }
-                    "
-                    @confirm-click="emitImmediateSearch"
-                    @clear-click="emitImmediateSearch"
-                  />
-                </div>
-              </template>
-              <!-- 更新人插槽 -->
-              <template v-else-if="item.key === 'updated_id' && !$slots.updated_id">
-                <div class="w-full min-w-0">
-                  <FaUserTableSelect
-                    :placeholder="item.props?.placeholder"
-                    :model-value="
-                      modelValue?.updated_id == null ? undefined : modelValue.updated_id
-                    "
-                    @update:model-value="
-                      (v: number | undefined) => {
-                        modelValue['updated_id'] = v;
-                      }
-                    "
-                    @confirm-click="emitImmediateSearch"
-                    @clear-click="emitImmediateSearch"
-                  />
-                </div>
-              </template>
-              <template v-else>
-                <slot :name="item.key" :item="item" :modelValue="modelValue">
-                  <component
-                    :is="getComponent(item)"
-                    :model-value="getFieldValue(item.key)"
-                    @update:model-value="setFieldValue(item.key, $event)"
-                    v-bind="getProps(item)"
-                  >
-                    <!-- 下拉选择 -->
-                    <template v-if="item.type === 'select' && getProps(item)?.options">
-                      <ElOption
-                        v-for="option in getProps(item).options"
-                        v-bind="option"
-                        :key="option.value"
-                      />
-                    </template>
-
-                    <!-- 复选框组 -->
-                    <template v-if="item.type === 'checkboxgroup' && getProps(item)?.options">
-                      <ElCheckbox
-                        v-for="option in getProps(item).options"
-                        v-bind="option"
-                        :key="option.value"
-                      />
-                    </template>
-
-                    <!-- 单选框组 -->
-                    <template v-if="item.type === 'radiogroup' && getProps(item)?.options">
-                      <ElRadio
-                        v-for="option in getProps(item).options"
-                        v-bind="option"
-                        :key="option.value"
-                      />
-                    </template>
-
-                    <!-- 动态插槽支持 -->
-                    <template
-                      v-for="(slotFn, slotName) in getSlots(item)"
-                      :key="slotName"
-                      #[slotName]
+              <ElFormItem
+                :prop="item.key"
+                :label-width="item.label ? item.labelWidth || labelWidth : undefined"
+              >
+                <template #label v-if="item.label">
+                  <component v-if="typeof item.label !== 'string'" :is="item.label" />
+                  <span v-else>{{ item.label }}</span>
+                </template>
+                <!-- 创建人插槽 -->
+                <template v-if="item.key === 'created_id' && !$slots.created_id">
+                  <div class="w-full min-w-0">
+                    <FaUserTableSelect
+                      :placeholder="item.props?.placeholder"
+                      :model-value="
+                        modelValue?.created_id == null ? undefined : modelValue.created_id
+                      "
+                      @update:model-value="
+                        (v: number | undefined) => {
+                          modelValue['created_id'] = v;
+                        }
+                      "
+                      @confirm-click="emitImmediateSearch"
+                      @clear-click="emitImmediateSearch"
+                    />
+                  </div>
+                </template>
+                <!-- 更新人插槽 -->
+                <template v-else-if="item.key === 'updated_id' && !$slots.updated_id">
+                  <div class="w-full min-w-0">
+                    <FaUserTableSelect
+                      :placeholder="item.props?.placeholder"
+                      :model-value="
+                        modelValue?.updated_id == null ? undefined : modelValue.updated_id
+                      "
+                      @update:model-value="
+                        (v: number | undefined) => {
+                          modelValue['updated_id'] = v;
+                        }
+                      "
+                      @confirm-click="emitImmediateSearch"
+                      @clear-click="emitImmediateSearch"
+                    />
+                  </div>
+                </template>
+                <template v-else>
+                  <slot :name="item.key" :item="item" :modelValue="modelValue">
+                    <component
+                      :is="getComponent(item)"
+                      :model-value="getFieldValue(item.key)"
+                      @update:model-value="setFieldValue(item.key, $event)"
+                      v-bind="getProps(item)"
                     >
-                      <component :is="slotFn" />
-                    </template>
-                  </component>
-                </slot>
-              </template>
-            </ElFormItem>
-          </ElCol>
-        </template>
-        <ElCol :xs="24" :sm="24" :md="span" :lg="span" :xl="span" class="action-column">
-          <div class="action-buttons-wrapper" :style="actionButtonsStyle">
-            <div class="form-buttons">
-              <ElTooltip
-                v-if="showReset"
-                :content="t('table.searchBar.resetTooltip')"
-                placement="top"
+                      <!-- 下拉选择 -->
+                      <template v-if="item.type === 'select' && getProps(item)?.options">
+                        <ElOption
+                          v-for="option in getProps(item).options"
+                          v-bind="option"
+                          :key="option.value"
+                        />
+                      </template>
+
+                      <!-- 复选框组 -->
+                      <template v-if="item.type === 'checkboxgroup' && getProps(item)?.options">
+                        <ElCheckbox
+                          v-for="option in getProps(item).options"
+                          v-bind="option"
+                          :key="option.value"
+                        />
+                      </template>
+
+                      <!-- 单选框组 -->
+                      <template v-if="item.type === 'radiogroup' && getProps(item)?.options">
+                        <ElRadio
+                          v-for="option in getProps(item).options"
+                          v-bind="option"
+                          :key="option.value"
+                        />
+                      </template>
+
+                      <!-- 动态插槽支持 -->
+                      <template
+                        v-for="(slotFn, slotName) in getSlots(item)"
+                        :key="slotName"
+                        #[slotName]
+                      >
+                        <component :is="slotFn" />
+                      </template>
+                    </component>
+                  </slot>
+                </template>
+              </ElFormItem>
+            </ElCol>
+          </template>
+        </ElRow>
+      </ElForm>
+
+      <div class="fa-search-bar__actions">
+        <div class="action-buttons-wrapper" :style="actionButtonsStyle">
+          <div class="form-buttons">
+            <ElTooltip
+              v-if="showReset"
+              :content="t('table.searchBar.resetTooltip')"
+              placement="top"
+            >
+              <ElButton class="reset-button" @click="handleReset" v-ripple>
+                <template #icon>
+                  <FaSvgIcon icon="ri:refresh-line" />
+                </template>
+                {{ t("table.searchBar.reset") }}
+              </ElButton>
+            </ElTooltip>
+            <ElTooltip
+              v-if="showSearch"
+              :content="t('table.searchBar.searchTooltip')"
+              placement="top"
+            >
+              <ElButton
+                type="primary"
+                class="search-button"
+                @click="handleSearch"
+                v-ripple
+                :disabled="disabledSearch"
               >
-                <ElButton class="reset-button" @click="handleReset" v-ripple>
-                  <template #icon>
-                    <FaSvgIcon icon="ri:refresh-line" />
-                  </template>
-                  {{ t("table.searchBar.reset") }}
-                </ElButton>
-              </ElTooltip>
-              <ElTooltip
-                v-if="showSearch"
-                :content="t('table.searchBar.searchTooltip')"
-                placement="top"
-              >
-                <ElButton
-                  type="primary"
-                  class="search-button"
-                  @click="handleSearch"
-                  v-ripple
-                  :disabled="disabledSearch"
-                >
-                  <template #icon>
-                    <FaSvgIcon icon="ri:search-line" />
-                  </template>
-                  {{ t("table.searchBar.search") }}
-                </ElButton>
-              </ElTooltip>
-            </div>
-            <div v-if="shouldShowExpandToggle" class="filter-toggle" @click="toggleExpand">
-              <span>{{ expandToggleText }}</span>
-              <div class="icon-wrapper">
-                <ElIcon>
-                  <ArrowUpBold v-if="isExpanded" />
-                  <ArrowDownBold v-else />
-                </ElIcon>
-              </div>
-            </div>
+                <template #icon>
+                  <FaSvgIcon icon="ri:search-line" />
+                </template>
+                {{ t("table.searchBar.search") }}
+              </ElButton>
+            </ElTooltip>
           </div>
-        </ElCol>
-      </ElRow>
-    </ElForm>
+          <ElLink
+            v-if="shouldShowExpandToggle"
+            type="primary"
+            underline="never"
+            class="filter-toggle"
+            tabindex="0"
+            @click="toggleExpand"
+            @keydown.enter.prevent="toggleExpand"
+            @keydown.space.prevent="toggleExpand"
+          >
+            <span>{{ expandToggleText }}</span>
+            <ElIcon class="icon-wrapper">
+              <ArrowUpBold v-if="isExpanded" />
+              <ArrowDownBold v-else />
+            </ElIcon>
+          </ElLink>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -241,11 +253,27 @@ const componentMap = {
 };
 
 const { width } = useWindowSize();
+const isDesktopSearch = computed(() => width.value > 1024);
+
+function fieldColStyle(item: { expandOnly?: boolean }) {
+  if (!isDesktopSearch.value || item.expandOnly) return undefined;
+  return { flex: "1 1 180px", maxWidth: "320px" };
+}
+
 const { t } = useI18n();
 const isMobile = computed(() => width.value < 500); // 表单窄布局阈值
 /** H5 压缩模式：收起时只显示 1 个搜索项 */
 const h5Compact = computed(() => width.value < 768);
-const maxItemsPerRow = computed(() => (h5Compact.value ? 1 : Math.floor(24 / props.span) - 1));
+const maxItemsPerRow = computed(() =>
+  h5Compact.value ? 1 : Math.floor(24 / Math.max(8, props.span))
+);
+
+/** 普通查询字段最少占 8/24（每行 3 个）；时间范围字段最少占 12/24，避免日期区间被压扁 */
+function fieldSpan(item: SearchFormItem): number {
+  const type = String(item.type ?? item.props?.type ?? "");
+  const isRange = type.includes("range");
+  return Math.max(isRange ? 12 : 8, item.span ?? props.span);
+}
 
 const formInstance = useTemplateRef<FormInstance>("formRef");
 
@@ -282,7 +310,7 @@ export interface SearchFormItem {
 interface Props {
   /** 表单数据 */
   items: SearchFormItem[];
-  /** 每列的宽度（基于 24 格布局） */
+  /** 兼容旧配置的列宽；普通查询字段统一最小 8/24（每行 3 个），宽字段可传 12/24 */
   span?: number;
   /** 表单控件间隙 */
   gutter?: number;
@@ -315,7 +343,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   items: () => [],
-  span: 6,
+  span: 8,
   gutter: 12,
   isExpand: false,
   labelPosition: "right",
@@ -468,6 +496,24 @@ const visibleFormItems = computed(() => {
 /**
  * 非隐藏表单项总数（包含审计字段）
  */
+const collapsedItemKeys = computed(() => {
+  const firstRowItems = mergedItems.value
+    .filter((item) => !item.hidden && !item.expandOnly)
+    .slice(0, maxItemsPerRow.value);
+  return new Set(firstRowItems.map((item) => item.key));
+});
+
+/** 展开后不属于第一行固定字段的项，统一排到第二行 */
+const isExtraItem = (item: SearchFormItem): boolean => {
+  return isExpanded.value && !collapsedItemKeys.value.has(item.key);
+};
+
+const shouldBreakBefore = (item: SearchFormItem, index: number): boolean => {
+  if (!isExtraItem(item)) return false;
+  const previous = visibleFormItems.value[index - 1];
+  return !previous || !isExtraItem(previous);
+};
+
 const visibleItemCount = computed(() => mergedItems.value.filter((item) => !item.hidden).length);
 
 /**
@@ -546,78 +592,74 @@ const { span, gutter, labelPosition, labelWidth } = toRefs(props);
 .fa-search-bar {
   padding: 15px 20px 0;
 
-  /* 审计字段单独换行，避免展开后压缩原查询字段 */
-  :deep(.fa-search-bar__audit-break) {
+  /* 展开项统一从第二行开始，第一行保持原查询布局 */
+  .fa-search-bar__row-break {
     flex: 0 0 100%;
+    order: 2;
     width: 100%;
     height: 0;
-    order: 2;
   }
 
-  :deep(.el-row > .action-column) {
-    order: 1;
-  }
-
-  :deep(.el-row > .fa-search-bar__col--audit) {
+  .fa-search-bar__col--audit,
+  .fa-search-bar__col--extra {
     order: 3;
   }
 
-  /* 统一列表页查询区：字段有统一最大宽度，操作区固定并靠右；审计日期字段单独放宽 */
-  @media (width > 1024px) {
-    :deep(.el-row > .el-col:not(.action-column):not(.fa-search-bar__col--audit)) {
-      flex: 1 1 180px !important;
-      max-width: 320px !important;
-    }
-
-    :deep(.el-row > .action-column) {
-      flex: 0 0 260px !important;
-      max-width: 260px !important;
-      margin-left: auto;
-    }
+  .fa-search-bar__layout {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
   }
 
-  .action-column {
-    flex: 1;
-    max-width: 100%;
+  .fa-search-bar__form {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 
-    .action-buttons-wrapper {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      margin-bottom: 12px;
+  .fa-search-bar__actions {
+    flex: 0 0 auto;
+  }
+
+  .action-buttons-wrapper {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: 12px;
+  }
+
+  .form-buttons {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+  }
+
+  .filter-toggle {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    margin-left: 10px;
+    line-height: 32px;
+    color: var(--theme-color);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.2s ease;
+
+    &:hover {
+      color: var(--el-color-primary);
     }
 
-    .form-buttons {
-      display: flex;
-      gap: 8px;
+    span {
+      font-size: 14px;
+      user-select: none;
     }
 
-    .filter-toggle {
+    .icon-wrapper {
       display: flex;
       align-items: center;
-      margin-left: 10px;
-      line-height: 32px;
-      color: var(--theme-color);
-      cursor: pointer;
-      transition: color 0.2s ease;
-
-      &:hover {
-        color: var(--ElColor-primary);
-      }
-
-      span {
-        font-size: 14px;
-        user-select: none;
-      }
-
-      .icon-wrapper {
-        display: flex;
-        align-items: center;
-        margin-left: 4px;
-        font-size: 14px;
-        transition: transform 0.2s ease;
-      }
+      margin-left: 4px;
+      font-size: 14px;
+      transition: transform 0.2s ease;
     }
   }
 }
@@ -627,21 +669,28 @@ const { span, gutter, labelPosition, labelWidth } = toRefs(props);
   .fa-search-bar {
     padding: 16px 16px 0;
 
-    .action-column {
-      .action-buttons-wrapper {
-        flex-direction: row;
-        gap: 8px;
-        align-items: center;
+    .fa-search-bar__layout {
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .fa-search-bar__actions {
+      width: 100%;
+    }
+
+    .action-buttons-wrapper {
+      flex-direction: row;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+
+      .form-buttons {
         justify-content: center;
+      }
 
-        .form-buttons {
-          justify-content: center;
-        }
-
-        .filter-toggle {
-          justify-content: center;
-          margin-left: 0;
-        }
+      .filter-toggle {
+        justify-content: center;
+        margin-left: 0;
       }
     }
   }

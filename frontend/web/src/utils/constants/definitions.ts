@@ -14,4 +14,5 @@ export const WEB_LINKS = {
   COMMUNITY: "https://service.fastapiadmin.com",
   BILIBILI: "https://space.bilibili.com/425500936?spm_id_from=333.1007.0.0",
   INTRODUCE: "https://service.fastapiadmin.com",
+  APP: "https://service.fastapiadmin.com/app",
 };

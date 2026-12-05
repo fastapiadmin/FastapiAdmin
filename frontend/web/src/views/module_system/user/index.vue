@@ -6,6 +6,7 @@
     v-model:columns="columnChecks"
     :loading="loading"
     :side-width="260"
+    card-surface
     @refresh="refreshData"
   >
     <template #side>
@@ -25,7 +26,6 @@
         v-model="searchForm"
         :items="userSearchItems"
         :rules="searchBarRules"
-        :span="6"
         :label-width="56"
         :is-expand="false"
         :show-expand="true"
@@ -162,7 +162,7 @@
             <!-- 头像 → 自定义渲染 -->
             <template #avatar="{ row }">
               <ElAvatar v-if="row?.avatar" :src="row?.avatar as string" size="small" />
-              <ElAvatar v-else icon="UserFilled" size="small" />
+              <ElAvatar v-else :icon="UserFilled" size="small" />
             </template>
             <!-- 性别 → 三种状态 Tag -->
             <template #gender="{ row }">
@@ -1043,19 +1043,5 @@ async function handleMoreClick(value: "enable" | "disable") {
 .user-dept-side {
   width: 100%;
   height: 100%;
-}
-
-/* 用户页在 FaWorkbench 左侧树布局里，右侧表格需与角色/岗位页保持同一卡片表面 */
-.user-management-page :deep(.fa-workbench__main .el-card.fa-table-card) {
-  background: var(--default-box-color);
-  border: 1px solid var(--fa-card-border) !important;
-  box-shadow: none;
-}
-
-@media (width > 1024px) {
-  /* 两个时间范围之间额外留出呼吸间距 */
-  .user-management-page :deep(.fa-search-bar .el-col[data-key="updated_time"]) {
-    margin-left: 24px;
-  }
 }
 </style>

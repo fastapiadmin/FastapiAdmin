@@ -1,0 +1,120 @@
+/* CodeMirror VS Code 风格主题（仅在显式指定 theme 时生效） */
+.cm-s-vs-code-light.CodeMirror {
+  font-family:
+    "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #1f2328;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.cm-s-vs-code-light .CodeMirror-gutters {
+  background: #f7f8fa;
+  border-right: 1px solid #e6e8ec;
+}
+
+.cm-s-vs-code-light .CodeMirror-linenumber {
+  color: #9aa4b2;
+}
+
+.cm-s-vs-code-light .CodeMirror-cursor {
+  border-left: 2px solid #1f6feb;
+}
+
+.cm-s-vs-code-light .CodeMirror-selected,
+.cm-s-vs-code-light .CodeMirror-focused .CodeMirror-selected {
+  background: #dbeafe;
+}
+
+.cm-s-vs-code-light .CodeMirror-activeline-background {
+  background: #f5f8ff;
+}
+
+.cm-s-vs-code-light .cm-keyword {
+  color: #cf222e;
+}
+
+.cm-s-vs-code-light .cm-string,
+.cm-s-vs-code-light .cm-string-2 {
+  color: #0a7d33;
+}
+
+.cm-s-vs-code-light .cm-number,
+.cm-s-vs-code-light .cm-atom {
+  color: #0550ae;
+}
+
+.cm-s-vs-code-light .cm-comment {
+  color: #6e7781;
+}
+
+.cm-s-vs-code-light .cm-builtin,
+.cm-s-vs-code-light .cm-def {
+  color: #8250df;
+}
+
+.cm-s-vs-code-light .cm-operator,
+.cm-s-vs-code-light .cm-meta {
+  color: #57606a;
+}
+
+.cm-s-vs-code-dark.CodeMirror {
+  font-family:
+    "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d4d4d4;
+  background: #1e1e1e;
+  border-radius: 8px;
+}
+
+.cm-s-vs-code-dark .CodeMirror-gutters {
+  background: #252526;
+  border-right: 1px solid #333;
+}
+
+.cm-s-vs-code-dark .CodeMirror-linenumber {
+  color: #858585;
+}
+
+.cm-s-vs-code-dark .CodeMirror-cursor {
+  border-left: 2px solid #aeafad;
+}
+
+.cm-s-vs-code-dark .CodeMirror-selected,
+.cm-s-vs-code-dark .CodeMirror-focused .CodeMirror-selected {
+  background: #264f78;
+}
+
+.cm-s-vs-code-dark .CodeMirror-activeline-background {
+  background: #2a2d2e;
+}
+
+.cm-s-vs-code-dark .cm-keyword {
+  color: #569cd6;
+}
+
+.cm-s-vs-code-dark .cm-string,
+.cm-s-vs-code-dark .cm-string-2 {
+  color: #ce9178;
+}
+
+.cm-s-vs-code-dark .cm-number,
+.cm-s-vs-code-dark .cm-atom {
+  color: #b5cea8;
+}
+
+.cm-s-vs-code-dark .cm-comment {
+  color: #6a9955;
+}
+
+.cm-s-vs-code-dark .cm-builtin,
+.cm-s-vs-code-dark .cm-def {
+  color: #dcdcaa;
+}
+
+.cm-s-vs-code-dark .cm-operator,
+.cm-s-vs-code-dark .cm-meta {
+  color: #d4d4d4;
+}

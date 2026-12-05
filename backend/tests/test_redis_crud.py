@@ -48,6 +48,13 @@ async def test_clear_and_pattern_and_hash(redis) -> None:
 async def test_error_fallbacks() -> None:
     class Bad:
         def __getattr__(self, name):
+            if name == "scan_iter":
+                def bad_scan(*a, **k):
+                    async def gen():
+                        raise RuntimeError()
+                        yield  # pragma: no cover
+                    return gen()
+                return bad_scan
             async def fail(*a, **k): raise RuntimeError()
             return fail
     c = RedisCURD(Bad())

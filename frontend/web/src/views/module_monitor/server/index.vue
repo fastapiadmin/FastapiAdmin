@@ -48,7 +48,7 @@
 
       <ElRow :gutter="16" class="monitor-row">
         <ElCol :xs="24" :lg="12">
-          <ElCard shadow="never" class="monitor-panel">
+          <ElCard shadow="never" class="monitor-panel" body-class="flex-1">
             <template #header>
               <div class="monitor-panel__head">
                 <div class="monitor-panel__title">
@@ -85,7 +85,7 @@
         </ElCol>
 
         <ElCol :xs="24" :lg="12">
-          <ElCard shadow="never" class="monitor-panel">
+          <ElCard shadow="never" class="monitor-panel" body-class="flex-1">
             <template #header>
               <div class="monitor-panel__head">
                 <div class="monitor-panel__title">
@@ -122,7 +122,7 @@
         </ElCol>
       </ElRow>
 
-      <ElCard shadow="never" class="monitor-panel">
+      <ElCard shadow="never" class="monitor-panel" body-class="flex-1">
         <template #header>
           <div class="monitor-panel__head">
             <div class="monitor-panel__title">
@@ -164,7 +164,7 @@
 
       <ElRow :gutter="16" class="monitor-row">
         <ElCol :xs="24" :lg="12">
-          <ElCard shadow="never" class="monitor-panel monitor-panel--muted">
+          <ElCard shadow="never" class="monitor-panel monitor-panel--muted" body-class="flex-1">
             <template #header>
               <div class="monitor-panel__title">
                 <FaSvgIcon icon="ri:server-line" />
@@ -180,7 +180,7 @@
           </ElCard>
         </ElCol>
         <ElCol :xs="24" :lg="12">
-          <ElCard shadow="never" class="monitor-panel monitor-panel--muted">
+          <ElCard shadow="never" class="monitor-panel monitor-panel--muted" body-class="flex-1">
             <template #header>
               <div class="monitor-panel__title">
                 <FaSvgIcon icon="ri:code-s-slash-line" />
@@ -424,8 +424,8 @@ onUnmounted(stopRefreshTimer);
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-  min-height: 0;
   height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -440,10 +440,9 @@ onUnmounted(stopRefreshTimer);
   gap: 16px;
   min-height: 0;
   padding-right: 2px;
-  overflow-y: auto;
-  overflow-x: clip;
-  overscroll-behavior: contain;
+  overflow: clip auto;
   scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 
 .monitor-page__body > * {
@@ -453,29 +452,29 @@ onUnmounted(stopRefreshTimer);
 .monitor-head {
   display: flex;
   flex-wrap: wrap;
+  gap: 16px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
   padding: 18px 20px;
+  background: var(--default-box-color);
   border: 1px solid var(--fa-border-subtle);
   border-radius: 12px;
-  background: var(--default-box-color);
 }
 
 .monitor-head__status {
   display: flex;
-  align-items: flex-start;
   gap: 12px;
+  align-items: flex-start;
   min-width: 0;
 }
 
 .monitor-dot {
+  flex: none;
   width: 10px;
   height: 10px;
   margin-top: 8px;
   border-radius: 50%;
-  flex: none;
-  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentcolor 14%, transparent);
 }
 
 .monitor-dot.is-success {
@@ -495,9 +494,9 @@ onUnmounted(stopRefreshTimer);
 
 .monitor-head__title {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  align-items: center;
   font-size: 18px;
   font-weight: 600;
   color: var(--fa-text-1);
@@ -523,8 +522,8 @@ onUnmounted(stopRefreshTimer);
 .monitor-head__actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 14px;
+  align-items: center;
 }
 
 .monitor-updated,
@@ -535,8 +534,8 @@ onUnmounted(stopRefreshTimer);
 
 .monitor-auto {
   display: inline-flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
   cursor: pointer;
 }
 
@@ -547,14 +546,14 @@ onUnmounted(stopRefreshTimer);
 }
 
 .monitor-row {
-  margin-bottom: 0;
   row-gap: 16px;
+  margin-bottom: 0;
 }
 
 .monitor-panel {
-  border-radius: 12px;
-  border-color: var(--fa-border-subtle);
   background: var(--default-box-color);
+  border-color: var(--fa-border-subtle);
+  border-radius: 12px;
 }
 
 .monitor-panel + .monitor-panel {
@@ -574,28 +573,23 @@ onUnmounted(stopRefreshTimer);
   height: 100%;
 }
 
-.monitor-row .el-col > .monitor-panel :deep(.el-card__body) {
-  flex: 1;
-}
-
 .monitor-panel__head {
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
 }
 
 .monitor-panel__title {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
   font-size: 15px;
   font-weight: 600;
   color: var(--fa-text-1);
 }
 
-.monitor-panel__title :deep(svg),
 .monitor-panel__title .fa-svg-icon {
   color: var(--el-color-primary);
 }
@@ -613,23 +607,23 @@ onUnmounted(stopRefreshTimer);
 
 .resource-body {
   display: flex;
-  align-items: center;
   gap: 24px;
+  align-items: center;
 }
 
 .resource-metrics {
   display: grid;
+  flex: 1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  flex: 1;
   min-width: 0;
 }
 
 .resource-metric {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--default-box-color);
   min-width: 0;
+  padding: 10px 12px;
+  background: var(--default-box-color);
+  border-radius: 8px;
 }
 
 .resource-metric span {
@@ -641,25 +635,25 @@ onUnmounted(stopRefreshTimer);
 .resource-metric strong {
   display: block;
   margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 14px;
   font-weight: 600;
   color: var(--fa-text-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .resource-ring__value {
   font-size: 26px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1.1;
   color: var(--fa-text-1);
-  font-variant-numeric: tabular-nums;
 }
 
 .resource-ring__value small {
-  font-size: 12px;
   margin-left: 1px;
+  font-size: 12px;
   color: var(--fa-text-3);
 }
 
@@ -673,17 +667,17 @@ onUnmounted(stopRefreshTimer);
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
-  margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px dashed var(--fa-border-subtle);
+  margin-top: 16px;
   font-size: 12px;
   color: var(--fa-text-3);
+  border-top: 1px dashed var(--fa-border-subtle);
 }
 
 .monitor-legend span {
   display: inline-flex;
-  align-items: center;
   gap: 5px;
+  align-items: center;
 }
 
 .monitor-legend i {
@@ -706,16 +700,16 @@ onUnmounted(stopRefreshTimer);
 
 .disk-usage {
   display: flex;
-  align-items: center;
   gap: 10px;
+  align-items: center;
 }
 
 .disk-usage__value {
   width: 48px;
-  text-align: right;
   font-size: 12px;
-  color: var(--fa-text-2);
   font-variant-numeric: tabular-nums;
+  color: var(--fa-text-2);
+  text-align: right;
 }
 
 .monitor-panel--muted {
@@ -741,11 +735,11 @@ onUnmounted(stopRefreshTimer);
 .info-item strong {
   display: block;
   margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   font-weight: 500;
   color: var(--fa-text-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -753,13 +747,13 @@ onUnmounted(stopRefreshTimer);
   grid-column: 1 / -1;
 }
 
-@media (max-width: 1400px) {
+@media (width <= 1400px) {
   .monitor-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 992px) {
+@media (width <= 992px) {
   .resource-body {
     flex-direction: column;
     align-items: stretch;
@@ -770,7 +764,7 @@ onUnmounted(stopRefreshTimer);
   }
 }
 
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .monitor-head {
     align-items: flex-start;
   }
@@ -782,8 +776,8 @@ onUnmounted(stopRefreshTimer);
   }
 
   .monitor-head__actions {
-    width: 100%;
     justify-content: space-between;
+    width: 100%;
   }
 
   .monitor-head__title {

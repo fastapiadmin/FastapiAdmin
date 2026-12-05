@@ -596,7 +596,13 @@
       "closeRight": "Close right",
       "closeOther": "Close other",
       "closeAll": "Close all"
-    }
+    },
+    "bookmarkAdd": "Add to quick links",
+    "bookmarkRemove": "Remove bookmark",
+    "bookmarkAdded": "Added to quick links",
+    "bookmarkRemoved": "Removed from quick links",
+    "bookmarkLimit": "Up to 16 quick links",
+    "bookmarkFail": "Failed to save bookmark"
   },
   "login": {
     "leftView": {

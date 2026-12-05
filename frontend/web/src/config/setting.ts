@@ -58,6 +58,8 @@ export const SETTING_DEFAULT_CONFIG = {
   showLangSelect: true,
   /** 是否显示通知 */
   showNotification: true,
+  /** 是否显示 AI 悬浮助手入口（默认开启） */
+  showAiAssistant: true,
   /** 是否显示标签视图 */
   showTagsView: true,
   /** 是否显示应用Logo */
@@ -82,8 +84,6 @@ export const SETTING_DEFAULT_CONFIG = {
   guideVisible: false,
   /** 是否启动引导 */
   showGuide: true,
-  /** 是否开启AI助手 */
-  aiEnabled: false,
   /** 是否开启灰色模式 */
   grayMode: false,
   /** 页面切换动画 */

@@ -38,13 +38,13 @@ const fastEnterConfig: FastEnterConfig = {
       routeName: "FastlinkPricing",
     },
     {
-      name: "聊天",
-      description: "即时通讯功能",
-      icon: "ri:user-line",
-      iconColor: "#13DEB9",
+      name: "AI 智能助手",
+      description: "对话、问答与任务执行",
+      icon: "ri:sparkling-line",
+      iconColor: "#7C5CFF",
       enabled: true,
       order: 4,
-      routeName: "FastlinkFachat",
+      routeName: "Chat",
     },
     {
       name: "官方文档",

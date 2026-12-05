@@ -1,124 +1,120 @@
 <template>
-  <!-- 悬浮按钮 -->
-  <div>
-    <!-- AI 助手图标按钮 -->
-    <ElButton
-      v-if="!dialogVisible && !fabCollapsed"
-      class="fixed z-9999 w-15 h-15 shadow-(--el-box-shadow) transition-all duration-300 hover:shadow-(--el-box-shadow-dark)r:scale-110"
-      type="primary"
-      circle
-      size="large"
-      :style="fabStyle"
-      @contextmenu.prevent="fabCollapsed = true"
-      @click="handleOpen"
-    >
-      <FaSvgIcon :icon="resolveIconForFaSvgIcon('ai')" class="w-8 h-8" />
-    </ElButton>
+  <ElDrawer
+    v-model="drawerOpen"
+    direction="rtl"
+    :with-header="false"
+    :size="drawerSize"
+    class="ai-assistant-drawer"
+    append-to-body
+    @open="handleOpen"
+  >
+    <div class="ai-assistant-resizer" title="拖动调整宽度" @pointerdown="onResizeStart" />
+    <div class="ai-assistant-panel">
+      <header class="ai-assistant-panel__header">
+        <div class="ai-assistant-panel__title">
+          <span class="ai-assistant-panel__mark">
+            <FaSvgIcon :icon="assistantIcon" />
+          </span>
+          <span>AI 智能助手</span>
+        </div>
+        <button
+          type="button"
+          class="ai-assistant-panel__close"
+          aria-label="关闭 AI 助手"
+          @click="handleClose"
+        >
+          <FaSvgIcon icon="ri:close-line" />
+        </button>
+      </header>
 
-    <!-- 收缩态：贴边小标签，避免遮挡表单控件 -->
-    <div
-      v-if="!dialogVisible && fabCollapsed"
-      class="fixed z-9999 inline-flex items-center justify-center w-10.5 h-10.5 text-sm font-semibold text-(--el-color-white) cursor-pointer select-none bg-(--el-color-primary) rounded-full shadow-(--el-box-shadow)"
-      :style="fabStyle"
-      @click="fabCollapsed = false"
-    >
-      AI
-    </div>
+      <div class="ai-assistant-panel__body">
+        <div class="ai-command-intro">
+          <span class="ai-command-intro__eyebrow">QUICK ACTION</span>
+          <h3>需要我做什么？</h3>
+          <p>用一句话描述，AI 会帮你找到页面或执行操作。</p>
+        </div>
 
-    <!-- AI 对话框 -->
-    <FaDialog
-      v-model="dialogVisible"
-      title="AI 智能助手"
-      width="600px"
-      :close-on-click-modal="false"
-    >
-      <!-- 命令输入 -->
-      <div class="mb-4">
         <ElInput
           v-model="command"
           type="textarea"
-          :rows="3"
-          placeholder="试试说：打开角色管理页面&#10;或者：跳转到用户管理&#10;按 Ctrl+Enter 快速发送"
+          :autosize="{ minRows: 2, maxRows: 4 }"
+          resize="none"
+          placeholder="例如：打开用户管理，或搜索 test 用户"
           :disabled="loading"
           @keydown.ctrl.enter="handleExecute"
         />
-      </div>
 
-      <!-- 快捷命令示例 -->
-      <div class="mb-5">
-        <div class="mb-2 text-sm text-(--el-text-color-secondary)">💡 试试这些命令：</div>
-        <ElTag
-          v-for="example in examples"
-          :key="example"
-          class="mr-2 mb-2 cursor-pointer transition-all duration-300 hover:shadow-(--el-box-shadow-light) hover:-translate-y-0.5"
-          @click="command = example"
-        >
-          {{ example }}
-        </ElTag>
-      </div>
+        <div class="ai-command-examples">
+          <div class="ai-command-examples__head">
+            <span>快捷命令</span>
+            <span>点击填入</span>
+          </div>
+          <button
+            v-for="example in examples"
+            :key="example"
+            type="button"
+            class="ai-command-example"
+            @click="command = example"
+          >
+            <span>{{ example }}</span>
+            <FaSvgIcon icon="ri:arrow-right-up-line" />
+          </button>
+        </div>
 
-      <!-- AI 响应结果 -->
-      <div v-if="response" class="mt-4">
-        <ElAlert :title="response.explanation" type="success" :closable="false" show-icon />
-
-        <!-- 将要执行的操作 -->
-        <div v-if="response.action" class="p-3 mt-3 bg-(--el-fill-color-light) rounded-lg">
-          <div class="mb-2 text-sm font-semibold text-(--el-text-color-primary)">🎯 将要执行：</div>
-          <div class="flex gap-2 items-center text-(--el-text-color-regular)">
-            <div v-if="response.action.type === 'navigate'">
-              <ElIcon class="text-(--el-color-primary)"><Position /></ElIcon>
-              跳转到：
-              <strong>{{ response.action.pageName }}</strong>
-              <span v-if="response.action.query" class="ml-2">
-                并搜索：
-                <ElTag type="warning" size="small">{{ response.action.query }}</ElTag>
-              </span>
-            </div>
-            <div v-if="response.action.type === 'navigate-and-execute'">
-              <ElIcon class="text-(--el-color-primary)"><Position /></ElIcon>
-              跳转至：
-              <strong>{{ response.action.pageName }}</strong>
-              <span v-if="response.action.query" class="ml-2">
-                并搜索：
-                <ElTag type="warning" size="small">{{ response.action.query }}</ElTag>
-              </span>
-              <ElDivider direction="vertical" />
-              <ElIcon class="text-(--el-color-primary)"><Tools /></ElIcon>
-              执行：
-              <strong>{{ response.action.functionCall.name }}</strong>
-            </div>
-            <div v-if="response.action.type === 'execute'">
-              <ElIcon class="text-(--el-color-primary)"><Tools /></ElIcon>
-              执行：
-              <strong>{{ response.action.functionName }}</strong>
+        <div v-if="response" class="ai-command-response">
+          <ElAlert :title="response.explanation" type="success" :closable="false" show-icon />
+          <div v-if="response.action" class="ai-command-action">
+            <div class="ai-command-action__head">将要执行</div>
+            <div class="ai-command-action__body">
+              <div v-if="response.action.type === 'navigate'">
+                <ElIcon><Position /></ElIcon>
+                跳转到 <strong>{{ response.action.pageName }}</strong>
+                <span v-if="response.action.query">
+                  ，并搜索 <ElTag type="warning" size="small">{{ response.action.query }}</ElTag>
+                </span>
+              </div>
+              <div v-if="response.action.type === 'navigate-and-execute'">
+                <ElIcon><Position /></ElIcon>
+                跳转至 <strong>{{ response.action.pageName }}</strong>
+                <span v-if="response.action.query">
+                  ，并搜索 <ElTag type="warning" size="small">{{ response.action.query }}</ElTag>
+                </span>
+                <ElDivider direction="vertical" />
+                <ElIcon><Tools /></ElIcon>
+                执行 <strong>{{ response.action.functionCall.name }}</strong>
+              </div>
+              <div v-if="response.action.type === 'execute'">
+                <ElIcon><Tools /></ElIcon>
+                执行 <strong>{{ response.action.functionName }}</strong>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <template #footer>
-        <div class="flex gap-3 justify-end">
-          <ElButton @click="handleClose">取消</ElButton>
+      <footer class="ai-assistant-panel__footer">
+        <span class="ai-command-hint">Ctrl + Enter 执行</span>
+        <div class="ai-command-actions">
+          <ElButton text @click="openWorkspace">打开完整助手</ElButton>
           <ElButton type="primary" :loading="loading" @click="handleExecute">
             <ElIcon><MagicStick /></ElIcon>
             执行命令
           </ElButton>
         </div>
-      </template>
-    </FaDialog>
-  </div>
+      </footer>
+    </div>
+  </ElDrawer>
 </template>
 
 <script setup lang="ts">
 defineOptions({ name: "FaAiAssistant" });
 
-import { resolveIconForFaSvgIcon } from "@utils";
-import { nextTick, onBeforeUnmount, onMounted, watch, ref, computed } from "vue";
+import { onBeforeUnmount, ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { MagicStick, Position, Tools } from "@element-plus/icons-vue";
 import { useSettingsStore } from "@stores";
-import { AiChatAPI, ChatSession, ChatSessionDetail } from "@/api/module_ai/chat";
+import { AiChatAPI, ChatSession, ChatSessionDetail } from "@/api/module_task/ai/chat";
 
 type ToolFunctionCall = {
   name: string;
@@ -154,8 +150,49 @@ type AiResponse = {
 const router = useRouter();
 const settingsStore = useSettingsStore();
 
+// 悬浮助手图标：比默认 ai 图标更有机器人形态
+const assistantIcon = "ri:sparkling-line";
+
 // 状态管理
-const dialogVisible = ref(false);
+const drawerOpen = computed({
+  get: () => settingsStore.aiAssistantOpen,
+  set: (value: boolean) => {
+    settingsStore.aiAssistantOpen = value;
+  },
+});
+
+const drawerWidth = useStorage<number>("vea:ui:ai_assistant_width", 460);
+const drawerSize = computed(() => `${drawerWidth.value}px`);
+let resizing = false;
+let resizeStartX = 0;
+let resizeStartWidth = 0;
+
+function onResizeStart(event: PointerEvent): void {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  resizing = true;
+  resizeStartX = event.clientX;
+  resizeStartWidth = drawerWidth.value;
+  window.addEventListener("pointermove", onResizeMove);
+  window.addEventListener("pointerup", onResizeEnd, { once: true });
+  document.body.style.cursor = "col-resize";
+  document.body.style.userSelect = "none";
+}
+
+function onResizeMove(event: PointerEvent): void {
+  if (!resizing) return;
+  const maxWidth = Math.max(360, Math.min(900, window.innerWidth - 48));
+  const next = resizeStartWidth + (resizeStartX - event.clientX);
+  drawerWidth.value = Math.min(Math.max(next, 360), maxWidth);
+}
+
+function onResizeEnd(): void {
+  resizing = false;
+  window.removeEventListener("pointermove", onResizeMove);
+  document.body.style.cursor = "";
+  document.body.style.userSelect = "";
+}
+
 const command = ref("");
 const loading = ref(false);
 const response = ref<AiResponse | null>(null);
@@ -165,133 +202,6 @@ const sessions = ref<ChatSession[]>([]);
 const currentSessionId = ref<string | null>(null);
 const currentSession = ref<ChatSessionDetail | null>(null);
 const sessionLoading = ref(false);
-
-const fabCollapsed = useStorage<boolean>("vea:ui:ai_assistant_fab_collapsed", false);
-
-const fabRight = ref(30);
-const fabBottom = ref(80);
-const fabStyle = computed(() => ({
-  right: `${fabRight.value}px`,
-  bottom: `${fabBottom.value}px`,
-}));
-
-const isElementVisible = (el: Element) => {
-  const style = window.getComputedStyle(el);
-  if (style.display === "none" || style.visibility === "hidden") {
-    return false;
-  }
-  return (el as HTMLElement).getClientRects().length > 0;
-};
-
-const getActiveRightDrawerWidth = (): number => {
-  const drawers = Array.from(document.querySelectorAll(".el-drawer"));
-  for (let i = drawers.length - 1; i >= 0; i--) {
-    const drawer = drawers[i] as HTMLElement;
-    if (!isElementVisible(drawer)) {
-      continue;
-    }
-    const rect = drawer.getBoundingClientRect();
-    if (rect.width > 0 && rect.right >= window.innerWidth - 8) {
-      return rect.width;
-    }
-  }
-  return 0;
-};
-
-const updateFabPosition = () => {
-  const safeMargin = 24;
-  const drawerWidth = getActiveRightDrawerWidth() || 0;
-  const baseRight = drawerWidth + 30;
-
-  // base position
-  const nextRight = baseRight;
-  let nextBottom = 80;
-
-  // Avoid Element Plus popper overlays (select dropdown, icon picker, date picker, etc.)
-  // If the FAB would overlap any visible popper, push it upward.
-  const fabSize = fabCollapsed.value ? 42 : 60;
-  const computeFabRect = (rightPx: number, bottomPx: number) => {
-    const right = window.innerWidth - rightPx;
-    const left = right - fabSize;
-    const bottom = window.innerHeight - bottomPx;
-    const top = bottom - fabSize;
-    return { left, right, top, bottom };
-  };
-
-  const intersects = (
-    a: { left: number; right: number; top: number; bottom: number },
-    b: DOMRect
-  ) => {
-    return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-  };
-
-  const poppers = Array.from(document.querySelectorAll(".el-popper"));
-  for (const popper of poppers) {
-    if (!isElementVisible(popper)) {
-      continue;
-    }
-    const rect = (popper as HTMLElement).getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
-      continue;
-    }
-
-    const candidateFabRect = computeFabRect(nextRight, nextBottom);
-    if (intersects(candidateFabRect, rect)) {
-      const requiredBottom = Math.ceil(window.innerHeight - rect.top + safeMargin);
-      nextBottom = Math.max(nextBottom, requiredBottom);
-    }
-  }
-
-  // clamp so the button doesn't get pushed off-screen
-  const maxBottom = window.innerHeight - fabSize - safeMargin;
-  nextBottom = Math.min(nextBottom, Math.max(0, maxBottom));
-
-  fabRight.value = nextRight + (drawerWidth > 0 ? safeMargin : 0);
-  fabBottom.value = nextBottom;
-};
-
-watch(
-  fabCollapsed,
-  () => {
-    updateFabPosition();
-  },
-  { flush: "post" }
-);
-
-watch(
-  () => settingsStore.settingsVisible,
-  () => {
-    nextTick(() => {
-      scheduleUpdateFabPositionBurst();
-    });
-  },
-  { flush: "post" }
-);
-
-let domObserver: MutationObserver | null = null;
-let rafId: number | null = null;
-
-const scheduleUpdateFabPosition = () => {
-  if (rafId != null) {
-    return;
-  }
-  rafId = window.requestAnimationFrame(() => {
-    rafId = null;
-    updateFabPosition();
-  });
-};
-
-const scheduleUpdateFabPositionBurst = (frames = 18) => {
-  let count = 0;
-  const tick = () => {
-    scheduleUpdateFabPosition();
-    count += 1;
-    if (count < frames) {
-      window.requestAnimationFrame(tick);
-    }
-  };
-  tick();
-};
 
 // 快捷命令示例
 const examples = [
@@ -335,17 +245,22 @@ const loadSessionDetail = async (sessionId: string) => {
   }
 };
 
-// 打开对话框
+function openWorkspace(): void {
+  drawerOpen.value = false;
+  const resolved = router.resolve("/task/ai/chat");
+  window.open(resolved.href, "_blank", "noopener,noreferrer");
+}
+
+// 打开抽屉
 const handleOpen = () => {
-  dialogVisible.value = true;
   command.value = "";
   response.value = null;
   loadSessions();
 };
 
-// 关闭对话框
+// 关闭抽屉
 const handleClose = () => {
-  dialogVisible.value = false;
+  drawerOpen.value = false;
   command.value = "";
   response.value = null;
 };
@@ -654,7 +569,7 @@ const executeAction = async (action: AiAction) => {
         query: queryParams,
       });
 
-      // 关闭对话框
+      // 关闭 Popover
       handleClose();
     }, 800);
     return;
@@ -684,7 +599,7 @@ const executeAction = async (action: AiAction) => {
         ElMessage.warning(`您已经在 ${action.pageName} 页面了`);
       }
 
-      // 关闭对话框
+      // 关闭 Popover
       handleClose();
       return;
     }
@@ -711,7 +626,7 @@ const executeAction = async (action: AiAction) => {
           : undefined,
       });
 
-      // 关闭对话框
+      // 关闭 Popover
       handleClose();
     }, 1000);
   } else if (action.type === "execute") {
@@ -732,33 +647,8 @@ const executeAction = async (action: AiAction) => {
   }
 };
 
-// 组件卸载时清理定时器
-onMounted(() => {
-  updateFabPosition();
-  window.addEventListener("resize", updateFabPosition);
-
-  domObserver = new MutationObserver(() => {
-    scheduleUpdateFabPosition();
-  });
-  domObserver.observe(document.body, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["class", "style"],
-  });
-});
-
 onBeforeUnmount(() => {
-  window.removeEventListener("resize", updateFabPosition);
-  if (domObserver) {
-    domObserver.disconnect();
-    domObserver = null;
-  }
-  if (rafId != null) {
-    window.cancelAnimationFrame(rafId);
-    rafId = null;
-  }
-
+  onResizeEnd();
   if (navigationTimer) {
     clearTimeout(navigationTimer);
     navigationTimer = null;
@@ -769,3 +659,380 @@ onBeforeUnmount(() => {
   }
 });
 </script>
+
+<style scoped lang="scss">
+:global(.ai-assistant-popover) {
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+}
+
+/* 无外圈悬浮入口：直接放大 AI 图标，点击后从右侧推出 */
+.ai-assistant-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  color: var(--el-color-primary);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease;
+
+  .fa-svg-icon {
+    display: block;
+    width: 48px;
+    height: 48px;
+    font-size: 48px;
+    line-height: 1;
+    filter: drop-shadow(0 4px 10px rgb(15 23 42 / 18%));
+    transform-origin: 50% 72%;
+    animation: ai-robot-idle 5.2s ease-in-out infinite;
+  }
+
+  &:hover .fa-svg-icon {
+    animation: ai-robot-react 0.75s ease-in-out;
+  }
+
+  &.is-open .fa-svg-icon {
+    animation: ai-robot-happy 1.8s ease-in-out infinite;
+  }
+
+  &.is-busy .fa-svg-icon {
+    animation: ai-robot-working 0.55s ease-in-out infinite;
+  }
+
+  &:hover {
+    filter: drop-shadow(0 8px 18px rgb(15 23 42 / 24%));
+    transform: translateY(-2px) scale(1.04);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 4px;
+  }
+}
+
+.ai-assistant-collapsed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--el-color-primary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+
+  .fa-svg-icon {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+.ai-assistant-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: min(680px, 78vh);
+  background: var(--default-box-color);
+}
+
+.ai-assistant-panel__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.ai-assistant-panel__title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--el-text-color-primary);
+}
+
+.ai-assistant-panel__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  font-size: 18px;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  border-radius: 7px;
+}
+
+.ai-assistant-panel__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+
+  &:hover {
+    color: var(--el-color-primary);
+    background: var(--el-fill-color-light);
+  }
+}
+
+.ai-assistant-panel__body {
+  flex: 1;
+  min-height: 0;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.ai-command-intro {
+  margin-bottom: 14px;
+
+  h3 {
+    margin: 0 0 5px;
+    font-size: 18px;
+    font-weight: 650;
+    color: var(--el-text-color-primary);
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--el-text-color-secondary);
+  }
+}
+
+.ai-command-intro__eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--el-color-primary);
+  letter-spacing: 0.16em;
+}
+
+.ai-command-examples {
+  margin-top: 14px;
+}
+
+.ai-command-examples__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+
+.ai-command-example {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px 10px;
+  color: var(--el-text-color-regular);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease;
+
+  &:first-of-type {
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
+  &:hover {
+    color: var(--el-color-primary);
+    background: var(--el-fill-color-light);
+  }
+
+  .fa-svg-icon {
+    flex: 0 0 auto;
+    color: var(--el-text-color-placeholder);
+  }
+}
+
+.ai-command-response {
+  margin-top: 16px;
+}
+
+.ai-command-action {
+  padding: 10px 12px;
+  margin-top: 10px;
+  background: var(--el-fill-color-light);
+  border-radius: 8px;
+}
+
+.ai-command-action__head {
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.ai-command-action__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+}
+
+.ai-assistant-panel__footer {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.ai-command-hint {
+  font-size: 10px;
+  color: var(--el-text-color-placeholder);
+}
+
+.ai-command-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* 机器人待机：轻微悬浮 + 左右张望 */
+@keyframes ai-robot-idle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+
+  18% {
+    transform: translate3d(-1px, -2px, 0) rotate(-2.5deg);
+  }
+
+  34% {
+    transform: translate3d(0, -1px, 0) rotate(0deg);
+  }
+
+  52% {
+    transform: translate3d(1px, -2px, 0) rotate(2.5deg);
+  }
+
+  70% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+
+/* 鼠标靠近：抬头 + 小幅歪头 */
+@keyframes ai-robot-react {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+
+  35% {
+    transform: translateY(-5px) rotate(-5deg) scale(1.06);
+  }
+
+  70% {
+    transform: translateY(-2px) rotate(3deg) scale(1.03);
+  }
+
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+/* 面板展开：轻轻点头 */
+@keyframes ai-robot-happy {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  50% {
+    transform: translateY(-3px) rotate(-3deg);
+  }
+}
+
+/* 执行命令：机器人工作抖动 */
+@keyframes ai-robot-working {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-1deg);
+  }
+
+  25% {
+    transform: translate3d(-2px, -2px, 0) rotate(2deg);
+  }
+
+  50% {
+    transform: translate3d(2px, 0, 0) rotate(-2deg);
+  }
+
+  75% {
+    transform: translate3d(-1px, 1px, 0) rotate(1deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-assistant-fab .fa-svg-icon,
+  .ai-assistant-fab:hover .fa-svg-icon,
+  .ai-assistant-fab.is-open .fa-svg-icon,
+  .ai-assistant-fab.is-busy .fa-svg-icon {
+    animation: none;
+  }
+}
+
+/* 抽屉形态：左侧可拖动调宽 */
+:global(.ai-assistant-drawer .el-drawer__body) {
+  position: relative;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ai-assistant-drawer .ai-assistant-panel {
+  height: 100%;
+}
+
+.ai-assistant-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  width: 6px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background-color 0.16s ease;
+}
+
+.ai-assistant-resizer:hover,
+.ai-assistant-resizer:active {
+  background: color-mix(in srgb, var(--el-color-primary) 35%, transparent);
+}
+</style>

@@ -34,7 +34,7 @@
             >
               <FaUpload
                 v-model="field.localValue"
-                :style="{ width: '160px', height: '160px' }"
+                class="w-40 h-40"
                 :show-tip="false"
                 :max-file-size="5"
                 enable-crop

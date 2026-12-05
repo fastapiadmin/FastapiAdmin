@@ -16,6 +16,8 @@
       <template #reference>
         <div
           class="fa-user-menu__avatar-ref mr-5 max-sm:mr-4 cursor-pointer flex size-8.5 max-sm:w-6.5 max-sm:h-6.5 shrink-0 items-center justify-center"
+          title="用户菜单"
+          aria-label="用户菜单"
         >
           <img
             v-if="userAvatar"

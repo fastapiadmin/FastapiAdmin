@@ -24,10 +24,11 @@
     "type-check": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "pnpm run lint:eslint && pnpm run lint:prettier && pnpm run lint:stylelint",
+    "lint": "pnpm run lint:eslint && pnpm run lint:prettier && pnpm run lint:stylelint && pnpm run lint:style-boundary",
     "lint:eslint": "eslint --cache \"src/**/*.{vue,ts,js}\" --fix",
     "lint:prettier": "prettier --write \"**/*.{js,cjs,ts,json,tsx,css,less,scss,vue,html,md}\"",
     "lint:stylelint": "stylelint \"**/*.{css,scss,vue}\" --cache --fix",
+    "lint:style-boundary": "node scripts/check-style-boundaries.mjs",
     "lint:lint-staged": "lint-staged -c ./.husky/lintstagedrc.cjs",
     "commit": "git-cz",
     "clean:dev": "tsx scripts/clean-dev.ts"

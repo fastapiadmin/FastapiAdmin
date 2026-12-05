@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import app.modules.ai.chat.crud as C
+import app.modules.task.ai.chat.crud as C
 from app.core.exceptions import CustomException
 
 
@@ -57,7 +57,7 @@ async def test_create_none_and_delete_error(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_unsupported_db(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.crud as mod
+    import app.modules.task.ai.chat.crud as mod
     monkeypatch.setattr(mod, "_db_instance", None)
     monkeypatch.setattr(mod, "settings", SimpleNamespace(DATABASE_TYPE="oracle", ASYNC_DB_URI="x"))
     with pytest.raises(RuntimeError):

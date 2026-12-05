@@ -90,6 +90,15 @@
         @submit="handleCreateTableSubmit"
       />
 
+      <FaGenPreflightDialog
+        v-model="writePlanVisible"
+        :plan="writePlan"
+        :loading="writePlanLoading"
+        :confirm-loading="writePlanConfirming"
+        @cancel="writePlanVisible = false"
+        @confirm="confirmWritePlan"
+      />
+
       <FaImportDbTableDialog
         ref="importDbDialogRef"
         v-model="importVisible"
@@ -120,12 +129,13 @@
         :preview-type-options="previewTypeOptions"
         :filtered-tree-data="filteredTreeData"
         :cm-options="cmOptions"
+        :active-file-name="preview.active_name"
         :bulk-set="bulkSet"
         @close="handleClose"
         @prev-step="prevStep"
         @next-step="nextStep"
         @gen-download="handleGenTable('0', info)"
-        @gen-write="handleGenTable('1', info)"
+        @gen-write="openWritePlan"
         @clear-master-sub="clearMasterSub"
         @master-sub-blur="onMasterSubFieldBlur"
         @file-click="handleFileTreeNodeClick"
@@ -141,7 +151,6 @@ defineOptions({
   inheritAttrs: false,
 });
 
-import "codemirror/theme/dracula.css";
 import { useClipboard } from "@vueuse/core";
 import { useRoute } from "vue-router";
 import type { EditorConfiguration } from "codemirror";
@@ -153,6 +162,7 @@ import GencodeAPI, {
   type GenTableSchema,
   type DBTableSchema,
   type GenTablePageQuery,
+  type GenPreflightSchema,
 } from "@/api/module_generator/gencode";
 import MenuAPI, { type MenuTable } from "@/api/module_system/menu";
 import DictAPI, { type DictTable } from "@/api/module_system/dict";
@@ -161,6 +171,7 @@ import { useSettingsStore } from "@stores";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
 import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import FaGenCodeDrawer from "./components/FaGenCodeDrawer.vue";
+import FaGenPreflightDialog from "./components/FaGenPreflightDialog.vue";
 import FaImportDbTableDialog from "./components/FaImportDbTableDialog.vue";
 import FaCreateTableDialog from "./components/FaCreateTableDialog.vue";
 import { GENCODE_BASIC_FORM_KEY, GENCODE_CM_KEY } from "./gencodeInjectionKeys";
@@ -242,12 +253,17 @@ async function handleImportClick() {
 const preview = reactive({
   open: false,
   title: "代码预览",
-  data: {},
   active_name: "controller.py",
 });
 
 /** 预览接口加载中（第三步） */
 const previewLoading = ref(false);
+
+// 写入本地前的预检/生成计划
+const writePlanVisible = ref(false);
+const writePlanLoading = ref(false);
+const writePlanConfirming = ref(false);
+const writePlan = ref<GenPreflightSchema | null>(null);
 
 const previewScope = ref<"all" | "frontend" | "backend">("all");
 const previewTypeOptions = ["ts", "vue", "python"];
@@ -257,28 +273,50 @@ const treeData = ref<TreeNode[]>([]);
 
 const settingsStore = useSettingsStore();
 
-// 主题计算属性 - 使用 isDark 判断当前是否为暗色模式
-const codeTheme = computed(() => (settingsStore.isDark ? "dracula" : "default"));
+// 预览统一 VS Code 风格主题（与 SQL 建表编辑器一致）
+const codeTheme = computed(() => (settingsStore.isDark ? "vs-code-dark" : "vs-code-light"));
 
-// CodeMirror配置（使用 computed 确保主题响应式）
+/** 按文件名选择 CodeMirror 语法模式 */
+function previewModeForFile(fileName: string): string {
+  const lower = (fileName || "").toLowerCase();
+  if (lower.endsWith(".py")) return "text/x-python";
+  if (lower.endsWith(".vue")) return "text/html";
+  if (lower.endsWith(".ts") || lower.endsWith(".tsx")) return "text/typescript";
+  if (lower.endsWith(".js") || lower.endsWith(".jsx") || lower.endsWith(".mjs")) {
+    return "text/javascript";
+  }
+  if (lower.endsWith(".json")) return "application/json";
+  if (lower.endsWith(".sql")) return "text/x-sql";
+  if (lower.endsWith(".scss")) return "text/x-scss";
+  if (lower.endsWith(".css") || lower.endsWith(".less")) return "text/css";
+  if (lower.endsWith(".html") || lower.endsWith(".htm")) return "text/html";
+  if (lower.endsWith(".md")) return "text/x-markdown";
+  if (lower.endsWith(".yaml") || lower.endsWith(".yml")) return "text/x-yaml";
+  return "text/plain";
+}
+
+const previewMode = computed(() => previewModeForFile(preview.active_name));
+
+// CodeMirror配置（使用 computed 确保主题和语法模式响应式）
 const cmOptions = computed<EditorConfiguration>(() => ({
-  mode: "text/javascript",
+  mode: previewMode.value,
   lineNumbers: true,
   smartIndent: true,
   indentUnit: 2,
   tabSize: 2,
-  readOnly: false,
+  readOnly: true,
   theme: codeTheme.value,
-  lineWrapping: true,
+  // 代码预览默认不折行，保持与 VS Code 一致；长行由编辑器横向滚动
+  lineWrapping: false,
   autofocus: false,
 }));
 
-// 监听主题变化并更新CodeMirror实例
+// 监听主题/文件模式变化并更新 CodeMirror 实例
 watchEffect(() => {
-  const theme = codeTheme.value;
-  if (cmRef.value?.cminstance) {
-    cmRef.value.cminstance.setOption("theme", theme);
-  }
+  const inst = cmRef.value?.cminstance;
+  if (!inst) return;
+  inst.setOption("theme", codeTheme.value);
+  inst.setOption("mode", previewMode.value);
 });
 
 // 工具函数
@@ -347,8 +385,9 @@ const handleCopyCode = () => {
 /** 文件树节点点击事件 */
 function handleFileTreeNodeClick(data: TreeNode): void {
   if (data && (!data.children || data.children.length === 0)) {
+    preview.active_name = data.label;
     code.value = data.content || "";
-    void nextTick(() => applyPreviewEditorMode(data.label));
+    void nextTick(() => cmRef.value?.cminstance?.refresh());
   }
 }
 
@@ -397,16 +436,8 @@ function findFirstLeafInTree(nodes: TreeNode[]): TreeNode | null {
   return null;
 }
 
-/** 按文件名切换预览区语法高亮 */
-function applyPreviewEditorMode(fileLabel: string) {
-  const inst = cmRef.value?.cminstance;
-  if (!inst) return;
-  let mode = "text/javascript";
-  if (fileLabel.endsWith(".py")) mode = "text/x-python";
-  else if (fileLabel.endsWith(".vue")) mode = "text/html";
-  else if (fileLabel.endsWith(".ts")) mode = "text/typescript";
-  inst.setOption("mode", mode);
-}
+/** 预览请求序号：快速切换行时丢弃过期响应 */
+let previewRequestSeq = 0;
 
 /** 获取生成预览 */
 async function handlePreview(row: GenTableSchema): Promise<void> {
@@ -415,19 +446,18 @@ async function handlePreview(row: GenTableSchema): Promise<void> {
     return;
   }
 
+  const requestSeq = ++previewRequestSeq;
   previewLoading.value = true;
   try {
     const response = await GencodeAPI.previewTable(row.id!);
+    if (requestSeq !== previewRequestSeq) return;
     const raw = response.data?.data;
     if (!raw || typeof raw !== "object" || Object.keys(raw).length === 0) {
       ElMessage.warning("预览内容为空，请先保存配置并检查字段与主子表设置");
       treeData.value = [];
       code.value = "";
-      preview.data = {};
       return;
     }
-
-    preview.data = raw;
 
     const filesData = Object.entries(raw).map(([key, content]) => {
       const pathParts = key.split("/");
@@ -463,17 +493,17 @@ async function handlePreview(row: GenTableSchema): Promise<void> {
     }
 
     code.value = firstLeaf?.content || "";
-    await nextTick();
-    if (firstLeaf?.label) {
-      applyPreviewEditorMode(firstLeaf.label);
-    }
+    preview.active_name = firstLeaf?.label || "model.py";
 
     preview.open = true;
-    preview.active_name = "model.py";
+    await nextTick();
+    cmRef.value?.cminstance?.refresh();
   } catch (error: unknown) {
-    if (import.meta.env.DEV) console.error("预览代码失败:", error);
+    if (requestSeq === previewRequestSeq && import.meta.env.DEV) {
+      console.error("预览代码失败:", error);
+    }
   } finally {
-    previewLoading.value = false;
+    if (requestSeq === previewRequestSeq) previewLoading.value = false;
   }
 }
 
@@ -504,6 +534,10 @@ async function handleGenTable(targetGenType: string, row?: GenTableSchema): Prom
       // ZIP压缩包下载
       const tableNamesArray = Array.isArray(tbNames) ? tbNames : [tbNames];
       const response = await GencodeAPI.batchGenCode(tableNamesArray);
+      const skippedTables = response.headers?.["x-skipped-tables"];
+      if (skippedTables) {
+        ElMessage.warning(`部分表生成失败，已跳过：${skippedTables}`);
+      }
       const raw = response.data as Blob;
       if (raw.size < 100 && raw.type.includes("json")) {
         const text = await raw.text();
@@ -520,8 +554,12 @@ async function handleGenTable(targetGenType: string, row?: GenTableSchema): Prom
       const link = document.createElement("a");
       link.href = url;
       link.download = "code.zip";
+      link.style.display = "none";
+      document.body.appendChild(link);
       link.click();
-      URL.revokeObjectURL(url);
+      link.remove();
+      // 延迟释放，避免部分浏览器在 click 后、下载启动前拿到已释放的 URL
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   } catch (error: unknown) {
     if (import.meta.env.DEV) console.error("生成代码失败:", error);
@@ -633,6 +671,44 @@ function formatMenuTreeWithMeta(nodes: MenuTable[]): MenuTreeOption[] {
     }
     return formattedNode;
   });
+}
+
+/** 写入本地前先预检，展示文件/菜单计划；确认后才真正写盘。 */
+async function openWritePlan(): Promise<void> {
+  if (!info.id) {
+    ElMessage.error("无效的表ID");
+    return;
+  }
+  writePlan.value = null;
+  writePlanVisible.value = true;
+  writePlanLoading.value = true;
+  try {
+    const response = await GencodeAPI.preflightTable(info.id);
+    writePlan.value = response.data?.data ?? null;
+  } catch (error) {
+    console.error("代码生成预检失败:", error);
+    writePlanVisible.value = false;
+  } finally {
+    writePlanLoading.value = false;
+  }
+}
+
+async function confirmWritePlan(): Promise<void> {
+  if (!writePlan.value?.can_write || !info.table_name) return;
+  const plan = writePlan.value;
+  writePlanConfirming.value = true;
+  try {
+    await GencodeAPI.genCodeToPath(info.table_name);
+    ElMessage.success(
+      `写入完成：${plan.files_new + plan.files_modify} 个文件，${plan.menu_new} 项菜单/权限`
+    );
+    writePlanVisible.value = false;
+    await listRefresh.refreshData();
+  } catch (error) {
+    console.error("写入本地失败:", error);
+  } finally {
+    writePlanConfirming.value = false;
+  }
 }
 
 /** 表格行内「代码生成」：先打开抽屉再拉数据，避免接口慢时误以为点不动 */
@@ -954,7 +1030,9 @@ async function handleImportTable(): Promise<void> {
   importLoading.value = true;
   try {
     // 提取表名数组
-    const tableNames = tables.value.map((table: TableItem) => table.table_name || "");
+    const tableNames = [
+      ...new Set(tables.value.map((table: TableItem) => table.table_name?.trim()).filter(Boolean)),
+    ];
     await GencodeAPI.importTable(tableNames);
     importVisible.value = false;
     await listRefresh.refreshData();
@@ -1089,7 +1167,7 @@ async function submitForm(options?: { requireColumns?: boolean }) {
   // 检查是否有表ID
   if (!info.id) {
     ElMessage.error("无效的表ID");
-    return;
+    return false;
   }
 
   try {
@@ -1097,7 +1175,7 @@ async function submitForm(options?: { requireColumns?: boolean }) {
 
     if (requireColumns && (!info.columns || info.columns.length === 0)) {
       ElMessage.error("请配置字段信息");
-      return;
+      return false;
     }
 
     // 提交表单数据，确保columns是必需的，并且parent_menu_id总是被包含
@@ -1122,6 +1200,7 @@ async function submitForm(options?: { requireColumns?: boolean }) {
     return true;
   } catch (error) {
     console.error("保存表单失败:", error);
+    return false;
   } finally {
     loading.value = false;
   }
@@ -1129,33 +1208,34 @@ async function submitForm(options?: { requireColumns?: boolean }) {
 
 // 下一步
 async function nextStep(): Promise<void> {
-  if (activeStep.value < 3) {
-    nextStepLoading.value = true;
-    try {
-      // 下一步前先保存当前步骤数据
-      if (activeStep.value < 2) {
-        await submitForm({ requireColumns: activeStep.value !== 0 });
-      }
+  if (activeStep.value >= 3) return;
 
-      // 验证并进入下一步
-      if (activeStep.value === 0) {
-        const basicInfoValid = await basicInfo.value?.validate().catch(() => false);
-        if (!basicInfoValid) return;
-      } else if (activeStep.value === 1) {
-        if (!info.columns || info.columns.length === 0) {
-          ElMessage.error("请配置字段信息");
-          return;
-        }
+  nextStepLoading.value = true;
+  try {
+    // 先做前端校验，避免无效数据先打到保存接口
+    if (activeStep.value === 0) {
+      const basicInfoValid = await basicInfo.value?.validate().catch(() => false);
+      if (!basicInfoValid) return;
+    } else if (activeStep.value === 1) {
+      if (!info.columns || info.columns.length === 0) {
+        ElMessage.error("请配置字段信息");
+        return;
       }
-
-      activeStep.value++;
-
-      if (activeStep.value === 2 && info.id) {
-        await handlePreview({ id: info.id, table_name: info.table_name } as GenTableSchema);
-      }
-    } finally {
-      nextStepLoading.value = false;
     }
+
+    // 下一步前保存当前步骤；保存失败必须留在当前步骤
+    if (activeStep.value < 2) {
+      const saved = await submitForm({ requireColumns: activeStep.value !== 0 });
+      if (!saved) return;
+    }
+
+    activeStep.value++;
+
+    if (activeStep.value === 2 && info.id) {
+      await handlePreview({ id: info.id, table_name: info.table_name } as GenTableSchema);
+    }
+  } finally {
+    nextStepLoading.value = false;
   }
 }
 

@@ -246,7 +246,6 @@ export const useUserStore = defineStore(
       rememberMe.value = loginForm.remember ?? false;
 
       const accessToken = data?.access_token || "";
-      const refreshToken = data?.refresh_token || "";
       if (!accessToken) {
         console.error("[Login Debug] ⚠️ 未获取到 access_token！字段名可能与后端不匹配");
       }
@@ -256,8 +255,8 @@ export const useUserStore = defineStore(
       Auth.setTokens(accessToken, undefined, rememberMe.value);
       setToken(accessToken, "");
 
-      await getUserInfo();
-      await useConfigStore().getConfig(true);
+      // 用户信息与配置互不依赖，并行拉取，缩短登录等待。
+      await Promise.all([getUserInfo(), useConfigStore().getConfig(true)]);
       setLoginStatus(true);
     }
 
@@ -273,8 +272,8 @@ export const useUserStore = defineStore(
       resetRouteInitState();
       Auth.setTokens(accessToken, undefined, rememberMe.value);
       setToken(accessToken, "");
-      await getUserInfo();
-      await useConfigStore().getConfig(true);
+      // 用户信息与配置互不依赖，并行拉取，缩短登录等待。
+      await Promise.all([getUserInfo(), useConfigStore().getConfig(true)]);
       setLoginStatus(true);
     }
 
@@ -377,6 +376,10 @@ export const useUserStore = defineStore(
       if (!Auth.hasSession()) return false;
       try {
         await refreshTokenFn();
+        // 静默续期后同步用户信息与登录状态；否则公开路由
+        // 虽然已续期 token，页面仍会误判 isLogin=false 而显示登录面板。
+        await getUserInfo();
+        setLoginStatus(true);
         return true;
       } catch {
         Auth.clearAuth();

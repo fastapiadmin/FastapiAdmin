@@ -76,14 +76,12 @@ async def test_node_update_delete_execute(monkeypatch: pytest.MonkeyPatch) -> No
         await s.delete([1])
     with pytest.raises(CustomException, match="执行失败"):
         await s.execute(1)
-    async def noop(*a,**k): return None
-    monkeypatch.setattr(mod,"unregister_node_job",noop)
+    monkeypatch.setattr(mod,"unregister_node_job",lambda *a, **k: None)
     monkeypatch.setattr(mod,"SchedulerUtil",SimpleNamespace(clear_jobs=lambda:None))
     await s.clear(); assert c.cleared
     obj=SimpleNamespace(id=1,name="n",func="builtin:x",status=0)
     c.obj=obj
-    async def ok(*a,**k): return None
-    monkeypatch.setattr(mod,"register_node_job",ok)
+    monkeypatch.setattr(mod,"register_node_job",lambda *a, **k: None)
     async def enrich(items): return None
     s._enrich_runtime=enrich
     out=await s.update(1,NodeUpdateSchema(name="n",func="builtin:x"))
@@ -160,9 +158,9 @@ async def test_node_create_register_and_update_errors(monkeypatch: pytest.Monkey
         async def update_obj_crud(self,**kw): return node
     c=C(); monkeypatch.setattr(mod,"NodeCRUD",lambda *a:c)
     s=NodeService.__new__(NodeService); s.auth=object(); s.db=object()
-    async def noop(*a,**k): return None
-    s._enrich_runtime=noop
-    monkeypatch.setattr(mod,"register_node_job",noop)
+    async def enrich(items): return None
+    s._enrich_runtime=enrich
+    monkeypatch.setattr(mod,"register_node_job",lambda *a, **k: None)
     assert (await s.create(NodeCreateSchema(name="n",func="builtin:x"))).id==1
     def fail(*a,**k): raise CustomException(msg="bad")
     monkeypatch.setattr(mod,"register_node_job",fail)

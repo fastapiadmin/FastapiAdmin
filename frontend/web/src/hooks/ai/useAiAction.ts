@@ -1,7 +1,7 @@
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { onMounted, onBeforeUnmount, nextTick } from "vue";
-import AiChatAPI from "@/api/module_ai/chat";
+import AiChatAPI from "@/api/module_task/ai/chat";
 import type { UseAiActionOptions } from "@/types/ai";
 
 /**

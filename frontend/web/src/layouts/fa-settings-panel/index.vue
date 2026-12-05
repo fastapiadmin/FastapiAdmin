@@ -120,7 +120,7 @@ onUnmounted(() => {
 
   // 去除滚动条
   .el-drawer__body::-webkit-scrollbar {
-    width: 0 !important;
+    width: 0;
   }
 }
 
@@ -142,7 +142,7 @@ onUnmounted(() => {
 /* // 移动端隐藏 */
 @media screen and (width <= 800px) {
   .mobile-hide {
-    display: none !important;
+    display: none;
   }
 }
 </style>

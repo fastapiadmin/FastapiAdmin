@@ -723,15 +723,18 @@ async function handleStatusChange(id: number, newStatus: number) {
   margin-right: 4px;
   white-space: nowrap;
 }
+
 .dict-data-title span {
   font-size: 12px;
   color: var(--fa-text-3);
 }
+
 .dict-data-title strong {
   font-size: 14px;
   font-weight: 650;
   color: var(--fa-text-1);
 }
+
 .dict-data-title code {
   padding: 1px 5px;
   font-family: var(--fa-font-mono);
@@ -741,10 +744,11 @@ async function handleStatusChange(id: number, newStatus: number) {
   border-radius: 4px;
 }
 
-.dict-data-panel :deep(.fa-table) {
+.dict-data-panel .fa-table {
   flex: 1;
   min-height: 0;
 }
+
 .tag-option-preview {
   display: inline-flex;
   align-items: center;

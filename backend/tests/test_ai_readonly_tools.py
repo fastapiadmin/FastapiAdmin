@@ -13,10 +13,10 @@ from typing import Any
 import pytest
 
 from app.core.exceptions import CustomException
-from app.modules.ai import tools as ai_tools_pkg
-from app.modules.ai.chat.service import ChatService
-from app.modules.ai.tools import registry as registry_module
-from app.modules.ai.tools.registry import build_readonly_tools
+from app.modules.task.ai import tools as ai_tools_pkg
+from app.modules.task.ai.chat.service import ChatService
+from app.modules.task.ai.tools import registry as registry_module
+from app.modules.task.ai.tools.registry import build_readonly_tools
 
 
 class _FakeRedis:
@@ -176,7 +176,7 @@ def test_chat_service_tools_switch_off_keeps_behavior() -> None:
 
 
 def test_ai_tools_router_exposes_tools_listing() -> None:
-    from app.modules.ai.chat.controller import ChatRouter
+    from app.modules.task.ai.chat.controller import ChatRouter
 
     assert any(str(getattr(route, "path", "")).endswith("/tools") for route in ChatRouter.routes)
     assert ai_tools_pkg is not None
@@ -185,7 +185,7 @@ def test_ai_tools_router_exposes_tools_listing() -> None:
 @pytest.mark.parametrize("missing", [CustomException(msg="x")])
 def test_guard_rejects_hallucinated_signature_param(missing: Exception) -> None:
     """guard 自检：若签名里出现闭包参数，构造工具时应直接失败（防止回归）。"""
-    from app.modules.ai.tools.registry import _assert_no_injected_params
+    from app.modules.task.ai.tools.registry import _assert_no_injected_params
 
     async def _bad_tool(auth: Any) -> str:  # noqa: ANN401 - 故意模拟泄漏
         return "x"

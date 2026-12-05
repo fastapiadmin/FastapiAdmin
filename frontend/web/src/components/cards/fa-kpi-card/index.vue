@@ -94,9 +94,9 @@ withDefaults(
 .monitor-kpi__value {
   font-size: 30px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   color: var(--fa-text-1);
-  font-variant-numeric: tabular-nums;
 }
 
 .monitor-kpi__value small {

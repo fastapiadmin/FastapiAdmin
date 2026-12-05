@@ -403,7 +403,7 @@ function triggerCrop() {
     flex-shrink: 0;
 
     .preview-box {
-      background-color: var(--art-active-color) !important;
+      background-color: var(--art-active-color);
 
       .preview-img {
         width: 100%;

@@ -65,7 +65,7 @@
       </ElTooltip>
 
       <div class="login-form-tail flex flex-col gap-[1.1rem]">
-        <div v-if="captchaState.enable" class="relative pb-3">
+        <div v-if="captchaState.enable || codeLoading" class="relative pb-3">
           <div
             class="relative z-2 overflow-hidden select-none rounded-lg border border-transparent transition duration-300"
             :class="{ 'border-(--el-color-danger)!': !isPassing && isClickPass }"
@@ -80,7 +80,7 @@
               :bg-width="captchaState.bg_width"
               :bg-height="captchaState.bg_height"
               :passed="isPassing"
-              :loading="codeLoading"
+              :loading="codeLoading && Boolean(captchaState.img_base)"
               :text="$t('login.puzzleText')"
               :title-text="$t('login.puzzleTitle')"
               :success-text="$t('login.sliderSuccessText')"

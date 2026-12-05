@@ -10,25 +10,26 @@
         <p class="m-0 text-sm text-g-600">{{ description }}</p>
       </div>
       <div class="flex items-center gap-3">
-        <div
+        <ElButton
           v-if="cancelButton?.show"
-          class="inline-block h-9 px-3 text-sm/9 cursor-pointer select-none rounded-md border border-line"
+          class="ml-0"
           :style="{
             backgroundColor: cancelButton?.color,
             color: cancelButton?.textColor,
+            borderColor: cancelButton?.color,
           }"
           @click="handleCancel"
         >
           {{ cancelButton?.text }}
-        </div>
-        <div
+        </ElButton>
+        <ElButton
           v-if="button?.show"
-          class="inline-block h-9 px-3 text-sm/9 cursor-pointer select-none rounded-md"
+          class="ml-0"
           :style="{ backgroundColor: button?.color, color: button?.textColor }"
           @click="handleClick"
         >
           {{ button?.text }}
-        </div>
+        </ElButton>
       </div>
     </div>
   </div>
@@ -85,14 +86,14 @@ withDefaults(defineProps<Props>(), {
     show: true,
     text: "查看详情",
     color: "var(--theme-color)",
-    textColor: "#fff",
+    textColor: "var(--el-color-white)",
   }),
   // 取消按钮默认配置
   cancelButton: () => ({
     show: false,
     text: "取消",
-    color: "#f5f5f5",
-    textColor: "#666",
+    color: "var(--el-fill-color-light)",
+    textColor: "var(--el-text-color-regular)",
   }),
 });
 

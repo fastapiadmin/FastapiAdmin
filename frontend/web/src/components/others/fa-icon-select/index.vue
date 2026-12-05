@@ -1,9 +1,14 @@
 <!-- 图标选择器 -->
 <template>
   <div ref="iconSelectRef" :style="{ width: props.width }">
-    <ElPopover :visible="popoverVisible" :width="props.width" placement="bottom-end">
+    <ElPopover
+      v-model:visible="popoverVisible"
+      trigger="click"
+      :width="props.width"
+      placement="bottom-end"
+    >
       <template #reference>
-        <div @click="popoverVisible = !popoverVisible">
+        <div>
           <slot>
             <ElInput v-model="selectedIcon" readonly placeholder="点击选择图标" class="reference">
               <template #prepend>

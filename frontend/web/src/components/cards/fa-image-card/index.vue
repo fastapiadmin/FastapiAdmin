@@ -1,6 +1,13 @@
 <!-- 图片卡片 -->
 <template>
-  <div class="w-full cursor-pointer h-full" @click="handleClick">
+  <div
+    class="fa-image-card w-full h-full cursor-pointer"
+    role="button"
+    tabindex="0"
+    @click="handleClick"
+    @keydown.enter.prevent="handleClick"
+    @keydown.space.prevent="handleClick"
+  >
     <div class="fa-card overflow-hidden h-full">
       <div class="relative w-full aspect-16/10 overflow-hidden">
         <ElImage
@@ -96,3 +103,11 @@ const handleClick = () => {
   emit("click", props);
 };
 </script>
+
+<style scoped>
+.fa-image-card:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+  border-radius: var(--fa-radius-md, 12px);
+}
+</style>

@@ -311,7 +311,7 @@ $box-radius: calc(var(--custom-radius) / 3 + 2px);
   width: 100%;
   height: 100%;
   border: 1px solid var(--fa-border, #e6e8ec);
-  border-radius: $box-radius !important;
+  border-radius: $box-radius;
 
   .w-e-bar {
     border-radius: $box-radius $box-radius 0 0 !important;

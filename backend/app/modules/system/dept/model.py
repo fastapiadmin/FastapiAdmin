@@ -22,7 +22,7 @@ class DeptModel(ModelMixin, UserMixin):
     code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, comment="部门编码")
     leader_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey("sys_user.id", ondelete="SET NULL", onupdate="CASCADE"),
+        ForeignKey("sys_user.id", ondelete="SET NULL", onupdate="CASCADE", use_alter=True),
         nullable=True,
         index=True,
         comment="部门负责人ID",

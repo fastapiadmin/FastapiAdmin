@@ -39,15 +39,14 @@
       :preview-type-options="previewTypeOptions"
       :filtered-tree-data="filteredTreeData"
       :cm-options="cmOptions"
+      :active-file-name="activeFileName"
       @file-click="emit('file-click', $event)"
       @copy-code="emit('copy-code')"
     />
 
     <template #footer>
-      <ElButton type="danger" :icon="Close" @click="emit('close')">关闭</ElButton>
-      <ElButton v-if="activeStep !== 0" type="success" :icon="Back" @click="emit('prev-step')">
-        上一步
-      </ElButton>
+      <ElButton :icon="Close" @click="emit('close')">关闭</ElButton>
+      <ElButton v-if="activeStep !== 0" :icon="Back" @click="emit('prev-step')"> 上一步 </ElButton>
       <ElButton
         v-if="activeStep !== 2"
         type="primary"
@@ -106,6 +105,7 @@ const props = defineProps<{
   previewTypeOptions: string[];
   filteredTreeData: TreeNode[];
   cmOptions: EditorConfiguration;
+  activeFileName: string;
   bulkSet: (field: string | string[], value: unknown) => void;
 }>();
 

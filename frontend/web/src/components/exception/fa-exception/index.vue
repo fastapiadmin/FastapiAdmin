@@ -72,15 +72,15 @@
   font-size: 96px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.05em;
   color: transparent;
+  letter-spacing: -0.05em;
   background: linear-gradient(
     135deg,
     var(--fa-brand-blue, #4f6bff) 0%,
     var(--fa-brand-violet, #6d5bff) 100%
   );
-  background-clip: text;
   -webkit-background-clip: text;
+  background-clip: text;
 }
 
 .exception-desc {

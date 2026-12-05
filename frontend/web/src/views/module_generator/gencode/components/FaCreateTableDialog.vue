@@ -2,21 +2,13 @@
   <FaDialog
     v-model="visible"
     title="创建数据表"
-    width="min(800px, 94vw)"
+    size="lg"
     append-to-body
     dialog-class="create-table-dialog"
     @opened="onDialogOpened"
   >
-    <ElAlert type="info" :closable="false" show-icon class="mb-3">
-      <template #title>
-        <span class="text-sm leading-relaxed"
-          >自带示例一键插入；会写 DDL 的可直接粘贴，支持多条语句。</span
-        >
-      </template>
-    </ElAlert>
-
-    <div class="sql-pane mt-3">
-      <div class="mb-2 flex flex-wrap items-center gap-2">
+    <div class="sql-pane">
+      <div class="mb-2 flex items-center justify-between gap-3">
         <ElDropdown trigger="click" @command="onSqlPresetCommand">
           <ElButton type="primary" size="small">
             插入示例模板
@@ -31,31 +23,30 @@
             </ElDropdownMenu>
           </template>
         </ElDropdown>
-        <span class="text-xs text-(--el-text-color-secondary)">从模板开始比自己写更省事</span>
+        <ElLink type="primary" :disabled="!sqlText" @click="copySql">
+          <ElIcon><FaSvgIcon icon="ri:file-copy-line" /></ElIcon>
+          复制
+        </ElLink>
       </div>
 
-      <ElScrollbar max-height="min(52vh, 420px)" class="sql-editor-scroll">
-        <div class="absolute z-36 right-5 top-2">
-          <ElLink type="primary" @click="copySql">
-            <ElIcon><FaSvgIcon icon="ri:file-copy-line" /></ElIcon>
-            复制
-          </ElLink>
-        </div>
+      <ElScrollbar max-height="min(42vh, 360px)" class="sql-editor-scroll">
         <Codemirror
           ref="sqlRef"
           v-model:value="sqlText"
           :options="sqlOptions"
           border
-          height="360px"
+          height="300px"
           width="100%"
+          placeholder="在此输入 CREATE TABLE 语句…"
+          @ready="onEditorReady"
         />
       </ElScrollbar>
     </div>
 
     <template #footer>
-      <div class="dialog-footer">
-        <ElButton type="primary" :loading="loading" @click="handleConfirm">创建表</ElButton>
+      <div class="fa-dialog-footer">
         <ElButton @click="handleCancel">取消</ElButton>
+        <ElButton type="primary" :loading="loading" @click="handleConfirm">创建表</ElButton>
       </div>
     </template>
   </FaDialog>
@@ -63,9 +54,11 @@
 
 <script setup lang="ts">
 import "codemirror/mode/sql/sql.js";
-import "codemirror/theme/dracula.css";
+import "codemirror/addon/display/placeholder.js";
+import "codemirror/addon/edit/matchbrackets.js";
+import "codemirror/addon/edit/closebrackets.js";
 import Codemirror from "codemirror-editor-vue3";
-import type { EditorConfiguration } from "codemirror";
+import type { Editor, EditorConfiguration } from "codemirror";
 import type { CmComponentRef } from "codemirror-editor-vue3";
 import { ElMessage } from "element-plus";
 import { ArrowDown } from "@element-plus/icons-vue";
@@ -98,11 +91,22 @@ const settingsStore = useSettingsStore();
 const sqlText = ref("");
 const sqlRef = ref<CmComponentRef>();
 
-const codeTheme = ref(settingsStore.theme === ThemeMode.DARK ? "dracula" : "default");
+const codeTheme = ref(settingsStore.theme === ThemeMode.DARK ? "vs-code-dark" : "vs-code-light");
 
-const sqlOptions: EditorConfiguration = {
+type SqlEditorOptions = EditorConfiguration & {
+  foldGutter?: boolean;
+  styleActiveLine?: boolean;
+  matchBrackets?: boolean;
+  autoCloseBrackets?: boolean;
+};
+
+const sqlOptions: SqlEditorOptions = {
   mode: "text/x-sql",
   lineNumbers: true,
+  foldGutter: false,
+  styleActiveLine: true,
+  matchBrackets: true,
+  autoCloseBrackets: true,
   smartIndent: true,
   indentUnit: 2,
   tabSize: 2,
@@ -115,7 +119,7 @@ const sqlOptions: EditorConfiguration = {
 watch(
   () => settingsStore.theme,
   (t) => {
-    const newTheme = t === ThemeMode.DARK ? "dracula" : "default";
+    const newTheme = t === ThemeMode.DARK ? "vs-code-dark" : "vs-code-light";
     codeTheme.value = newTheme;
     sqlOptions.theme = newTheme;
     if (sqlRef.value?.cminstance) {
@@ -124,8 +128,21 @@ watch(
   }
 );
 
+function onEditorReady(cm: Editor) {
+  // 组件库会强制追加折叠 gutter；通过实例 API 只保留行号 gutter。
+  cm.setOption("gutters", ["CodeMirror-linenumbers"]);
+  nextTick(() => cm.refresh());
+}
+
 function onDialogOpened() {
   sqlText.value = "";
+  // CodeMirror 在隐藏弹窗中初始化时测不到真实行号宽度，打开后必须刷新布局。
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      sqlRef.value?.cminstance?.refresh();
+      sqlRef.value?.cminstance?.focus();
+    });
+  });
 }
 
 function onSqlPresetCommand(cmd: string) {

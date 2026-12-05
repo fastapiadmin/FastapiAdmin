@@ -315,9 +315,22 @@ defineExpose({ reset, open: openPanel });
   height: 26px;
   color: var(--el-text-color-secondary);
   cursor: pointer;
-  background: rgb(0 0 0 / 28%);
+  background: transparent;
   border: 0;
   border-radius: 6px;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.fa-puzzle__close:hover {
+  color: var(--el-text-color-primary);
+  background: var(--el-fill-color-light);
+}
+
+.fa-puzzle__close:focus-visible {
+  outline: 2px solid var(--el-color-primary-light-5);
+  outline-offset: 1px;
 }
 
 .fa-puzzle__dialog .fa-puzzle__area {
@@ -399,6 +412,10 @@ defineExpose({ reset, open: openPanel });
 
   &.is-dragging {
     cursor: grabbing;
+
+    .fa-puzzle__fill {
+      transition: none;
+    }
   }
 }
 

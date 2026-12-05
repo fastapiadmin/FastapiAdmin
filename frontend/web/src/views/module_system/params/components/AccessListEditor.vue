@@ -8,7 +8,12 @@
       </ElButton>
     </div>
 
-    <ElTable :data="entries" row-key="key" size="small" class="access-list-editor__table">
+    <ElTable
+      :data="entries"
+      row-key="key"
+      size="small"
+      class="access-list-editor__table fa-table-empty-compact"
+    >
       <ElTableColumn label="IP / CIDR" min-width="180">
         <template #default="{ row }">
           <ElInput v-model="row.value" placeholder="例如 10.0.0.0/8" @input="emitChange" />
@@ -16,7 +21,7 @@
       </ElTableColumn>
       <ElTableColumn label="类型" width="100">
         <template #default="{ row }">
-          <ElSelect v-model="row.type" class="w-full!" @change="emitChange">
+          <ElSelect v-model="row.type" class="w-full" @change="emitChange">
             <ElOption label="IP" value="ip" />
             <ElOption label="CIDR" value="cidr" />
           </ElSelect>
@@ -118,9 +123,9 @@ watch(
 <style scoped>
 .access-list-editor__toolbar {
   display: flex;
+  gap: 12px;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
   margin-bottom: 10px;
 }
 
@@ -131,9 +136,5 @@ watch(
 
 .access-list-editor__table {
   width: 100%;
-}
-
-.access-list-editor__table :deep(.el-table__empty-block) {
-  min-height: 96px;
 }
 </style>

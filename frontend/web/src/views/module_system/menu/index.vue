@@ -228,7 +228,7 @@
                 v-model="formData.scope"
                 :disabled="createParentLocked"
                 placeholder="请选择终端"
-                style="width: 100%"
+                class="w-full"
               >
                 <ElOption :value="MenuClientEnum.PC" label="PC 桌面" />
                 <ElOption :value="MenuClientEnum.APP" label="APP 移动" />
@@ -243,7 +243,7 @@
               <ElInput
                 v-model="formData.component_path"
                 placeholder="请输入组件路径，如system/user/index"
-                :style="'width: 95%'"
+                class="w-full"
                 aria-label="组件路径，如system/user/index"
               >
                 <template #prepend>src/views/</template>
@@ -268,14 +268,14 @@
                   <ElInput
                     v-model="item.key"
                     placeholder="参数名"
-                    :style="'width: 100px'"
+                    class="w-25"
                     aria-label="参数名"
                   />
                   <span class="mx-1">=</span>
                   <ElInput
                     v-model="item.value"
                     placeholder="参数值"
-                    :style="'width: 100px'"
+                    class="w-25"
                     aria-label="参数值"
                   />
                   <ElIcon
@@ -1001,7 +1001,14 @@ const { columnChecks, columns } = useTableColumns<MenuTable>(
       },
     },
     { prop: "title", label: "菜单标题", minWidth: 120, showOverflowTooltip: true },
-    { prop: "permission", label: "权限标识", minWidth: 130, showOverflowTooltip: true },
+    // 权限标识默认隐藏，排障/配置时可在列设置中开启
+    {
+      prop: "permission",
+      label: "权限标识",
+      minWidth: 130,
+      showOverflowTooltip: true,
+      visible: false,
+    },
     {
       prop: "scope",
       label: "终端",

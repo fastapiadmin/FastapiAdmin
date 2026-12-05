@@ -254,6 +254,13 @@ export const staticRoutes: AppRouteRecordRaw[] = [
         meta: HOME_MENU_META,
       },
       {
+        // 工单对所有登录用户开放；固定路由避免依赖菜单权限
+        path: "tickets",
+        name: "PublicTicket",
+        component: () => import("@views/module_system/ticket/index.vue"),
+        meta: { hidden: true, title: "工单中心", keepAlive: true },
+      },
+      {
         path: "dashboard",
         name: "Dashboard",
         redirect: "/dashboard/workplace",

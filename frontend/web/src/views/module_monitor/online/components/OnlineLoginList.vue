@@ -24,7 +24,7 @@
         </div>
         <div v-if="item.msg" class="online-login-msg">{{ item.msg }}</div>
       </div>
-      <FaEmptyState v-if="!rows.length && !loading" title="暂无登录记录" compact />
+      <FaEmptyState v-if="!rows.length && !loading" title="暂无登录记录" compact fill />
     </div>
 
     <ElPagination
@@ -84,34 +84,41 @@ defineExpose({ refresh: load });
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 0;
   gap: 10px;
+  min-height: 0;
 }
+
 .online-login-scroll {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
 }
+
 .online-login-item {
   padding: 10px;
   margin-bottom: 6px;
+  background: var(--default-box-color);
   border: 1px solid var(--fa-border-subtle);
   border-radius: 9px;
-  background: var(--default-box-color);
 }
+
 .online-login-head {
   display: flex;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
 }
+
 .online-login-head strong {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   color: var(--fa-text-1);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .online-login-meta {
   display: flex;
   flex-wrap: wrap;
@@ -120,25 +127,29 @@ defineExpose({ refresh: load });
   font-size: 11px;
   color: var(--fa-text-3);
 }
+
 .online-login-meta span {
   display: inline-flex;
   gap: 3px;
   align-items: center;
 }
+
 .online-login-msg {
   margin-top: 5px;
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   color: var(--fa-text-3);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .online-login-empty {
   padding: 32px 0;
   font-size: 12px;
   color: var(--fa-text-3);
   text-align: center;
 }
+
 .online-login-pagination {
   justify-content: center;
   padding-top: 6px;

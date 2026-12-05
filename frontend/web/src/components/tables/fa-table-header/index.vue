@@ -45,8 +45,8 @@
               v-for="item in tableSizeOptions"
               :key="item.value"
               :command="item.value"
-              class="mb-0.75! last:mb-0!"
-              :class="tableSize === item.value ? 'bg-g-300/55!' : ''"
+              class="mb-0.75 last:mb-0"
+              :class="tableSize === item.value ? 'bg-g-300/55' : ''"
             >
               {{ item.label }}
             </ElDropdownItem>
@@ -106,9 +106,11 @@
                   :model-value="getColumnVisibility(item)"
                   @update:model-value="(val) => updateColumnVisibility(item, val)"
                   :disabled="item.disabled"
-                  class="flex-1 min-w-0 [&_.el-checkbox__label]:overflow-hidden [&_.el-checkbox__label]:text-ellipsis [&_.el-checkbox__label]:whitespace-nowrap"
+                  class="flex-1 min-w-0"
                 >
-                  {{ item.label || (item.type === "selection" ? t("table.selection") : "") }}
+                  <span class="block overflow-hidden text-ellipsis whitespace-nowrap">
+                    {{ item.label || (item.type === "selection" ? t("table.selection") : "") }}
+                  </span>
                 </ElCheckbox>
               </div>
             </VueDraggable>

@@ -415,7 +415,7 @@ const forgetPanelRef = ref<InstanceType<typeof FaLoginForgetPanel> | null>(null)
 const loading = ref(false);
 const registerLoading = ref(false);
 const forgetLoading = ref(false);
-const codeLoading = ref(false);
+const codeLoading = ref(true);
 
 const registerAgreementRead = ref(false);
 
@@ -531,11 +531,32 @@ function setupAccount(key: AccountKey) {
   loginForm.password = selected?.password ?? "";
 }
 
-async function getCaptcha() {
+const captchaRequestSeq = ref(0);
+let captchaRetryTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearCaptchaRetry() {
+  if (captchaRetryTimer) {
+    clearTimeout(captchaRetryTimer);
+    captchaRetryTimer = undefined;
+  }
+}
+
+/**
+ * 获取拼图验证码。
+ * onMounted / onActivated / route watch 会并发触发，只允许最新请求写入状态；
+ * 网络抖动时自动重试，不能因为一次失败就把验证码永久隐藏。
+ */
+async function getCaptcha(attempt = 0) {
+  clearCaptchaRetry();
+  const seq = ++captchaRequestSeq.value;
+  if (attempt === 0) codeLoading.value = true;
+
   try {
-    codeLoading.value = true;
     const response = await AuthAPI.getCaptcha();
+    if (seq !== captchaRequestSeq.value) return;
     const data = response.data.data;
+    if (!data) throw new Error("验证码响应为空");
+
     loginForm.captcha_key = data.key;
     captchaState.img_base = data.img_base ?? "";
     captchaState.piece_base = data.piece_base ?? "";
@@ -544,15 +565,21 @@ async function getCaptcha() {
     captchaState.piece_height = data.piece_height ?? 48;
     captchaState.bg_width = data.bg_width ?? 320;
     captchaState.bg_height = data.bg_height ?? 160;
-    captchaState.enable = data.enable;
+    captchaState.enable = Boolean(data.enable);
     // 重置滑块状态
     isPassing.value = false;
     isClickPass.value = false;
   } catch {
-    captchaState.enable = false;
-    loginForm.captcha_key = "";
+    if (seq !== captchaRequestSeq.value) return;
+    // 已有验证码时保留最后一张，避免网络抖动让 UI 直接消失
+    if (attempt < 2) {
+      captchaRetryTimer = setTimeout(() => getCaptcha(attempt + 1), 600 * (attempt + 1));
+    } else if (!captchaState.img_base) {
+      captchaState.enable = false;
+      loginForm.captcha_key = "";
+    }
   } finally {
-    codeLoading.value = false;
+    if (seq === captchaRequestSeq.value) codeLoading.value = false;
   }
 }
 
@@ -591,18 +618,41 @@ function resolveRedirectTarget(query: LocationQuery): RouteLocationRaw {
 
 onMounted(async () => {
   if (showDemoLogin) setupAccount("super");
-  await configStore.getConfig(true);
+  // 验证码与初始化配置互不依赖，并行加载，避免串行等待拖慢首屏。
+  const configPromise = configStore.getConfig(true);
+  getCaptcha();
+  await configPromise;
   await tryConsumeOAuthCallback();
   if (userStore.isLogin) {
     await router.replace(resolveRedirectTarget(route.query));
     return;
   }
-  getCaptcha();
 });
 
 onActivated(() => {
   if (authPanel.value !== "login" || loginFlowMode.value !== "account") return;
   getCaptcha();
+});
+
+onBeforeUnmount(() => {
+  clearCaptchaRetry();
+  captchaRequestSeq.value++;
+});
+
+function retryCaptchaWhenVisible() {
+  if (document.visibilityState !== "visible") return;
+  if (authPanel.value !== "login" || loginFlowMode.value !== "account") return;
+  getCaptcha();
+}
+
+onMounted(() => {
+  window.addEventListener("online", retryCaptchaWhenVisible);
+  document.addEventListener("visibilitychange", retryCaptchaWhenVisible);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("online", retryCaptchaWhenVisible);
+  document.removeEventListener("visibilitychange", retryCaptchaWhenVisible);
 });
 
 watch(

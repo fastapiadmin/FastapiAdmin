@@ -435,3 +435,5 @@ export function normalizeBrandName(name?: string | null): string {
   if (!value) return "FastapiAdmin";
   return /^fastapiadmin\s*系统$/i.test(value) ? "FastapiAdmin" : value;
 }
+
+export * from "./quickStartManager";

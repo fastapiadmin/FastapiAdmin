@@ -83,6 +83,14 @@ const GencodeAPI = {
     });
   },
 
+  // 生成前预检与计划
+  preflightTable(id: number) {
+    return request<ApiResponse<GenPreflightSchema>>({
+      url: `${API_PATH}/preflight/${id}`,
+      method: "get",
+    });
+  },
+
   // 预览生成代码
   previewTable(id: number) {
     return request<ApiResponse<Record<string, string>>>({
@@ -201,4 +209,40 @@ export interface GenSyncPreviewSchema {
   unchanged: number;
   sub_table_name?: string;
   sub?: GenSyncPreviewSchema;
+}
+
+/** 生成前检查项 */
+export interface GenPreflightCheck {
+  level: "error" | "warning" | "info";
+  code: string;
+  message: string;
+  field?: string | null;
+}
+
+/** 生成计划文件 */
+export interface GenPreflightFile {
+  path: string;
+  status: "new" | "modify";
+}
+
+/** 生成计划菜单/按钮 */
+export interface GenPreflightMenu {
+  kind: "catalog" | "menu" | "button";
+  name: string;
+  status: "new" | "existing";
+}
+
+/** 代码生成预检结果 */
+export interface GenPreflightSchema {
+  checks: GenPreflightCheck[];
+  files: GenPreflightFile[];
+  menus: GenPreflightMenu[];
+  errors: number;
+  warnings: number;
+  files_new: number;
+  files_modify: number;
+  menu_new: number;
+  menu_existing: number;
+  can_write: boolean;
+  write_enabled: boolean;
 }

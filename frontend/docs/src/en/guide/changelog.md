@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: Changelog
-description: "Version changelog: feature iterations, performance optimizations, bug fixes across v1.0 → v3.1.0."
+description: "Version changelog: feature iterations, performance optimizations, bug fixes across v1.0 → latest commits."
 sidebar: false
 aside: false
 ---

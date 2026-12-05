@@ -149,7 +149,7 @@ async def delete_user_controller(
 ) -> JSONResponse:
     await UserService(auth, db).delete(ids=ids)
     if redis:
-        from app.modules.ai.chat.service import purge_user_model_configs
+        from app.modules.task.ai.chat.service import purge_user_model_configs
         for user_id in ids:
             await purge_user_model_configs(redis, user_id)
     return SuccessResponse(msg="删除用户成功")

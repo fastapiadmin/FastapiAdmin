@@ -25,16 +25,11 @@
       </template>
 
       <template #header-left>
-        <ElButton
-          v-hasPerm="['module_system:ticket:create']"
-          type="primary"
-          @click="handleOpenDialog('create')"
-        >
+        <ElButton type="primary" @click="handleOpenDialog('create')">
           <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
           提交工单
         </ElButton>
         <ElButton
-          v-hasPerm="['module_system:ticket:delete']"
           v-if="selectedIds.length"
           type="danger"
           :loading="batchDeleting"
@@ -64,12 +59,7 @@
             title="暂无工单"
             description="提交一个问题、建议或优化想法，我们会尽快处理"
           >
-            <ElButton
-              v-hasPerm="['module_system:ticket:create']"
-              type="primary"
-              size="small"
-              @click="handleOpenDialog('create')"
-            >
+            <ElButton type="primary" size="small" @click="handleOpenDialog('create')">
               提交工单
             </ElButton>
           </FaEmptyState>
@@ -134,7 +124,6 @@
           <div class="fa-card-actions" @click.stop>
             <ElTooltip v-if="item.status! < 3" content="处理" placement="top">
               <ElButton
-                v-hasPerm="['module_system:ticket:update']"
                 link
                 type="primary"
                 size="small"
@@ -146,7 +135,6 @@
             </ElTooltip>
             <ElTooltip v-if="item.status! < 3" content="关闭" placement="top">
               <ElButton
-                v-hasPerm="['module_system:ticket:update']"
                 link
                 type="warning"
                 size="small"
@@ -158,7 +146,6 @@
             </ElTooltip>
             <ElTooltip content="删除" placement="top">
               <ElButton
-                v-hasPerm="['module_system:ticket:delete']"
                 link
                 type="danger"
                 size="small"
@@ -240,11 +227,11 @@
             </span>
           </ElDivider>
           <div class="flex flex-col gap-3">
-            <ElScrollbar max-height="min(180px, 24vh)" class="px-1">
-              <div v-if="commentsLoading" class="py-3">
-                <FaSkeleton :rows="2" animated />
-              </div>
-              <template v-else-if="comments.length">
+            <div v-if="commentsLoading" class="py-3">
+              <FaSkeleton :rows="2" animated />
+            </div>
+            <ElScrollbar v-else-if="comments.length" max-height="min(180px, 24vh)" class="px-1">
+              <template>
                 <div
                   v-for="c in comments"
                   :key="c.id"
@@ -271,15 +258,14 @@
                   </div>
                 </div>
               </template>
-              <FaEmptyState v-else icon="ri:chat-3-line" title="暂无评论" compact />
             </ElScrollbar>
+            <FaEmptyState v-else icon="ri:chat-3-line" title="暂无评论" compact />
 
             <!-- 提交评论 -->
-            <div
-              class="flex gap-3 items-start pt-2 border-t border-(--el-border-color-lighter) [&_.el-textarea]:flex-1 [&_.el-button]:shrink-0 [&_.el-button]:mt-0.5"
-            >
+            <div class="flex gap-3 items-start pt-2 border-t border-(--el-border-color-lighter)">
               <ElInput
                 v-model="commentInput"
+                class="flex-1"
                 type="textarea"
                 :rows="2"
                 placeholder="输入评论内容..."
@@ -289,6 +275,7 @@
               />
               <ElButton
                 type="primary"
+                class="shrink-0 mt-0.5"
                 :loading="commentSubmitting"
                 :disabled="!commentInput.trim()"
                 @click="handleSubmitComment"
@@ -415,14 +402,10 @@ import TicketAPI, {
   type TicketTable,
   type TicketCommentTable,
 } from "@/api/module_system/ticket";
-import type { ColumnOption } from "@/types/component";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import {
   ElButton,
-  ElCard,
-  ElRow,
-  ElCol,
   ElSelect,
   ElOption,
   ElRadioGroup,
@@ -434,7 +417,6 @@ import {
 } from "element-plus";
 import DOMPurify from "dompurify";
 import FaForm from "@/components/forms/fa-form/index.vue";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
 import FaCardGrid from "@/components/cards/fa-card-grid/index.vue";
 
@@ -566,8 +548,6 @@ function onPageCurrentChange(page: number) {
   pageNo.value = page;
   fetchData();
 }
-
-const columnChecks = ref<ColumnOption[]>([]);
 
 async function handleSearchBarSearch(params: Record<string, unknown>) {
   searchForm.value = {

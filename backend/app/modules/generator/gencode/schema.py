@@ -355,5 +355,41 @@ class GenTableQueryParam(BaseQueryParam, UserByQueryParam):
     table_name: str | None = Field(None, description="表名称", json_schema_extra={"q": "like"})
     table_comment: str | None = Field(None, description="表注释", json_schema_extra={"q": "like"})
     status: int | None = Field(None, ge=0, le=1, description="状态(0:启动 1:停用)", json_schema_extra={"q": "eq"})
+class GenPreflightCheck(BaseModel):
+    """生成前检查项。"""
+
+    level: str = Field(description="error / warning / info")
+    code: str = Field(description="检查项编码")
+    message: str = Field(description="检查说明")
+    field: str | None = Field(default=None, description="关联表单字段或文件")
 
 
+class GenPreflightFile(BaseModel):
+    """生成计划中的文件。"""
+
+    path: str = Field(description="仓库相对路径")
+    status: str = Field(description="new / modify")
+
+
+class GenPreflightMenu(BaseModel):
+    """生成计划中的菜单/按钮。"""
+
+    kind: str = Field(description="catalog / menu / button")
+    name: str = Field(description="菜单或权限名称")
+    status: str = Field(description="new / existing")
+
+
+class GenPreflightOutSchema(BaseModel):
+    """代码生成预检与生成计划。"""
+
+    checks: list[GenPreflightCheck] = Field(default_factory=list)
+    files: list[GenPreflightFile] = Field(default_factory=list)
+    menus: list[GenPreflightMenu] = Field(default_factory=list)
+    errors: int = 0
+    warnings: int = 0
+    files_new: int = 0
+    files_modify: int = 0
+    menu_new: int = 0
+    menu_existing: int = 0
+    can_write: bool = False
+    write_enabled: bool = True

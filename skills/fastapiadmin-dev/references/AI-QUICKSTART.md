@@ -108,3 +108,4 @@ node skills/fastapiadmin-dev/scripts/doctor.mjs
 - 更多规范：[`../SKILL.md`](../SKILL.md)
 - 品牌规范：[`DESIGN-SPEC.md`](./DESIGN-SPEC.md)
 - 界面规范：[`UI-ENGINEERING-SPEC.md`](./UI-ENGINEERING-SPEC.md)
+- 样式与组件使用：[`FRONTEND-STYLE-SPEC.md`](./FRONTEND-STYLE-SPEC.md)

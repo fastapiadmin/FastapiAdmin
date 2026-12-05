@@ -1,0 +1,87 @@
+/* Vue Flow 第三方画布统一适配（工作流编排/执行面板共用） */
+.orch-flow__canvas {
+  .vue-flow__edge-path {
+    transition: stroke 0.2s ease;
+  }
+
+  .vue-flow__edge-text {
+    font-size: 10px;
+    fill: #475569;
+  }
+
+  .vue-flow__edge-textbg {
+    fill: #fff;
+  }
+
+  .vue-flow__controls {
+    overflow: hidden;
+    background: var(--fa-surface);
+    border: 1px solid var(--fa-border);
+    border-radius: 10px;
+  }
+
+  .vue-flow__controls-button {
+    width: 28px;
+    height: 28px;
+    background: var(--fa-surface);
+    border-bottom: 1px solid var(--fa-border);
+  }
+
+  .vue-flow__controls-button:hover {
+    background: var(--fa-surface-2);
+  }
+
+  .vue-flow__attribution {
+    display: none;
+  }
+
+  .vue-flow__panel {
+    margin: 10px;
+  }
+
+  .vue-flow__handle {
+    width: 9px;
+    height: 9px;
+    background: var(--fa-surface);
+    border: 2px solid #94a3b8;
+  }
+}
+
+html.dark .orch-flow__canvas {
+  .vue-flow__controls {
+    background: var(--el-bg-color);
+    border-color: var(--el-border-color-lighter);
+  }
+
+  .vue-flow__controls-button {
+    color: var(--el-text-color-regular);
+    background: var(--el-bg-color);
+    border-bottom-color: var(--el-border-color-lighter);
+  }
+
+  .vue-flow__controls-button:hover {
+    background: var(--el-fill-color-light);
+  }
+
+  .vue-flow__edge-text {
+    fill: var(--el-text-color-secondary);
+  }
+
+  .vue-flow__edge-textbg {
+    fill: var(--el-bg-color);
+  }
+}
+
+/* 编排配置表单：节点配置与编辑器抽屉共用 */
+.orch-config__form {
+  .el-form-item {
+    margin-bottom: 14px;
+  }
+
+  .el-form-item__label {
+    padding-bottom: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--fa-text-2);
+  }
+}

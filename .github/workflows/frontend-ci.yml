@@ -57,6 +57,9 @@ jobs:
       - name: 类型检查
         run: pnpm run type-check
 
+      - name: 页面样式边界
+        run: pnpm run lint:style-boundary
+
       - name: 单元测试
         run: pnpm run test
 

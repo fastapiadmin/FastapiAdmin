@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.exceptions import CustomException
-from app.modules.ai.chat.service import AiModelConfigService, ChatService
+from app.modules.task.ai.chat.service import AiModelConfigService, ChatService
 
 
 def test_extract_json_and_navigation_action() -> None:
@@ -23,7 +23,7 @@ def test_chat_tools_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     svc.auth = SimpleNamespace(user=SimpleNamespace(is_superuser=True, username="root"))
     svc.redis = None
     assert svc._chat_tools(False) == []
-    import app.modules.ai.tools.registry as reg
+    import app.modules.task.ai.tools.registry as reg
     class Spec:
         def __init__(self, func): self.func = func
     monkeypatch.setattr(reg, "build_readonly_tools", lambda auth, redis: [Spec("fn")])
@@ -38,7 +38,7 @@ def test_chat_tools_require_superuser() -> None:
 
 
 async def test_model_config_service(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     svc = AiModelConfigService(SimpleNamespace(user=SimpleNamespace(id=1)), object())
     assert svc._user_id == 1
     async def list_cfg(redis, uid): return [{"id": "a"}]
@@ -69,13 +69,13 @@ async def test_chat_session_service_missing_branches(monkeypatch: pytest.MonkeyP
         async def get_by_id(self, **kw): return None
         async def rename(self, **kw): return None
         async def delete(self, **kw): return None
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     monkeypatch.setattr(mod, "ChatSessionCRUD", CRUD)
     svc = ChatService.__new__(ChatService); svc.auth = object(); svc.redis = None
     with pytest.raises(CustomException, match="会话不存在"):
         await svc.get_session("s")
     with pytest.raises(CustomException, match="会话不存在"):
-        await svc.update("s", __import__("app.modules.ai.chat.schema", fromlist=["ChatSessionUpdateSchema"]).ChatSessionUpdateSchema(title="n"))
+        await svc.update("s", __import__("app.modules.task.ai.chat.schema", fromlist=["ChatSessionUpdateSchema"]).ChatSessionUpdateSchema(title="n"))
     with pytest.raises(CustomException, match="不能为空"):
         await svc.delete([])
     with pytest.raises(CustomException, match="会话不存在"):
@@ -83,7 +83,7 @@ async def test_chat_session_service_missing_branches(monkeypatch: pytest.MonkeyP
 
 
 async def test_chat_non_stream(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     async def ensure(crud, sid): return "s1"
     monkeypatch.setattr(mod, "_ensure_session", ensure)
     class Crud:
@@ -100,8 +100,8 @@ async def test_chat_non_stream(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def test_chat_session_service_success(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.service as mod
-    from app.modules.ai.chat.schema import ChatSessionCreateSchema, ChatSessionQueryParam, ChatSessionUpdateSchema
+    import app.modules.task.ai.chat.service as mod
+    from app.modules.task.ai.chat.schema import ChatSessionCreateSchema, ChatSessionQueryParam, ChatSessionUpdateSchema
     monkeypatch.setattr(mod, "_format_session_data", lambda s, **kw: {"session_id": "s"})
     class C:
         def __init__(self,*a): self.renamed=False
@@ -121,7 +121,7 @@ async def test_chat_session_service_success(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 async def test_chat_non_stream_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     async def ensure(crud,sid): return "s"
     monkeypatch.setattr(mod,"_ensure_session",ensure)
     class Crud:
@@ -146,7 +146,7 @@ def test_extract_action_branches() -> None:
 
 
 async def test_chat_non_stream_success(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     async def ensure(crud,sid): return "s"
     monkeypatch.setattr(mod,"_ensure_session",ensure)
     class Crud:
@@ -171,8 +171,8 @@ async def _collect(gen):
 async def test_chat_query_stream_branches(monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
 
-    import app.modules.ai.chat.service as mod
-    from app.modules.ai.chat.schema import ChatQuerySchema
+    import app.modules.task.ai.chat.service as mod
+    from app.modules.task.ai.chat.schema import ChatQuerySchema
     async def ensure(crud,sid): return "s"
     monkeypatch.setattr(mod,"_ensure_session",ensure)
     class Crud:
@@ -207,8 +207,8 @@ async def test_chat_query_stream_branches(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 async def test_ai_config_service(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.service as mod
-    from app.modules.ai.chat.schema import AiModelConfigSchema
+    import app.modules.task.ai.chat.service as mod
+    from app.modules.task.ai.chat.schema import AiModelConfigSchema
     async def list_(r,u): return [{"id":"a"}]
     async def active(r,u): return "a"
     async def get(r,u): return {"id":"a"}
@@ -239,7 +239,7 @@ async def test_ai_config_service(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def test_ai_probe(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     class R:
         def __init__(self,status=200,data=None): self.status_code=status; self._data=data or {}
         def json(self): return self._data
@@ -273,7 +273,7 @@ async def test_ai_probe(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_ai_config_storage_reads(monkeypatch: pytest.MonkeyPatch) -> None:
     import json
 
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     class R:
         def __init__(self,v): self.v=v
         async def get(self,k): return self.v
@@ -288,7 +288,7 @@ async def test_ai_config_storage_reads(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_ai_seal_open(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     monkeypatch.setattr(mod.CryptoUtil,"encrypt",staticmethod(lambda s:"enc:"+s))
     monkeypatch.setattr(mod.CryptoUtil,"decrypt_or_keep",staticmethod(lambda s:s.removeprefix("enc:")))
     assert mod._seal_item({"id":"a"}) == {"id":"a"}
@@ -298,7 +298,7 @@ def test_ai_seal_open(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def test_ai_config_lock(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     class R:
         def __init__(self,ok): self.ok=ok; self.unlocked=None
         async def lock(self,**kw): return self.ok, "t"
@@ -314,8 +314,8 @@ async def test_ai_config_lock(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_ai_config_crud_storage(monkeypatch: pytest.MonkeyPatch) -> None:
     from contextlib import asynccontextmanager
 
-    import app.modules.ai.chat.service as mod
-    from app.modules.ai.chat.schema import AiModelConfigSchema
+    import app.modules.task.ai.chat.service as mod
+    from app.modules.task.ai.chat.schema import AiModelConfigSchema
     @asynccontextmanager
     async def lock(redis,user_id): yield
     monkeypatch.setattr(mod,"_model_config_lock",lock)
@@ -339,7 +339,7 @@ async def test_ai_config_crud_storage(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_ai_active_config(monkeypatch: pytest.MonkeyPatch) -> None:
     import json
 
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     class R:
         def __init__(self,d): self.d=d
         async def get(self,k): return self.d.get(k)
@@ -361,7 +361,7 @@ async def test_ai_active_config(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_session_format_helpers() -> None:
     from types import SimpleNamespace
 
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     assert mod._session_to_dict({"a":1})=={"a":1}
     assert mod._session_to_dict(SimpleNamespace(to_dict=lambda:{"b":2}))=={"b":2}
     assert mod._session_to_dict(SimpleNamespace(session_id="s"))["session_id"]=="s"
@@ -378,7 +378,7 @@ def test_session_format_helpers() -> None:
 def test_format_session_data() -> None:
     import json
 
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     session={"session_id":"abcdef1234","runs":[{"messages":[{"role":"user","content":"q"}]}],"session_data":json.dumps({"session_name":"T"}),"summary":{"summary":"S"},"created_at":1}
     out=mod._format_session_data(session)
     assert out["title"]=="T" and out["message_count"]==1 and out["messages"][0]["role"]=="user"
@@ -389,7 +389,7 @@ def test_format_session_data() -> None:
 
 
 async def test_ensure_session_and_tools(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.ai.chat.service as mod
+    import app.modules.task.ai.chat.service as mod
     assert await mod._ensure_session(object(),"s")=="s"
     class C:
         async def create(self,data): return SimpleNamespace(session_id="new")
@@ -398,6 +398,6 @@ async def test_ensure_session_and_tools(monkeypatch: pytest.MonkeyPatch) -> None
     s.auth = SimpleNamespace(user=SimpleNamespace(is_superuser=True, username="root"))
     s.redis = None
     assert s._chat_tools(False)==[]
-    import app.modules.ai.tools.registry as reg
+    import app.modules.task.ai.tools.registry as reg
     monkeypatch.setattr(reg,"build_readonly_tools",lambda auth,redis: [SimpleNamespace(func="f")])
     assert s._chat_tools(True)==["f"]

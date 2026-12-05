@@ -381,16 +381,16 @@ defineExpose({
 }
 
 .menu-item.is-disabled:hover {
-  background-color: transparent !important;
+  background-color: transparent;
 }
 
 .menu-item.is-disabled i:not(.submenu-arrow),
-.menu-item.is-disabled :deep(.fa-svg-icon) {
-  color: var(--el-text-color-disabled) !important;
+.menu-item.is-disabled .fa-svg-icon {
+  color: var(--el-text-color-disabled);
 }
 
 .menu-item.is-disabled .menu-label {
-  color: var(--el-text-color-disabled) !important;
+  color: var(--el-text-color-disabled);
 }
 
 .menu-item.submenu:hover .submenu-list {

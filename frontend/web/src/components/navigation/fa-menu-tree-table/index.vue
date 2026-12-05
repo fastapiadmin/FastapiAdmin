@@ -220,9 +220,10 @@ watch(filterText, (val) => {
 </script>
 
 <style scoped>
+/* 例外：ElTree 无展开图标尺寸/叶子颜色公开属性 */
 :deep(.el-tree-node__expand-icon) {
-  color: var(--el-text-color-secondary);
   font-size: 16px;
+  color: var(--el-text-color-secondary);
 }
 
 :deep(.el-tree-node__expand-icon.is-leaf) {

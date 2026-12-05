@@ -7,6 +7,8 @@
       :show-close="false"
       :lock-scroll="false"
       modal-class="search-modal"
+      body-class="pt-[5px] px-0 pb-0"
+      header-class="p-0"
       @close="closeSearchDialog"
     >
       <ElInput
@@ -385,24 +387,16 @@ const highlightOnHoverHistory = (index: number) => {
     background-color: var(--fa-overlay-light);
   }
 
-  :deep(.el-dialog__body) {
-    padding: 5px 0 0 !important;
-  }
-
-  :deep(.el-dialog__header) {
-    padding: 0;
-  }
-
   .el-input {
     :deep(.el-input__wrapper) {
       background-color: var(--fa-gray-200);
       border: 1px solid var(--default-border-dashed);
-      border-radius: var(--fa-radius-md, 12px) !important;
+      border-radius: var(--fa-radius-md, 12px);
       box-shadow: none;
     }
 
     :deep(.el-input__inner) {
-      color: var(--fa-gray-800) !important;
+      color: var(--fa-gray-800);
     }
   }
 }

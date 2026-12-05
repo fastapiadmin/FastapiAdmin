@@ -19,6 +19,9 @@
 @use "./core/app";
 @use "./core/ops-ui";
 @use "./core/text-overflow";
+@use "./core/codemirror-theme";
+@use "./core/vue-flow-theme";
+@use "./core/rich-content";
 
 // ---------- layouts/ ----------
 @use "./layouts/layouts";

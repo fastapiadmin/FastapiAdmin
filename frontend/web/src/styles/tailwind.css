@@ -266,6 +266,10 @@
   --fa-tab-pin: #ca8a04;
   --fa-tab-pin-hover: #a16207;
   --fa-tab-pin-group-hover: #a16207;
+
+  /* Global scrollbar */
+  --fa-scrollbar-thumb: color-mix(in srgb, var(--theme-color) 35%, transparent);
+  --fa-scrollbar-thumb-hover: color-mix(in srgb, var(--theme-color) 55%, transparent);
 }
 
 /* ==================== Dark Mode Variables ==================== */
@@ -335,7 +339,8 @@
   --fa-dialog-bg: #252526;
 
   /* Sidebar & Notification: scrollbar */
-  --fa-scrollbar-thumb: #777;
+  --fa-scrollbar-thumb: color-mix(in srgb, var(--theme-color) 55%, transparent);
+  --fa-scrollbar-thumb-hover: color-mix(in srgb, var(--theme-color) 75%, transparent);
   --fa-scrollbar-thumb-dark: #222;
 
   /* wangEditor (rich text editor) */

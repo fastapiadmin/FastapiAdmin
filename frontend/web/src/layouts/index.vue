@@ -87,6 +87,8 @@ watch(
 onMounted(() => {
   window.addEventListener("resize", handleResize);
   if (isMobile.value) settingStore.setMenuOpen(false);
+  // 抽屉是临时面板，不在刷新后自动恢复
+  settingStore.aiAssistantOpen = false;
 });
 
 onBeforeUnmount(() => {
@@ -95,10 +97,12 @@ onBeforeUnmount(() => {
 const userStore = useUserStore();
 
 // ── AI 助手 ──
+// AI 助手：已登录且未在设置面板关闭悬浮入口
 const enableAiAssistant = computed(() => {
-  const isEnabled = settingStore.userEnableAi;
-  const isLoggedIn = userStore.basicInfo && Object.keys(userStore.basicInfo).length > 0;
-  return isEnabled && isLoggedIn;
+  return (
+    settingStore.showAiAssistant &&
+    Boolean(userStore.basicInfo && Object.keys(userStore.basicInfo).length > 0)
+  );
 });
 
 /** 新手指引显隐 —— session 级状态，首次登录/注册后自动弹出 */

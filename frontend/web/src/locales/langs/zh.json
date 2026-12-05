@@ -596,7 +596,13 @@
       "closeRight": "关闭右侧",
       "closeOther": "关闭其他",
       "closeAll": "关闭全部"
-    }
+    },
+    "bookmarkAdd": "收藏到快捷入口",
+    "bookmarkRemove": "取消收藏",
+    "bookmarkAdded": "已加入快捷入口",
+    "bookmarkRemoved": "已取消收藏",
+    "bookmarkLimit": "快捷入口最多收藏 16 个",
+    "bookmarkFail": "收藏失败"
   },
   "login": {
     "leftView": {

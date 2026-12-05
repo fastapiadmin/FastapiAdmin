@@ -185,12 +185,12 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
   {
     anchor: "mod-ai",
     heading: "四、AI 模块",
-    pkgTag: "module_ai",
+    pkgTag: "module_task",
     pages: [
       {
         anchor: "page-ai-chat",
         title: "AI智能助手",
-        path: "module_ai/chat/index.vue",
+        path: "module_task/ai/chat/index.vue",
         notes: [
           "布局：左侧 `Sidebar`（会话列表、新建会话）；右侧 `ChatNavbar` + `ChatMessages` + `ChatInput`。",
           "连接：`toggleConnection`、连接状态展示；清空对话、侧栏折叠。",
@@ -209,10 +209,10 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
       {
         anchor: "page-ai-memory",
         title: "会话记忆",
-        path: "module_ai/memory/index.vue",
+        path: "module_task/ai/memory/index.vue",
         notes: [
           "检索：FaSearchBar + 分页表。",
-          "工具栏：新增、批量删除、刷新、列配置；权限锚点 `module_ai:chat:create|delete`（与后端标识一致）。",
+          "工具栏：新增、批量删除、刷新、列配置；权限锚点 `module_task:ai:chat:create|delete`（与后端标识一致）。",
           "弹层：详情与表单 Drawer（会话记忆字段）；完整性：CRUD 与分页均需验证。",
         ],
       },

@@ -491,6 +491,7 @@ defineExpose({ clear });
 </script>
 
 <style lang="scss" scoped>
+/* 例外：Cron 表达式控件的第三方内部结构；仅在本组件内适配 */
 .cron-selector {
   padding: 12px;
 

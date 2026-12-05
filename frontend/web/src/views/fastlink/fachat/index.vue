@@ -16,7 +16,7 @@
               <ElInput
                 v-model="searchQuery"
                 placeholder="搜索联系人"
-                prefix-icon="Search"
+                :prefix-icon="Search"
                 clearable
               />
             </div>
@@ -164,7 +164,7 @@
 </template>
 
 <script setup lang="ts">
-import { Picture, Paperclip, ArrowDown } from "@element-plus/icons-vue";
+import { Picture, Paperclip, ArrowDown, Search } from "@element-plus/icons-vue";
 
 import meAvatar from "@imgs/avatar/avatar5.webp";
 import aiAvatar from "@imgs/avatar/avatar10.webp";

@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.exceptions import CustomException
-from app.modules.ai.chat.crud import ChatSessionCRUD
-from app.modules.ai.chat.schema import ChatSessionCreateSchema, ChatSessionUpdateSchema
+from app.modules.task.ai.chat.crud import ChatSessionCRUD
+from app.modules.task.ai.chat.schema import ChatSessionCreateSchema, ChatSessionUpdateSchema
 
 
 def _crud(db):

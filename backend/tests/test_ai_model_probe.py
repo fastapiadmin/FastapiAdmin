@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from app.core.exceptions import CustomException
-from app.modules.ai.chat import service as ai_service
+from app.modules.task.ai.chat import service as ai_service
 
 
 class _FakeResponse:

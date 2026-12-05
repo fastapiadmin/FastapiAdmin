@@ -1,6 +1,6 @@
 <template>
   <div class="fa-full-height fa-sidebar-table-page" :class="{ 'is-hide-side': hideSideOnMobile }">
-    <FaWorkbench :side-width="sideWidth">
+    <FaWorkbench :side-width="sideWidth" :card-surface="cardSurface" :hide-side="hideSideOnMobile">
       <template #side>
         <slot name="side" />
       </template>
@@ -38,12 +38,15 @@ withDefaults(
     loading?: boolean;
     layout?: string;
     hideSideOnMobile?: boolean;
+    /** 透传给 FaWorkbench：右侧表格使用独立卡片表面 */
+    cardSurface?: boolean;
   }>(),
   {
     sideWidth: 260,
     loading: false,
     layout: "search,refresh,size,fullscreen,columns,settings",
     hideSideOnMobile: true,
+    cardSurface: false,
   }
 );
 
@@ -60,11 +63,3 @@ defineSlots<{
   dialogs?: () => unknown;
 }>();
 </script>
-
-<style scoped lang="scss">
-@media (width <= 800px) {
-  .is-hide-side :deep(.fa-workbench__side) {
-    display: none;
-  }
-}
-</style>

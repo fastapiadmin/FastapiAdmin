@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.modules.ai.chat.schema import ChatSessionCreateSchema, ChatSessionQueryParam, ChatSessionUpdateSchema
-from app.modules.ai.chat.service import ChatService
+from app.modules.task.ai.chat.schema import ChatSessionCreateSchema, ChatSessionQueryParam, ChatSessionUpdateSchema
+from app.modules.task.ai.chat.service import ChatService
 
 pytestmark = [
     pytest.mark.skipif(os.getenv("RUN_INTEGRATION") != "1", reason="需要真实 PostgreSQL：设置 RUN_INTEGRATION=1 且 TEST_DB_TYPE=postgres"),
@@ -20,7 +20,7 @@ pytestmark = [
 @pytest.fixture(autouse=True)
 def _reset_agno_db() -> None:
     """其他测试可能已在 TestClient 事件循环创建 agno 单例；本文件用 session loop，重置后重建。"""
-    import app.modules.ai.chat.crud as crud
+    import app.modules.task.ai.chat.crud as crud
     crud._db_instance = None
 
 
