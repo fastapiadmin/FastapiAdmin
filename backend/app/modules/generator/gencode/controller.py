@@ -11,7 +11,7 @@ from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
 from app.utils.common_util import bytes2file_response
 
-from .schema import GenCreateTableSqlBody, GenDBTableSchema, GenSyncPreviewSchema, GenTableOutSchema, GenTableQueryParam, GenTableSchema
+from .schema import GenCreateTableSqlBody, GenDBTableSchema, GenPreflightOutSchema, GenSyncPreviewSchema, GenTableOutSchema, GenTableQueryParam, GenTableSchema
 from .service import GenTableService
 
 GenRouter = APIRouter(route_class=OperationLogRoute, prefix="/gencode", tags=["代码生成"])
@@ -132,7 +132,17 @@ async def gen_code_local_controller(
     return SuccessResponse(msg="生成代码到指定路径成功", data=result)
 
 
-@GenRouter.get("/preview/{table_id}", summary="预览代码", response_model=ResponseSchema[GenTableOutSchema])
+@GenRouter.get("/preflight/{table_id}", summary="代码生成预检与计划", response_model=ResponseSchema[GenPreflightOutSchema])
+async def preflight_code_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:query"]))],
+    table_id: Annotated[int, Path(description="业务表ID")],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+) -> JSONResponse:
+    result = await GenTableService(auth, db).preflight_code(table_id)
+    return SuccessResponse(data=result, msg="代码生成预检成功")
+
+
+@GenRouter.get("/preview/{table_id}", summary="预览代码", response_model=ResponseSchema[dict[str, str]])
 async def preview_code_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:query"]))],
     table_id: Annotated[int, Path(description="业务表ID")],

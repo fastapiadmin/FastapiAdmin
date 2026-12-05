@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from app.core.exceptions import CustomException
-from app.modules.ai.chat.service import probe_available_models, probe_model_connection
+from app.modules.task.ai.chat.service import probe_available_models, probe_model_connection
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_INTEGRATION") != "1", reason="需要集成环境")
 

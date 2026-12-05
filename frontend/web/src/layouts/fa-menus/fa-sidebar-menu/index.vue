@@ -389,7 +389,7 @@ watch(menuOpen, (isMenuOpen: boolean) => {
   border-right: 1px solid var(--fa-card-border);
 
   &.no-border {
-    border-right: none !important;
+    border-right: none;
   }
 
   :deep(.el-scrollbar__bar.is-vertical) {
@@ -487,7 +487,7 @@ watch(menuOpen, (isMenuOpen: boolean) => {
 
     &:hover {
       .dual-menu-collapse-btn {
-        opacity: 1 !important;
+        opacity: 1;
       }
     }
 
@@ -552,8 +552,8 @@ watch(menuOpen, (isMenuOpen: boolean) => {
       max-width: calc(100% - 72px);
       margin-left: 10px;
       overflow: hidden;
-      font-size: 18px;
       text-overflow: ellipsis;
+      font-size: 18px;
       white-space: nowrap;
 
       &.is-dual-menu-name {
@@ -573,7 +573,7 @@ watch(menuOpen, (isMenuOpen: boolean) => {
     -ms-scroll-chaining: contain;
 
     &::-webkit-scrollbar {
-      width: 0 !important;
+      width: 0;
     }
   }
 

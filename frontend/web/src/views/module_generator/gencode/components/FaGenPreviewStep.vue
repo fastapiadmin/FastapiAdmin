@@ -25,7 +25,7 @@
           </ElCheckboxGroup>
         </div>
       </ElCol>
-      <ElCol :span="6">
+      <ElCol :span="6" :xs="24" :md="6">
         <ElScrollbar max-height="72vh">
           <FaTree
             :data="filteredTreeData"
@@ -54,27 +54,31 @@
           </FaTree>
         </ElScrollbar>
       </ElCol>
-      <ElCol :span="18">
-        <ElScrollbar max-height="72vh">
-          <div class="absolute z-36 right-5 top-2">
-            <ElLink type="primary" @click="emit('copy-code')">
-              <ElIcon>
-                <FaSvgIcon icon="ri:file-copy-line" />
-              </ElIcon>
+      <ElCol :span="18" :xs="24" :md="18">
+        <div class="gen-preview-editor">
+          <div class="gen-preview-editor__head">
+            <span class="gen-preview-editor__file" :title="activeFileName">
+              <FaSvgIcon
+                :icon="resolveIconForFaSvgIcon(getFileTreeNodeIcon(activeFileName))"
+                class="shrink-0"
+              />
+              <span class="truncate">{{ activeFileName || "选择文件" }}</span>
+            </span>
+            <ElButton link type="primary" size="small" @click="emit('copy-code')">
+              <ElIcon><FaSvgIcon icon="ri:file-copy-line" /></ElIcon>
               复制代码
-            </ElLink>
+            </ElButton>
           </div>
 
           <Codemirror
             ref="cmRef"
             v-model:value="code"
             :options="cmOptions"
-            border
             :readonly="true"
             height="100%"
             width="100%"
           />
-        </ElScrollbar>
+        </div>
       </ElCol>
     </template>
   </ElRow>
@@ -84,7 +88,10 @@
 import "codemirror/mode/javascript/javascript.js";
 import "codemirror/mode/python/python.js";
 import "codemirror/mode/htmlmixed/htmlmixed.js";
-import "codemirror/theme/dracula.css";
+import "codemirror/mode/css/css.js";
+import "codemirror/mode/sql/sql.js";
+import "codemirror/mode/markdown/markdown.js";
+import "codemirror/mode/yaml/yaml.js";
 import Codemirror from "codemirror-editor-vue3";
 import type { EditorConfiguration } from "codemirror";
 import type { CmComponentRef } from "codemirror-editor-vue3";
@@ -104,6 +111,7 @@ const props = defineProps<{
   previewTypeOptions: string[];
   filteredTreeData: TreeNode[];
   cmOptions: EditorConfiguration;
+  activeFileName: string;
 }>();
 
 const isTreeEmpty = computed(() => !props.filteredTreeData || props.filteredTreeData.length === 0);
@@ -177,3 +185,35 @@ function previewIconAssetUrl(label: string): string | undefined {
   return resolveLocalIconUrl(getFileTreeNodeIcon(label));
 }
 </script>
+
+<style scoped lang="scss">
+.gen-preview-editor {
+  display: flex;
+  flex-direction: column;
+  height: min(72vh, 720px);
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--fa-radius-md, 12px);
+
+  &__head {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--el-fill-color-light);
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  &__file {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+    font-family: var(--fa-font-mono);
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+  }
+}
+</style>

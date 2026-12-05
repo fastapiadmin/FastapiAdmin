@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     MAX_SESSIONS_PER_USER: int = 0  # 0=允许多点登录；1=新登录踢掉该用户旧会话
     SINGLE_SESSION_BYPASS_DEMO: bool = True  # 演示环境（DEMO_ENABLE=true）不执行单会话踢出
     DEMO_ENABLE: bool = False  # 演示环境开关（compose/env 可覆盖；系统参数 demo_enable 亦有效）
+    GENCODE_WRITE_ENABLED: bool = True  # 代码生成「写入本地」总开关；生产环境建议显式关闭
     REFRESH_COOKIE_NAME: str = "fa_refresh_token"  # Web refresh token HttpOnly Cookie 名
     REFRESH_COOKIE_PATH: str = "/api/v1/system/auth"  # Cookie 作用路径（仅认证接口）
     REFRESH_COOKIE_SAMESITE: str = "lax"  # 同站 Lax；前后端跨站部署时设 none（同时必须 HTTPS）

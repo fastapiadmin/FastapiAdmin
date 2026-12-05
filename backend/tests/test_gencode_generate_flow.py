@@ -52,6 +52,7 @@ async def test_generate_code_success(tmp_path, monkeypatch: pytest.MonkeyPatch) 
     class Menu:
         def __init__(self, *a): self.created=[]
         async def get(self, **kw): return None
+        async def get_list(self, **kw): return []
         async def create(self, data): self.created.append(data); return SimpleNamespace(id=2)
     monkeypatch.setattr(mod, "MenuCRUD", Menu)
     assert await s.generate_code("demo") is True

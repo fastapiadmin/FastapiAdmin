@@ -141,7 +141,8 @@ const { enabledApplications, enabledQuickLinks } = useFastEnter();
 const handleNavigate = (
   routeName?: string,
   link?: string,
-  routeQuery?: Record<string, string>
+  routeQuery?: Record<string, string>,
+  openInNewTab = false
 ): void => {
   const targetPath = routeName || link;
 
@@ -151,7 +152,10 @@ const handleNavigate = (
   }
 
   if (targetPath.startsWith("http")) {
-    window.open(targetPath, "_blank");
+    window.open(targetPath, "_blank", "noopener,noreferrer");
+  } else if (openInNewTab) {
+    const resolved = router.resolve({ name: targetPath, query: routeQuery ?? {} });
+    window.open(resolved.href, "_blank", "noopener,noreferrer");
   } else {
     router.push({ name: targetPath, query: routeQuery ?? {} });
   }
@@ -169,7 +173,12 @@ const handleApplicationClick = (application: FastEnterApplication): void => {
     fireworksDialogVisible.value = true;
     return;
   }
-  handleNavigate(application.routeName, application.link, application.routeQuery);
+  handleNavigate(
+    application.routeName,
+    application.link,
+    application.routeQuery,
+    application.openInNewTab
+  );
 };
 
 /**
@@ -182,6 +191,6 @@ const handleQuickLinkClick = (quickLink: FastEnterQuickLink): void => {
     fireworksDialogVisible.value = true;
     return;
   }
-  handleNavigate(quickLink.routeName, quickLink.link, quickLink.routeQuery);
+  handleNavigate(quickLink.routeName, quickLink.link, quickLink.routeQuery, quickLink.openInNewTab);
 };
 </script>

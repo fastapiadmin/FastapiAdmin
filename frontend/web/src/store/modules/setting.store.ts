@@ -67,6 +67,7 @@ export const useSettingsStore = defineStore(
 
     // 面板开关（非持久化）
     const settingsVisible = ref<boolean>(false);
+    const aiAssistantOpen = ref<boolean>(false);
 
     // 持久化（由 persist plugin 统一管理）
     const showTagsView = ref(defaultSettings.showTagsView);
@@ -81,6 +82,7 @@ export const useSettingsStore = defineStore(
     const showSizeSelect = ref(defaultSettings.showSizeSelect);
     const showLangSelect = ref(defaultSettings.showLangSelect);
     const showNotification = ref(defaultSettings.showNotification);
+    const showAiAssistant = ref(defaultSettings.showAiAssistant);
 
     // 布局和主题设置 - 持久化
     const sidebarColorScheme = ref<string>(defaultSettings.sidebarColorScheme);
@@ -90,7 +92,6 @@ export const useSettingsStore = defineStore(
 
     // 系统设置 - 持久化
     const grayMode = ref(defaultSettings.grayMode);
-    const userEnableAi = ref(defaultSettings.aiEnabled);
     const pageSwitchingAnimation = ref(defaultSettings.pageSwitchingAnimation);
 
     const getMenuTheme = computed((): MenuThemeType => {
@@ -131,10 +132,10 @@ export const useSettingsStore = defineStore(
       showSizeSelect,
       showLangSelect,
       showNotification,
+      showAiAssistant,
       sidebarColorScheme,
       layout,
       grayMode,
-      userEnableAi,
     } as const;
 
     watch(
@@ -327,10 +328,6 @@ export const useSettingsStore = defineStore(
       settingsVisible.value = false;
     }
 
-    function updateUserEnableAi(newValue: boolean): void {
-      userEnableAi.value = newValue;
-    }
-
     function updateGrayMode(newValue: boolean): void {
       grayMode.value = newValue;
     }
@@ -353,6 +350,7 @@ export const useSettingsStore = defineStore(
       showSizeSelect.value = defaultSettings.showSizeSelect;
       showLangSelect.value = defaultSettings.showLangSelect;
       showNotification.value = defaultSettings.showNotification;
+      showAiAssistant.value = defaultSettings.showAiAssistant;
 
       // 布局和主题设置
       sidebarColorScheme.value = defaultSettings.sidebarColorScheme;
@@ -362,7 +360,6 @@ export const useSettingsStore = defineStore(
 
       // 系统设置
       grayMode.value = defaultSettings.grayMode;
-      userEnableAi.value = defaultSettings.aiEnabled;
       pageSwitchingAnimation.value = defaultSettings.pageSwitchingAnimation;
     }
 
@@ -404,6 +401,7 @@ export const useSettingsStore = defineStore(
 
       // 从 settings.store.ts 来的状态
       settingsVisible,
+      aiAssistantOpen,
       showTagsView,
       showAppLogo,
       showWatermark,
@@ -414,12 +412,12 @@ export const useSettingsStore = defineStore(
       showSizeSelect,
       showLangSelect,
       showNotification,
+      showAiAssistant,
       sidebarColorScheme,
       layout,
       themeColor,
       theme,
       grayMode,
-      userEnableAi,
       pageSwitchingAnimation,
 
       // 计算属性
@@ -469,7 +467,6 @@ export const useSettingsStore = defineStore(
       toggleSettingsPanel,
       showSettingsPanel,
       hideSettingsPanel,
-      updateUserEnableAi,
       updateGrayMode,
       updatePageSwitchingAnimation,
       resetSettings,

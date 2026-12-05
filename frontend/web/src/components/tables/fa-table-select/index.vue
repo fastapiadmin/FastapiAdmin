@@ -1,18 +1,18 @@
 <template>
   <div ref="tableSelectRef" :style="'width:' + width">
     <ElPopover
-      :visible="popoverVisible"
+      v-model:visible="popoverVisible"
+      trigger="click"
       :width="selectConfig.popover?.width ?? popoverWidth"
       placement="bottom-end"
       v-bind="selectConfig.popover"
       @show="handleShow"
     >
       <template #reference>
-        <div @click="popoverVisible = !popoverVisible">
+        <div>
           <slot>
             <ElInput
-              class="reference"
-              :style="'width: 100%'"
+              class="reference w-full"
               :model-value="text"
               :readonly="true"
               :placeholder="placeholder"
@@ -92,10 +92,14 @@
             </ElFormItem>
           </template>
           <ElFormItem>
-            <ElButton type="primary" icon="search" @click="handleQuery">{{
-              $t("common.search")
-            }}</ElButton>
-            <ElButton icon="refresh" @click="handleReset">{{ $t("common.reset") }}</ElButton>
+            <ElButton type="primary" @click="handleQuery">
+              <template #icon><FaSvgIcon icon="ri:search-line" /></template>
+              {{ $t("common.search") }}
+            </ElButton>
+            <ElButton @click="handleReset">
+              <template #icon><FaSvgIcon icon="ri:refresh-line" /></template>
+              {{ $t("common.reset") }}
+            </ElButton>
           </ElFormItem>
         </ElForm>
         <!-- 列表 -->
@@ -106,13 +110,20 @@
           :border="true"
           :max-height="250"
           :row-key="pk"
-          :class="{ radio: !isMultiple }"
           @select="handleSelect"
           @select-all="handleSelectAll"
         >
           <template v-for="col in selectConfig.tableColumns" :key="col.prop">
+            <!-- 单选模式隐藏表头全选，保留行选择 -->
+            <template v-if="col.type === 'selection' && !isMultiple">
+              <ElTableColumn v-bind="col">
+                <template #header>
+                  <span />
+                </template>
+              </ElTableColumn>
+            </template>
             <!-- 自定义 -->
-            <template v-if="col.templet === 'custom'">
+            <template v-else-if="col.templet === 'custom'">
               <ElTableColumn v-bind="col">
                 <template #default="scope">
                   <slot :name="col.slotName ?? col.prop" :prop="col.prop" v-bind="scope" />
@@ -360,9 +371,3 @@ const popoverContentRef = ref();
   ignore: [popoverContentRef],
 }); */
 </script>
-
-<style scoped lang="scss">
-.radio :deep(.el-table__header th.el-table__cell:nth-child(1) .el-checkbox) {
-  visibility: hidden;
-}
-</style>

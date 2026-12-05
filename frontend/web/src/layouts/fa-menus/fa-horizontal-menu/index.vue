@@ -126,7 +126,7 @@ const filterMenuItems = (items: AppRouteRecord[]): AppRouteRecord[] => {
 .horizontal-menu-popper {
   .el-menu-item:hover,
   .el-sub-menu__title:hover {
-    background-color: var(--el-color-primary-light-9) !important;
+    background-color: var(--el-color-primary-light-9);
     border-radius: 6px;
   }
 }
@@ -136,7 +136,7 @@ const filterMenuItems = (items: AppRouteRecord[]): AppRouteRecord[] => {
   .horizontal-menu-popper {
     .el-menu-item:hover,
     .el-sub-menu__title:hover {
-      background-color: color-mix(in srgb, var(--el-color-primary) 15%, transparent) !important;
+      background-color: color-mix(in srgb, var(--el-color-primary) 15%, transparent);
     }
   }
 }

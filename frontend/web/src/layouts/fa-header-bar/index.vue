@@ -41,27 +41,35 @@
         />
 
         <!-- 菜单按钮 -->
-        <FaIconButton
+        <ElTooltip
           v-if="isLeftMenu && shouldShowMenuButton"
-          icon="ri:menu-2-fill"
-          aria-label="折叠或展开菜单"
-          class="ml-3 max-sm:ml-1.75"
-          @click="visibleMenu"
-        />
+          content="展开 / 收起菜单"
+          placement="bottom"
+        >
+          <FaIconButton
+            icon="ri:menu-2-fill"
+            aria-label="折叠或展开菜单"
+            class="ml-3 max-sm:ml-1.75"
+            @click="visibleMenu"
+          />
+        </ElTooltip>
 
         <!-- 刷新按钮 -->
-        <FaIconButton
-          v-if="shouldShowRefreshButton"
-          icon="ri:refresh-line"
-          aria-label="刷新页面"
-          class="ml-3! refresh-btn max-sm:hidden!"
-          :style="{ marginLeft: !isLeftMenu ? '10px' : '0' }"
-          @click="reload"
-        />
+        <ElTooltip v-if="shouldShowRefreshButton" content="刷新页面" placement="bottom">
+          <FaIconButton
+            icon="ri:refresh-line"
+            aria-label="刷新页面"
+            class="ml-3! refresh-btn max-sm:hidden!"
+            :style="{ marginLeft: !isLeftMenu ? '10px' : '0' }"
+            @click="reload"
+          />
+        </ElTooltip>
 
         <!-- 快速入口 -->
         <FaFastEnter v-if="shouldShowFastEnter && width >= headerBarFastEnterMinWidth">
-          <FaIconButton icon="ri:function-line" class="ml-3" aria-label="快速入口" />
+          <ElTooltip content="快速入口" placement="bottom">
+            <FaIconButton icon="ri:function-line" class="ml-3" aria-label="快速入口" />
+          </ElTooltip>
         </FaFastEnter>
 
         <!-- 面包屑 -->
@@ -95,22 +103,26 @@
         </div>
 
         <!-- 全屏按钮 -->
-        <FaIconButton
+        <ElTooltip
           v-if="shouldShowFullscreen"
-          :icon="isFullscreen ? 'ri:fullscreen-exit-line' : 'ri:fullscreen-fill'"
-          :aria-label="isFullscreen ? '退出全屏' : '进入全屏'"
-          :class="[!isFullscreen ? 'full-screen-btn' : 'exit-full-screen-btn', 'ml-3']"
-          class="max-md:hidden!"
-          @click="toggleFullScreen"
-        />
+          :content="isFullscreen ? '退出全屏' : '进入全屏'"
+          placement="bottom"
+        >
+          <FaIconButton
+            :icon="isFullscreen ? 'ri:fullscreen-exit-line' : 'ri:fullscreen-fill'"
+            :aria-label="isFullscreen ? '退出全屏' : '进入全屏'"
+            :class="[!isFullscreen ? 'full-screen-btn' : 'exit-full-screen-btn', 'ml-3']"
+            class="max-md:hidden!"
+            @click="toggleFullScreen"
+          />
+        </ElTooltip>
 
         <!-- 组件尺寸 default/large/small（沿用旧版持久化开关 showSizeSelect） -->
-        <div
-          v-if="shouldShowSizeSelect"
-          class="flex items-center justify-center ml-1 max-md:hidden!"
-        >
-          <FaSizeSelect />
-        </div>
+        <ElTooltip v-if="shouldShowSizeSelect" content="组件尺寸" placement="bottom">
+          <div class="flex items-center justify-center ml-1 max-md:hidden!">
+            <FaSizeSelect />
+          </div>
+        </ElTooltip>
 
         <!-- 国际化按钮 -->
         <ElDropdown
@@ -119,11 +131,13 @@
           popper-class="langDropDownStyle"
           v-if="shouldShowLanguage"
         >
-          <FaIconButton
-            icon="ri:translate-2"
-            class="language-btn text-[19px]"
-            :aria-label="$t('common.switchLanguage')"
-          />
+          <ElTooltip :content="$t('common.switchLanguage')" placement="bottom">
+            <FaIconButton
+              icon="ri:translate-2"
+              class="language-btn text-[19px]"
+              :aria-label="$t('common.switchLanguage')"
+            />
+          </ElTooltip>
           <template #dropdown>
             <ElDropdownMenu>
               <div v-for="item in languageOptions" :key="item.value" class="lang-btn-item">
@@ -140,34 +154,47 @@
         </ElDropdown>
 
         <!-- 通知按钮 -->
-        <FaIconButton
-          v-if="shouldShowNotification"
-          icon="ri:notification-2-line"
-          aria-label="通知中心"
-          class="notice-button relative"
-          @click="visibleNotice"
-        >
-          <ElBadge
-            v-if="noticeStore.total > 0"
-            :value="noticeStore.total > 99 ? '99+' : noticeStore.total"
-            :max="99"
-            class="absolute top-0 right-0"
+        <ElTooltip v-if="shouldShowNotification" content="通知中心" placement="bottom">
+          <FaIconButton
+            icon="ri:notification-2-line"
+            aria-label="通知中心"
+            class="notice-button relative"
+            @click="visibleNotice"
           >
-            <div class="size-1.5"></div>
-          </ElBadge>
-        </FaIconButton>
+            <ElBadge
+              v-if="noticeStore.total > 0"
+              :value="noticeStore.total > 99 ? '99+' : noticeStore.total"
+              :max="99"
+              class="absolute top-0 right-0"
+            >
+              <div class="size-1.5"></div>
+            </ElBadge>
+          </FaIconButton>
+        </ElTooltip>
+
+        <!-- AI 智能助手 -->
+        <ElTooltip v-if="shouldShowAiAssistant" content="AI 智能助手" placement="bottom">
+          <FaIconButton
+            icon="ri:sparkling-line"
+            class="ai-assistant-btn text-[19px]"
+            aria-label="打开 AI 智能助手"
+            @click="openAiAssistant"
+          />
+        </ElTooltip>
 
         <!-- 设置按钮 -->
         <div v-if="shouldShowSettings">
           <ElPopover :visible="showSettingGuide" placement="bottom-start" :width="190" :offset="0">
             <template #reference>
               <div class="flex items-center justify-center">
-                <FaIconButton
-                  icon="ri:settings-line"
-                  class="setting-btn"
-                  aria-label="打开设置"
-                  @click="openSetting"
-                />
+                <ElTooltip content="打开设置" placement="bottom">
+                  <FaIconButton
+                    icon="ri:settings-line"
+                    class="setting-btn"
+                    aria-label="打开设置"
+                    @click="openSetting"
+                  />
+                </ElTooltip>
               </div>
             </template>
             <template #default>
@@ -183,12 +210,17 @@
         </div>
 
         <!-- 主题切换按钮 -->
-        <FaIconButton
+        <ElTooltip
           v-if="shouldShowThemeToggle"
-          @click="themeAnimation"
-          :icon="isDark ? 'ri:sun-fill' : 'ri:moon-line'"
-          :aria-label="isDark ? '切换浅色主题' : '切换深色主题'"
-        />
+          :content="isDark ? '切换浅色主题' : '切换深色主题'"
+          placement="bottom"
+        >
+          <FaIconButton
+            @click="themeAnimation"
+            :icon="isDark ? 'ri:sun-fill' : 'ri:moon-line'"
+            :aria-label="isDark ? '切换浅色主题' : '切换深色主题'"
+          />
+        </ElTooltip>
 
         <!-- 用户头像、菜单 -->
         <FaUserMenu />
@@ -275,6 +307,14 @@ const { language } = storeToRefs(userStore);
 const { visibleMenus: menuList } = storeToRefs(menuStore);
 
 const showNotice = ref(false);
+
+const shouldShowAiAssistant = computed(
+  () => settingStore.showAiAssistant && Boolean(userStore.basicInfo?.id)
+);
+
+function openAiAssistant(): void {
+  settingStore.aiAssistantOpen = true;
+}
 
 // 菜单类型判断
 const isLeftMenu = computed(() => menuType.value === MenuTypeEnum.LEFT);
@@ -518,7 +558,7 @@ const visibleNotice = (): void => {
 
 /* 会话列表 hover 边框变主题色 */
 .search-bar-trigger:hover {
-  border-color: var(--el-color-primary) !important;
+  border-color: var(--el-color-primary);
 }
 
 .notice-button:hover :deep(.fa-svg-icon) {
@@ -528,7 +568,7 @@ const visibleNotice = (): void => {
 /* iPad breakpoint adjustments */
 @media screen and (width <= 768px) {
   .logo2 {
-    display: block !important;
+    display: block;
   }
 }
 

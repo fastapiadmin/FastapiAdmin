@@ -54,7 +54,7 @@
                 :max="param.maximum ?? undefined"
                 :precision="param.type === 'int' ? 0 : 2"
                 :controls="false"
-                style="width: 100%"
+                class="w-full"
                 @update:model-value="(value: number | undefined) => setParam(param.name, value)"
               />
               <ElSwitch
@@ -114,7 +114,7 @@
           <ElFormItem label="运算符">
             <ElSelect
               :model-value="condition?.operator || 'eq'"
-              style="width: 100%"
+              class="w-full"
               @update:model-value="(value: string) => patchCondition('operator', value)"
             >
               <ElOption
@@ -579,17 +579,6 @@ function setParam(name: string, value: unknown) {
 
 .orch-config__form {
   padding: 0 2px;
-}
-
-.orch-config__form :deep(.el-form-item) {
-  margin-bottom: 14px;
-}
-
-.orch-config__form :deep(.el-form-item__label) {
-  padding-bottom: 4px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--fa-text-2);
 }
 
 .orch-handler-card {

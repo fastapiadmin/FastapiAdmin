@@ -33,9 +33,11 @@
       </div>
     </div>
 
-    <div class="scheduler-bar__actions">
+    <div class="scheduler-bar__actions fa-button-flat">
       <ElButton
         v-hasPerm="['module_task:cronjob:job:scheduler']"
+        :class="{ 'w-full': vertical }"
+        class="max-sm:px-2 max-sm:py-1 max-sm:text-xs"
         type="primary"
         :icon="VideoPlay"
         :disabled="status.status !== '停止'"
@@ -45,6 +47,8 @@
       </ElButton>
       <ElButton
         v-hasPerm="['module_task:cronjob:job:scheduler']"
+        :class="{ 'w-full': vertical }"
+        class="max-sm:px-2 max-sm:py-1 max-sm:text-xs"
         :icon="VideoPause"
         :disabled="status.status !== '运行中'"
         @click="handlePause"
@@ -53,6 +57,8 @@
       </ElButton>
       <ElButton
         v-hasPerm="['module_task:cronjob:job:scheduler']"
+        :class="{ 'w-full': vertical }"
+        class="max-sm:px-2 max-sm:py-1 max-sm:text-xs"
         :icon="RefreshRight"
         :disabled="status.status !== '暂停'"
         @click="handleResume"
@@ -61,6 +67,8 @@
       </ElButton>
       <ElButton
         v-hasPerm="['module_task:cronjob:job:scheduler']"
+        :class="{ 'w-full': vertical }"
+        class="max-sm:px-2 max-sm:py-1 max-sm:text-xs"
         type="danger"
         plain
         :icon="SwitchButton"
@@ -69,7 +77,15 @@
       >
         停止
       </ElButton>
-      <ElButton :icon="Refresh" :loading="loading" @click="handleRefresh"> 刷新 </ElButton>
+      <ElButton
+        :icon="Refresh"
+        :loading="loading"
+        :class="{ 'w-full': vertical }"
+        class="max-sm:px-2 max-sm:py-1 max-sm:text-xs"
+        @click="handleRefresh"
+      >
+        刷新
+      </ElButton>
     </div>
   </div>
 </template>
@@ -212,16 +228,15 @@ onUnmounted(() => {
 
 .scheduler-bar.is-vertical {
   flex: 1;
-  align-content: flex-start;
-  align-items: stretch;
-  justify-content: flex-start;
   gap: 18px;
+  place-content: flex-start flex-start;
+  align-items: stretch;
 }
 
 .scheduler-bar.is-vertical .scheduler-bar__status {
   flex-direction: column;
-  align-items: stretch;
   gap: 9px;
+  align-items: stretch;
 }
 
 .scheduler-bar.is-vertical .scheduler-bar__metric {
@@ -241,11 +256,6 @@ onUnmounted(() => {
   width: 100%;
 }
 
-.scheduler-bar.is-vertical .scheduler-bar__actions :deep(.el-button) {
-  width: 100%;
-  margin-left: 0;
-}
-
 @media (width <= 640px) {
   .scheduler-bar {
     gap: 8px;
@@ -258,12 +268,6 @@ onUnmounted(() => {
 
   .scheduler-bar__count {
     font-size: 16px;
-  }
-
-  .scheduler-bar__actions :deep(.el-button) {
-    padding: 5px 8px;
-    margin-left: 0;
-    font-size: 12px;
   }
 }
 </style>

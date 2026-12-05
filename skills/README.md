@@ -1,0 +1,9 @@
+# 项目技能索引
+
+| 技能 | 适用 |
+|---|---|
+| [`fastapiadmin-dev`](./fastapiadmin-dev/SKILL.md) | FastapiAdmin 全栈总入口：工程结构、全栈流程、部署、测试、踩坑 |
+| [`element-plus`](./element-plus/SKILL.md) | Element Plus 组件选择、props/slots、Fa 封装、样式门禁与检查点 |
+| [`fastapi`](./fastapi/SKILL.md) | FastAPI 模块、async SQLAlchemy、权限、迁移、测试与后端约定 |
+
+技术技能与 `fastapiadmin-dev` 配套使用；项目级红线、启动方式、跨端流程仍以总入口为准。

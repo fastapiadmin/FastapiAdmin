@@ -223,7 +223,8 @@ const contentProps = computed(() => ({
 </script>
 
 <style scoped>
-:deep(.fa-descriptions) {
+/* 例外：长 URL/JSON 需要单元格换行，EP Descriptions 无 content-style 属性 */
+.fa-descriptions {
   width: 100%;
 }
 
@@ -234,8 +235,7 @@ const contentProps = computed(() => ({
 
 :deep(.el-descriptions__content) {
   min-width: 0;
-  white-space: normal;
   overflow-wrap: anywhere;
-  word-break: break-word;
+  white-space: normal;
 }
 </style>

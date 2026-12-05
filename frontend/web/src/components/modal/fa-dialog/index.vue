@@ -11,6 +11,7 @@
     :before-close="beforeClose"
     :class="dialogClass"
     :modal-class="modalClass"
+    :body-class="bodyClass"
     :align-center="alignCenter"
     destroy-on-close
     v-bind="dialogAttrs"
@@ -89,6 +90,8 @@ interface Props {
   draggable?: boolean;
   /** 透传到 el-dialog 的 class */
   dialogClass?: string;
+  /** 透传到 el-dialog body 的 class */
+  bodyClass?: string;
   /** 遮罩层自定义 class */
   modalClass?: string;
   /** 表单模式：detail 仅显示关闭；create/update 显示取消+确定 */

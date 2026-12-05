@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import json
+from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, FastAPI, Form
 from fastapi.responses import JSONResponse, Response
 from fastapi.testclient import TestClient
 
 from app.core.router_class import OperationLogRoute
-
 
 background_tasks_marker: list[str] = []
 
@@ -21,7 +20,7 @@ def _app() -> FastAPI:
     async def ok():
         return {"a": 1}
     @r.post("/form")
-    async def form(x: str = Form(...)):
+    async def form(x: Annotated[str, Form()]):
         return {"x": x}
     @r.post("/big")
     async def big():
@@ -32,6 +31,10 @@ def _app() -> FastAPI:
     @r.post("/plain")
     async def plain():
         return Response("plain", media_type="text/plain")
+
+    @r.delete("/system/log/operation/delete")
+    async def delete_operation_log():
+        return {"deleted": True}
 
     @r.post("/with-background")
     async def with_background(background_tasks: BackgroundTasks):
@@ -58,3 +61,12 @@ def test_router_asgi_paths(monkeypatch) -> None:
     monkeypatch.setattr(m, "_redact_sensitive", lambda x: (_ for _ in ()).throw(RuntimeError("x")))
     assert c.post("/ok", json={"a": 1}).status_code == 200
     assert c.post("/form", content=b"bad", headers={"content-type": "multipart/form-data; boundary=x"}).status_code in (200, 400, 422)
+
+    called: list[dict] = []
+
+    async def record_log(data):
+        called.append(data)
+
+    monkeypatch.setattr(m, "_write_operation_log_async", record_log)
+    assert c.request("DELETE", "/system/log/operation/delete", json=[1]).status_code == 200
+    assert called == []

@@ -2,18 +2,18 @@
 <template>
   <div class="fa-file-upload">
     <div v-if="modelValue" class="file-item">
-      <el-icon class="file-item-icon"><FaSvgIcon icon="ri:file-text-line" /></el-icon>
-      <el-link type="primary" :href="modelValue" target="_blank" :underline="false">
+      <ElIcon class="file-item-icon"><FaSvgIcon icon="ri:file-text-line" /></ElIcon>
+      <ElLink type="primary" :href="modelValue" target="_blank" underline="never">
         {{ fileName }}
-      </el-link>
-      <el-icon class="file-item-action" title="移除" @click="handleRemove"
+      </ElLink>
+      <ElIcon class="file-item-action" title="移除" @click="handleRemove"
         ><CircleCloseFilled
-      /></el-icon>
+      /></ElIcon>
     </div>
-    <el-button v-else type="primary" plain :loading="uploading" @click="fileInputRef?.click()">
-      <el-icon class="mr-1"><UploadFilled /></el-icon>
+    <ElButton v-else type="primary" plain :loading="uploading" @click="fileInputRef?.click()">
+      <ElIcon class="mr-1"><UploadFilled /></ElIcon>
       <span>{{ $t("common.chooseFile") }}</span>
-    </el-button>
+    </ElButton>
     <input
       ref="fileInputRef"
       class="file-input"

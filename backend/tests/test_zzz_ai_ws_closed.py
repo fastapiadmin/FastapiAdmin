@@ -12,5 +12,5 @@ pytestmark = pytest.mark.skipif(os.getenv("RUN_INTEGRATION") != "1", reason="需
 
 def test_ai_ws_rejects_without_token(test_client) -> None:
     with pytest.raises((WebSocketDisconnect, Exception)):
-        with test_client.websocket_connect("/api/v1/ai/chat/ws"):
+        with test_client.websocket_connect("/api/v1/task/ai/chat/ws"):
             pass

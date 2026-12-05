@@ -18,12 +18,12 @@ pytestmark = [
 
 @pytest.fixture(autouse=True)
 def _reset_agno_db() -> None:
-    import app.modules.ai.chat.crud as crud
+    import app.modules.task.ai.chat.crud as crud
     crud._db_instance = None
 
 
 async def test_real_ai_non_stream(test_client) -> None:
-    from app.modules.ai.chat.service import ChatService
+    from app.modules.task.ai.chat.service import ChatService
     auth = SimpleNamespace(user=SimpleNamespace(id=1, username=f"it_ai_{uuid.uuid4().hex[:6]}", is_superuser=False))
     out = await ChatService(auth, redis=None).chat_non_stream(
         "只回复 pong",
@@ -35,8 +35,8 @@ async def test_real_ai_non_stream(test_client) -> None:
 
 
 async def test_real_ai_stream(test_client) -> None:
-    from app.modules.ai.chat.schema import ChatQuerySchema
-    from app.modules.ai.chat.service import ChatService
+    from app.modules.task.ai.chat.schema import ChatQuerySchema
+    from app.modules.task.ai.chat.service import ChatService
     auth = SimpleNamespace(user=SimpleNamespace(id=1, username=f"it_ai_{uuid.uuid4().hex[:6]}", is_superuser=False))
     chunks = []
     async for chunk in ChatService(auth, redis=None).chat_query(

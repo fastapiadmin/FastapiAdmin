@@ -214,7 +214,7 @@ function generateMeteors(count: number): Meteor[] {
   padding: 0 2rem;
   overflow: hidden;
   color: white;
-  border-radius: var(--fa-radius-lg, 16px) !important;
+  border-radius: var(--fa-radius-lg, 16px);
 
   &__content {
     position: relative;
@@ -238,14 +238,14 @@ function generateMeteors(count: number): Meteor[] {
   @media (width <= 640px) {
     &__title {
       margin-bottom: 0.375rem;
-      font-size: 1.125rem !important;
-      line-height: 1.5 !important;
+      font-size: 1.125rem;
+      line-height: 1.5;
     }
 
     &__subtitle {
       margin-bottom: 0.75rem;
-      font-size: 12px !important;
-      line-height: 1.5 !important;
+      font-size: 12px;
+      line-height: 1.5;
     }
   }
 

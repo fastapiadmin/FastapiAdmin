@@ -1,12 +1,12 @@
 <template>
-  <FaDialog ref="dialogRef" v-model="open" title="导入表" append-to-body>
+  <FaDialog ref="dialogRef" v-model="open" title="导入表" width="min(860px, 94vw)" append-to-body>
     <ElForm ref="importQueryRef" :model="query" :inline="true">
       <ElFormItem label="表名称" prop="table_name">
         <ElInput
           v-model="query.table_name"
           placeholder="请输入表名称"
           clearable
-          :style="'width: 180px'"
+          class="w-45"
           @keyup.enter="emit('query')"
         />
       </ElFormItem>
@@ -15,7 +15,7 @@
           v-model="query.table_comment"
           placeholder="请输入表描述"
           clearable
-          :style="'width: 180px'"
+          class="w-45"
           @keyup.enter="emit('query')"
         />
       </ElFormItem>
@@ -41,7 +41,7 @@
       ref="tableRef"
       :data="data"
       :columns="tableColumns"
-      height="calc(100vh - 400px)"
+      height="calc(100vh - 560px)"
       class="mb-5"
       @row-click="onRowClick"
       @selection-change="onSelectionChange"

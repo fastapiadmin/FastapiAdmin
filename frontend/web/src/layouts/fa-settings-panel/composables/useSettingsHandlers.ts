@@ -89,6 +89,7 @@ export function useSettingsHandlers() {
       settingStore.updateSetting("showSizeSelect", !settingStore.showSizeSelect),
     notificationTool: () =>
       settingStore.updateSetting("showNotification", !settingStore.showNotification),
+    aiAssistant: () => settingStore.updateSetting("showAiAssistant", !settingStore.showAiAssistant),
 
     // 显示进度条
     nprogress: createToggleHandler(() => settingStore.setNprogress()),
@@ -110,7 +111,6 @@ export function useSettingsHandlers() {
     appLogo: () => settingStore.updateSetting("showAppLogo", !settingStore.showAppLogo),
     loginGuide: () => settingStore.updateSetting("showGuide", !settingStore.showGuide),
     grayMode: () => settingStore.updateSetting("grayMode", !settingStore.grayMode),
-    aiAssistant: () => settingStore.updateSetting("userEnableAi", !settingStore.userEnableAi),
 
     // 菜单展开宽度
     menuOpenWidth: createValueHandler<number>((width: number) =>

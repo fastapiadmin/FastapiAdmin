@@ -91,8 +91,7 @@ async def test_complete_oauth_login_success(monkeypatch: pytest.MonkeyPatch) -> 
         async def get(self,k): return self.store.get(k)
         async def delete(self,*ks): return True
     monkeypatch.setattr(o,"RedisCURD",R)
-    async def cb(req,provider): return "https://cb"
-    monkeypatch.setattr(o,"_callback_url",cb)
+    monkeypatch.setattr(o,"_callback_url",lambda req, provider: "https://cb")
     monkeypatch.setattr(o,"_require_credentials",lambda p:("i","s"))
     async def gt(*a): return "a"
     async def fp(tok): return ("42","login","Name",None)

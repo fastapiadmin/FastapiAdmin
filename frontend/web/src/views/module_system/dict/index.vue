@@ -1,7 +1,7 @@
 <!-- 字典管理：左侧字典类型列表 + 右侧字典数据面板 -->
 <template>
   <div class="fa-full-height">
-    <FaWorkbench :side-width="300">
+    <FaWorkbench :side-width="300" card-surface>
       <template #side>
         <FaSidePanel title="字典类型" class="dict-type-panel">
           <template #search>
@@ -510,20 +510,12 @@ watch(data, (newData) => {
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 0;
   height: 100%;
-}
-
-/* 标准列表卡片：与角色/岗位页一致，不再叠加第二层 fa-card */
-.dict-data-card :deep(.fa-workbench__main .el-card.fa-table-card),
-.dict-data-card :deep(.el-card.fa-table-card) {
-  background: var(--default-box-color);
-  border: 1px solid var(--fa-card-border) !important;
-  box-shadow: none;
+  min-height: 0;
 }
 
 /* 让字典数据面板和内部表格填满右侧卡片，与常规列表页保持一致的固定表格区 */
-.dict-data-card :deep(.dict-data-panel) {
+.dict-data-card .dict-data-panel {
   flex: 1;
   min-height: 0;
 }
@@ -628,6 +620,6 @@ watch(data, (newData) => {
 .dict-type-error__message {
   margin: 0;
   line-height: 1.5;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 </style>

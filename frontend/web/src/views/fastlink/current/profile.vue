@@ -4,7 +4,9 @@
     <div class="relative flex justify-between mt-2.5 pb-5 max-md:block max-md:mt-1">
       <!-- 左侧卡片 -->
       <div class="w-md mr-5 max-md:w-full max-md:mr-0">
-        <div class="fa-card-sm relative p-9 pb-6 overflow-hidden text-center">
+        <div
+          class="fa-card-sm relative flex h-full flex-col overflow-hidden p-9 pb-6 text-center max-md:h-auto"
+        >
           <img
             class="absolute top-0 left-0 w-full h-50 object-cover"
             src="@imgs/user/bg.webp"
@@ -29,7 +31,7 @@
               <FaUploadBase
                 ref="uploadRef"
                 v-model:file-list="fileList"
-                class="profile-avatar-upload"
+                class="profile-avatar-upload fa-upload-inline"
                 name="file"
                 :show-file-list="false"
                 :before-upload="handleBeforeUpload"
@@ -153,69 +155,79 @@
             <ElForm
               ref="infoFormRef"
               :model="infoFormState"
-              class="box-border p-5 flex flex-1 flex-col [&>.el-row_.el-form-item]:w-[calc(50%-10px)] [&_.el-input]:w-full [&_.el-select]:w-full"
+              class="box-border p-5 flex flex-1 flex-col"
               :rules="rules"
               label-width="96px"
               label-position="top"
             >
-              <ElRow>
-                <ElFormItem label="姓名" prop="name">
-                  <ElInput
-                    v-model="infoFormState.name"
-                    :disabled="!isEdit"
-                    placeholder="请输入姓名"
-                  />
-                </ElFormItem>
-                <ElFormItem label="性别" prop="gender" class="ml-5">
-                  <ElSelect
-                    v-model="infoFormState.gender"
-                    placeholder="请选择"
-                    :disabled="!isEdit"
-                    class="w-full"
-                  >
-                    <ElOption
-                      v-for="item in dictDataStore['sys_user_sex']"
-                      :key="String(item.dict_value)"
-                      :label="item.dict_label"
-                      :value="normalizeGenderValue(item.dict_value)"
+              <ElRow :gutter="16">
+                <ElCol :span="12">
+                  <ElFormItem label="姓名" prop="name">
+                    <ElInput
+                      v-model="infoFormState.name"
+                      :disabled="!isEdit"
+                      placeholder="请输入姓名"
                     />
-                  </ElSelect>
-                </ElFormItem>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="性别" prop="gender">
+                    <ElSelect
+                      v-model="infoFormState.gender"
+                      placeholder="请选择"
+                      :disabled="!isEdit"
+                      class="w-full"
+                    >
+                      <ElOption
+                        v-for="item in dictDataStore['sys_user_sex']"
+                        :key="String(item.dict_value)"
+                        :label="item.dict_label"
+                        :value="normalizeGenderValue(item.dict_value)"
+                      />
+                    </ElSelect>
+                  </ElFormItem>
+                </ElCol>
               </ElRow>
 
-              <ElRow>
-                <ElFormItem label="邮箱" prop="email">
-                  <ElInput
-                    v-model="infoFormState.email"
-                    :disabled="!isEdit"
-                    placeholder="请输入邮箱"
-                  />
-                </ElFormItem>
-                <ElFormItem label="手机" prop="mobile" class="ml-5">
-                  <ElInput
-                    v-model="infoFormState.mobile"
-                    :disabled="!isEdit"
-                    placeholder="请输入手机号码"
-                  />
-                </ElFormItem>
+              <ElRow :gutter="16">
+                <ElCol :span="12">
+                  <ElFormItem label="邮箱" prop="email">
+                    <ElInput
+                      v-model="infoFormState.email"
+                      :disabled="!isEdit"
+                      placeholder="请输入邮箱"
+                    />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="手机" prop="mobile">
+                    <ElInput
+                      v-model="infoFormState.mobile"
+                      :disabled="!isEdit"
+                      placeholder="请输入手机号码"
+                    />
+                  </ElFormItem>
+                </ElCol>
               </ElRow>
 
               <ElRow class="mb-4">
-                <ElFormItem label="描述" prop="description" class="w-full!">
-                  <ElInput
-                    v-model="infoFormState.description"
-                    :disabled="!isEdit"
-                    type="textarea"
-                    :rows="4"
-                    placeholder="请输入描述"
-                  />
-                </ElFormItem>
+                <ElCol :span="24">
+                  <ElFormItem label="描述" prop="description">
+                    <ElInput
+                      v-model="infoFormState.description"
+                      :disabled="!isEdit"
+                      type="textarea"
+                      :rows="4"
+                      placeholder="请输入描述"
+                    />
+                  </ElFormItem>
+                </ElCol>
               </ElRow>
 
-              <div class="mt-auto flex items-center justify-end [&_.el-button]:w-27.5!">
+              <div class="mt-auto flex items-center justify-end">
                 <ElButton
                   type="primary"
-                  class="w-22.5"
+                  class="w-27.5"
                   :loading="infoSubmitting"
                   v-ripple
                   @click="onBasicToggleSave"
@@ -264,10 +276,10 @@
                 />
               </ElFormItem>
 
-              <div class="mt-auto flex items-center justify-end [&_.el-button]:w-27.5!">
+              <div class="mt-auto flex items-center justify-end">
                 <ElButton
                   type="primary"
-                  class="w-22.5"
+                  class="w-27.5"
                   :loading="passwordChanging"
                   v-ripple
                   @click="onPasswordToggleSave"
@@ -296,12 +308,16 @@
               <FaEmptyState icon="ri:computer-line" title="暂无活跃会话" compact />
             </template>
             <template #browser="{ row }">
-              <FaDeviceIcon :browser="row.browser" variant="fill" class="mr-1" />{{
-                row.browser || "—"
-              }}
+              <span class="session-device" :title="row.browser || '—'">
+                <FaDeviceIcon :browser="row.browser" variant="fill" class="session-device__icon" />
+                <span class="session-device__text">{{ row.browser || "—" }}</span>
+              </span>
             </template>
             <template #os="{ row }">
-              <FaDeviceIcon :os="row.os" variant="fill" class="mr-1" />{{ row.os || "—" }}
+              <span class="session-device" :title="row.os || '—'">
+                <FaDeviceIcon :os="row.os" variant="fill" class="session-device__icon" />
+                <span class="session-device__text">{{ row.os || "—" }}</span>
+              </span>
             </template>
             <template #login_time="{ row }">
               {{ row.login_time ? formatDate(row.login_time) : "—" }}
@@ -355,8 +371,8 @@ const roleTagList = computed(() =>
 const currentSessions = ref<OnlineUserTable[]>([]);
 const sessionColumns: ColumnOption[] = [
   { type: "globalIndex", label: "序号", width: 60 },
-  { prop: "browser", label: "浏览器", minWidth: 110, useSlot: true },
-  { prop: "os", label: "操作系统", minWidth: 110, useSlot: true },
+  { prop: "browser", label: "浏览器", minWidth: 126, useSlot: true },
+  { prop: "os", label: "操作系统", minWidth: 126, useSlot: true },
   { prop: "ipaddr", label: "IP 地址", minWidth: 120, showOverflowTooltip: true },
   { prop: "login_location", label: "登录位置", minWidth: 110, showOverflowTooltip: true },
   { prop: "login_time", label: "登录时间", minWidth: 160, useSlot: true },
@@ -738,15 +754,31 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
+.session-device {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  max-width: 100%;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.session-device__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.session-device__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .profile-avatar-upload {
   position: absolute;
   right: 0;
   bottom: 0;
   z-index: 2;
-
-  :deep(.el-upload) {
-    display: inline-flex;
-  }
 
   .upload-trigger {
     box-shadow: 0 1px 4px rgb(0 0 0 / 15%);

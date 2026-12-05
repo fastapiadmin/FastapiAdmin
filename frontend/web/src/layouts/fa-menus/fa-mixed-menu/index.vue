@@ -2,11 +2,18 @@
 <template>
   <div id="app-menu-top-left" class="relative box-border flex items-center w-full overflow-hidden">
     <!-- 左侧滚动按钮 -->
-    <div v-show="showLeftArrow" class="button-arrow" @click="scroll('left')">
+    <ElButton
+      v-show="showLeftArrow"
+      text
+      size="small"
+      class="button-arrow"
+      aria-label="向左滚动菜单"
+      @click="scroll('left')"
+    >
       <ElIcon>
         <ArrowLeft />
       </ElIcon>
-    </div>
+    </ElButton>
 
     <!-- 滚动容器 -->
     <ElScrollbar
@@ -47,11 +54,18 @@
     </ElScrollbar>
 
     <!-- 右侧滚动按钮 -->
-    <div v-show="showRightArrow" class="button-arrow" @click="scroll('right')">
+    <ElButton
+      v-show="showRightArrow"
+      text
+      size="small"
+      class="button-arrow"
+      aria-label="向右滚动菜单"
+      @click="scroll('right')"
+    >
       <ElIcon>
         <ArrowRight />
       </ElIcon>
-    </div>
+    </ElButton>
   </div>
 </template>
 

@@ -55,6 +55,18 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
         """
         return await self.get(table_name=table_name, preload=preload)
 
+    async def get_existing_table_names(self, table_names: list[str]) -> set[str]:
+        """批量查询已导入的表名，避免导入时逐表查询。"""
+        names = sorted({name for name in table_names if name})
+        if not names:
+            return set()
+        sql = select(GenTableModel.table_name).where(
+            GenTableModel.table_name.in_(names),
+            GenTableModel.is_deleted.is_(False),
+        )
+        result = await self.db.execute(sql)
+        return set(result.scalars().all())
+
     async def add_gen_table(self, add_model: GenTableSchema) -> GenTableModel:
         """新增业务表信息。
 
@@ -524,6 +536,25 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
         - GenTableColumnModel | None: 业务表字段列表信息对象。
         """
         return await self.create(data=data)
+
+    async def create_gen_table_columns_bulk(self, data: list[GenTableColumnSchema]) -> None:
+        """批量创建业务表字段，单次 flush，避免每列一次数据库往返。
+
+        参数:
+        - data (list[GenTableColumnSchema]): 待创建字段列表。
+        """
+        if not data:
+            return
+        user_id = self.auth.user.id
+        objects: list[GenTableColumnModel] = []
+        for item in data:
+            obj = GenTableColumnModel(**item.model_dump(exclude_none=True))
+            if user_id:
+                obj.created_id = user_id
+                obj.updated_id = user_id
+            objects.append(obj)
+        self.db.add_all(objects)
+        await self.db.flush()
 
     async def update_gen_table_column_crud(self, id: int, data: GenTableColumnSchema) -> GenTableColumnModel | None:
         """更新业务表字段。

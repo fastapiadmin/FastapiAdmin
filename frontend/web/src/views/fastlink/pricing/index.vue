@@ -50,6 +50,7 @@
       >
         <ElCard
           class="relative flex flex-col h-full pricing-card rounded-xl!"
+          body-class="flex flex-col h-full p-[28px_24px]"
           :class="{
             'is-current': plan.isCurrent,
             'is-recommended': plan.isRecommended,
@@ -356,14 +357,6 @@ onMounted(() => {
       box-shadow: 0 16px 44px rgb(64 158 255 / 20%);
     }
   }
-
-  // Override ElCard default padding
-  :deep(.el-card__body) {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    padding: 28px 24px;
-  }
 }
 
 /* Recommended ribbon */
@@ -385,8 +378,8 @@ onMounted(() => {
 
 /* Primary gradient button */
 .btn-primary-gradient {
-  background: linear-gradient(135deg, var(--el-color-primary, #409eff), #79bbff) !important;
-  border: none !important;
+  background: linear-gradient(135deg, var(--el-color-primary, #409eff), #79bbff);
+  border: none;
   transition:
     opacity 0.2s,
     transform 0.2s;

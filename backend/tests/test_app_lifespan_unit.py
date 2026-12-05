@@ -13,7 +13,7 @@ from app import lifespan
 async def test_lifespan_start_stop() -> None:
     app = SimpleNamespace(state=SimpleNamespace(redis=object()))
     with patch("app.scripts.initialize.InitializeData.init_db", new=AsyncMock()), \
-         patch("app.modules.ai.chat.crud.init_agno_tables", new=AsyncMock()), \
+         patch("app.modules.task.ai.chat.crud.init_agno_tables", new=AsyncMock()), \
          patch("app.core.redis_crud.redis_connect", new=AsyncMock()), \
          patch("app.modules.system.params.service.ParamsService.init_cache", new=AsyncMock()), \
          patch("app.modules.system.dict.service.DictDataService.init_cache", new=AsyncMock()), \

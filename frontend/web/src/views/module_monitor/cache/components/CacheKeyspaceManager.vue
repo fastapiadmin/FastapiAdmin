@@ -1,7 +1,7 @@
 <template>
   <div class="keyspace-manager">
     <div class="keyspace-toolbar">
-      <ElSelect v-model="db" style="width: 170px" @change="onDbChange">
+      <ElSelect v-model="db" class="w-42.5" @change="onDbChange">
         <ElOption
           v-for="item in databases"
           :key="item.db"
@@ -12,7 +12,7 @@
       <ElInput
         v-model="pattern"
         placeholder="键模式，如 fastapiadmin:*"
-        style="width: 280px"
+        class="w-70"
         clearable
         @keyup.enter="scan(true)"
       />
@@ -55,7 +55,7 @@
           :loading="loading"
           :data="visibleKeys"
           :columns="columns"
-          class="keyspace-table"
+          class="keyspace-table fa-table-nowrap-cells"
           height="100%"
           @row-click="selectKey"
         >
@@ -79,7 +79,10 @@
             <ElButton link type="danger" @click="removeSelected">删除</ElButton>
           </div>
           <div class="keyspace-value-meta">
-            <FaStatusTag :label="value.type" type="info" size="small" />
+            <FaStatusTag :label="valueFormat" type="info" size="small" />
+            <span v-if="valueFormat !== value.type" class="keyspace-type-hint">
+              Redis {{ value.type }}
+            </span>
             <span>TTL {{ formatTtl(value.ttl) }}</span>
             <span>{{ value.size == null ? "-" : `${value.size} B` }}</span>
             <span>{{ valueSummary }}</span>
@@ -102,6 +105,7 @@
           <div class="keyspace-value-body">
             <VueJsonPretty
               v-if="jsonValue !== undefined"
+              class="fa-json-tree"
               :data="jsonValue as any"
               :show-line="true"
               :show-icon="true"
@@ -206,11 +210,16 @@ const jsonValue = computed<unknown>(() => {
   }
 });
 
+const valueFormat = computed(() => {
+  if (!value.value) return "";
+  return jsonValue.value !== undefined ? "JSON" : value.value.type;
+});
+
 const valueSummary = computed(() => {
-  const raw = value.value?.value;
-  if (Array.isArray(raw)) return `${raw.length} 项`;
-  if (raw && typeof raw === "object") return `${Object.keys(raw).length} 个字段`;
-  if (typeof raw === "string") return `${raw.length} 字符`;
+  const parsed = jsonValue.value;
+  if (Array.isArray(parsed)) return `${parsed.length} 项`;
+  if (parsed && typeof parsed === "object") return `${Object.keys(parsed).length} 个字段`;
+  if (typeof value.value?.value === "string") return `${value.value.value.length} 字符`;
   return "";
 });
 
@@ -314,6 +323,11 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="scss">
+.keyspace-type-hint {
+  font-size: 11px;
+  color: var(--fa-text-3);
+}
+
 .keyspace-manager {
   display: flex;
   flex-direction: column;
@@ -321,23 +335,27 @@ onMounted(async () => {
   height: 68vh;
   min-height: 460px;
 }
+
 .keyspace-toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
+
 .keyspace-hint {
   font-size: 12px;
   color: var(--fa-text-3);
 }
+
 .keyspace-body {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr) 400px;
   flex: 1;
+  grid-template-columns: 190px minmax(0, 1fr) 400px;
   gap: 12px;
   min-height: 0;
 }
+
 .keyspace-groups {
   min-height: 0;
   padding: 8px;
@@ -346,11 +364,13 @@ onMounted(async () => {
   border: 1px solid var(--fa-border-subtle);
   border-radius: 10px;
 }
+
 .keyspace-groups__title {
   padding: 4px 6px 8px;
   font-size: 12px;
   color: var(--fa-text-3);
 }
+
 .keyspace-group {
   display: flex;
   gap: 8px;
@@ -365,38 +385,42 @@ onMounted(async () => {
   border: 1px solid transparent;
   border-radius: 7px;
 }
+
 .keyspace-group:hover {
   background: var(--fa-surface-2);
 }
+
 .keyspace-group.is-active {
   background: color-mix(in srgb, var(--el-color-primary) 8%, var(--fa-surface));
   border-color: color-mix(in srgb, var(--el-color-primary) 30%, transparent);
 }
+
 .keyspace-group__name {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   color: var(--fa-text-2);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .keyspace-group em {
   flex: none;
   font-size: 11px;
   color: var(--fa-text-3);
 }
+
 .keyspace-main {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
+
 .keyspace-table {
   flex: 1;
   min-height: 0;
 }
-.keyspace-table :deep(.el-table__cell .cell) {
-  white-space: nowrap;
-}
+
 .keyspace-value-panel {
   display: flex;
   flex-direction: column;
@@ -407,19 +431,22 @@ onMounted(async () => {
   border: 1px solid var(--fa-border-subtle);
   border-radius: 10px;
 }
+
 .keyspace-value-head {
   display: flex;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
 }
+
 .keyspace-value-head strong {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   color: var(--fa-text-1);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .keyspace-value-meta {
   display: flex;
   flex-wrap: wrap;
@@ -429,6 +456,7 @@ onMounted(async () => {
   font-size: 11px;
   color: var(--fa-text-3);
 }
+
 .keyspace-value-body {
   flex: 1;
   min-height: 0;
@@ -438,12 +466,7 @@ onMounted(async () => {
   border: 1px solid var(--fa-border-subtle);
   border-radius: 8px;
 }
-.keyspace-value-body :deep(.vjs-tree) {
-  padding: 10px;
-  font-family: var(--fa-font-mono);
-  font-size: 12px;
-  color: var(--fa-text-2);
-}
+
 .keyspace-value {
   padding: 10px;
   margin: 0;

@@ -35,3 +35,6 @@ jobs:
 
       - name: 单元测试（pytest）
         run: uv run pytest -q
+
+      - name: gencode 集成回归（SQLite）
+        run: RUN_INTEGRATION=1 uv run pytest tests/test_integration_gencode_pg.py -q

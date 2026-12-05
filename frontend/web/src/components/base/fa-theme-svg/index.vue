@@ -82,6 +82,7 @@ watchEffect(() => {
 </script>
 
 <style lang="scss" scoped>
+/* 例外：SVG 由 v-html 注入，无法通过组件 prop 控制内部 svg 尺寸 */
 .theme-svg {
   display: inline-block;
 

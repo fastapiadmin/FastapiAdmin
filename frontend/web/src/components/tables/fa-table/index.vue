@@ -38,6 +38,8 @@
           icon="ri:error-warning-line"
           :title="$t('common.loadFailed')"
           :description="error.message"
+          actions
+          show-detail
         >
           <ElButton type="primary" plain @click="emit('retry')">
             {{ $t("common.retry") }}
@@ -58,9 +60,16 @@
             {{ $t("common.selectAll") }}
           </ElCheckbox>
         </div>
-        <div v-if="!mobileListRows.length" class="py-10 text-center text-sm text-g-500">
+        <div
+          v-if="!mobileListRows.length"
+          class="fa-table__mobile-empty py-10 text-center text-sm text-g-500"
+        >
           <slot name="empty">
-            <FaEmptyState icon="ri:inbox-line" :title="emptyText || $t('common.noData')" compact />
+            <FaEmptyState
+              icon="ri:inbox-line"
+              :title="emptyText || $t('common.noData')"
+              size="md"
+            />
           </slot>
         </div>
         <div
@@ -178,7 +187,7 @@
                 <FaEmptyState
                   icon="ri:inbox-line"
                   :title="emptyText || $t('common.noData')"
-                  compact
+                  size="md"
                 />
               </slot>
             </template>
@@ -992,20 +1001,29 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
+/* 例外：ElTable 无最后一行边框/空态布局/筛选图标的公开 API；仅在本容器内适配 */
 .fa-table {
+  --el-table-row-hover-bg-color: var(--fa-hover-color);
+  --el-table-current-row-bg-color: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+  --el-mask-color: var(--default-box-color);
+
   position: relative;
   /* 无分页时不需要“表格 → 分页”的分隔线；覆盖普通/固定列/树形表最后一行 */
   &.no-pagination {
-    :deep(.el-table__body tr:last-child > td),
-    :deep(.el-table__body tr:last-child > th),
-    :deep(.el-table__row:last-child > td) {
+    :deep(
+      .el-table__body tr:last-child > td,
+      .el-table__body tr:last-child > th,
+      .el-table__row:last-child > td
+    ) {
       border-bottom: 0 !important;
       box-shadow: none !important;
     }
 
-    :deep(.el-table__inner-wrapper::before),
-    :deep(.el-table__inner-wrapper::after),
-    :deep(.el-table__body-wrapper::after) {
+    :deep(
+      .el-table__inner-wrapper::before,
+      .el-table__inner-wrapper::after,
+      .el-table__body-wrapper::after
+    ) {
       content: none !important;
     }
 
@@ -1063,7 +1081,6 @@ defineExpose({
 
   :deep(.el-loading-mask) {
     z-index: 100;
-    background-color: var(--default-box-color) !important;
   }
 
   /* Loading 过渡动画 - 消失时淡出 */
@@ -1088,10 +1105,6 @@ defineExpose({
     }
 
     :deep(.el-empty) {
-      .el-empty__image {
-        width: var(--fa-empty-size, 60px);
-      }
-
       .el-empty__description {
         margin-top: 8px;
 
@@ -1103,27 +1116,15 @@ defineExpose({
     }
   }
 
-  /* 表格行悬停行高亮（强化） */
+  /* 表格行悬停/当前行由 Element Plus CSS 变量控制（见 .fa-table 顶部） */
   :deep(.el-table__body tr.el-table__row) {
     transition: background-color 0.2s ease;
-
-    &:hover > td.el-table__cell {
-      background-color: var(--fa-hover-color) !important;
-    }
-
-    &.current-row > td.el-table__cell {
-      background-color: color-mix(in srgb, var(--el-color-primary) 8%, transparent) !important;
-    }
   }
 
-  /* 斑马纹优化 */
+  /* 斑马纹底色 */
   :deep(.el-table--striped .el-table__body tr.el-table__row--striped) {
     td.el-table__cell {
       background-color: var(--fa-gray-100);
-    }
-
-    &:hover td.el-table__cell {
-      background-color: var(--fa-hover-color) !important;
     }
   }
 
@@ -1178,8 +1179,8 @@ defineExpose({
   .fa-table__mobile-cards {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start;
     gap: 16px;
+    align-content: start;
   }
 
   .fa-table__mobile-cards > .py-10 {

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
-import app.modules.ai.chat.controller as C
+import app.modules.task.ai.chat.controller as C
 
 
 def _auth():

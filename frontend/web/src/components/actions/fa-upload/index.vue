@@ -385,6 +385,7 @@ const onError = (error: any) => {
 </script>
 
 <style scoped lang="scss">
+/* 例外：ElUpload picture-card 的内部触发器尺寸无公开属性，需按组件 style 配置 */
 .single-upload__delete-btn {
   position: absolute;
   top: 1px;

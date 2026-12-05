@@ -5,7 +5,10 @@
 -->
 <template>
   <div class="fa-card-grid">
-    <ElScrollbar class="fa-card-grid__main">
+    <ElScrollbar
+      class="fa-card-grid__main"
+      :view-style="{ display: 'flex', flexDirection: 'column', minHeight: '100%' }"
+    >
       <!-- 加载骨架 -->
       <div v-if="loading && isEmpty" class="fa-card-grid__skeleton">
         <ElSkeleton animated>
@@ -49,9 +52,9 @@
               class="fa-card"
               :class="cardClass"
               shadow="hover"
-              :header-class="headerClass"
-              :body-class="bodyClass"
-              :footer-class="footerClass"
+              :header-class="resolvedHeaderClass"
+              :body-class="resolvedBodyClass"
+              :footer-class="resolvedFooterClass"
               @click="(e: MouseEvent) => emit('itemClick', item, e)"
             >
               <template v-if="$slots.header" #header>
@@ -69,10 +72,15 @@
       </div>
 
       <!-- 空状态：有数据时不能渲染，否则会盖在卡片上显示“暂无数据” -->
-      <template v-if="isEmpty">
+      <div v-if="isEmpty" class="fa-card-grid__empty">
         <slot v-if="$slots.empty" name="empty" />
-        <FaEmptyState v-else icon="ri:inbox-line" :title="emptyText || t('common.noData')" />
-      </template>
+        <FaEmptyState
+          v-else
+          icon="ri:inbox-line"
+          :title="emptyText || t('common.noData')"
+          :size="emptyImageSize"
+        />
+      </div>
     </ElScrollbar>
 
     <!-- 分页 -->
@@ -82,6 +90,10 @@
         :limit="pagination!.size"
         :total="pagination!.total"
         :page-sizes="mergedPaginationOptions.pageSizes"
+        :layout="mergedPaginationOptions.layout"
+        :background="mergedPaginationOptions.background"
+        :pager-count="mergedPaginationOptions.pagerCount"
+        :size="mergedPaginationOptions.size"
         :disabled="!!loading"
         @pagination="handlePaginationEvent"
       />
@@ -92,6 +104,7 @@
 <script setup lang="ts" generic="T extends Record<string, any>">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { useWindowSize } from "@vueuse/core";
 import { ElCard, ElRow, ElCol, ElSkeleton, ElSkeletonItem, ElScrollbar } from "element-plus";
 import FaPagination from "@/components/tables/fa-pagination/index.vue";
 
@@ -109,6 +122,10 @@ interface FaPaginationConfig {
 /** 分页配置选项 */
 interface PaginationOptions {
   pageSizes?: number[];
+  layout?: string;
+  background?: boolean;
+  pagerCount?: number;
+  size?: "" | "default" | "small" | "large";
   hideOnSinglePage?: boolean;
 }
 
@@ -133,7 +150,6 @@ interface Props {
   headerClass?: string;
   bodyClass?: string;
   footerClass?: string;
-  skeletonMinWidth?: number;
   skeletonCount?: number;
   skeletonHeight?: string;
 }
@@ -155,10 +171,19 @@ const props = withDefaults(defineProps<Props>(), {
   headerClass: "",
   bodyClass: "",
   footerClass: "",
-  skeletonMinWidth: 320,
   skeletonCount: undefined,
   skeletonHeight: "340px",
 });
+
+const resolvedHeaderClass = computed(() =>
+  ["fa-card__header", props.headerClass].filter(Boolean).join(" ")
+);
+const resolvedBodyClass = computed(() =>
+  ["fa-card__body", props.bodyClass].filter(Boolean).join(" ")
+);
+const resolvedFooterClass = computed(() =>
+  ["fa-card__footer", props.footerClass].filter(Boolean).join(" ")
+);
 
 interface Emits {
   (e: "itemClick", item: T, event: MouseEvent): void;
@@ -168,6 +193,21 @@ interface Emits {
 
 const emit = defineEmits<Emits>();
 
+const { width } = useWindowSize();
+
+/** 与 FaTable 保持同一套响应式分页控件顺序 */
+const PAGINATION_LAYOUT = {
+  MOBILE: "prev, pager, next, sizes, jumper, total",
+  IPAD: "prev, pager, next, jumper, total",
+  DESKTOP: "total, prev, pager, next, sizes, jumper",
+} as const;
+
+const responsiveLayout = computed(() => {
+  if (width.value < 640) return PAGINATION_LAYOUT.MOBILE;
+  if (width.value < 1024) return PAGINATION_LAYOUT.IPAD;
+  return PAGINATION_LAYOUT.DESKTOP;
+});
+
 const DEFAULT_PAGINATION_OPTIONS: PaginationOptions = {
   pageSizes: [12, 24, 48],
   hideOnSinglePage: false,
@@ -175,6 +215,9 @@ const DEFAULT_PAGINATION_OPTIONS: PaginationOptions = {
 
 const mergedPaginationOptions = computed(() => ({
   ...DEFAULT_PAGINATION_OPTIONS,
+  layout: responsiveLayout.value,
+  background: true,
+  pagerCount: width.value > 1200 ? 7 : 5,
   ...props.paginationOptions,
 }));
 
@@ -209,6 +252,15 @@ function handlePaginationEvent(payload: { page: number; limit: number }) {
   padding-top: 10px;
 }
 
+.fa-card-grid__empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  padding: 32px 0;
+}
+
 .fa-card-grid__skeleton {
   padding: 6px 0;
 }
@@ -225,21 +277,5 @@ function handlePaginationEvent(payload: { page: number; limit: number }) {
 .fa-card {
   display: flex;
   flex-direction: column;
-}
-
-.fa-card :deep(.el-card__header) {
-  min-height: 52px;
-  padding: 12px 16px;
-}
-
-.fa-card :deep(.el-card__body) {
-  flex: 1;
-  padding: 14px 16px;
-}
-
-.fa-card :deep(.el-card__footer) {
-  min-height: 48px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--el-border-color-lighter);
 }
 </style>

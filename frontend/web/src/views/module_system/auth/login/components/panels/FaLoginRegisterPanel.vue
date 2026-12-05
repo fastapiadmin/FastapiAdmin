@@ -137,7 +137,7 @@ interface Emits {
   toLogin: [];
 }
 
-const emit = defineEmits<Emits>();
+defineEmits<Emits>();
 
 const formRef = ref();
 const isCapsLock = ref(false);

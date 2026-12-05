@@ -234,13 +234,13 @@ $bg-mix-light-7: color-mix(in srgb, $primary-light-7 80%, $main-bg);
     h1 {
       font-size: 24px;
       font-weight: 400;
-      color: var(--fa-gray-900) !important;
+      color: var(--fa-gray-900);
     }
 
     p {
       margin-top: 10px;
       font-size: 14px;
-      color: var(--fa-gray-600) !important;
+      color: var(--fa-gray-600);
     }
   }
 

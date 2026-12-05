@@ -14,14 +14,14 @@
       <p class="text-sm text-g-600 truncate" :title="subtitle">{{ subtitle }}</p>
     </div>
     <ElScrollbar :style="{ height: maxHeight }">
-      <ElTimeline class="pl-0.5!">
+      <ElTimeline class="pl-0.5">
         <ElTimelineItem
           v-for="item in list"
           :key="item.time"
           :timestamp="item.time"
           :placement="TIMELINE_PLACEMENT"
           :color="resolveTimelineColor(item.status)"
-          :style="{ '--fa-timeline-color': resolveTimelineColor(item.status) }"
+          :style="{ '--el-timeline-node-color': resolveTimelineColor(item.status) }"
           :center="true"
         >
           <div class="flex items-center gap-3">
@@ -94,12 +94,4 @@ const props = withDefaults(defineProps<Props>(), {
 const maxHeight = computed(() => `${ITEM_HEIGHT * props.maxCount}px`);
 </script>
 
-<style scoped>
-:deep(.el-timeline-item__tail) {
-  border-left-color: var(--fa-timeline-color, var(--el-border-color-light));
-}
-
-:deep(.el-timeline-item__node) {
-  background-color: var(--fa-timeline-color, var(--el-color-info));
-}
-</style>
+<style scoped></style>

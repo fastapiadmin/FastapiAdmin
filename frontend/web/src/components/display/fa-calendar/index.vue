@@ -44,7 +44,7 @@
         <ElFormItem label="开始日期" required>
           <ElDatePicker
             v-model="eventForm.date"
-            :style="'width: 100%'"
+            class="w-full"
             type="date"
             placeholder="选择日期"
             format="YYYY-MM-DD"
@@ -54,7 +54,7 @@
         <ElFormItem label="结束日期">
           <ElDatePicker
             v-model="eventForm.endDate"
-            :style="'width: 100%'"
+            class="w-full"
             type="date"
             placeholder="选择结束日期"
             format="YYYY-MM-DD"
@@ -235,14 +235,17 @@ const handleDeleteEvent = () => {
 </script>
 
 <style scoped>
+/* 例外：ElCalendar 无 header/body/单元格高度公开 API；仅做日历展示适配 */
 .home-calendar {
   width: 100%;
   min-width: 0;
+
+  --el-calendar-selected-bg-color: var(--el-color-warning-light-9);
+  --el-calendar-header-border-bottom: none;
 }
 
 :deep(.el-calendar__header) {
   padding: 6px 4px;
-  border-bottom: none;
 }
 
 :deep(.el-calendar__title) {
@@ -264,10 +267,6 @@ const handleDeleteEvent = () => {
   font-weight: 500;
 }
 
-:deep(.is-selected) {
-  background-color: var(--el-color-warning-light-9) !important;
-}
-
 :deep(.el-calendar-day) {
   height: auto;
   min-height: 3rem;
@@ -275,10 +274,6 @@ const handleDeleteEvent = () => {
 }
 
 :deep(.el-calendar-day:hover) {
-  background-color: transparent !important;
-}
-
-:deep(.el-dialog__body) {
-  padding-top: 20px;
+  background-color: transparent;
 }
 </style>

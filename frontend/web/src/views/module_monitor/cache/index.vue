@@ -58,7 +58,12 @@
         </section>
 
         <div class="cache-grid">
-          <ElCard shadow="never" class="monitor-panel cache-chart-card">
+          <ElCard
+            shadow="never"
+            class="monitor-panel cache-chart-card"
+            header-class="py-3.5 px-5"
+            body-class="relative h-[340px] px-3 pt-2 pb-3 max-sm:h-[320px]"
+          >
             <template #header>
               <div class="monitor-panel__head">
                 <div class="monitor-panel__title">
@@ -78,7 +83,12 @@
             />
           </ElCard>
 
-          <ElCard shadow="never" class="monitor-panel cache-memory-card">
+          <ElCard
+            shadow="never"
+            class="monitor-panel cache-memory-card"
+            header-class="py-3.5 px-5"
+            body-class="h-[340px] p-[18px_20px] max-sm:h-[320px]"
+          >
             <template #header>
               <div class="monitor-panel__head">
                 <div class="monitor-panel__title">
@@ -129,7 +139,7 @@
           </ElCard>
         </div>
 
-        <ElCard shadow="never" class="monitor-panel cache-instance-card">
+        <ElCard shadow="never" class="monitor-panel cache-instance-card" header-class="py-3.5 px-5">
           <template #header>
             <div class="monitor-panel__head">
               <div class="monitor-panel__title">
@@ -163,6 +173,7 @@
       width="min(1280px, 94vw)"
       top="4vh"
       dialog-class="cache-manage-dialog"
+      body-class="max-h-[76vh] overflow-auto"
     >
       <CacheKeyspaceManager />
     </FaDialog>
@@ -170,22 +181,11 @@
 </template>
 
 <script lang="ts" setup>
-import { ElMessageBox } from "element-plus";
-import { Refresh, RefreshRight, Delete, DocumentCopy, Setting } from "@element-plus/icons-vue";
-import CacheAPI, {
-  type CacheInfo,
-  type CacheForm,
-  type CacheMonitor,
-  type RedisDatabase,
-  type RedisInfo,
-  type RedisKeyMeta,
-  type RedisValue,
-} from "@/api/module_monitor/cache";
+import { Refresh, Setting } from "@element-plus/icons-vue";
+import CacheAPI, { type CacheMonitor, type RedisInfo } from "@/api/module_monitor/cache";
 import { echarts } from "@/plugins/echarts";
-import VueJsonPretty from "vue-json-pretty";
 import "vue-json-pretty/lib/styles.css";
 import { useUserStore } from "@/store/modules/user.store";
-import type { ColumnOption } from "@/types/component";
 
 // 与菜单 route_name 一致：KeepAlive 的 include/exclude 按组件 name 匹配
 defineOptions({ name: "MonitorCache" });
@@ -193,99 +193,8 @@ defineOptions({ name: "MonitorCache" });
 const userStore = useUserStore();
 const canBrowseRedis = computed(() => userStore.basicInfo.is_superuser === true);
 const manageVisible = ref(false);
-const keyspaceVisible = ref(false);
-
-const cacheNames = ref<CacheInfo[]>([]);
-const cacheKeys = ref<string[]>([]);
-const loading = ref(true);
-const subLoading = ref(false);
-const nowCacheName = ref("");
-
-// ─── Redis 键空间浏览（只读）────────────────────────────────────────
-const redisDatabases = ref<RedisDatabase[]>([]);
-const redisDb = ref(0);
-const redisPattern = ref("*");
-const redisKeys = ref<RedisKeyMeta[]>([]);
-const redisCursor = ref(0);
-const redisLoading = ref(false);
-const redisValueVisible = ref(false);
-const redisValue = ref<RedisValue | null>(null);
-const redisValueNormalized = computed(() => normalizeCacheValue(redisValue.value?.value));
-const redisValueDescription = computed<Record<string, unknown> | null>(() =>
-  redisValue.value ? { ...redisValue.value } : null
-);
-const redisValueDescriptionItems = [
-  { label: "类型", prop: "type" },
-  { label: "TTL", prop: "ttl", slot: "ttl" },
-  { label: "大小", prop: "size", slot: "size" },
-];
-
-const redisKeyColumns: ColumnOption[] = [
-  { prop: "key", label: "键名", minWidth: 320, showOverflowTooltip: true },
-  { prop: "type", label: "类型", width: 110 },
-  {
-    prop: "ttl",
-    label: "TTL",
-    width: 120,
-    formatter: (row: Record<string, unknown>) => {
-      const ttl = Number(row.ttl);
-      return ttl === -1 ? "永不过期" : ttl === -2 ? "不存在" : `${ttl}s`;
-    },
-  },
-  { prop: "operation", label: "操作", width: 90, align: "center", fixed: "right", useSlot: true },
-];
-
-async function loadRedisDatabases() {
-  const res = await CacheAPI.getRedisDatabases();
-  redisDatabases.value = res.data.data || [];
-  if (
-    redisDatabases.value.length &&
-    !redisDatabases.value.some((item) => item.db === redisDb.value)
-  ) {
-    redisDb.value = redisDatabases.value[0]!.db;
-  }
-}
-
-async function scanRedisKeys(reset: boolean) {
-  if (reset) {
-    redisKeys.value = [];
-    redisCursor.value = 0;
-  }
-  redisLoading.value = true;
-  try {
-    const res = await CacheAPI.scanRedisKeys({
-      db: redisDb.value,
-      pattern: redisPattern.value || "*",
-      cursor: reset ? 0 : redisCursor.value,
-      count: 100,
-    });
-    const page = res.data.data;
-    const incoming = page?.keys || [];
-    redisKeys.value = reset ? incoming : [...redisKeys.value, ...incoming];
-    redisCursor.value = page?.cursor ?? 0;
-  } finally {
-    redisLoading.value = false;
-  }
-}
-
-async function openRedisValue(row: unknown) {
-  const target = row as RedisKeyMeta;
-  const res = await CacheAPI.getRedisValue({ db: redisDb.value, key: target.key });
-  redisValue.value = res.data.data ?? null;
-  redisValueVisible.value = true;
-}
-
-async function ensureKeyspaceLoaded() {
-  await loadRedisDatabases();
-  await scanRedisKeys(true);
-}
-
-const openKeyspace = async () => {
-  keyspaceVisible.value = true;
-  await ensureKeyspaceLoaded();
-};
-
 const commandstats = ref<HTMLElement | null>(null);
+let commandstatsInstance: echarts.ECharts | null = null;
 const cache = ref<CacheMonitor>({
   info: {} as RedisInfo,
   command_stats: [],
@@ -380,7 +289,7 @@ const cacheKpis = computed(() => [
     value: Number(cache.value.info?.instantaneous_input_kbps || 0).toFixed(2),
     suffix: "kbps",
     detail: `出 ${Number(cache.value.info?.instantaneous_output_kbps || 0).toFixed(2)} kbps`,
-    note: "instantaneous",
+    note: "瞬时采样",
   },
 ]);
 
@@ -406,176 +315,6 @@ const instanceItems = computed(() => [
         : cache.value.info?.rdb_last_bgsave_status || "未知",
   },
 ]);
-const cacheForm = ref<CacheForm>({
-  cache_name: "",
-  cache_key: "",
-  cache_value: "",
-});
-
-type CacheValueKind = "json" | "text" | "empty";
-type CacheJSONValue = string | number | boolean | unknown[] | Record<string, unknown> | null;
-interface NormalizedCacheValue {
-  kind: CacheValueKind;
-  parsed: CacheJSONValue;
-  pretty: string;
-}
-
-const cacheValueWrap = ref(true);
-
-function normalizeCacheValue(value: unknown): NormalizedCacheValue {
-  const raw =
-    typeof value === "string"
-      ? value
-      : value === null || value === undefined
-        ? ""
-        : JSON.stringify(value, null, 2);
-  const trimmed = raw.trim();
-  if (!trimmed) return { kind: "empty", parsed: null, pretty: "" };
-  try {
-    const parsed: unknown = JSON.parse(trimmed);
-    if (parsed && typeof parsed === "object") {
-      return {
-        kind: "json",
-        parsed: parsed as CacheJSONValue,
-        pretty: JSON.stringify(parsed, null, 2),
-      };
-    }
-  } catch {
-    // 非 JSON，按原始文本展示
-  }
-  return { kind: "text", parsed: null, pretty: raw };
-}
-
-function formatByteSize(raw: string): string {
-  const bytes = new Blob([raw]).size;
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-const cacheValueNormalized = computed(() => normalizeCacheValue(cacheForm.value.cache_value));
-const cacheValueFormat = computed<{ kind: CacheValueKind; label: string }>(() => {
-  const { kind } = cacheValueNormalized.value;
-  return { kind, label: kind === "json" ? "JSON" : kind === "text" ? "TEXT" : "EMPTY" };
-});
-const cacheValueSize = computed(() => formatByteSize(cacheForm.value.cache_value || ""));
-const cacheValueLines = computed(() => {
-  const text = cacheValueNormalized.value.pretty;
-  return text ? text.split("\n").length : 0;
-});
-
-const copyCacheValue = async () => {
-  try {
-    await navigator.clipboard.writeText(cacheForm.value.cache_value || "");
-    ElMessage.success("缓存内容已复制");
-  } catch {
-    ElMessage.error("复制失败，请手动选择内容");
-  }
-};
-
-const copyRedisValue = async () => {
-  try {
-    await navigator.clipboard.writeText(redisValueNormalized.value.pretty);
-    ElMessage.success("键值已复制");
-  } catch {
-    ElMessage.error("复制失败，请手动选择内容");
-  }
-};
-
-let commandstatsInstance: echarts.ECharts | null = null;
-
-const resetCacheForm = () => {
-  cacheKeys.value = [];
-  cacheForm.value = { cache_name: "", cache_key: "", cache_value: "" };
-};
-
-const getCacheNameList = async () => {
-  try {
-    loading.value = true;
-    const response = await CacheAPI.getCacheNames();
-    cacheNames.value = response.data.data;
-    resetCacheForm();
-  } catch (error: unknown) {
-    if (import.meta.env.DEV) console.error("获取缓存列表出错:", error);
-  } finally {
-    loading.value = false;
-  }
-};
-
-const handleClearCacheName = async (row: CacheInfo) => {
-  try {
-    await CacheAPI.deleteCacheName(row.cache_name);
-    getCacheNameList();
-    ElMessage.success("缓存已清理");
-  } catch (error: unknown) {
-    if (import.meta.env.DEV) console.error("清理缓存名称出错:", error);
-  }
-};
-
-const getCacheKeyList = async (row?: CacheInfo) => {
-  try {
-    const cacheName = row?.cache_name || nowCacheName.value;
-    if (!cacheName) return;
-    subLoading.value = true;
-    const response = await CacheAPI.getCacheKeys(cacheName);
-    cacheKeys.value = response.data.data;
-    nowCacheName.value = cacheName;
-    cacheForm.value = { cache_name: cacheName, cache_key: "", cache_value: "" };
-  } catch (error: unknown) {
-    if (import.meta.env.DEV) console.error("获取缓存键名列表出错:", error);
-  } finally {
-    subLoading.value = false;
-  }
-};
-
-async function handleClearCacheKey(cacheKey: string) {
-  try {
-    await CacheAPI.deleteCacheKey(cacheKey);
-    getCacheKeyList();
-    ElMessage.success("缓存键已清理");
-  } catch (error: unknown) {
-    if (import.meta.env.DEV) console.error("清理缓存键名出错:", error);
-    ElMessage.error("清理缓存键失败，请稍后重试");
-  }
-}
-
-async function handleCacheValue(cacheKey: string) {
-  try {
-    loading.value = true;
-    const response = await CacheAPI.getCacheValue(nowCacheName.value, cacheKey);
-    const data = response.data.data;
-    cacheForm.value = {
-      ...data,
-      cache_value:
-        typeof data.cache_value === "string"
-          ? data.cache_value
-          : JSON.stringify(data.cache_value, null, 2),
-    };
-  } catch (error: unknown) {
-    if (import.meta.env.DEV) console.error("获取缓存内容失败:", error);
-    ElMessage.error("获取缓存内容失败，请稍后重试");
-  } finally {
-    loading.value = false;
-  }
-}
-
-const handleClearCacheAll = async () => {
-  try {
-    await ElMessageBox.confirm("确定要清理全部缓存吗？", "危险！", {
-      confirmButtonText: "确定",
-      cancelButtonText: "取消",
-      type: "warning",
-    });
-    await CacheAPI.deleteCacheAll();
-    getCacheNameList();
-    ElMessage.success("全部缓存已清理");
-  } catch (error: unknown) {
-    if (error !== "cancel") {
-      if (import.meta.env.DEV) console.error("清理全部缓存失败:", error);
-    }
-  }
-};
-
 const getInfo = async (silent = false) => {
   if (!silent) refreshing.value = true;
   try {
@@ -642,27 +381,39 @@ const initCharts = async () => {
       value: restStats.reduce((sum, item) => sum + Number(item.value || 0), 0),
     });
   }
+  const labelColor =
+    getComputedStyle(document.documentElement).getPropertyValue("--fa-text-2").trim() || "#64748b";
   commandstatsInstance.setOption({
     tooltip: { trigger: "item", formatter: "{a} <br/>{b} : {c} ({d}%)" },
-    legend: {
-      type: "scroll",
-      bottom: 0,
-      itemWidth: 10,
-      itemHeight: 10,
-      textStyle: { fontSize: 11 },
-    },
     series: [
       {
         name: "命令",
         type: "pie",
-        radius: ["34%", "66%"],
-        center: ["50%", "45%"],
+        radius: ["32%", "60%"],
+        center: ["50%", "43%"],
         minAngle: 2,
         data: topStats,
         animationEasing: "cubicInOut",
         animationDuration: 800,
-        label: { show: false },
-        labelLine: { show: false },
+        avoidLabelOverlap: true,
+        minShowLabelAngle: 3,
+        label: {
+          show: true,
+          formatter: "{b}\n{d}%",
+          fontSize: 10,
+          lineHeight: 13,
+          color: labelColor,
+        },
+        labelLine: {
+          show: true,
+          length: 8,
+          length2: 7,
+          lineStyle: { color: labelColor, opacity: 0.55 },
+        },
+        labelLayout: { hideOverlap: true },
+        emphasis: {
+          label: { show: true, fontWeight: 600 },
+        },
       },
     ],
   });
@@ -673,7 +424,6 @@ const handleChartResize = () => {
 };
 
 onMounted(() => {
-  getCacheNameList();
   getInfo();
   startRefreshTimer();
   window.addEventListener("resize", handleChartResize);
@@ -700,9 +450,9 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
   height: 100%;
   min-height: 0;
-  min-width: 0;
   padding-right: 2px;
 }
 
@@ -710,13 +460,13 @@ onUnmounted(() => {
   display: flex;
   flex: none;
   flex-wrap: wrap;
+  gap: 16px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
   padding: 16px 20px;
+  background: var(--default-box-color);
   border: 1px solid var(--fa-border-subtle);
   border-radius: 12px;
-  background: var(--default-box-color);
 }
 
 .cache-manage__intro {
@@ -725,8 +475,8 @@ onUnmounted(() => {
 
 .cache-manage__title {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
   font-size: 16px;
   font-weight: 600;
   color: var(--fa-text-1);
@@ -761,13 +511,13 @@ onUnmounted(() => {
 
 .cache-list__item {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
   min-width: 0;
   padding: 10px 14px;
   cursor: pointer;
-  border-bottom: 1px solid var(--fa-border-subtle);
   outline: none;
+  border-bottom: 1px solid var(--fa-border-subtle);
   transition:
     background-color 0.16s ease,
     box-shadow 0.16s ease;
@@ -807,11 +557,11 @@ onUnmounted(() => {
 
 .cache-list__name {
   overflow: hidden;
-  color: var(--fa-text-1);
+  text-overflow: ellipsis;
   font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
-  text-overflow: ellipsis;
+  color: var(--fa-text-1);
   white-space: nowrap;
 }
 
@@ -821,10 +571,10 @@ onUnmounted(() => {
 
 .cache-list__remark {
   overflow: hidden;
-  color: var(--fa-text-3);
+  text-overflow: ellipsis;
   font-size: 12px;
   line-height: 1.4;
-  text-overflow: ellipsis;
+  color: var(--fa-text-3);
   white-space: nowrap;
 }
 
@@ -857,8 +607,8 @@ onUnmounted(() => {
 
 .cache-value-context {
   display: flex;
-  align-items: center;
   gap: 6px;
+  align-items: center;
   min-width: 0;
   padding: 8px 10px;
   font-size: 12px;
@@ -877,9 +627,9 @@ onUnmounted(() => {
 .cache-value-context__key {
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
   font-family: var(--fa-font-mono);
   color: var(--el-text-color-regular);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -893,9 +643,9 @@ onUnmounted(() => {
 
 .cache-value-toolbar {
   display: flex;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
 }
 
 .cache-format-tag {
@@ -922,9 +672,9 @@ onUnmounted(() => {
 
 .cache-value-size {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   color: var(--el-text-color-secondary);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -948,60 +698,14 @@ onUnmounted(() => {
 }
 
 .cache-value-body.is-wrapped pre {
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
-  word-break: break-word;
 }
 
-.cache-value-body :deep(.vjs-tree) {
-  font-family: var(--fa-font-mono);
-  font-size: 12px;
-  line-height: 1.65;
-}
-
-.cache-value-body :deep(.vjs-tree__content) {
-  font-family: var(--fa-font-mono);
-}
-
-.keyspace-drawer :deep(.el-drawer__body) {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.keyspace-workspace {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.keyspace-workspace > .el-card {
-  flex: 1;
-  min-height: 0;
-}
-
-.keyspace-value {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  height: min(52vh, 460px);
-  margin-top: 12px;
-}
-
-.keyspace-workspace > .el-card {
-  flex: 1;
-  min-height: 0;
-}
-
-@media (min-width: 1280px) {
+@media (width >= 1280px) {
   .cache-manage__body.grid {
     overflow: hidden;
   }
-}
-
-.cache-manage-dialog :deep(.el-dialog__body) {
-  max-height: 76vh;
-  overflow: auto;
 }
 
 .cache-monitor {
@@ -1009,8 +713,8 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-  min-height: 0;
   height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -1025,10 +729,9 @@ onUnmounted(() => {
   gap: 16px;
   min-height: 0;
   padding-right: 2px;
-  overflow-y: auto;
-  overflow-x: clip;
-  overscroll-behavior: contain;
+  overflow: clip auto;
   scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 
 .cache-monitor__body > * {
@@ -1038,29 +741,29 @@ onUnmounted(() => {
 .monitor-head {
   display: flex;
   flex-wrap: wrap;
+  gap: 16px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
   padding: 18px 20px;
+  background: var(--default-box-color);
   border: 1px solid var(--fa-border-subtle);
   border-radius: 12px;
-  background: var(--default-box-color);
 }
 
 .monitor-head__status {
   display: flex;
-  align-items: flex-start;
   gap: 12px;
+  align-items: flex-start;
   min-width: 0;
 }
 
 .monitor-dot {
+  flex: none;
   width: 10px;
   height: 10px;
   margin-top: 8px;
   border-radius: 50%;
-  flex: none;
-  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentcolor 14%, transparent);
 }
 
 .monitor-dot.is-success {
@@ -1075,9 +778,9 @@ onUnmounted(() => {
 
 .monitor-head__title {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  align-items: center;
   font-size: 18px;
   font-weight: 600;
   color: var(--fa-text-1);
@@ -1103,8 +806,8 @@ onUnmounted(() => {
 .monitor-head__actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 14px;
+  align-items: center;
 }
 
 .monitor-updated,
@@ -1115,8 +818,8 @@ onUnmounted(() => {
 
 .monitor-auto {
   display: inline-flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
   cursor: pointer;
 }
 
@@ -1134,33 +837,28 @@ onUnmounted(() => {
 }
 
 .monitor-panel {
-  border-radius: 12px;
-  border-color: var(--fa-border-subtle);
   background: var(--default-box-color);
-}
-
-.monitor-panel :deep(.el-card__header) {
-  padding: 14px 20px;
+  border-color: var(--fa-border-subtle);
+  border-radius: 12px;
 }
 
 .monitor-panel__head {
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
 }
 
 .monitor-panel__title {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
   font-size: 15px;
   font-weight: 600;
   color: var(--fa-text-1);
 }
 
-.monitor-panel__title :deep(svg),
 .monitor-panel__title .fa-svg-icon {
   color: var(--el-color-primary);
 }
@@ -1169,12 +867,6 @@ onUnmounted(() => {
   font-size: 12px;
   font-weight: 400;
   color: var(--fa-text-3);
-}
-
-.cache-chart-card :deep(.el-card__body) {
-  position: relative;
-  height: 340px;
-  padding: 8px 12px 12px;
 }
 
 .cache-chart {
@@ -1188,11 +880,6 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.cache-memory-card :deep(.el-card__body) {
-  height: 340px;
-  padding: 18px 20px;
 }
 
 .cache-memory {
@@ -1216,9 +903,9 @@ onUnmounted(() => {
 .cache-memory__main strong {
   font-size: 34px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1.1;
   color: var(--fa-text-1);
-  font-variant-numeric: tabular-nums;
 }
 
 .cache-memory__main small {
@@ -1228,11 +915,11 @@ onUnmounted(() => {
 
 .cache-memory__hint {
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--default-box-color);
   font-size: 12px;
   line-height: 1.6;
   color: var(--fa-text-3);
+  background: var(--default-box-color);
+  border-radius: 8px;
 }
 
 .cache-memory__facts {
@@ -1243,10 +930,10 @@ onUnmounted(() => {
 }
 
 .cache-memory__facts > div {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--default-box-color);
   min-width: 0;
+  padding: 10px 12px;
+  background: var(--default-box-color);
+  border-radius: 8px;
 }
 
 .cache-memory__facts span {
@@ -1260,10 +947,10 @@ onUnmounted(() => {
   margin-top: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 14px;
-  color: var(--fa-text-1);
   font-variant-numeric: tabular-nums;
+  color: var(--fa-text-1);
+  white-space: nowrap;
 }
 
 .cache-health {
@@ -1274,20 +961,20 @@ onUnmounted(() => {
 
 .cache-health span {
   display: inline-flex;
-  align-items: center;
   gap: 6px;
+  align-items: center;
   padding: 3px 9px;
-  border-radius: 999px;
   font-size: 12px;
   color: var(--fa-text-2);
   background: var(--default-box-color);
+  border-radius: 999px;
 }
 
 .cache-health i {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
   background: var(--el-color-success);
+  border-radius: 50%;
 }
 
 .cache-health .is-off {
@@ -1313,10 +1000,10 @@ onUnmounted(() => {
 }
 
 .cache-instance__item {
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--default-box-color);
   min-width: 0;
+  padding: 12px 14px;
+  background: var(--default-box-color);
+  border-radius: 8px;
 }
 
 .cache-instance__item span {
@@ -1330,19 +1017,19 @@ onUnmounted(() => {
   margin-top: 5px;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
   color: var(--fa-text-1);
+  white-space: nowrap;
 }
 
-@media (max-width: 1200px) {
+@media (width <= 1200px) {
   .cache-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 1100px) {
+@media (width <= 1100px) {
   .monitor-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1352,7 +1039,7 @@ onUnmounted(() => {
   }
 }
 
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .monitor-kpis,
   .cache-instance {
     grid-template-columns: minmax(0, 1fr);
@@ -1360,11 +1047,6 @@ onUnmounted(() => {
 
   .monitor-head {
     padding: 16px;
-  }
-
-  .cache-chart-card :deep(.el-card__body),
-  .cache-memory-card :deep(.el-card__body) {
-    height: 320px;
   }
 }
 </style>

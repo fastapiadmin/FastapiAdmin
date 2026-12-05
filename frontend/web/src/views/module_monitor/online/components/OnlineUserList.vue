@@ -43,7 +43,7 @@
           强退
         </span>
       </button>
-      <FaEmptyState v-if="!rows.length" title="暂无在线用户" compact />
+      <FaEmptyState v-if="!rows.length" title="暂无在线用户" compact fill />
     </div>
     <ElPagination
       v-model:current-page="pageNo"
@@ -202,8 +202,11 @@ function avatarStyle(row: OnlineUserTable) {
   flex-direction: column;
   min-height: 0;
 }
+
 .online-user-scroll {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
 }
@@ -227,10 +230,12 @@ function avatarStyle(row: OnlineUserTable) {
 .online-user-item:hover {
   background: var(--default-box-color);
 }
+
 .online-user-item.is-selected {
   background: color-mix(in srgb, var(--el-color-primary) 8%, var(--default-box-color));
   border-color: color-mix(in srgb, var(--el-color-primary) 35%, transparent);
 }
+
 .online-user-avatar {
   display: grid;
   flex: none;
@@ -242,6 +247,7 @@ function avatarStyle(row: OnlineUserTable) {
   color: #fff;
   border-radius: 50%;
 }
+
 .online-user-main {
   display: flex;
   flex: 1;
@@ -249,18 +255,21 @@ function avatarStyle(row: OnlineUserTable) {
   gap: 3px;
   min-width: 0;
 }
+
 .online-user-top {
   display: flex;
   gap: 6px;
   align-items: center;
 }
+
 .online-user-top strong {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   color: var(--fa-text-1);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .online-user-top em {
   flex: none;
   padding: 1px 4px;
@@ -268,14 +277,17 @@ function avatarStyle(row: OnlineUserTable) {
   font-style: normal;
   border-radius: 3px;
 }
+
 .online-user-top .is-online {
   color: var(--el-color-success);
   background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
 }
+
 .online-user-top .is-offline {
   color: var(--el-color-danger);
   background: color-mix(in srgb, var(--el-color-danger) 10%, transparent);
 }
+
 .online-user-meta {
   display: flex;
   flex-wrap: wrap;
@@ -283,6 +295,7 @@ function avatarStyle(row: OnlineUserTable) {
   font-size: 9px;
   color: var(--fa-text-3);
 }
+
 .online-kick {
   flex: none;
   padding: 2px 6px;
@@ -295,6 +308,7 @@ function avatarStyle(row: OnlineUserTable) {
   opacity: 0;
   transition: opacity 0.16s ease;
 }
+
 .online-user-item:hover .online-kick,
 .online-user-item.is-selected .online-kick {
   opacity: 1;
@@ -304,6 +318,7 @@ function avatarStyle(row: OnlineUserTable) {
     opacity: 1;
   }
 }
+
 .online-user-meta span {
   display: inline-flex;
   gap: 3px;
@@ -312,12 +327,14 @@ function avatarStyle(row: OnlineUserTable) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .online-user-empty {
   padding: 40px 0;
   font-size: 10px;
-  text-align: center;
   color: var(--fa-text-3);
+  text-align: center;
 }
+
 .online-user-pagination {
   justify-content: center;
   padding: 6px 0;
@@ -336,20 +353,24 @@ function avatarStyle(row: OnlineUserTable) {
   color: var(--fa-text-2);
   border-top: 1px solid var(--fa-border-subtle);
 }
+
 .online-status-bottom span {
   display: inline-flex;
   gap: 6px;
   align-items: center;
 }
+
 .online-status-bottom i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
 }
+
 .online-status-bottom .is-online {
   background: var(--el-color-success);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-success) 12%, transparent);
 }
+
 .online-status-bottom .is-offline {
   background: var(--el-color-danger);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-danger) 12%, transparent);

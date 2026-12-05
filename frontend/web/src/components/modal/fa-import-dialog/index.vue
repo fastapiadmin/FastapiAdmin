@@ -29,7 +29,7 @@
                 <em>{{ props.browseText || "点击上传" }}</em>
               </div>
               <template #tip>
-                <div class="el-upload__tip flex flex-wrap gap-2">
+                <div class="el-upload__tip mt-3 flex flex-wrap justify-center gap-2 text-center">
                   <ElText v-if="props.note" type="warning" class="mx-1">{{ props.note }}</ElText>
                   <ElText v-if="props.fileTypeWarning" type="danger" class="mx-1">
                     {{ props.fileTypeWarning }}
@@ -320,22 +320,8 @@ defineExpose({
 </script>
 
 <style scoped>
-.crud-import-body :deep(.el-upload) {
-  width: 100%;
-}
-
+/* ElUpload 没有 dragger padding 属性，仅保留这一处内部尺寸适配 */
 .crud-import-body :deep(.el-upload-dragger) {
-  width: 100%;
   padding: 32px 20px;
-}
-
-.crud-import-body :deep(.el-form-item__content) {
-  width: 100%;
-}
-
-.crud-import-body :deep(.el-upload__tip) {
-  justify-content: center;
-  margin-top: 12px;
-  text-align: center;
 }
 </style>

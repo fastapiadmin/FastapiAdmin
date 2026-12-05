@@ -7,7 +7,11 @@ description: "Use this skill when working inside the FastapiAdmin repository: ba
 
 在本仓库做任何开发、调试、构建之前，先按本 skill 对齐工程结构与约定，避免跨端改漏、命名错位。
 
-> 快速入口：[`references/AI-QUICKSTART.md`](./references/AI-QUICKSTART.md) · [`references/DESIGN-SPEC.md`](./references/DESIGN-SPEC.md) · `node skills/fastapiadmin-dev/scripts/doctor.mjs`。
+> 配套技能：[`element-plus`](../element-plus/SKILL.md) · [`fastapi`](../fastapi/SKILL.md)。
+>
+> 系统检查记录：[`references/SYSTEM-CHECK.md`](./references/SYSTEM-CHECK.md)。
+>
+> 快速入口：[`references/AI-QUICKSTART.md`](./references/AI-QUICKSTART.md) · [`references/DESIGN-SPEC.md`](./references/DESIGN-SPEC.md) · [`references/ELEMENT-PLUS-SPEC.md`](./references/ELEMENT-PLUS-SPEC.md) · [`references/ELEMENT-PLUS-AUDIT.md`](./references/ELEMENT-PLUS-AUDIT.md) · [`references/COMPONENT-CHECK-RULE.md`](./references/COMPONENT-CHECK-RULE.md) · [`references/COMPONENT-VERIFICATION.md`](./references/COMPONENT-VERIFICATION.md) · `node skills/fastapiadmin-dev/scripts/doctor.mjs`。
 > 新接手项目先读快速上手，再按任务读本文对应章节。
 
 ## 0. 协作红线（优先于后续章节）
@@ -110,7 +114,7 @@ pnpm build        # 构建
   - `controller.py` 路由层、`service.py` 业务层、`crud.py` 数据层、`model.py` ORM、`schema.py` Pydantic
   - 模块根放 `plugin.toml`（name/title/version/description）
 - 路由统一在 `app/api/v1/routers.py` 注册；路由类用 `OperationLogRoute`（自动操作日志）
-- 权限：`Security(AuthPermission(["模块:资源:操作"]))`，如 `module_ai:chat:query`
+- 权限：`Security(AuthPermission(["模块:资源:操作"]))`，如 `module_task:ai:chat:query`
 - 响应：`SuccessResponse(data=..., msg=...)` + `response_model=ResponseSchema[T]`；业务错误抛 `CustomException`
 - 基建都在 `app/core/`：`base_crud.py`、`base_model.py`、`base_schema.py`、`redis_crud.py`、`dependencies.py`、`exceptions.py`、`logger.py`（loguru，占位符用 `{}`)
 - 配置：`app/config/setting.py` + `backend/env/.env`（模板见 `env/.env.example`）
@@ -126,6 +130,7 @@ pnpm build        # 构建
 - 权限控制：按钮级用 `v-hasPerm="'sys:user:add'"`（支持数组）；代码内判断用 `useAuth().hasAuth(...)`；后端标识 `模块:资源:操作` 三段式，前后端保持一致
 - i18n：文案用 `$t('key')`，词条加到 `locales/langs/zh.json` 与 `en.json` 两份
 - 自动导入：vue API（`ref`/`computed`/`watch`/`onMounted` 等）无需 import；Element Plus 组件模板内直接用；`ElMessage` 等按现有文件习惯可显式 import
+- Element Plus：先读 [`references/ELEMENT-PLUS-SPEC.md`](./references/ELEMENT-PLUS-SPEC.md) · [`references/ELEMENT-PLUS-AUDIT.md`](./references/ELEMENT-PLUS-AUDIT.md) · [`references/COMPONENT-CHECK-RULE.md`](./references/COMPONENT-CHECK-RULE.md) · [`references/COMPONENT-VERIFICATION.md`](./references/COMPONENT-VERIFICATION.md)。优先用 EP 的 props/events/slots；页面禁止直接改 `.el-*`，公共封装也不做 1:1 套壳；`:deep` 只允许在组件层做第三方无 API 适配并注释；能用 `size/width/background/layout/destroy-on-close` 的，不写 CSS
 - 路由：静态壳路由在 `router/routes.ts`；业务路由来自后端菜单（`guards.ts` → `MenuProcessor` → `RouteRegistry` 动态 addRoute）。新增页面要在「菜单管理」配置 route_path/route_name/component_path/keep_alive
 - KeepAlive 与工作栏按「组件名」匹配：`defineOptions({ name })` 必须与菜单的 route_name 一致，否则页面缓存/缓存排除（exclude）会失灵
 - 有副作用页面（WebSocket/定时器/全局事件监听）必须实现 `onActivated`/`onDeactivated`：deactivated 时释放资源，activated 时按需恢复。`onUnmounted` 只在缓存被驱逐时触发，不能作为唯一清理点（详见第 7 节）
@@ -133,6 +138,45 @@ pnpm build        # 构建
 - 环境变量：公共 `.env`（`VITE_APP_BASE_API=/api/v1` 请求前缀、`VITE_PORT=5180`）；`.env.development`（`VITE_API_BASE_URL=http://127.0.0.1:8001` 代理目标；AI WebSocket `VITE_APP_WS_ENDPOINT=ws://localhost:8001` 直连）
 - WebSocket 鉴权（AI chat）：token 经 `Sec-WebSocket-Protocol` 传 `["access_token", "access_token." + jwt]`，后端在握手阶段 `websocket_authenticate` 校验
 - 图标：`FaSvgIcon` + iconify（`ri:` / `ep:` / `line-md:`）；i18n 用 `$t(...)`
+
+### 4.1 组件与样式编码规范（强制）
+
+完整检查规则：[`references/COMPONENT-CHECK-RULE.md`](./references/COMPONENT-CHECK-RULE.md) · [`references/COMPONENT-VERIFICATION.md`](./references/COMPONENT-VERIFICATION.md)。
+
+优先级：
+
+```text
+组件 prop / slot / event / v-model / CSS 变量
+  → 现有 Fa 封装
+  → 页面布局 class
+  → 组件层 :deep / !important（必须有注释）
+```
+
+硬性要求：
+
+1. **API 优先**：组件已有 `size/type/plain/loading/disabled/width/height/background/trigger/placement/destroy-on-close/show-overflow-tooltip` 等属性时，不写 CSS 或手写状态。
+2. **插槽优先**：`#icon`、`#header`、`#footer`、`#empty`、`#tip` 等能解决的，不写内部选择器。
+3. **不重复造组件能力**：不手写弹窗、分页、空态、loading、disabled、表单校验、点击外部关闭、Popover 显隐。
+4. **不写伪组件**：可点击按钮用 `ElButton`；`div @click` 只允许整卡点击等无按钮语义场景，并补 `role/tabindex/keydown`。
+5. **字符串 icon 禁止**：`icon="Search"` / `prefix-icon="Search"` 必须绑定组件或使用 `#icon`；EP 标签统一 PascalCase。
+6. **样式归属**：设计 token → 全局；组件语义 → props/组件样式；页面布局 → scoped class；第三方无 API → 组件内 `:deep` 并注释。
+7. **页面层零补丁**：`src/views` 禁止 `:deep`、`!important`、静态固定尺寸、`.el-*` 内部选择器；布局只用语义 class。
+8. **例外可追溯**：每个保留的 `:deep` 必须有原因注释，并登记在 `ELEMENT-PLUS-AUDIT.md`；不得为了降低数量删除真实行为。
+9. **新增/修改后必须验证**：
+
+```bash
+cd /Users/tao/workspace/FastapiAdmin
+node skills/fastapiadmin-dev/scripts/check-component-usage.mjs
+node skills/fastapiadmin-dev/scripts/audit-element-plus.mjs
+
+cd frontend/web
+pnpm ts:check
+pnpm test
+pnpm run lint:style-boundary
+pnpm build:prod
+```
+
+10. **检查点**：当前为 `EP-COMPONENT-AUDIT-2026-12-05`。后续只有具体 bug、新用法、组件升级或明确视觉问题才继续改组件，不再无目标刷指标。
 
 ## 5. 新增一个业务功能（全栈流程）
 
@@ -229,6 +273,7 @@ grep -oE '.{0,60}readyState.{0,60}' <chunk> | grep -i websocket       # 核守�
 - `backend/tests/`：服务层、SQL 控制台、SSH、调度器、存储、时区等回归；
 - `frontend/web/src/__tests__/`：路由/HTTP/冒烟测试；
 - `skills/fastapiadmin-dev/references/COVERAGE-PLAN.md`：覆盖矩阵、执行记录和剩余缺口，改测试状态时同步更新。
+- `skills/fastapiadmin-dev/references/FRONTEND-STYLE-SPEC.md`：前端样式与组件使用规范。
 
 ### 11.3 测试数据
 

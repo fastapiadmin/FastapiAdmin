@@ -17,13 +17,14 @@
         <OnlineWorldMap
           :selected-session-id="selectedSessionId"
           :refresh-key="refreshKey"
+          side-overlay
           @select-user="selectSession"
           @kicked="handleKicked"
         />
       </div>
 
       <aside class="online-stage__side">
-        <ElTabs v-model="sideTab" class="online-side-tabs">
+        <ElTabs v-model="sideTab" class="online-side-tabs fa-tabs-fill">
           <ElTabPane label="在线用户" name="online">
             <div class="online-side-pane">
               <div class="online-side-search">
@@ -161,12 +162,14 @@ async function handleClearAll() {
   height: 100%;
   min-height: 0;
 }
+
 .online-stats {
   display: grid;
   flex: none;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
 }
+
 .online-stat-card {
   display: flex;
   gap: 10px;
@@ -177,6 +180,7 @@ async function handleClearAll() {
   border: 1px solid var(--fa-border-subtle);
   border-radius: 10px;
 }
+
 .online-stat-icon {
   display: grid;
   flex: none;
@@ -186,86 +190,77 @@ async function handleClearAll() {
   font-size: 15px;
   border-radius: 8px;
 }
+
 .online-stat-icon.primary {
   color: var(--el-color-primary);
   background: var(--el-color-primary-light-9);
 }
+
 .online-stat-icon.success {
   color: var(--el-color-success);
   background: var(--el-color-success-light-9);
 }
+
 .online-stat-icon.danger {
   color: var(--el-color-danger);
   background: var(--el-color-danger-light-9);
 }
+
 .online-stat-main {
   display: flex;
-  min-width: 0;
   flex-direction: column;
+  min-width: 0;
 }
+
 .online-stat-main small {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   color: var(--fa-text-3);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .online-stat-main strong {
   font-size: 20px;
   font-weight: 650;
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
   color: var(--fa-text-1);
-  font-variant-numeric: tabular-nums;
 }
+
 .online-stage {
+  --online-side-width: 400px;
+
   position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
 }
+
 .online-stage__map {
   width: 100%;
   height: 100%;
 }
-.online-stage__map :deep(.online-map-card) {
-  height: 100%;
-  margin-bottom: 0;
-}
 
-/* 地图在悬浮面板左侧的可见区域内居中，避免视觉上偏右 */
-.online-stage__map :deep(.online-map-main) {
-  padding-right: 360px;
-}
 .online-side-tabs {
   flex: 1;
   min-height: 0;
 }
-.online-side-tabs :deep(.el-tabs__content) {
-  flex: 1;
-  min-height: 0;
-}
-.online-side-tabs :deep(.el-tab-pane) {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
+/* 例外：ElTabs 内容区没有公开 class，需要参与 flex 高度分配 */
 .online-side-pane {
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 10px;
   min-height: 0;
   overflow: hidden;
-  gap: 10px;
 }
+
 .online-side-tabs {
   display: flex;
   flex-direction: column;
 }
-.online-side-tabs :deep(.el-tabs__content) {
-  display: flex;
-  flex-direction: column;
-}
+
 .online-stage__side {
   position: absolute;
   top: 0;
@@ -274,28 +269,31 @@ async function handleClearAll() {
   z-index: 20;
   display: flex;
   flex-direction: column;
-  width: 360px;
+  width: var(--online-side-width);
   min-height: 0;
   padding: 14px;
   overflow: hidden;
   background: var(--default-box-color);
   border: 1px solid var(--fa-border-subtle);
   border-radius: 0 var(--fa-radius-md, 12px) var(--fa-radius-md, 12px) 0;
-  box-shadow: -18px 0 42px rgba(15, 35, 60, 0.12);
+  box-shadow: -18px 0 42px rgb(15 35 60 / 12%);
   backdrop-filter: blur(18px);
 }
+
 .online-side-search {
   display: grid;
   gap: 8px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--fa-border-subtle);
 }
+
 .online-side-title {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   padding: 10px 2px 8px;
 }
+
 .online-side-title span {
   display: inline-flex;
   gap: 6px;
@@ -304,23 +302,30 @@ async function handleClearAll() {
   font-weight: 650;
   color: var(--fa-text-1);
 }
+
 .online-side-title small {
   font-size: 9px;
   color: var(--fa-text-3);
 }
+@media (width <= 1280px) {
+  .online-stage {
+    --online-side-width: 360px;
+  }
+}
+
 @media (width <= 900px) {
   .online-page {
     height: auto;
   }
+
   .online-stage {
     height: auto;
   }
+
   .online-stage__map {
     height: 440px;
   }
-  .online-stage__map :deep(.online-map-main) {
-    padding-right: 0;
-  }
+
   .online-stage__side {
     position: relative;
     inset: auto;

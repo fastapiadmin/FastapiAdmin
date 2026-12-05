@@ -40,14 +40,14 @@
   // 语言切换按钮菜单样式优化
   .lang-btn-item {
     .el-dropdown-menu__item {
-      padding-right: 6px !important;
-      padding-left: 13px !important;
-      margin-bottom: 3px !important;
+      padding-right: 6px;
+      padding-left: 13px;
+      margin-bottom: 3px;
     }
 
     &:last-child {
       .el-dropdown-menu__item {
-        margin-bottom: 0 !important;
+        margin-bottom: 0;
       }
     }
 
@@ -257,8 +257,31 @@
   padding: 32px 20px;
   color: var(--fa-gray-500);
 
+  .fa-empty-state__title {
+    font-size: 13px;
+    color: var(--fa-gray-500);
+  }
+
+  .fa-empty-state__desc {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--fa-gray-400);
+  }
+
+  .fa-empty-state__actions {
+    margin-top: 12px;
+  }
+
   &.fa-empty-state--compact {
     padding: 12px;
+
+    .fa-empty-state__desc {
+      margin-top: 4px;
+    }
+
+    .fa-empty-state__actions {
+      margin-top: 8px;
+    }
   }
 }
 
@@ -379,6 +402,13 @@
   box-shadow: none;
 }
 
+/* 工作区需要独立卡片表面时恢复表格卡片壳层 */
+.fa-workbench__main--card-surface .el-card.fa-table-card {
+  background: var(--default-box-color);
+  border: 1px solid var(--fa-card-border);
+  box-shadow: none;
+}
+
 /* 防止 1px 级横向溢出在视口底部生成浏览器横向滚动条 */
 html,
 body {
@@ -404,15 +434,15 @@ body {
 @media (width <= 800px) {
   .data-table__toolbar--left {
     display: flex !important;
-    width: 100%;
     flex-wrap: wrap !important;
+    width: 100%;
   }
 
   .data-table__toolbar--left .el-space {
     display: flex !important;
-    width: 100%;
     flex-wrap: wrap !important;
     gap: 8px;
+    width: 100%;
   }
 
   .data-table__toolbar--left .el-button {
@@ -447,8 +477,197 @@ body {
 .fa-page__body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: clip;
-  overscroll-behavior: contain;
+  overflow: clip auto;
   scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* 表单密度工具类：业务页面通过 class 使用，不直接覆盖 FormItem 内部结构 */
+.fa-form-dense {
+  .el-form-item {
+    margin-bottom: 16px;
+  }
+
+  .el-form-item__content {
+    max-width: 100%;
+  }
+
+  .el-form-item__label {
+    white-space: nowrap;
+  }
+}
+
+/* 按钮组：由容器控制间距，移除 Element Plus 的默认相邻 margin */
+.fa-button-flat {
+  .el-button + .el-button {
+    margin-left: 0;
+  }
+}
+
+/* 表单内部宽度约束：业务页面用 class 启用，不直接 :deep 表单内部 */
+.fa-form-fit {
+  .el-col,
+  .el-form-item__content {
+    min-width: 0;
+  }
+
+  .el-input-group {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Collapse 密度：业务页面用 class 启用 */
+.fa-collapse-dense {
+  .el-collapse-item__header {
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--el-fill-color-light);
+  }
+
+  .el-collapse-item__wrap {
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
+  .el-collapse-item__content {
+    padding: 10px 12px 12px;
+  }
+}
+
+/* 表格单元格不换行：业务页面用 class 启用 */
+.fa-table-nowrap-cells {
+  .el-table__cell .cell {
+    white-space: nowrap;
+  }
+}
+
+/* 移动端表格紧凑字号：业务页面用 class 启用 */
+@media (width <= 768px) {
+  .fa-table-mobile-compact {
+    .fa-table__mobile-cards {
+      font-size: 13px;
+    }
+
+    .fa-table__mobile-cards .text-sm {
+      font-size: 13px;
+    }
+
+    .fa-table__mobile-cards .text-xs {
+      font-size: 11px;
+    }
+
+    .el-pagination {
+      font-size: 12px;
+    }
+  }
+}
+
+/* 紧凑输入框：侧栏搜索等场景，由 class 启用 */
+.fa-input-compact {
+  .el-input__wrapper {
+    border-radius: var(--fa-radius-sm);
+    box-shadow: 0 0 0 1px var(--el-border-color) inset;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .el-input__wrapper:hover,
+  .el-input__wrapper.is-focus {
+    box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+  }
+
+  .el-input__inner {
+    font-size: 13px;
+  }
+}
+
+/* 上传组件内联布局：由 class 启用 */
+.fa-upload-inline {
+  .el-upload {
+    display: inline-flex;
+  }
+}
+
+/* 紧凑按钮组：由 class 启用 */
+.fa-button-tight {
+  .el-button {
+    padding: 0;
+    margin-left: 0;
+    font-size: 10px;
+  }
+}
+
+/* 原生 ElTable 空态高度：由 class 启用 */
+.fa-table-empty-compact {
+  .el-table__empty-block {
+    min-height: 96px;
+  }
+}
+
+/* Collapse 内容区底部留白：由 class 启用 */
+.fa-collapse-content-loose {
+  .el-collapse-item__content {
+    padding-bottom: 16px;
+  }
+}
+
+/* Tabs 填满父容器：由 class 启用 */
+.fa-tabs-fill {
+  display: flex;
+  flex-direction: column;
+
+  .el-tabs__content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .el-tab-pane {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+/* VueJsonPretty 统一排版：由 class 启用 */
+.fa-json-tree {
+  padding: 10px;
+  font-family: var(--fa-font-mono);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--fa-text-2);
+
+  .vjs-tree__content {
+    font-family: var(--fa-font-mono);
+  }
+}
+
+/* FaCardGrid 统一卡壳：通过 ElCard header/body/footer class 注入，避免 :deep */
+.fa-card__header {
+  min-height: 52px;
+  padding: 12px 16px;
+}
+
+.fa-card__body {
+  flex: 1;
+  padding: 14px 16px;
+}
+
+.fa-card__footer {
+  min-height: 48px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+/* 文档/说明页分隔线紧凑间距；用组合选择器覆盖 EP 默认 margin，不用 !important */
+.el-divider.fa-divider-tight {
+  margin: 12px 0;
 }

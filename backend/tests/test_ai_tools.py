@@ -6,7 +6,7 @@ import pytest
 
 from types import SimpleNamespace
 
-from app.modules.ai.tools import registry as r
+from app.modules.task.ai.tools import registry as r
 
 
 def _auth():

@@ -1296,17 +1296,6 @@ onMounted(() => {
   padding: 0 2px;
 }
 
-.orch-config__form :deep(.el-form-item) {
-  margin-bottom: 14px;
-}
-
-.orch-config__form :deep(.el-form-item__label) {
-  padding-bottom: 4px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--fa-text-2);
-}
-
 .orch-handler-card {
   display: flex;
   gap: 9px;
@@ -1522,52 +1511,6 @@ onMounted(() => {
   color: var(--el-color-danger);
 }
 
-.orch-flow__canvas :deep(.vue-flow__edge-path) {
-  transition: stroke 0.2s ease;
-}
-
-.orch-flow__canvas :deep(.vue-flow__edge-text) {
-  font-size: 10px;
-  fill: #475569;
-}
-
-.orch-flow__canvas :deep(.vue-flow__edge-textbg) {
-  fill: #fff;
-}
-
-.orch-flow__canvas :deep(.vue-flow__controls) {
-  overflow: hidden;
-  background: var(--fa-surface);
-  border: 1px solid var(--fa-border);
-  border-radius: 10px;
-}
-
-.orch-flow__canvas :deep(.vue-flow__controls-button) {
-  width: 28px;
-  height: 28px;
-  background: var(--fa-surface);
-  border-bottom: 1px solid var(--fa-border);
-}
-
-.orch-flow__canvas :deep(.vue-flow__controls-button:hover) {
-  background: var(--fa-surface-2);
-}
-
-.orch-flow__canvas :deep(.vue-flow__attribution) {
-  display: none;
-}
-
-.orch-flow__canvas :deep(.vue-flow__panel) {
-  margin: 10px;
-}
-
-.orch-flow__canvas :deep(.vue-flow__handle) {
-  width: 9px;
-  height: 9px;
-  background: var(--fa-surface);
-  border: 2px solid #94a3b8;
-}
-
 @media (width <= 1200px) {
   .orch-palette {
     width: 236px;
@@ -1718,29 +1661,6 @@ html.dark {
     background: var(--el-border-color);
   }
 
-  .orch-flow__canvas :deep(.vue-flow__controls) {
-    background: var(--el-bg-color);
-    border-color: var(--el-border-color-lighter);
-  }
-
-  .orch-flow__canvas :deep(.vue-flow__controls-button) {
-    color: var(--el-text-color-regular);
-    background: var(--el-bg-color);
-    border-bottom-color: var(--el-border-color-lighter);
-  }
-
-  .orch-flow__canvas :deep(.vue-flow__controls-button:hover) {
-    background: var(--el-fill-color-light);
-  }
-
-  .orch-flow__canvas :deep(.vue-flow__edge-text) {
-    fill: var(--el-text-color-secondary);
-  }
-
-  .orch-flow__canvas :deep(.vue-flow__edge-textbg) {
-    fill: var(--el-bg-color);
-  }
-
   .orch-run__chip {
     color: var(--el-text-color-regular);
     background: var(--el-fill-color-lighter);
@@ -1781,32 +1701,5 @@ html.dark {
   .onode.status-failed {
     background: var(--el-color-danger-light-9);
   }
-}
-</style>
-
-<style lang="scss">
-.orch-editor-dialog {
-  height: 92vh;
-  padding: 0;
-  margin: 0 auto;
-  overflow: hidden;
-  background: var(--el-bg-color-page);
-  border-radius: 16px;
-}
-
-.orch-editor-dialog .el-dialog__header {
-  display: none;
-}
-
-.orch-editor-dialog .el-dialog__body {
-  height: 100%;
-  padding: 0;
-}
-
-.orch-editor-dialog .orch {
-  height: 100% !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border-radius: 0;
 }
 </style>

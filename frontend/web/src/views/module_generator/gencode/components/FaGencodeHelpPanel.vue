@@ -1,6 +1,6 @@
 <template>
   <ElCollapse
-    class="gencode-help-collapse overflow-hidden border border-(--el-border-color-lighter) rounded mb-4"
+    class="gencode-help-collapse fa-collapse-dense overflow-hidden border border-(--el-border-color-lighter) rounded mb-4"
     accordion
   >
     <ElCollapseItem name="rules">
@@ -73,25 +73,6 @@ const rows = [
 </script>
 
 <style scoped lang="scss">
-.gencode-help-collapse :deep(.el-collapse-item__header) {
-  padding: 8px 12px;
-  font-size: 13px;
-  font-weight: 500;
-  background: var(--el-fill-color-light);
-}
-
-.gencode-help-collapse :deep(.el-collapse-item__wrap) {
-  border-top: 1px solid var(--el-border-color-lighter);
-}
-
-.gencode-help-collapse :deep(.el-collapse-item__content) {
-  padding: 10px 12px 12px;
-}
-
-.gencode-rules-table :deep(.el-table__cell) {
-  font-size: 12px;
-}
-
 .gencode-help-footnote code {
   padding: 0 4px;
   font-size: 12px;

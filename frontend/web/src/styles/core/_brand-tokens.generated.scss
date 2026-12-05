@@ -1,9 +1,9 @@
 // 由 skills/fastapiadmin-dev/assets/tokens.json 生成，请勿手改。
 :root {
-  --fa-brand-blue: #4F6BFF;
-  --fa-brand-violet: #6D5BFF;
-  --fa-brand-gradient: linear-gradient(135deg, #4F6BFF 0%, #6D5BFF 100%);
-  --fa-canvas: #F5F6F8;
+  --fa-brand-blue: #4f6bff;
+  --fa-brand-violet: #6d5bff;
+  --fa-brand-gradient: linear-gradient(135deg, #4f6bff 0%, #6d5bff 100%);
+  --fa-canvas: #f5f6f8;
   --fa-radius-xs: 6px;
   --fa-radius-sm: 8px;
   --fa-radius-md: 12px;
@@ -31,11 +31,11 @@
   --fa-shadow-card: 0 1px 2px rgb(16 24 40 / 4%);
   --fa-shadow-pop: 0 4px 16px rgb(16 24 40 / 8%), 0 2px 8px rgb(16 24 40 / 4%);
   --fa-shadow-modal: 0 24px 64px rgb(16 24 40 / 18%);
-  --fa-font-sans: inter, 'SF Pro Display', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  --fa-table-header-bg: #F9FAFB;
-  --fa-input-bg: #FFF;
-  --fa-dialog-bg: #FFF;
-  --fa-popover-bg: #FFF;
+  --fa-font-sans: inter, "SF Pro Display", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --fa-table-header-bg: #f9fafb;
+  --fa-input-bg: #fff;
+  --fa-dialog-bg: #fff;
+  --fa-popover-bg: #fff;
   --fa-overlay-bg: rgb(0 0 0 / 50%);
   --el-fill-color-blank: var(--fa-input-bg);
   --el-dialog-bg-color: var(--fa-dialog-bg);
@@ -44,19 +44,19 @@
 }
 
 html.dark {
-  --fa-canvas: #15181E;
-  --fa-surface: #15181E;
-  --fa-surface-2: #191D24;
-  --fa-border: #262B34;
-  --fa-text-1: #E5E7EB;
-  --fa-text-2: #A3AAB8;
-  --fa-text-3: #8B93A1;
+  --fa-canvas: #15181e;
+  --fa-surface: #15181e;
+  --fa-surface-2: #191d24;
+  --fa-border: #262b34;
+  --fa-text-1: #e5e7eb;
+  --fa-text-2: #a3aab8;
+  --fa-text-3: #8b93a1;
   --fa-shadow-card: 0 1px 2px rgb(0 0 0 / 35%);
   --fa-shadow-pop: 0 4px 16px rgb(0 0 0 / 35%), 0 2px 8px rgb(0 0 0 / 25%);
   --fa-shadow-modal: 0 24px 64px rgb(0 0 0 / 45%);
-  --fa-table-header-bg: #1B1E24;
-  --fa-input-bg: #1B1E24;
-  --fa-dialog-bg: #1B1E24;
-  --fa-popover-bg: #23262E;
+  --fa-table-header-bg: #1b1e24;
+  --fa-input-bg: #1b1e24;
+  --fa-dialog-bg: #1b1e24;
+  --fa-popover-bg: #23262e;
   --fa-overlay-bg: rgb(0 0 0 / 65%);
 }

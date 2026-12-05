@@ -77,6 +77,11 @@ class OperationLogRoute(APIRoute):
 
             if request.method not in settings.OPERATION_RECORD_METHOD:
                 return response
+
+            # 删除操作日志后不能在同一个日志表里再插入本次删除记录：
+            # 删除事务尚未提交时插入同表会触发 MySQL 1205 锁等待超时。
+            if request.url.path.rstrip("/").endswith("/system/log/operation/delete"):
+                return response
             route: APIRoute = request.scope.get("route", None)
 
             try:

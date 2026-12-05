@@ -7,7 +7,6 @@
 // 表格：不可断的长 URL、UUID、错误信息在单元格内换行，避免撑破列宽
 .el-table .cell {
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 // 消息、通知、弹窗、抽屉、卡片正文不因长单词横向溢出
@@ -20,7 +19,6 @@
 .el-descriptions__label,
 .el-form-item__error {
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 // 单行文本约束工具类

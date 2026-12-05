@@ -13,7 +13,7 @@
       <span class="text-base font-medium text-g-800">{{ $t("notice.title") }}</span>
     </div>
 
-    <ElScrollbar class="flex-1 min-h-0 overflow-y-scroll scrollbar-thin">
+    <ElScrollbar v-if="noticeList.length" class="flex-1 min-h-0 overflow-y-scroll scrollbar-thin">
       <ul>
         <li
           v-for="(item, index) in noticeList"
@@ -34,10 +34,9 @@
           <div v-if="!item.read" class="ml-2 size-2 rounded-full bg-danger shrink-0"></div>
         </li>
       </ul>
-
-      <!-- 空状态 -->
-      <FaEmptyState v-show="noticeList.length === 0" compact class="mt-6" />
     </ElScrollbar>
+
+    <FaEmptyState v-else compact fill />
 
     <div class="box-border w-full px-3.5 pt-2 pb-3.5 shrink-0">
       <ElButton class="w-full" @click="handleViewAll" v-ripple>
@@ -163,11 +162,11 @@ watch(
 }
 
 .fa-notification-panel.fa-notification-panel {
-  border-radius: var(--fa-radius-lg, 16px) !important;
+  border-radius: var(--fa-radius-lg, 16px);
 }
 
 .scrollbar-thin::-webkit-scrollbar {
-  width: 5px !important;
+  width: 5px;
 }
 
 .dark .scrollbar-thin::-webkit-scrollbar-track {
@@ -175,6 +174,6 @@ watch(
 }
 
 .dark .scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: var(--fa-scrollbar-thumb-dark) !important;
+  background-color: var(--fa-scrollbar-thumb-dark);
 }
 </style>

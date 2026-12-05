@@ -1,5 +1,5 @@
 <template>
-  <div class="fa-card home-notice-card h-[340px] p-5 flex flex-col overflow-hidden">
+  <div class="fa-card home-notice-card h-[406px] p-5 flex flex-col overflow-hidden">
     <div class="home-panel-head">
       <h4>
         <span class="home-panel-head__icon"><FaSvgIcon icon="ri:notification-3-line" /></span>
@@ -31,6 +31,7 @@
       title="暂无公告"
       description="发布公告后会展示在这里"
       compact
+      fill
     />
   </div>
 </template>
@@ -142,23 +143,23 @@ function goNotices() {
 .home-notice-feature strong {
   display: -webkit-box;
   overflow: hidden;
+  -webkit-line-clamp: 2;
   font-size: 13px;
   font-weight: 620;
   line-height: 1.45;
   color: var(--el-text-color-primary);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .home-notice-feature p {
   display: -webkit-box;
-  overflow: hidden;
   margin: 6px 0 8px;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
   font-size: 10px;
   line-height: 1.55;
   color: var(--el-text-color-secondary);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .home-notice-feature__meta {
@@ -202,9 +203,9 @@ function goNotices() {
 .home-notice-list__title {
   flex: 1;
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 10px;
   color: var(--el-text-color-regular);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

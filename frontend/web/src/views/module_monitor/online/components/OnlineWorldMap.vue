@@ -1,7 +1,91 @@
 <template>
-  <section class="fa-card online-map-card" :class="{ 'is-dark': settingsStore.isDark }">
+  <section
+    class="fa-card online-map-card"
+    :class="{ 'is-dark': settingsStore.isDark, 'online-map-card--side-overlay': sideOverlay }"
+  >
     <div class="online-map-main">
       <div ref="chartRef" class="online-map-canvas"></div>
+      <div class="online-map-toolbar">
+        <div class="online-map-switch" role="group" aria-label="地图范围">
+          <button
+            type="button"
+            :class="{ 'is-active': mapMode === 'china' }"
+            :aria-pressed="mapMode === 'china'"
+            @click="setMapMode('china')"
+          >
+            中国
+          </button>
+          <button
+            type="button"
+            :class="{ 'is-active': mapMode === 'world' }"
+            :aria-pressed="mapMode === 'world'"
+            @click="setMapMode('world')"
+          >
+            全球
+          </button>
+        </div>
+        <span class="online-map-count">{{ mapCountLabel }}</span>
+        <button
+          v-if="globalView"
+          type="button"
+          class="online-map-demo"
+          :class="{ 'is-active': showAllWorldLabels }"
+          @click="toggleWorldLabels"
+        >
+          {{ showAllWorldLabels ? "收起国名" : "全部国名" }}
+        </button>
+        <button
+          v-if="isDev"
+          type="button"
+          class="online-map-demo"
+          :class="{ 'is-active': demoMode }"
+          @click="toggleDemo"
+        >
+          {{ demoMode ? "真实位置" : "演示位置" }}
+        </button>
+        <button type="button" class="online-map-reset" @click="resetView">重置视角</button>
+      </div>
+      <div v-if="!loading && mappedSessionCount === 0" class="online-map-empty">
+        <span>{{ emptyLocationHint }}</span>
+        <button v-if="mapLoadError" type="button" @click="loadMapUsers">重试</button>
+      </div>
+      <div v-if="!loading" class="online-map-summary">
+        <span
+          ><strong>{{ mapUsers.length }}</strong> 在线会话</span
+        >
+        <span
+          ><strong>{{ mappedSessionCount }}</strong> 可定位</span
+        >
+        <span v-if="topLocation" class="online-map-summary__top">
+          热门 {{ topLocation.name }} · {{ topLocation.count }}
+        </span>
+      </div>
+      <div v-if="loading" class="online-map-loading">
+        <FaSvgIcon icon="ri:loader-4-line" class="animate-spin" />
+        加载在线会话
+      </div>
+      <div
+        v-if="clusterState"
+        class="online-map-cluster"
+        :style="{ left: `${clusterState.left}px`, top: `${clusterState.top}px` }"
+        role="dialog"
+      >
+        <div class="online-map-cluster__head">
+          <strong>{{ clusterState.name }} · {{ clusterState.sessions.length }} 个会话</strong>
+          <button type="button" aria-label="关闭" @click="clusterState = null">×</button>
+        </div>
+        <div class="online-map-cluster__list">
+          <button
+            v-for="session in clusterState.sessions"
+            :key="session.session_id"
+            type="button"
+            @click="selectClusterSession(session.session_id)"
+          >
+            <span>{{ session.name || session.user_name || "未知用户" }}</span>
+            <small>{{ session.ipaddr || "—" }} · {{ session.browser || "未知浏览器" }}</small>
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 </template>
@@ -12,7 +96,7 @@ import { getCssVar } from "@utils";
 import { useSettingsStore } from "@stores";
 import { echarts, type EChartsOption } from "@/plugins/echarts";
 import OnlineAPI, { type OnlineUserTable } from "@/api/module_monitor/online";
-import worldGeo from "@/assets/map/world.json";
+import { worldCountryName } from "./worldCountryNames";
 
 defineOptions({ name: "OnlineWorldMap" });
 
@@ -20,8 +104,10 @@ const props = withDefaults(
   defineProps<{
     selectedSessionId?: string | null;
     refreshKey?: number;
+    /** 地图右侧有悬浮面板时，由组件内部处理留白和拼接圆角 */
+    sideOverlay?: boolean;
   }>(),
-  { selectedSessionId: null, refreshKey: 0 }
+  { selectedSessionId: null, refreshKey: 0, sideOverlay: false }
 );
 const emit = defineEmits<{ selectUser: [sessionId: string] }>();
 
@@ -29,9 +115,115 @@ const settingsStore = useSettingsStore();
 const chartRef = ref<HTMLElement>();
 const mapUsers = ref<OnlineUserTable[]>([]);
 const loading = ref(true);
+const mapLoadError = ref(false);
 let chart: echarts.ECharts | null = null;
 let resizeObserver: ResizeObserver | null = null;
-let registered = false;
+let mapsRegistered = false;
+let chinaGeo: any = null;
+let worldGeo: any = null;
+
+type MapMode = "china" | "world";
+const mapMode = ref<MapMode>("china");
+const demoMode = ref(false);
+const showAllWorldLabels = ref(false);
+const isDev = import.meta.env.DEV;
+const clusterState = ref<{
+  name: string;
+  left: number;
+  top: number;
+  sessions: OnlineUserTable[];
+} | null>(null);
+
+const demoUsers: OnlineUserTable[] = [
+  {
+    session_id: "demo-bj",
+    user_id: 1,
+    name: "北京 · 管理员",
+    user_name: "demo-bj",
+    ipaddr: "203.0.113.10",
+    login_location: "北京",
+    os: "macOS",
+    browser: "Chrome",
+    login_time: "2026-12-06 09:10:00",
+  },
+  {
+    session_id: "demo-sh",
+    user_id: 2,
+    name: "上海 · 运营",
+    user_name: "demo-sh",
+    ipaddr: "203.0.113.20",
+    login_location: "上海",
+    os: "Windows",
+    browser: "Edge",
+    login_time: "2026-12-06 09:12:00",
+  },
+  {
+    session_id: "demo-sz",
+    user_id: 3,
+    name: "深圳 · 开发",
+    user_name: "demo-sz",
+    ipaddr: "203.0.113.30",
+    login_location: "深圳",
+    os: "macOS",
+    browser: "Safari",
+    login_time: "2026-12-06 09:15:00",
+  },
+  {
+    session_id: "demo-cd",
+    user_id: 4,
+    name: "成都 · 设计",
+    user_name: "demo-cd",
+    ipaddr: "203.0.113.40",
+    login_location: "成都",
+    os: "Windows",
+    browser: "Chrome",
+    login_time: "2026-12-06 09:18:00",
+  },
+  {
+    session_id: "demo-hz",
+    user_id: 5,
+    name: "杭州 · 研发",
+    user_name: "demo-hz",
+    ipaddr: "203.0.113.50",
+    login_location: "杭州",
+    os: "macOS",
+    browser: "Chrome",
+    login_time: "2026-12-06 09:20:00",
+  },
+  {
+    session_id: "demo-ny",
+    user_id: 6,
+    name: "纽约 · 海外",
+    user_name: "demo-ny",
+    ipaddr: "198.51.100.10",
+    login_location: "纽约",
+    os: "Linux",
+    browser: "Firefox",
+    login_time: "2026-12-06 09:25:00",
+  },
+  {
+    session_id: "demo-sg",
+    user_id: 7,
+    name: "新加坡 · 海外",
+    user_name: "demo-sg",
+    ipaddr: "198.51.100.20",
+    login_location: "新加坡",
+    os: "Android",
+    browser: "Chrome",
+    login_time: "2026-12-06 09:28:00",
+  },
+  {
+    session_id: "demo-ln",
+    user_id: 8,
+    name: "伦敦 · 海外",
+    user_name: "demo-ln",
+    ipaddr: "198.51.100.30",
+    login_location: "伦敦",
+    os: "macOS",
+    browser: "Safari",
+    login_time: "2026-12-06 09:30:00",
+  },
+];
 
 const cityCoords: Record<string, [number, number]> = {
   北京: [116.4074, 39.9042],
@@ -164,6 +356,8 @@ const points = ref<
     sessionId: string;
     user: OnlineUserTable;
     selected: boolean;
+    count: number;
+    sessions: OnlineUserTable[];
   }>
 >([]);
 const countryCoords: Record<string, [number, number]> = {
@@ -192,10 +386,57 @@ function isChinaPoint(point: { value: [number, number, number] }) {
   );
 }
 const selectedPoint = computed(() => points.value.find((point) => point.selected));
-// 默认聚焦中国；只有选中境外用户时才切换到全球视图。
-const globalView = computed(() =>
-  Boolean(selectedPoint.value && !isChinaPoint(selectedPoint.value))
+const mappedSessionCount = computed(() =>
+  points.value.reduce((sum, point) => sum + point.count, 0)
 );
+const mapCountLabel = computed(() =>
+  mapUsers.value.length > 0
+    ? `${mappedSessionCount.value} / ${mapUsers.value.length} 可定位`
+    : "0 个可定位会话"
+);
+const topLocations = computed(() => {
+  const counts = new Map<string, number>();
+  for (const user of mapUsers.value) {
+    const name = user.login_location?.trim();
+    if (!name || /内网|未知|本机|localhost|127\.0\.0\.1/i.test(name)) continue;
+    if (!resolveLocation(name)) continue;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([name, count]) => ({ name, count }));
+});
+const topLocation = computed(() => topLocations.value[0]);
+const emptyLocationHint = computed(() => {
+  if (mapLoadError.value) return "在线会话加载失败";
+  return mapUsers.value.length > 0 ? "当前会话均为内网 IP，暂无可定位位置" : "暂无可定位的在线会话";
+});
+// 中国视图默认展示省级地图；境外用户或手动切换时使用世界地图。
+const globalView = computed(() => mapMode.value === "world");
+function setMapMode(mode: MapMode) {
+  mapMode.value = mode;
+  render();
+}
+
+function resetView() {
+  render();
+}
+
+function toggleWorldLabels() {
+  showAllWorldLabels.value = !showAllWorldLabels.value;
+  render();
+}
+
+function toggleDemo() {
+  demoMode.value = !demoMode.value;
+  void loadMapUsers();
+}
+
+function selectClusterSession(sessionId: string) {
+  emit("selectUser", sessionId);
+  clusterState.value = null;
+}
 function resolveLocation(location?: string): [number, number] | null {
   if (!location) return null;
   for (const [key, coord] of Object.entries(cityCoords)) {
@@ -210,11 +451,17 @@ function resolveLocation(location?: string): [number, number] | null {
 
 async function loadMapUsers() {
   loading.value = true;
+  mapLoadError.value = false;
   try {
-    const res = await OnlineAPI.listOnline({ page_no: 1, page_size: 100 });
-    mapUsers.value = res.data.data?.items ?? [];
+    if (demoMode.value) {
+      mapUsers.value = demoUsers;
+    } else {
+      const res = await OnlineAPI.listOnline({ page_no: 1, page_size: 100 });
+      mapUsers.value = res.data.data?.items ?? [];
+    }
   } catch {
     mapUsers.value = [];
+    mapLoadError.value = true;
   } finally {
     loading.value = false;
   }
@@ -276,29 +523,85 @@ function countryName(location?: string) {
   }
   return "";
 }
+const MAJOR_COUNTRY_NAMES = [
+  "China",
+  "United States",
+  "Canada",
+  "Brazil",
+  "Mexico",
+  "United Kingdom",
+  "France",
+  "Germany",
+  "Spain",
+  "Italy",
+  "Russia",
+  "Turkey",
+  "Saudi Arabia",
+  "Egypt",
+  "South Africa",
+  "Nigeria",
+  "India",
+  "Pakistan",
+  "Bangladesh",
+  "Indonesia",
+  "Japan",
+  "South Korea",
+  "Vietnam",
+  "Thailand",
+  "Philippines",
+  "Australia",
+  "New Zealand",
+  "Singapore",
+  "Malaysia",
+  "Argentina",
+  "Chile",
+];
+
 const userCountryRegions = computed(() => {
   const names = new Set(points.value.map((point) => countryName(point.user.login_location)));
-  names.add("China");
+  for (const name of MAJOR_COUNTRY_NAMES) names.add(name);
   return [...names].filter(Boolean).map((name) => ({ name }));
 });
 
 function buildPoints() {
-  points.value = mapUsers.value.flatMap((user, index) => {
+  const grouped = new Map<string, (typeof points.value)[number]>();
+  mapUsers.value.forEach((user) => {
     const coord = resolveLocation(user.login_location);
-    if (!coord) return [];
-    const seed = (index + 1) * 37;
-    const lng = coord[0] + ((seed % 9) - 4) * 0.18;
-    const lat = coord[1] + ((Math.floor(seed / 9) % 9) - 4) * 0.14;
-    return [
-      {
-        name: user.name || user.user_name || "未知用户",
-        value: [lng, lat, 1] as [number, number, number],
-        sessionId: user.session_id,
-        user,
-        selected: user.session_id === props.selectedSessionId,
-      },
-    ];
+    if (!coord) return;
+    const key = coord.join(",");
+    const selected = user.session_id === props.selectedSessionId;
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.count += 1;
+      existing.sessions.push(user);
+      existing.value[2] = existing.count;
+      if (selected) {
+        existing.selected = true;
+        existing.sessionId = user.session_id;
+        existing.user = user;
+      }
+      return;
+    }
+    grouped.set(key, {
+      name: user.login_location || user.name || user.user_name || "未知位置",
+      value: [coord[0], coord[1], 1],
+      sessionId: user.session_id,
+      user,
+      selected,
+      count: 1,
+      sessions: [user],
+    });
   });
+  points.value = [...grouped.values()];
+  // 中国视图下若只有境外可定位会话，自动切到全球，避免地图一片空白。
+  // 只要存在海外定位，就默认切到全球视图，避免国内视图裁掉海外会话。
+  if (points.value.length > 0 && points.value.some((point) => !isChinaPoint(point))) {
+    mapMode.value = "world";
+  } else if (points.value.length > 0 && points.value.every((point) => isChinaPoint(point))) {
+    mapMode.value = "china";
+  } else if (!points.value.length) {
+    mapMode.value = "china";
+  }
 }
 
 function graticuleData() {
@@ -317,50 +620,69 @@ function graticuleData() {
 }
 
 function render() {
-  if (!chartRef.value) return;
+  if (!chartRef.value || !mapsRegistered) return;
   if (!chart) {
     chart = echarts.init(chartRef.value);
     chart.on("click", (params: any) => {
-      const sessionId = params?.data?.sessionId;
-      if (sessionId) emit("selectUser", sessionId);
+      const data = params?.data;
+      if (!data?.sessions?.length) return;
+      if (data.sessions.length === 1) {
+        emit("selectUser", data.sessionId);
+        return;
+      }
+      const event = params.event;
+      const rect = chartRef.value?.getBoundingClientRect();
+      clusterState.value = {
+        name: data.name,
+        left: Math.min(
+          Math.max(12, event?.offsetX ?? 24),
+          Math.max(12, (rect?.width ?? 600) - 262)
+        ),
+        top: Math.min(
+          Math.max(12, event?.offsetY ?? 24),
+          Math.max(12, (rect?.height ?? 400) - 150)
+        ),
+        sessions: data.sessions,
+      };
     });
   }
   const dark = settingsStore.isDark;
   const primary = getCssVar("--el-color-primary") || "#4f6bff";
   const text = getCssVar("--fa-text-1") || (dark ? "#e5e7eb" : "#111827");
   const muted = getCssVar("--fa-text-3") || (dark ? "#8b93a1" : "#6b7280");
-  const areaColor = dark ? "#1b1b1d" : "#eef0f2";
-  const chinaColor = dark ? "#26262a" : "#e2e5e8";
-  const borderColor = dark ? "#3a3a40" : "#cdd1d6";
-  const gridColor = dark ? "rgba(180, 180, 190, .08)" : "rgba(110, 115, 125, .08)";
-  const labelColor = dark ? "#a6a6ad" : "#666b73";
-  const pointColor = dark ? "#63bfe8" : "#2563eb";
-  const selectedColor = dark ? "#88d9f2" : "#1d4ed8";
+  const areaColor = dark ? "#0a1d30" : "#eef5ff";
+  const chinaColor = dark ? "#123a61" : "#d7e8ff";
+  const borderColor = dark ? "#2b5b85" : "#a9c4e6";
+  const gridColor = dark ? "rgba(82, 158, 220, .13)" : "rgba(76, 116, 170, .10)";
+  const labelColor = dark ? "#bcd9f7" : "#46678f";
+  const pointColor = dark ? "#38cfff" : "#2563eb";
   const option: EChartsOption = {
     backgroundColor: "transparent",
-    animationDuration: 600,
-    animationDurationUpdate: 450,
-    animationEasingUpdate: "cubicOut",
+    animation: false,
     tooltip: {
       trigger: "item",
       backgroundColor: dark ? "#1b1e24" : "#fff",
       borderColor: dark ? "#2d333d" : "#d7e3f5",
       textStyle: { color: text, fontSize: 11 },
       formatter: (params: any) => {
-        const user = params.data?.user;
-        if (!user) return "";
-        return `<b>${user.name || user.user_name}</b><br/>${user.ipaddr || "—"} · ${user.login_location || "未知位置"}<br/><span style="color:${muted}">${user.browser || "未知浏览器"} · ${user.os || "未知系统"}</span>`;
+        const data = params.data;
+        if (!data?.user) return "";
+        const user = data.user;
+        const count = data.count > 1 ? `<br/><b>${data.count} 个在线会话</b>` : "";
+        return `<b>${data.name || user.name || user.user_name}</b>${count}<br/>${user.ipaddr || "—"} · ${user.login_location || "未知位置"}<br/><span style="color:${muted}">${user.browser || "未知浏览器"} · ${user.os || "未知系统"}</span>`;
       },
     },
     geo: {
-      map: "world",
+      map: mapMode.value,
       roam: true,
-      scaleLimit: { min: 0.8, max: 5 },
+      scaleLimit: { min: 0.8, max: 8 },
       silent: false,
       left: "center",
       top: "center",
-      center: globalView.value ? [10, 20] : [104, 36],
-      zoom: globalView.value ? 1.1 : 3.2,
+      layoutCenter: ["50%", "50%"],
+      layoutSize: "100%",
+      center: globalView.value ? [0, 12] : [104, 35],
+      zoom: globalView.value ? 1.45 : 1.42,
       itemStyle: {
         areaColor,
         borderColor,
@@ -369,23 +691,41 @@ function render() {
         shadowColor: dark ? "rgba(0,0,0,.32)" : "rgba(69,102,190,.10)",
         shadowOffsetY: 6,
       },
-      regions: userCountryRegions.value.map((region) => ({
-        ...region,
-        label: { show: true, color: labelColor, fontSize: 9 },
-        itemStyle: region.name === "China" ? { areaColor: chinaColor } : undefined,
-      })),
+      regions: globalView.value
+        ? userCountryRegions.value.map((region) => ({
+            ...region,
+            label: {
+              show: true,
+              color: labelColor,
+              fontSize: 9,
+              formatter: (params: any) => worldCountryName(String(params.name || "")),
+            },
+            itemStyle: region.name === "China" ? { areaColor: chinaColor } : undefined,
+          }))
+        : [],
       emphasis: {
         itemStyle: { areaColor: dark ? "#333338" : "#d8dbe0" },
-        label: { show: true, color: dark ? "#f0f0f2" : "#3f444b" },
+        label: {
+          show: true,
+          color: dark ? "#f0f0f2" : "#3f444b",
+          formatter: (params: any) =>
+            globalView.value
+              ? worldCountryName(String(params.name || ""))
+              : String(params.name || ""),
+        },
       },
       label: {
-        show: false,
+        // 世界地图 215 个国名全部铺开会重叠；世界视图仅用 regions 显示有在线用户的国家。
+        show: !globalView.value || showAllWorldLabels.value,
         color: labelColor,
         fontSize: 9,
-        formatter: (params: any) =>
-          String(params.name || "")
+        formatter: (params: any) => {
+          const name = String(params.name || "");
+          if (globalView.value) return worldCountryName(name);
+          return name
             .replace(/壮族自治区|回族自治区|维吾尔自治区|自治区|特别行政区|省|市$/g, "")
-            .replace(/市$/, ""),
+            .replace(/市$/, "");
+        },
       },
     },
     series: [
@@ -394,7 +734,7 @@ function render() {
         coordinateSystem: "geo",
         polyline: true,
         silent: true,
-        data: graticuleData(),
+        data: globalView.value ? graticuleData() : [],
         lineStyle: { color: gridColor, width: 0.55, opacity: 0.9 },
         z: 1,
         zlevel: 0,
@@ -404,7 +744,10 @@ function render() {
         coordinateSystem: "geo",
         data: points.value
           .filter((point) => !point.selected)
-          .map((point) => ({ ...point, symbolSize: 9 })),
+          .map((point) => ({
+            ...point,
+            symbolSize: point.count > 1 ? Math.min(20, 9 + point.count * 1.5) : 9,
+          })),
         rippleEffect: { scale: 2, brushType: "stroke" },
         itemStyle: {
           color: pointColor,
@@ -412,6 +755,14 @@ function render() {
           borderWidth: 1,
           shadowBlur: 8,
           shadowColor: pointColor,
+        },
+        label: {
+          show: true,
+          formatter: (params: any) => (params.data?.count > 1 ? String(params.data.count) : ""),
+          position: "inside",
+          color: "#fff",
+          fontSize: 9,
+          fontWeight: 600,
         },
         emphasis: { scale: 1.35 },
         clip: false,
@@ -452,17 +803,24 @@ function render() {
       },
     ] as any,
   };
-  chart.setOption(option, true);
+  chart.setOption(option, { notMerge: true, lazyUpdate: true });
 }
 
-function registerWorld() {
-  if (registered) return;
-  echarts.registerMap("world", worldGeo as any);
-  registered = true;
+async function registerMaps() {
+  if (mapsRegistered) return;
+  const [china, world] = await Promise.all([
+    import("@/assets/map/china.json"),
+    import("@/assets/map/world.json"),
+  ]);
+  chinaGeo = china.default;
+  worldGeo = world.default;
+  echarts.registerMap("china", chinaGeo);
+  echarts.registerMap("world", worldGeo);
+  mapsRegistered = true;
 }
 
-onMounted(() => {
-  registerWorld();
+onMounted(async () => {
+  await registerMaps();
   void loadMapUsers();
   resizeObserver = new ResizeObserver(() => chart?.resize());
   if (chartRef.value) resizeObserver.observe(chartRef.value);
@@ -474,7 +832,11 @@ watch(
 watch(
   () => props.selectedSessionId,
   () => {
+    clusterState.value = null;
     buildPoints();
+    if (selectedPoint.value && !isChinaPoint(selectedPoint.value)) {
+      mapMode.value = "world";
+    }
     nextTick(render);
   }
 );
@@ -492,6 +854,10 @@ onUnmounted(() => {
   flex-direction: column;
   height: 100%;
   margin-bottom: 0;
+
+  &.online-map-card--side-overlay .online-map-main {
+    padding-right: var(--online-side-width, 360px);
+  }
 }
 
 .online-map-main {
@@ -500,18 +866,275 @@ onUnmounted(() => {
   min-width: 0;
   min-height: 0;
 }
+
 .online-map-canvas {
   position: relative;
   height: 100%;
   min-height: 300px;
   overflow: hidden;
-  background: var(--default-box-color);
+  background:
+    radial-gradient(
+      circle at 50% 42%,
+      color-mix(in srgb, var(--el-color-primary) 8%, transparent),
+      transparent 58%
+    ),
+    linear-gradient(145deg, var(--default-box-color), var(--el-fill-color-lighter));
   border: 1px solid var(--fa-border-subtle);
   border-radius: 10px;
 }
 
-.online-map-card.is-dark .online-map-canvas {
+.online-map-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 9;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 12px;
+  font-size: 12px;
+  color: var(--fa-text-3);
+  pointer-events: none;
+  background: color-mix(in srgb, var(--default-box-color) 88%, transparent);
+  border: 1px solid var(--fa-border-subtle);
+  border-radius: 8px;
+  backdrop-filter: blur(8px);
+  transform: translate(-50%, -50%);
+}
+
+.online-map-cluster {
+  position: absolute;
+  z-index: 12;
+  width: 250px;
+  padding: 8px;
   background: var(--default-box-color);
+  border: 1px solid var(--fa-border-subtle);
+  border-radius: 9px;
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.online-map-cluster__head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 7px;
+  border-bottom: 1px solid var(--fa-border-subtle);
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  button {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    font-size: 16px;
+    line-height: 18px;
+    color: var(--fa-text-3);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+
+    &:hover {
+      color: var(--fa-text-1);
+      background: var(--el-fill-color-light);
+    }
+  }
+}
+
+.online-map-cluster__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 210px;
+  padding-top: 4px;
+  overflow-y: auto;
+
+  button {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+
+    &:hover {
+      background: var(--el-fill-color-light);
+    }
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+      color: var(--fa-text-1);
+      white-space: nowrap;
+    }
+
+    small {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 11px;
+      color: var(--fa-text-3);
+      white-space: nowrap;
+    }
+  }
+}
+
+.online-map-toolbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.online-map-switch {
+  display: inline-flex;
+  padding: 2px;
+  background: color-mix(in srgb, var(--default-box-color) 88%, transparent);
+  border: 1px solid var(--fa-border-subtle);
+  border-radius: 7px;
+  box-shadow: 0 2px 10px rgb(15 23 42 / 8%);
+  backdrop-filter: blur(8px);
+
+  button {
+    padding: 4px 10px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--fa-text-3);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    transition:
+      color 0.18s ease,
+      background-color 0.18s ease;
+
+    &:hover {
+      color: var(--fa-text-1);
+    }
+
+    &.is-active {
+      color: var(--theme-color);
+      background: color-mix(in srgb, var(--theme-color) 12%, transparent);
+    }
+  }
+}
+
+.online-map-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 9;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--fa-text-3);
+  background: color-mix(in srgb, var(--default-box-color) 88%, transparent);
+  border: 1px solid var(--fa-border-subtle);
+  border-radius: 7px;
+  backdrop-filter: blur(8px);
+  transform: translate(-50%, -50%);
+
+  button {
+    padding: 1px 7px;
+    font-size: 11px;
+    color: var(--theme-color);
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid var(--theme-color);
+    border-radius: 4px;
+  }
+}
+
+.online-map-demo {
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--fa-text-3);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--default-box-color) 88%, transparent);
+  border: 1px solid var(--fa-border-subtle);
+  border-radius: 6px;
+  backdrop-filter: blur(8px);
+
+  &:hover,
+  &.is-active {
+    color: var(--theme-color);
+    border-color: color-mix(in srgb, var(--theme-color) 42%, transparent);
+  }
+}
+
+.online-map-summary {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 9px;
+  font-size: 11px;
+  color: var(--fa-text-3);
+  background: color-mix(in srgb, var(--default-box-color) 88%, transparent);
+  border: 1px solid var(--fa-border-subtle);
+  border-radius: 7px;
+  backdrop-filter: blur(8px);
+
+  strong {
+    margin-right: 2px;
+    font-weight: 650;
+    color: var(--fa-text-1);
+  }
+
+  &__top {
+    padding-left: 8px;
+    border-left: 1px solid var(--fa-border-subtle);
+  }
+}
+
+.online-map-reset {
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--fa-text-3);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--default-box-color) 88%, transparent);
+  border: 1px solid var(--fa-border-subtle);
+  border-radius: 6px;
+  backdrop-filter: blur(8px);
+
+  &:hover {
+    color: var(--fa-text-1);
+  }
+}
+
+.online-map-count {
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--fa-text-3);
+  background: color-mix(in srgb, var(--default-box-color) 88%, transparent);
+  border: 1px solid var(--fa-border-subtle);
+  border-radius: 6px;
+  backdrop-filter: blur(8px);
+}
+
+.online-map-card.is-dark .online-map-canvas {
+  background:
+    radial-gradient(circle at 50% 42%, rgb(30 123 190 / 18%), transparent 58%),
+    linear-gradient(145deg, #061322, #0a1e35 55%, #071625);
   border-color: var(--fa-border);
 }
 
@@ -519,6 +1142,19 @@ onUnmounted(() => {
   position: relative;
   z-index: 1;
 }
+@media (width > 900px) {
+  .online-map-card--side-overlay .online-map-canvas {
+    border-right: 0;
+    border-radius: 10px 0 0 10px;
+  }
+}
+
+@media (width <= 900px) {
+  .online-map-card--side-overlay .online-map-main {
+    padding-right: 0;
+  }
+}
+
 @media (width <= 640px) {
   .online-map-canvas {
     height: 250px;

@@ -400,7 +400,7 @@
                           </h3>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!"
+                            <ElDivider content-position="left" class="fa-divider-tight"
                               >API 权限标识</ElDivider
                             >
                             <p>
@@ -465,7 +465,7 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!">
+                            <ElDivider content-position="left" class="fa-divider-tight">
                               🔍 搜索/筛选表单（5字段）
                             </ElDivider>
                             <ElCard shadow="never" class="mb-3 overflow-x-auto">
@@ -497,7 +497,9 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!">📊 表格列</ElDivider>
+                            <ElDivider content-position="left" class="fa-divider-tight"
+                              >📊 表格列</ElDivider
+                            >
                             <ElCard shadow="never" class="mb-3 overflow-x-auto">
                               <table class="manual-doc-table w-full border-collapse text-sm">
                                 <thead>
@@ -549,7 +551,7 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!"
+                            <ElDivider content-position="left" class="fa-divider-tight"
                               >🔘 工具栏按钮</ElDivider
                             >
                             <ElSpace wrap size="small" class="mb-2">
@@ -574,7 +576,7 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!"
+                            <ElDivider content-position="left" class="fa-divider-tight"
                               >🔘 行操作按钮</ElDivider
                             >
                             <ElSpace wrap size="small" class="mb-2">
@@ -594,7 +596,7 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!"
+                            <ElDivider content-position="left" class="fa-divider-tight"
                               >📋 弹窗/抽屉</ElDivider
                             >
                             <ul class="feature-list">
@@ -624,7 +626,9 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!">✨ 特殊功能</ElDivider>
+                            <ElDivider content-position="left" class="fa-divider-tight"
+                              >✨ 特殊功能</ElDivider
+                            >
                             <ul class="feature-list">
                               <li>左侧部门树联动筛选(点击树节点过滤列表)</li>
                               <li>批量删除(确认对话框)</li>
@@ -644,7 +648,7 @@
                           </h3>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!"
+                            <ElDivider content-position="left" class="fa-divider-tight"
                               >API 权限标识</ElDivider
                             >
                             <p>
@@ -709,7 +713,7 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!">
+                            <ElDivider content-position="left" class="fa-divider-tight">
                               🔍 搜索表单（3字段）
                             </ElDivider>
                             <ElCard shadow="never" class="mb-3 overflow-x-auto">
@@ -735,7 +739,9 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!">📊 表格列</ElDivider>
+                            <ElDivider content-position="left" class="fa-divider-tight"
+                              >📊 表格列</ElDivider
+                            >
                             <ElCard shadow="never" class="mb-3 overflow-x-auto">
                               <table class="manual-doc-table w-full border-collapse text-sm">
                                 <thead>
@@ -768,7 +774,7 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!"
+                            <ElDivider content-position="left" class="fa-divider-tight"
                               >🔘 工具栏按钮</ElDivider
                             >
                             <ElSpace wrap size="small" class="mb-2">
@@ -787,7 +793,7 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!"
+                            <ElDivider content-position="left" class="fa-divider-tight"
                               >🔘 行操作按钮</ElDivider
                             >
                             <ElSpace wrap size="small" class="mb-2">
@@ -804,7 +810,7 @@
                           </div>
 
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!"
+                            <ElDivider content-position="left" class="fa-divider-tight"
                               >📋 弹窗/抽屉</ElDivider
                             >
                             <ul class="feature-list">
@@ -839,7 +845,7 @@
                             </ElText>
                           </h3>
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!">
+                            <ElDivider content-position="left" class="fa-divider-tight">
                               功能完整性验收
                             </ElDivider>
                             <ul class="feature-list">
@@ -875,7 +881,7 @@
                             </ElText>
                           </h3>
                           <div class="section">
-                            <ElDivider content-position="left" class="my-3!">
+                            <ElDivider content-position="left" class="fa-divider-tight">
                               功能完整性验收
                             </ElDivider>
                             <ul class="feature-list">
@@ -960,7 +966,7 @@
                   <ElTabs v-model="fullActiveTab">
                     <ElTabPane label="渲染效果" name="preview">
                       <div
-                        class="content-preview"
+                        class="content-preview fa-rich-content"
                         v-html="DOMPurify.sanitize(fullEditorHtml)"
                       ></div>
                     </ElTabPane>
@@ -981,7 +987,7 @@
                   <ElTabs v-model="simpleActiveTab">
                     <ElTabPane label="渲染效果" name="preview">
                       <div
-                        class="content-preview"
+                        class="content-preview fa-rich-content"
                         v-html="DOMPurify.sanitize(simpleEditorHtml)"
                       ></div>
                     </ElTabPane>
@@ -1005,7 +1011,7 @@
                 <span>📚 使用说明</span>
               </template>
 
-              <ElCollapse v-model="activeCollapse">
+              <ElCollapse v-model="activeCollapse" class="fa-collapse-content-loose">
                 <ElCollapseItem title="基础用法" name="basic">
                   <pre><code class="language-vue">&lt;template&gt;
                   &lt;ArtWangEditor v-model="content" /&gt;
@@ -1534,7 +1540,8 @@ const setSimpleEditorDemo = () => {
   &__tabs {
     width: 100%;
 
-    :deep(.el-tab-pane) {
+    /* 例外：ElTabPane 根节点由 Element Plus 内部渲染 */
+    .el-tab-pane {
       box-sizing: border-box;
     }
   }
@@ -1844,45 +1851,6 @@ const setSimpleEditorDemo = () => {
   border-radius: 6px;
 }
 
-.content-preview :deep(h1),
-.content-preview :deep(h2),
-.content-preview :deep(h3) {
-  margin: 16px 0 8px;
-}
-
-.content-preview :deep(p) {
-  margin: 8px 0;
-  line-height: 1.6;
-}
-
-.content-preview :deep(table) {
-  margin: 16px 0;
-}
-
-.content-preview :deep(table th),
-.content-preview :deep(table td) {
-  padding: 8px 12px;
-}
-
-.content-preview :deep(pre) {
-  padding: 12px;
-  margin: 16px 0;
-  overflow-x: auto;
-  background-color: var(--el-fill-color-light);
-  border-radius: 4px;
-}
-
-.content-preview :deep(blockquote) {
-  padding-left: 16px;
-  margin: 16px 0;
-  color: var(--el-text-color-regular);
-  border-left: 4px solid var(--el-color-primary);
-}
-
-.usage-card :deep(.el-collapse-item__content) {
-  padding-bottom: 16px;
-}
-
 .usage-card pre {
   padding: 16px;
   margin: 0;
@@ -1934,14 +1902,15 @@ const setSimpleEditorDemo = () => {
   .card-header {
     flex-direction: column;
     gap: 12px;
-    align-items: stretch !important;
+    align-items: stretch;
   }
 
   .header-buttons {
     justify-content: center;
   }
 
-  .preview-card :deep(.el-col) {
+  /* 例外：ElCol 内部根节点需要移动端间距 */
+  .preview-card .el-col {
     margin-bottom: 16px;
   }
 }

@@ -23,6 +23,7 @@
         <p class="text-sm text-g-500">{{ title }}</p>
       </div>
     </div>
+    <!-- 例外：ElProgress 无 track 背景属性，下面 class 仅改外层轨道色 -->
     <ElProgress
       :percentage="currentPercentage"
       :stroke-width="strokeWidth"

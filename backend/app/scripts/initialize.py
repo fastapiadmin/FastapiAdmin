@@ -15,7 +15,7 @@ from app.modules.system.dept.model import DeptModel
 from app.modules.system.dict.model import DictDataModel, DictTypeModel
 from app.modules.system.menu.model import MenuModel
 from app.modules.system.params.model import ParamsModel
-from app.modules.system.role.model import RoleModel
+from app.modules.system.role.model import RoleMenusModel, RoleModel
 from app.modules.system.user.model import UserModel, UserRolesModel, UserSocialModel
 from app.modules.system.versions.model import VersionModel
 from app.modules.task.cronjob.node.model import NodeModel
@@ -197,6 +197,37 @@ class InitializeData:
 
         if skipped:
             logger.info(f"⏭️  {len(skipped)} 张表已有数据，跳过初始化：{', '.join(skipped)}")
+
+        await self.__ensure_user_task_menus(db)
+
+    @staticmethod
+    async def __ensure_user_task_menus(db: AsyncSession) -> None:
+        """普通用户默认可见：首页（静态）+ 任务管理菜单树。"""
+        if not isinstance(db, AsyncSession):
+            return
+        role = (await db.execute(select(RoleModel).where(RoleModel.code == "USER"))).scalar_one_or_none()
+        if not role:
+            return
+        menus = (await db.execute(select(MenuModel))).scalars().all()
+        task = next((menu for menu in menus if menu.route_path == "/task"), None)
+        if not task:
+            return
+        task_ids = {task.id}
+        changed = True
+        while changed:
+            changed = False
+            for menu in menus:
+                if menu.parent_id in task_ids and menu.id not in task_ids:
+                    task_ids.add(menu.id)
+                    changed = True
+        existing = set(
+            (await db.execute(select(RoleMenusModel.menu_id).where(RoleMenusModel.role_id == role.id))).scalars().all()
+        )
+        for menu_id in sorted(task_ids):
+            if menu_id not in existing:
+                db.add(RoleMenusModel(role_id=role.id, menu_id=menu_id))
+        await db.flush()
+        logger.info("✅️ 已确保普通用户拥有任务管理菜单权限")
 
     @staticmethod
     async def __create_dict_data_objs(db: AsyncSession, data: list[dict]) -> list[DictDataModel]:

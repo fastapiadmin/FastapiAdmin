@@ -25,11 +25,17 @@
       title="无匹配列，请调整筛选词或清空筛选框"
     />
     <div class="mt-3 mb-2.5 flex flex-wrap items-center gap-2">
+      <ElSegmented
+        v-model="columnView"
+        :options="columnViewOptions"
+        size="small"
+        aria-label="字段分类"
+      />
       <ElInput
         v-model="columnKeyword"
         clearable
         placeholder="筛选列名或注释"
-        style="width: 240px"
+        class="w-60"
         :prefix-icon="Search"
       />
       <span class="text-xs text-(--el-text-color-secondary) select-none">批量设置：</span>
@@ -77,9 +83,10 @@
         ref="dragTable"
         v-loading="loading"
         :data="displayColumns"
-        :columns="tableColumns"
+        :columns="activeColumns"
         row-key="id"
         :height="tableHeight"
+        size="small"
         highlight-current-row
         border
         stripe
@@ -183,7 +190,7 @@
               :value="dict.dict_type || ''"
             >
               <span :style="'float: left'">{{ dict.dict_name }}</span>
-              <span :style="'float: right; font-size: 13px; color: #8492a6'">
+              <span class="float-right text-[13px] text-(--el-text-color-secondary)">
                 {{ dict.dict_type }}
               </span>
             </ElOption>
@@ -212,36 +219,72 @@ defineProps<{
 }>();
 
 const columnKeyword = ref("");
+type ColumnView = "base" | "backend" | "page" | "flags";
+const columnView = ref<ColumnView>("base");
+const columnViewOptions: Array<{ label: string; value: ColumnView }> = [
+  { label: "基础", value: "base" },
+  { label: "后端", value: "backend" },
+  { label: "页面", value: "page" },
+  { label: "开关", value: "flags" },
+];
 const dragTable = ref<{ elTableRef?: { $el?: HTMLElement } } | null>(null);
 
 const tableColumns: ColumnOption[] = [
-  { prop: "drag", label: "拖拽", width: 56, fixed: true, align: "center", useSlot: true },
+  { prop: "drag", label: "排序", width: 56, fixed: true, align: "center", useSlot: true },
   { type: "index", label: "序号", width: 60, fixed: true },
-  { prop: "column_name", label: "列名", minWidth: 60, showOverflowTooltip: true },
-  { prop: "column_type", label: "类型", minWidth: 60, showOverflowTooltip: true },
-  { prop: "column_length", label: "长度", width: 80, showOverflowTooltip: true, useSlot: true },
-  { prop: "column_comment", label: "注释", minWidth: 60, useSlot: true },
-  { prop: "python_type", label: "后端类型", minWidth: 60, useSlot: true },
-  { prop: "python_field", label: "后端属性", minWidth: 60, useSlot: true },
-  { prop: "is_insert", label: "新增", width: 60, useSlot: true },
-  { prop: "is_edit", label: "编辑", width: 60, useSlot: true },
-  { prop: "is_list", label: "列表", width: 60, useSlot: true },
-  { prop: "is_query", label: "查询", width: 60, useSlot: true },
-  { prop: "query_type", label: "查询方式", minWidth: 60, useSlot: true },
-  {
-    prop: "column_default",
-    label: "默认值",
-    minWidth: 60,
-    showOverflowTooltip: true,
-    useSlot: true,
-  },
-  { prop: "is_increment", label: "自增", width: 60, useSlot: true },
-  { prop: "is_nullable", label: "可空", width: 60, useSlot: true },
-  { prop: "is_unique", label: "唯一", width: 60, useSlot: true },
-  { prop: "is_pk", label: "主键", width: 60, useSlot: true },
-  { prop: "html_type", label: "表单类型", useSlot: true },
-  { prop: "dict_type", label: "字典类型", fixed: "right", minWidth: 160, useSlot: true },
+  { prop: "column_name", label: "列名", minWidth: 180, showOverflowTooltip: true },
+  { prop: "column_type", label: "类型", minWidth: 140, showOverflowTooltip: true },
+  { prop: "column_length", label: "长度", minWidth: 100, useSlot: true },
+  { prop: "column_comment", label: "注释", minWidth: 220, useSlot: true },
+  { prop: "column_default", label: "默认值", minWidth: 220, useSlot: true },
+  { prop: "python_type", label: "后端类型", minWidth: 170, useSlot: true },
+  { prop: "python_field", label: "后端属性", minWidth: 240, useSlot: true },
+  { prop: "is_insert", label: "新增", minWidth: 80, align: "center", useSlot: true },
+  { prop: "is_edit", label: "编辑", minWidth: 80, align: "center", useSlot: true },
+  { prop: "is_list", label: "列表", minWidth: 80, align: "center", useSlot: true },
+  { prop: "is_query", label: "查询", minWidth: 80, align: "center", useSlot: true },
+  { prop: "query_type", label: "查询方式", minWidth: 150, useSlot: true },
+  { prop: "is_increment", label: "自增", minWidth: 80, align: "center", useSlot: true },
+  { prop: "is_nullable", label: "可空", minWidth: 80, align: "center", useSlot: true },
+  { prop: "is_unique", label: "唯一", minWidth: 80, align: "center", useSlot: true },
+  { prop: "is_pk", label: "主键", minWidth: 80, align: "center", useSlot: true },
+  { prop: "html_type", label: "表单类型", minWidth: 220, useSlot: true },
+  { prop: "dict_type", label: "字典类型", minWidth: 240, useSlot: true },
 ];
+
+const columnGroups: Record<ColumnView, string[]> = {
+  base: [
+    "drag",
+    "index",
+    "column_name",
+    "column_type",
+    "column_length",
+    "column_comment",
+    "column_default",
+  ],
+  backend: ["drag", "index", "column_name", "python_type", "python_field"],
+  page: ["drag", "index", "column_name", "html_type", "dict_type"],
+  flags: [
+    "drag",
+    "index",
+    "column_name",
+    "is_insert",
+    "is_edit",
+    "is_list",
+    "is_query",
+    "query_type",
+    "is_increment",
+    "is_nullable",
+    "is_unique",
+    "is_pk",
+  ],
+};
+
+const activeColumns = computed(() =>
+  tableColumns.filter((column) =>
+    columnGroups[columnView.value].includes(String(column.prop ?? column.type ?? ""))
+  )
+);
 const dragContainer = ref<HTMLElement | null>(null);
 let draggableApi: { destroy?: () => void; pause?: () => void; start?: () => void } | null = null;
 
@@ -308,7 +351,7 @@ onMounted(() => {
 });
 
 watch(
-  () => [columnKeyword.value, (info.value.columns || []).length],
+  () => [columnKeyword.value, columnView.value, (info.value.columns || []).length],
   async () => {
     await setupRowDraggable();
   }

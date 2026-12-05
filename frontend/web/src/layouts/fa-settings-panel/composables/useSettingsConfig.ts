@@ -186,6 +186,13 @@ export function useSettingsConfig() {
         headerBarKey: "notification" as const,
       },
       {
+        key: "showAiAssistant",
+        label: t("setting.basics.list.aiAssistant"),
+        type: "switch" as const,
+        handler: "aiAssistant",
+        headerBarKey: null,
+      },
+      {
         key: "showNprogress",
         label: t("setting.basics.list.progressBar"),
         type: "switch" as const,
@@ -225,13 +232,6 @@ export function useSettingsConfig() {
         label: t("setting.basics.list.grayMode"),
         type: "switch" as const,
         handler: "grayMode",
-        headerBarKey: null,
-      },
-      {
-        key: "userEnableAi",
-        label: t("setting.basics.list.aiAssistant"),
-        type: "switch" as const,
-        handler: "aiAssistant",
         headerBarKey: null,
       },
       {

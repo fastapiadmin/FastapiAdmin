@@ -91,7 +91,7 @@ import AuthAPI, { type IdentityItem } from "@/api/module_system/auth";
 
 defineOptions({ name: "IdentityBindings" });
 
-const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
 
 const route = useRoute();
 const router = useRouter();
@@ -136,18 +136,6 @@ function providerColor(provider: string) {
       gitee: "#C71D23",
       phone: "var(--el-color-primary)",
     }[provider] ?? "var(--el-text-color-secondary)"
-  );
-}
-
-function providerIcon(provider: string) {
-  return (
-    {
-      wechat: "ri:wechat-fill",
-      qq: "ri:qq-fill",
-      github: "ri:github-fill",
-      gitee: "ri:gitee-fill",
-      phone: "ri:smartphone-line",
-    }[provider] ?? "ri:link"
   );
 }
 

@@ -39,9 +39,6 @@ interface ImportMetaEnv {
   /** 权限模式 */
   VITE_ACCESS_MODE: string;
 
-  /** 跨域请求是否携带 Cookie */
-  VITE_WITH_CREDENTIALS: string;
-
   /** 是否在控制台输出路由信息 */
   VITE_OPEN_ROUTE_INFO: string;
 

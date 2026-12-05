@@ -50,6 +50,8 @@ export interface FastEnterBaseItem {
   routeName?: string;
   routeQuery?: Record<string, string>;
   link?: string;
+  /** 路由入口是否在新标签页打开 */
+  openInNewTab?: boolean;
   isDialog?: boolean;
 }
 

@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  success: vi.fn((_options?: unknown) => ({ close: vi.fn() })),
-  error: vi.fn((_options?: unknown) => ({ close: vi.fn() })),
+  success: vi.fn((...args: unknown[]) => {
+    void args;
+    return { close: vi.fn() };
+  }),
+  error: vi.fn((...args: unknown[]) => {
+    void args;
+    return { close: vi.fn() };
+  }),
 }));
 vi.mock("element-plus", () => ({
   ElMessage: {

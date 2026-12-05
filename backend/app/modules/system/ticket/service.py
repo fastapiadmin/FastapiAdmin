@@ -45,38 +45,6 @@ class TicketService:
         self.auth = auth
         self.db = db
 
-    def _validate_status_transition(self, ticket, new_status: int) -> None:
-        old_status = ticket.status if ticket.status is not None else 0
-        old_label = _TICKET_STATUS_LABELS.get(old_status, str(old_status))
-        new_label = _TICKET_STATUS_LABELS.get(new_status, str(new_status))
-
-        if new_status not in _TICKET_STATUS_TRANSITIONS.get(old_status, set()):
-            raise CustomException(msg=f"不允许从{old_label}转换为{new_label}")
-
-        user = self.auth.user
-        is_super = user.is_superuser if user else False
-        is_creator = user and user.id and ticket.created_id == user.id
-        is_assignee = user and user.id and ticket.assigned_id == user.id
-
-        if new_status == 0:
-            if not is_super:
-                raise CustomException(msg="仅超管可以重新打开已关闭的工单")
-        elif old_status == 0 and new_status == 1:
-            if not (is_super or is_creator or is_assignee):
-                raise CustomException(msg="仅创建人、处理人或超管可以受理工单")
-        elif old_status == 0 and new_status == 3:
-            if not (is_super or is_creator):
-                raise CustomException(msg="仅创建人或超管可以取消工单")
-        elif old_status == 1 and new_status == 2:
-            if not (is_super or is_assignee):
-                raise CustomException(msg="仅处理人或超管可以将工单标记为已完成")
-        elif old_status == 1 and new_status == 3:
-            if not (is_super or is_creator or is_assignee):
-                raise CustomException(msg="仅创建人、处理人或超管可以关闭工单")
-        elif old_status == 2 and new_status == 3:
-            if not (is_super or is_creator):
-                raise CustomException(msg="仅创建人或超管可以确认关闭工单")
-
     async def page(
         self,
         page_no: int,
@@ -104,10 +72,7 @@ class TicketService:
         return await self.detail(id=obj.id)
 
     async def update(self, id: int, data: TicketUpdateSchema) -> TicketOutSchema:
-        obj = await TicketCRUD(self.auth, self.db).get_or_404(id=id, msg="工单不存在")
-
-        if data.status is not None:
-            self._validate_status_transition(obj, data.status)
+        await TicketCRUD(self.auth, self.db).get_or_404(id=id, msg="工单不存在")
 
         if data.assigned_id is not None:
             # 走 UserCRUD.exists：软删过滤与数据权限由 CRUDBase 统一生效，不再直读整行
@@ -135,7 +100,6 @@ class TicketService:
             obj = ticket_map.get(tid)
             if not obj:
                 raise CustomException(msg=f"工单[{tid}]不存在")
-            self._validate_status_transition(obj, data.status)
         await TicketCRUD(self.auth, self.db).set(ids=data.ids, status=data.status)
 
     async def get_list(

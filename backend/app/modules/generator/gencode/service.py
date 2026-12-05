@@ -36,6 +36,10 @@ from .crud import GenTableColumnCRUD, GenTableCRUD
 from .gen_util import GenUtils
 from .jinja2_template_util import SENTINEL_TEXT, Jinja2TemplateUtil
 from .schema import (
+    GenPreflightCheck,
+    GenPreflightFile,
+    GenPreflightMenu,
+    GenPreflightOutSchema,
     GenSyncColumnChange,
     GenSyncPreviewSchema,
     GenTableColumnOutSchema,
@@ -338,21 +342,26 @@ class GenTableService:
         if not gen_table_list:
             raise CustomException(msg="导入的表结构不能为空")
         try:
+            table_names = [table.table_name or "" for table in gen_table_list]
+            if len(set(table_names)) != len(table_names):
+                raise CustomException(msg="导入列表中包含重复表名，请去重后重试")
+            table_crud = GenTableCRUD(self.auth, self.db)
+            existing_names = await table_crud.get_existing_table_names(table_names)
+            if existing_names:
+                raise CustomException(msg=f"以下表已存在，不能重复导入: {', '.join(sorted(existing_names))}")
+
             for table in gen_table_list:
                 _row = {k: v for k, v in table.model_dump().items() if k in GenTableSchema.model_fields}
                 self.normalize_and_validate_master_sub(GenTableSchema.model_validate(_row))
                 table_name = table.table_name
-                # 检查表是否已存在
-                existing_table = await GenTableCRUD(self.auth, self.db).get_gen_table_by_name(table_name)
-                if existing_table:
-                    raise CustomException(msg=f"以下表已存在，不能重复导入: {table_name}")
                 GenUtils.init_table(table)
                 if not table.columns:
                     table.columns = []
-                add_gen_table = await GenTableCRUD(self.auth, self.db).add_gen_table(GenTableSchema.model_validate(table.model_dump()))
+                add_gen_table = await table_crud.add_gen_table(GenTableSchema.model_validate(table.model_dump()))
                 gen_table_columns = await self._get_db_table_columns(table_name)
                 if len(gen_table_columns) > 0:
                     table.id = add_gen_table.id
+                    column_schemas: list[GenTableColumnSchema] = []
                     for column in gen_table_columns:
                         column_schema = GenTableColumnSchema(
                             table_id=table.id,
@@ -370,7 +379,8 @@ class GenTableService:
                             python_field=column.python_field,
                         )
                         GenUtils.init_column_field(column_schema, table)
-                        await GenTableColumnCRUD(self.auth, self.db).create_gen_table_column_crud(column_schema)
+                        column_schemas.append(column_schema)
+                    await GenTableColumnCRUD(self.auth, self.db).create_gen_table_columns_bulk(column_schemas)
             return True
         except CustomException:
             raise
@@ -573,6 +583,144 @@ class GenTableService:
         return result
 
     @handle_service_exception
+    async def preflight_code(self, table_id: int) -> GenPreflightOutSchema:
+        """生成前检查与文件/菜单计划，不写文件、不建菜单。"""
+        raw = await GenTableCRUD(self.auth, self.db).get_gen_table_by_id(table_id, preload=["columns"])
+        if not raw:
+            raise CustomException(msg="业务表不存在")
+        gen_table = GenTableOutSchema.model_validate(raw)
+        explicit_pk = any(bool(getattr(column, "is_pk", False)) for column in gen_table.columns or [])
+        await self.set_pk_column(gen_table)
+        await self.hydrate_sub_table(gen_table)
+
+        checks: list[GenPreflightCheck] = []
+        files: list[GenPreflightFile] = []
+        menus: list[GenPreflightMenu] = []
+
+        def add_check(level: str, code: str, message: str, field: str | None = None) -> None:
+            checks.append(GenPreflightCheck(level=level, code=code, message=message, field=field))
+
+        if not (gen_table.package_name or "").strip():
+            add_check("error", "package_name", "包名不能为空", "package_name")
+        if not (gen_table.module_name or "").strip():
+            add_check("error", "module_name", "模块名不能为空", "module_name")
+        if not (gen_table.function_name or "").strip():
+            add_check("error", "function_name", "功能名称不能为空", "function_name")
+        if not gen_table.columns:
+            add_check("error", "columns", "字段配置不能为空", "columns")
+        elif not explicit_pk:
+            add_check("warning", "primary_key", "未找到主键字段，生成代码可能无法正确更新/删除")
+        try:
+            self._assert_master_sub_config_valid(gen_table)
+        except CustomException as exc:
+            add_check("error", "master_sub", str(exc.msg), "sub_table_name")
+        try:
+            gen_table.package_name = await self._effective_package_name(gen_table.parent_menu_id, gen_table.package_name)
+        except CustomException as exc:
+            add_check("error", "package_resolve", str(exc.msg), "parent_menu_id")
+
+        file_names: list[str] = []
+        if not any(c.level == "error" for c in checks):
+            try:
+                for template in Jinja2TemplateUtil.get_template_list():
+                    file_names.append(Jinja2TemplateUtil.get_file_name(template, gen_table))
+                if gen_table.sub and gen_table.sub_table:
+                    sub = gen_table.sub_table
+                    sub.package_name = gen_table.package_name
+                    if not (sub.module_name or "").strip():
+                        sub.module_name = gen_table.module_name
+                    for template in Jinja2TemplateUtil.get_sub_table_template_list():
+                        file_names.append(Jinja2TemplateUtil.get_file_name(template, sub))
+            except Exception as exc:
+                add_check("error", "template", f"生成文件名失败：{exc!s}")
+
+            repo_root = BASE_DIR.parent.resolve()
+            for file_name in file_names:
+                full_path = BASE_DIR.parent.joinpath(file_name)
+                try:
+                    safe = full_path.resolve().is_relative_to(repo_root)
+                except OSError:
+                    safe = False
+                if not safe:
+                    add_check("error", "file_path", f"生成路径越出仓库范围：{file_name}", file_name)
+                    continue
+                files.append(
+                    GenPreflightFile(
+                        path=file_name,
+                        status="modify" if full_path.exists() else "new",
+                    )
+                )
+
+        # 菜单冲突按只读方式评估，不创建任何目录/菜单/按钮。
+        try:
+            menu_crud = MenuCRUD(self.auth, self.db)
+            dir_key = self._catalog_menu_dir_key(gen_table.parent_menu_id, gen_table.package_name or "", gen_table.module_name)
+            parent_catalog_id = gen_table.parent_menu_id
+            if parent_catalog_id is not None:
+                existing_dir = await menu_crud.get(
+                    name=dir_key, type=_MENU_TYPE_CATALOG, parent_id=parent_catalog_id
+                )
+            else:
+                existing_dir = await menu_crud.get(
+                    name=dir_key, type=_MENU_TYPE_CATALOG, parent_id=(QueueEnum.none.value, None)
+                )
+            menus.append(GenPreflightMenu(kind="catalog", name=dir_key, status="existing" if existing_dir else "new"))
+            existing_func = None
+            if existing_dir:
+                existing_func = await menu_crud.get(
+                    name=gen_table.function_name, type=_MENU_TYPE_MENU, parent_id=existing_dir.id
+                )
+                if existing_func:
+                    add_check("error", "menu_conflict", f"模块目录下已存在功能菜单：{gen_table.function_name}", "function_name")
+            menus.append(
+                GenPreflightMenu(
+                    kind="menu",
+                    name=gen_table.function_name or "",
+                    status="existing" if existing_func else "new",
+                )
+            )
+            existing_permissions: set[str] = set()
+            if existing_func:
+                existing_buttons = await menu_crud.get_list(search={"parent_id": existing_func.id, "type": 3})
+                existing_permissions = {str(btn.permission) for btn in existing_buttons if btn.permission}
+            permission_prefix = ":".join(
+                s for s in [(gen_table.package_name or "").strip(), (gen_table.module_name or "").strip()] if s
+            )
+            for action in ("query", "detail", "create", "update", "delete", "patch", "export", "import", "download"):
+                permission = f"{permission_prefix}:{action}"
+                menus.append(
+                    GenPreflightMenu(
+                        kind="button",
+                        name=permission,
+                        status="existing" if permission in existing_permissions else "new",
+                    )
+                )
+        except CustomException as exc:
+            add_check("error", "menu_preflight", str(exc.msg), "function_name")
+        except Exception as exc:
+            logger.warning(f"代码生成预检菜单失败: {exc!s}")
+            add_check("warning", "menu_preflight", "菜单冲突检查失败，写入前请确认", "function_name")
+
+        if files and any(f.status == "modify" for f in files):
+            add_check("warning", "file_overwrite", "目标目录存在同名文件，继续写入会覆盖", "files")
+
+        errors = sum(1 for c in checks if c.level == "error")
+        warnings = sum(1 for c in checks if c.level == "warning")
+        return GenPreflightOutSchema(
+            checks=checks,
+            files=files,
+            menus=menus,
+            errors=errors,
+            warnings=warnings,
+            files_new=sum(1 for f in files if f.status == "new"),
+            files_modify=sum(1 for f in files if f.status == "modify"),
+            menu_new=sum(1 for m in menus if m.status == "new"),
+            menu_existing=sum(1 for m in menus if m.status == "existing"),
+            can_write=errors == 0 and settings.GENCODE_WRITE_ENABLED,
+            write_enabled=settings.GENCODE_WRITE_ENABLED,
+        )
+
+    @handle_service_exception
     async def preview_code(self, table_id: int) -> dict[str, Any]:
         """预览代码（根据模板渲染内存结果）。
 
@@ -674,6 +822,8 @@ class GenTableService:
         返回:
         - bool: 生成是否成功。
         """
+        if not settings.GENCODE_WRITE_ENABLED:
+            raise CustomException(msg="当前环境已关闭代码生成「写入本地」，请使用下载代码或联系管理员开启")
         # 验证表名非空
         if not table_name or not table_name.strip():
             raise CustomException(msg="表名不能为空")
@@ -733,20 +883,21 @@ class GenTableService:
                     gen_path = str(full_path)
                     os.makedirs(os.path.dirname(gen_path), exist_ok=True)
                     await anyio.Path(gen_path).write_text(render_content, encoding="utf-8")
-                    # Python 插件目录需保证包层级可导入：为分系统/模块目录补齐 __init__.py
-                    pn_inner = (table_schema.package_name or "").strip()
-                    mn_inner = (table_schema.module_name or "").strip()
-                    if pn_inner and mn_inner:
-                        plugin_base = BASE_DIR.parent.joinpath(f"backend/app/plugin/{pn_inner}")
-                        module_base = plugin_base.joinpath(mn_inner)
-                        for d in (plugin_base, module_base):
-                            init_path = d.joinpath("__init__.py")
-                            if not init_path.exists():
-                                os.makedirs(str(d), exist_ok=True)
-                                await anyio.Path(str(init_path)).write_text("# -*- coding: utf-8 -*-", encoding="utf-8")
                 except Exception:
                     logger.exception(f"渲染模板失败，表名：{table_schema.table_name}")
                     raise
+
+            # Python 插件目录需保证包层级可导入：整批写完后只补齐一次 __init__.py
+            pn_inner = (table_schema.package_name or "").strip()
+            mn_inner = (table_schema.module_name or "").strip()
+            if pn_inner and mn_inner:
+                plugin_base = BASE_DIR.parent.joinpath(f"backend/app/plugin/{pn_inner}")
+                module_base = plugin_base.joinpath(mn_inner)
+                for d in (plugin_base, module_base):
+                    init_path = d.joinpath("__init__.py")
+                    if not init_path.exists():
+                        os.makedirs(str(d), exist_ok=True)
+                        await anyio.Path(str(init_path)).write_text("# -*- coding: utf-8 -*-", encoding="utf-8")
 
         safe_schema: GenTableOutSchema = render_info[4]
         reference_ctx = Jinja2TemplateUtil.prepare_context(Jinja2TemplateUtil.sentinel_render_schema(safe_schema))
@@ -878,13 +1029,10 @@ class GenTableService:
                 "order": 9,
             },
         ]
+        existing_buttons = await menu_crud.get_list(search={"parent_id": parent_menu.id, "type": 3})
+        existing_button_permissions = {str(btn.permission) for btn in existing_buttons if btn.permission}
         for button in buttons:
-            existing_btn = await menu_crud.get(
-                permission=button["permission"],
-                type=3,
-                parent_id=parent_menu.id,
-            )
-            if existing_btn:
+            if button["permission"] in existing_button_permissions:
                 logger.info(f"按钮权限已存在，跳过创建: {button['permission']}")
                 continue
             await menu_crud.create(
@@ -926,7 +1074,7 @@ class GenTableService:
         返回:
         - bytes: 包含所有生成代码的ZIP文件内容。
         """
-        valid_names = [t.strip() for t in table_names if t and str(t).strip()]
+        valid_names = list(dict.fromkeys(t.strip() for t in table_names if t and str(t).strip()))
         if not valid_names:
             raise CustomException(msg="表名列表不能为空")
         zip_buffer = io.BytesIO()

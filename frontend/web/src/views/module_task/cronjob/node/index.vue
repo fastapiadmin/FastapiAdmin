@@ -104,7 +104,7 @@
       </template>
 
       <template #footer="{ item }">
-        <div class="cronjob-card__actions" @click.stop>
+        <div class="cronjob-card__actions fa-button-tight" @click.stop>
           <ElTooltip content="立即执行" placement="top">
             <ElButton
               v-hasPerm="['module_task:cronjob:node:execute']"
@@ -190,7 +190,7 @@
             :rules="rules"
             label-suffix=":"
             label-width="100px"
-            class="node-form"
+            class="node-form fa-form-dense"
             @submit.prevent
           >
             <!-- 基本信息 -->
@@ -234,7 +234,7 @@
                         v-model="selectedHandlerKey"
                         placeholder="请选择内置处理器"
                         filterable
-                        style="width: 100%"
+                        class="w-full"
                         @change="handleHandlerChange"
                       >
                         <ElOption
@@ -271,7 +271,7 @@
                           :max="param.maximum ?? undefined"
                           :precision="param.type === 'float' ? 2 : 0"
                           controls-position="right"
-                          style="width: 100%"
+                          class="w-full"
                           @update:model-value="
                             (value: number | undefined) => (handlerParams[param.name] = value)
                           "
@@ -329,6 +329,7 @@
                             v-model="argsList[index]"
                             placeholder="参数值"
                             aria-label="参数值"
+                            class="flex-1 min-w-0"
                           />
                           <ElButton
                             type="danger"
@@ -351,8 +352,18 @@
                           :key="item.key || index"
                           class="node-form__list-row node-form__list-row--pair"
                         >
-                          <ElInput v-model="item.key" placeholder="键" aria-label="键" />
-                          <ElInput v-model="item.value" placeholder="值" aria-label="值" />
+                          <ElInput
+                            v-model="item.key"
+                            placeholder="键"
+                            aria-label="键"
+                            class="flex-1 min-w-0"
+                          />
+                          <ElInput
+                            v-model="item.value"
+                            placeholder="值"
+                            aria-label="值"
+                            class="flex-1 min-w-0"
+                          />
                           <ElButton
                             type="danger"
                             :icon="Delete"
@@ -399,7 +410,7 @@
                       v-model="formData.trigger"
                       clearable
                       placeholder="留空则不排程"
-                      style="width: 100%"
+                      class="w-full"
                       @change="handleTriggerChange"
                     >
                       <ElOption label="Cron 表达式" value="cron" />
@@ -463,7 +474,7 @@
                       format="YYYY-MM-DD HH:mm:ss"
                       value-format="YYYY-MM-DD HH:mm:ss"
                       placeholder="请选择执行时间"
-                      style="width: 100%"
+                      class="w-full"
                     />
                   </ElFormItem>
                 </ElCol>
@@ -477,7 +488,7 @@
                       format="YYYY-MM-DD HH:mm:ss"
                       value-format="YYYY-MM-DD HH:mm:ss"
                       placeholder="留空则立即生效"
-                      style="width: 100%"
+                      class="w-full"
                     />
                   </ElFormItem>
                 </ElCol>
@@ -489,7 +500,7 @@
                       format="YYYY-MM-DD HH:mm:ss"
                       value-format="YYYY-MM-DD HH:mm:ss"
                       placeholder="留空则持续执行"
-                      style="width: 100%"
+                      class="w-full"
                     />
                   </ElFormItem>
                 </ElCol>
@@ -505,11 +516,7 @@
               <ElRow :gutter="16">
                 <ElCol :xs="24" :sm="12">
                   <ElFormItem label="存储器">
-                    <ElSelect
-                      v-model="formData.jobstore"
-                      placeholder="请选择存储器"
-                      style="width: 100%"
-                    >
+                    <ElSelect v-model="formData.jobstore" placeholder="请选择存储器" class="w-full">
                       <ElOption
                         v-for="item in jobStoreOptions"
                         :key="item.value"
@@ -521,11 +528,7 @@
                 </ElCol>
                 <ElCol :xs="24" :sm="12">
                   <ElFormItem label="执行器">
-                    <ElSelect
-                      v-model="formData.executor"
-                      placeholder="请选择执行器"
-                      style="width: 100%"
-                    >
+                    <ElSelect v-model="formData.executor" placeholder="请选择执行器" class="w-full">
                       <ElOption
                         v-for="item in jobExecutorOptions"
                         :key="item.value"
@@ -542,7 +545,7 @@
                       controls-position="right"
                       :min="1"
                       :max="10"
-                      style="width: 100%"
+                      class="w-full"
                     />
                   </ElFormItem>
                 </ElCol>
@@ -588,16 +591,12 @@ import NodeAPI, {
   type NodeTable,
 } from "@/api/module_task/cronjob/node";
 import { confirmToggleStatus } from "@/hooks/core/useConfirm";
-import { h } from "vue";
 import { ElTooltip } from "element-plus";
 import type { FormInstance, FormRules } from "element-plus";
-import StatusTag from "@/components/display/fa-status-tag/index.vue";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
 import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
-import FaTable from "@/components/tables/fa-table/index.vue";
 import FaDialog from "@/components/modal/fa-dialog/index.vue";
-import { renderTableOperationCell, resolveStatusColumns, type TableOperationAction } from "@utils";
-import { Delete, Plus, Tickets } from "@element-plus/icons-vue";
+import { Delete, Plus } from "@element-plus/icons-vue";
 import FaCron from "@/components/others/fa-cron/index.vue";
 import ExecutionLogDrawer from "@/views/module_task/cronjob/components/ExecutionLogDrawer.vue";
 import Codemirror, { CmComponentRef } from "codemirror-editor-vue3";
@@ -676,57 +675,6 @@ const NODE_RUN_STATUS: Record<
   5: { label: "已取消", type: "info" },
 };
 
-/** 运行状态列：把「启用/停用」与真实可执行性合并成一个诚实的结论 */
-function formatNodeRuntimeStatus(row: NodeTable) {
-  if (row.status === 1) {
-    return h(StatusTag, { type: "info", label: "已停用", size: "small" });
-  }
-  if (!row.trigger) {
-    return h(StatusTag, { type: "info", label: "仅手动", size: "small" });
-  }
-  if (row.schedulable === false) {
-    return h(
-      ElTooltip,
-      {
-        content: row.unschedulable_reason || "当前配置不会执行，请检查处理器或计划参数",
-        placement: "top",
-        effect: "dark",
-      },
-      () => h(StatusTag, { type: "warning", label: "配置异常", size: "small" })
-    );
-  }
-  if (row.trigger === "date" && !row.next_run_time) {
-    return h(StatusTag, {
-      type: "info",
-      label: row.last_run_time ? "单次已完成" : "单次已过期",
-      size: "small",
-    });
-  }
-  return h(StatusTag, { type: "success", label: "已启用", size: "small" });
-}
-
-function formatNodeLastRunCell(row: NodeTable) {
-  if (!row.last_run_time) {
-    return h("span", { style: { color: "var(--el-text-color-placeholder)" } }, "从未运行");
-  }
-  const meta = NODE_RUN_STATUS[row.last_run_status ?? -1] ?? {
-    label: "未知",
-    type: "info" as const,
-  };
-  return h("span", { style: "display:inline-flex;align-items:center;gap:6px" }, [
-    h(StatusTag, { type: meta.type, label: meta.label, size: "small" }),
-    h(
-      "span",
-      {
-        style:
-          "font-size:12px;color:var(--el-text-color-secondary);white-space:nowrap;font-variant-numeric:tabular-nums",
-      },
-      row.last_run_time
-    ),
-  ]);
-}
-
-/** 把「秒 分 时 天 周」的间隔参数还原成可读文案 */
 function formatIntervalText(args?: string): string {
   const raw = (args || "").trim();
   if (!raw) return "间隔未配置";
@@ -772,6 +720,17 @@ function lastRunMeta(row: NodeTable): {
   if (!row.last_run_time) return { type: "info", label: "未运行" };
   const meta = NODE_RUN_STATUS[row.last_run_status ?? -1] ?? { label: "未知", type: "info" };
   return { type: meta.type as "success" | "info" | "warning" | "danger", label: meta.label };
+}
+
+async function deleteNodeRow(id: number | undefined, name: string | number) {
+  if (id == null) return;
+  try {
+    await confirmDelete(`确定删除节点「${name}」吗？`);
+    await NodeAPI.deleteNode([id]);
+    await refreshData();
+  } catch {
+    // 用户取消
+  }
 }
 
 function handleCardClick(row: NodeTable) {
@@ -831,79 +790,6 @@ const logVisible = ref(false);
 const logJobName = ref("");
 const logNodeId = ref<number | undefined>(undefined);
 
-async function deleteNodeRow(id: number | undefined, name: string | number) {
-  if (id == null) return;
-  try {
-    await confirmDelete(`确定删除节点「${name}」吗？`);
-    await NodeAPI.deleteNode([id]);
-    await refreshData();
-  } catch {
-    // 用户取消
-  }
-}
-
-function buildNodeRowActions(row: NodeTable): TableOperationAction[] {
-  const disabled = row.status === 1;
-  const all: TableOperationAction[] = [
-    {
-      key: "execute",
-      label: "立即执行",
-      artType: "more",
-      icon: "ri:play-circle-line",
-      tone: "primary",
-      perm: "module_task:cronjob:node:execute",
-      run: () => {
-        if (row.id != null) void handleExecuteOnce(row.id);
-      },
-    },
-    {
-      key: disabled ? "enable" : "disable",
-      label: disabled ? "启用" : "停用",
-      artType: "more",
-      icon: disabled ? "ri:play-line" : "ri:pause-circle-line",
-      tone: disabled ? "success" : "warning",
-      perm: "module_task:cronjob:node:update",
-      run: () => {
-        if (row.id != null) void handleToggleRowStatus(row);
-      },
-    },
-    {
-      key: "logs",
-      label: "执行记录",
-      artType: "more",
-      icon: "ri:file-list-3-line",
-      tone: "info",
-      perm: "module_task:cronjob:job:query",
-      run: () => {
-        logNodeId.value = row.id;
-        logJobName.value = row.name;
-        logVisible.value = true;
-      },
-    },
-    {
-      key: "edit",
-      label: "编辑",
-      artType: "edit",
-      icon: "ri:edit-2-line",
-      perm: "module_task:cronjob:node:update",
-      run: () => {
-        if (row.id != null) void handleOpenDialog("update", row.id);
-      },
-    },
-    {
-      key: "delete",
-      label: "删除",
-      artType: "delete",
-      icon: "ri:delete-bin-4-line",
-      perm: "module_task:cronjob:node:delete",
-      run: () => {
-        void deleteNodeRow(row.id, String(row?.name ?? row?.id ?? ""));
-      },
-    },
-  ];
-  return all;
-}
-
 /** 立即执行一次（走后端临时 job，不影响已保存的执行计划） */
 async function handleExecuteOnce(id: number) {
   try {
@@ -927,16 +813,8 @@ async function handleToggleRowStatus(row: NodeTable) {
   }
 }
 
-function formatNodeOperationCell(row: NodeTable) {
-  return renderTableOperationCell(buildNodeRowActions(row), {
-    wrapperClass:
-      "inline-flex items-center justify-center gap-1 whitespace-nowrap cronjob-node-table-actions",
-  });
-}
-
 const {
   data,
-  error,
   loading,
   pagination,
   getData,
@@ -1438,20 +1316,6 @@ defineExpose({ refreshData });
   min-width: 0;
 }
 
-.node-form {
-  :deep(.el-form-item) {
-    margin-bottom: 16px;
-  }
-
-  :deep(.el-form-item__content) {
-    max-width: 100%;
-  }
-
-  :deep(.el-form-item__label) {
-    white-space: nowrap;
-  }
-}
-
 .node-form__section + .node-form__section {
   padding-top: 18px;
   margin-top: 2px;
@@ -1489,11 +1353,6 @@ defineExpose({ refreshData });
   gap: 8px;
   align-items: center;
   width: 100%;
-
-  :deep(.el-input) {
-    flex: 1;
-    min-width: 0;
-  }
 }
 
 .node-form__interval {
@@ -1556,27 +1415,31 @@ defineExpose({ refreshData });
   align-items: center;
   min-width: 0;
 }
+
 .cronjob-card__identity {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
 }
+
 .cronjob-card__identity strong {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   color: var(--fa-text-1);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .cronjob-card__identity span {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-family: var(--fa-font-mono);
   font-size: 9px;
   color: var(--fa-text-3);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .cronjob-card__plan {
   display: flex;
   flex-direction: column;
@@ -1586,36 +1449,42 @@ defineExpose({ refreshData });
   background: var(--fa-surface-2);
   border-radius: 8px;
 }
+
 .cronjob-card__plan span,
 .cronjob-card__grid span {
   font-size: 9px;
   color: var(--fa-text-3);
 }
+
 .cronjob-card__plan strong {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   color: var(--fa-text-1);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .cronjob-card__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
 .cronjob-card__grid div {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
+
 .cronjob-card__grid strong {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 10px;
   color: var(--fa-text-2);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .cronjob-card__last {
   display: flex;
   gap: 6px;
@@ -1625,13 +1494,15 @@ defineExpose({ refreshData });
   overflow: hidden;
   border-top: 1px solid var(--fa-border-subtle);
 }
+
 .cronjob-card__last span {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 9px;
   color: var(--fa-text-3);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .cronjob-card {
   cursor: pointer;
 }
@@ -1643,10 +1514,5 @@ defineExpose({ refreshData });
   align-items: center;
   justify-content: flex-end;
   white-space: nowrap;
-}
-.cronjob-card__actions :deep(.el-button) {
-  padding: 0;
-  margin-left: 0;
-  font-size: 10px;
 }
 </style>

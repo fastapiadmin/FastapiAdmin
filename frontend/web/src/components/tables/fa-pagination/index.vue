@@ -1,22 +1,20 @@
 <!-- 分页组件 -->
 <template>
-  <ElScrollbar>
-    <div :class="{ hidden: hidden }" class="pagination">
-      <ElPagination
-        v-model:current-page="currentPage"
-        v-model:page-size="pageSize"
-        :background="background"
-        :disabled="disabled"
-        :layout="layout"
-        :page-sizes="pageSizes"
-        :pager-count="pagerCount"
-        :size="size"
-        :total="total"
-        @size-change="handleSizeChange"
-        @current-change="handleCurrentChange"
-      />
-    </div>
-  </ElScrollbar>
+  <div :class="{ hidden: hidden }" class="pagination">
+    <ElPagination
+      v-model:current-page="currentPage"
+      v-model:page-size="pageSize"
+      :background="background"
+      :disabled="disabled"
+      :layout="layout"
+      :page-sizes="pageSizes"
+      :pager-count="pagerCount"
+      :size="size"
+      :total="total"
+      @size-change="handleSizeChange"
+      @current-change="handleCurrentChange"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -34,7 +32,6 @@ interface Props {
   pagerCount?: number;
   /** 分页器尺寸（透传 ElPagination） */
   size?: "" | "default" | "small" | "large";
-  autoScroll?: boolean;
   hidden?: boolean;
 }
 
@@ -46,7 +43,6 @@ const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   pagerCount: undefined,
   size: undefined,
-  autoScroll: true,
   hidden: false,
 });
 
@@ -94,55 +90,12 @@ function handleCurrentChange(val: number) {
   display: flex;
   flex-shrink: 0;
   justify-content: center;
-  // padding: 12px 0;
-
-  /* 自定义分页按钮样式（透明背景 + 主题色边框） */
-  :deep(.el-pagination) {
-    .btn-prev,
-    .btn-next {
-      background-color: transparent;
-      border: 1px solid var(--fa-border, #e6e8ec);
-      transition: border-color 0.15s;
-
-      &:hover:not(.is-disabled) {
-        color: var(--theme-color);
-        border-color: var(--theme-color);
-      }
-    }
-
-    li {
-      box-sizing: border-box;
-      font-weight: 400 !important;
-      background-color: transparent;
-      border: 1px solid var(--fa-border, #e6e8ec);
-      transition: border-color 0.15s;
-
-      &.is-active {
-        font-weight: 400;
-        color: #fff;
-        background-color: var(--theme-color);
-        border: 1px solid var(--theme-color);
-      }
-
-      &:hover:not(.is-disabled) {
-        border-color: var(--theme-color);
-      }
-    }
-  }
-
-  :deep(.el-select) {
-    width: 102px !important;
-  }
+  overflow-x: auto;
 }
 
-/* H5 端：ElPagination 内容较多一行展示不下，改为可换行展示 */
 @media (width <= 640px) {
-  .pagination :deep(.el-pagination) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 15px 0;
-    align-items: center;
-    justify-content: center;
+  .pagination {
+    justify-content: flex-start;
   }
 }
 </style>

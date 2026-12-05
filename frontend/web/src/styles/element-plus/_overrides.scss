@@ -17,7 +17,7 @@
   --main-color: var(--el-color-primary); // JS 动态 primary 的别名
   --theme-color: var(--main-color);
   --el-color-white: white !important;
-  --el-color-black: white !important; // EP dark 模式下用 white 色值
+  --el-color-black: white; // EP dark 模式下用 white 色值
 
   // ── 按钮 ──
   --el-button-hover-bg-color: var(--el-color-primary-light-9, #e8f2ff) !important;
@@ -65,7 +65,7 @@ html.dark .el-card {
   --el-pagination-button-height: var(--el-pagination-button-width) !important;
 
   @media (width <= 1180px) {
-    --el-pagination-button-width: 28px !important;
+    --el-pagination-button-width: 28px;
   }
 
   .el-pagination__jump .el-input {
@@ -304,7 +304,7 @@ html.dark .el-card {
 }
 
 .fa-button-more-popper .el-dropdown-menu__item {
-  padding: 6px 10px !important;
+  padding: 6px 10px;
   font-size: 13px;
 }
 
@@ -369,7 +369,10 @@ html.dark .el-card {
 
 // 修改el-button样式
 .el-button {
-  border-radius: var(--fa-radius-sm, 8px) !important;
+  // 圆形/胶囊按钮保留自身圆角，不能被普通按钮圆角覆盖
+  &:not(.is-circle, .is-round) {
+    border-radius: var(--fa-radius-sm, 8px) !important;
+  }
 
   // 按钮全局过渡
   transition:
@@ -780,15 +783,10 @@ html.dark .el-card {
     padding: 12px 0 !important;
   }
 
-  // 空状态卡片样式
   .el-table__empty-block {
     min-height: 200px;
 
     .el-empty {
-      .el-empty__image {
-        width: var(--fa-empty-size, 60px);
-      }
-
       .el-empty__description {
         p {
           font-size: 13px;
@@ -1013,10 +1011,10 @@ html.dark .el-card {
 // EP 组件样式按需加载，可能晚于本文件注入；用 !important 保证 token 生效
 // ============================================================
 :root {
-  --el-card-border-radius: var(--fa-radius-md, 12px) !important;
-  --el-dialog-border-radius: var(--fa-radius-lg, 16px) !important;
-  --el-messagebox-border-radius: var(--fa-radius-lg, 16px) !important;
-  --el-popover-border-radius: var(--fa-radius-md, 12px) !important;
+  --el-card-border-radius: var(--fa-radius-md, 12px);
+  --el-dialog-border-radius: var(--fa-radius-lg, 16px);
+  --el-messagebox-border-radius: var(--fa-radius-lg, 16px);
+  --el-popover-border-radius: var(--fa-radius-md, 12px);
   --el-notification-border-radius: var(--fa-radius-lg, 16px) !important;
   --el-message-border-radius: var(--fa-radius-sm, 8px) !important;
 }
@@ -1082,7 +1080,7 @@ html.dark .el-card {
 .el-input__wrapper,
 .el-select__wrapper,
 .el-textarea__inner {
-  --el-input-border-color: var(--fa-border, #e6e8ec) !important;
+  --el-input-border-color: var(--fa-border, #e6e8ec);
 }
 
 // ============================================================
@@ -1146,8 +1144,8 @@ html.dark .el-card {
 
   .el-button {
     min-width: 28px;
-    margin-left: 0;
     padding: 0;
+    margin-left: 0;
     font-size: 11.5px;
   }
 }
