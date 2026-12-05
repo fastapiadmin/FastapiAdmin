@@ -16,13 +16,13 @@
 
     <div
       v-if="visibleLinks.length"
-      class="grid grid-cols-3 gap-1.5 mt-3 flex-1 min-h-0 overflow-y-auto pr-1"
+      class="grid grid-cols-3 auto-rows-[44px] content-start gap-1.5 mt-3 flex-1 min-h-0 overflow-y-auto pr-1"
     >
       <button
         v-for="item in visibleLinks"
         :key="item.path"
         type="button"
-        class="home-quick-link group flex items-center gap-1.5 min-w-0 p-1.5 text-left rounded-lg border border-transparent transition"
+        class="home-quick-link group flex items-center gap-1.5 min-w-0 h-11 p-1.5 text-left rounded-lg border border-transparent transition focus-visible:outline-none"
         :title="item.title"
         @click="go(item.path)"
       >
@@ -112,8 +112,12 @@ function go(path: string) {
 <style scoped lang="scss">
 .home-quick-link:hover,
 .home-quick-link:focus-visible {
-  outline: none;
   background: color-mix(in srgb, var(--el-color-primary) 7%, var(--fa-surface));
   border-color: color-mix(in srgb, var(--el-color-primary) 20%, var(--border-color-lighter));
+}
+
+.home-quick-link:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 32%, transparent);
 }
 </style>
