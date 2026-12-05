@@ -65,10 +65,24 @@
                     <template #dropdown>
                       <ElDropdownMenu>
                         <div v-hasPerm="['module_task:ai:chat:update']" style="display: contents">
-                          <ElDropdownItem command="rename">重命名</ElDropdownItem>
+                          <ElDropdownItem command="rename" class="session-menu-item">
+                            <span class="session-menu-item__inner">
+                              <FaSvgIcon icon="ri:edit-line" />
+                              重命名
+                            </span>
+                          </ElDropdownItem>
                         </div>
                         <div v-hasPerm="['module_task:ai:chat:delete']" style="display: contents">
-                          <ElDropdownItem command="delete" divided>删除</ElDropdownItem>
+                          <ElDropdownItem
+                            command="delete"
+                            divided
+                            class="session-menu-item session-menu-item--danger"
+                          >
+                            <span class="session-menu-item__inner">
+                              <FaSvgIcon icon="ri:delete-bin-4-line" />
+                              删除
+                            </span>
+                          </ElDropdownItem>
                         </div>
                       </ElDropdownMenu>
                     </template>
@@ -568,5 +582,29 @@ defineExpose({
 
 .sidebar .history-section .session-list .session-item .session-title {
   font-size: 13px;
+}
+
+:global(.el-dropdown-menu__item.session-menu-item) {
+  color: var(--el-text-color-regular);
+}
+
+:global(.el-dropdown-menu__item.session-menu-item--danger) {
+  color: var(--el-color-danger);
+}
+
+:global(.el-dropdown-menu__item.session-menu-item--danger:hover) {
+  color: var(--el-color-danger);
+  background: var(--el-color-danger-light-9);
+}
+
+.session-menu-item__inner {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.session-menu-item__inner .fa-svg-icon {
+  font-size: 14px;
 }
 </style>
