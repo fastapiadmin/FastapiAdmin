@@ -70,20 +70,25 @@ class AgnoFactory:
             tools=list(tools or []),
         )
 
+        # 生成参数为空时不传入，保留服务商默认值
+        model_kwargs: dict[str, Any] = {
+            "id": model_id,
+            "api_key": api_key,
+            "base_url": base_url,
+            "temperature": temperature,
+            "timeout": self.REQUEST_TIMEOUT,
+        }
+        if max_tokens is not None:
+            model_kwargs["max_tokens"] = max_tokens
+        if top_p is not None:
+            model_kwargs["top_p"] = top_p
+
         # 创建 Team
         fastapiadmin_team = Team(
             id=team_id,
             user_id=user_id,
             session_id=session_id,
-            model=OpenAILike(
-                id=model_id,
-                api_key=api_key,
-                base_url=base_url,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                top_p=top_p,
-                timeout=self.REQUEST_TIMEOUT,
-            ),
+            model=OpenAILike(**model_kwargs),
             members=[fastapiadmin_agent],
             instructions=self.AGENT_INSTRUCTIONS,
             expected_output=self.AGENT_EXPECTED_OUTPUT,

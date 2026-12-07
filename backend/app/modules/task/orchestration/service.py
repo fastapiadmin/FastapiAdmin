@@ -120,8 +120,7 @@ class OrchestrationService:
             rev=0,
         )
         self.db.add(row)
-        await self.db.commit()
-        await self.db.refresh(row)
+        await self.db.flush()
         return await self.detail(row.id)
 
     async def update(self, id: int, data: OrchestrationUpdateSchema) -> OrchestrationDetailSchema:
@@ -135,8 +134,7 @@ class OrchestrationService:
         row.graph = data.graph.model_dump()
         row.status = data.status
         row.rev += 1
-        await self.db.commit()
-        await self.db.refresh(row)
+        await self.db.flush()
         return await self.detail(row.id)
 
     async def delete(self, ids: list[int]) -> None:
@@ -155,7 +153,7 @@ class OrchestrationService:
         for row in rows:
             row.is_deleted = True
             row.deleted_time = now
-        await self.db.commit()
+        await self.db.flush()
 
     # ── 运行 ────────────────────────────────────────────────────────────
     async def run(self, id: int) -> OrchestrationRunResultSchema:
@@ -184,7 +182,7 @@ class OrchestrationService:
         row.last_run_at = result["ended_at"]
         row.last_run_status = result["status"]
         row.last_run_id = run.id
-        await self.db.commit()
+        await self.db.flush()
         return OrchestrationRunResultSchema(
             run_id=run.id,
             orchestration_id=row.id,
