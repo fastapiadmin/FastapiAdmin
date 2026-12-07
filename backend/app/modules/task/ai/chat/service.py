@@ -229,10 +229,13 @@ class ChatService:
             return []
         from app.modules.task.ai.tools.audit import audit_tool
         from app.modules.task.ai.tools.registry import build_readonly_tools
+        from app.modules.task.ai.tools.write_tools import build_proposal_tools
 
-        return [
-            audit_tool(spec, self.auth) for spec in build_readonly_tools(self.auth, self.redis)
+        specs = [
+            *build_readonly_tools(self.auth, self.redis),
+            *build_proposal_tools(self.auth, self.redis),
         ]
+        return [audit_tool(spec, self.auth) for spec in specs]
 
     async def chat_non_stream(
         self,

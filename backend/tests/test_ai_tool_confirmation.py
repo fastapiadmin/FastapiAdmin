@@ -24,6 +24,10 @@ class _Redis:
     async def delete(self, key: str) -> None:
         self.data.pop(key, None)
 
+    async def scan_iter(self, match: str = "*", count: int = 50):
+        for key in list(self.data):
+            yield key
+
 
 def _auth(user_id: int = 1, permissions: list[str] | None = None):
     return SimpleNamespace(
@@ -85,3 +89,32 @@ async def test_propose_requires_permission() -> None:
         await write_tools.propose_tool(
             _auth(permissions=[]), _Redis(), "create_ticket", {"title": "x", "ticket_type": "bug"}
         )
+
+
+@pytest.mark.asyncio
+async def test_pending_list_is_user_scoped(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def handler(auth, arguments):
+        return {"id": 1}
+
+    monkeypatch.setitem(
+        write_tools.WRITE_TOOLS,
+        "create_ticket",
+        write_tools.WriteToolSpec(
+            name="create_ticket",
+            description="test",
+            permission="module_task:ai:chat:create",
+            risk="write",
+            input_schema=TicketCreateSchema,
+            handler=handler,
+        ),
+    )
+    redis = _Redis()
+    await write_tools.propose_tool(
+        _auth(user_id=1), redis, "create_ticket", {"title": "用户一", "ticket_type": "bug"}
+    )
+    await write_tools.propose_tool(
+        _auth(user_id=2), redis, "create_ticket", {"title": "用户二", "ticket_type": "bug"}
+    )
+    pending = await write_tools.list_pending_tools(_auth(user_id=1), redis)
+    assert len(pending) == 1
+    assert pending[0]["arguments"]["title"] == "用户一"

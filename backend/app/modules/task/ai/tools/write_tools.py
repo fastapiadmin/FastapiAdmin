@@ -127,3 +127,64 @@ async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> di
         confirmed=True,
     )
     return {"tool_name": spec.name, "status": "success", "result": result}
+
+
+def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
+    """向模型暴露“发起确认”工具，不暴露真正执行函数。"""
+    from .registry import ReadonlyToolSpec
+
+    if not _check_permission(auth, "module_task:ai:chat:create"):
+        return []
+
+    async def propose_create_ticket(
+        title: str,
+        ticket_type: str = "suggestion",
+        summary: str | None = None,
+    ) -> dict[str, Any]:
+        """发起创建工单的确认请求，不直接创建工单。"""
+        try:
+            return await propose_tool(
+                auth,
+                redis,
+                "create_ticket",
+                {"title": title, "ticket_type": ticket_type, "summary": summary},
+            )
+        except Exception as exc:
+            return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
+
+    return [
+        ReadonlyToolSpec(
+            "propose_create_ticket",
+            "发起创建工单的确认请求；用户确认后才会真正创建",
+            propose_create_ticket,
+            permission="module_task:ai:chat:create",
+            risk="write",
+            requires_confirmation=True,
+        )
+    ]
+
+
+async def list_pending_tools(auth: AuthSchema, redis: Any) -> list[dict[str, Any]]:
+    """列出当前用户待确认的写操作（不清除令牌）。"""
+    if not hasattr(redis, "scan_iter"):
+        return []
+    user_id = str(auth.user.id) if auth.user else ""
+    pending: list[dict[str, Any]] = []
+    async for key in redis.scan_iter(match=f"{_CONFIRM_KEY}*", count=50):
+        raw = await redis.get(key)
+        if not raw:
+            continue
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if str(payload.get("user_id")) != user_id:
+            continue
+        spec = WRITE_TOOLS.get(payload.get("tool_name"))
+        pending.append({
+            "confirmation_id": str(key).split(":")[-1],
+            "tool_name": payload.get("tool_name"),
+            "summary": _summary(spec, payload.get("arguments") or {}) if spec else "",
+            "arguments": payload.get("arguments") or {},
+        })
+    return pending

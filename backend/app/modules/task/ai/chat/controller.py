@@ -23,6 +23,7 @@ from .schema import (
     AiModelTestResultSchema,
     AiModelTestSchema,
     AiToolConfirmSchema,
+    AiToolPendingSchema,
     AiToolProposeOutSchema,
     AiToolProposeSchema,
     AiToolSchema,
@@ -238,6 +239,21 @@ async def list_ai_tools_controller(
         for spec in tools
     ]
     return SuccessResponse(data=result, msg="查询可用工具成功")
+
+
+@ChatRouter.get(
+    "/tools/pending",
+    summary="列出当前用户待确认的 AI 写操作",
+    response_model=ResponseSchema[list[AiToolPendingSchema]],
+)
+async def list_pending_ai_tools_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+) -> JSONResponse:
+    from app.modules.task.ai.tools.write_tools import list_pending_tools
+
+    result = await list_pending_tools(auth, redis)
+    return SuccessResponse(data=result, msg="查询待确认操作成功")
 
 
 @ChatRouter.post(

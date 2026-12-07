@@ -184,6 +184,15 @@ class AiToolConfirmSchema(BaseModel):
     confirmation_id: str = Field(..., min_length=8, max_length=64, description="确认令牌")
 
 
+class AiToolPendingSchema(BaseModel):
+    """待确认的 AI 写操作"""
+
+    confirmation_id: str
+    tool_name: str
+    summary: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
 class AiToolProposeOutSchema(BaseModel):
     """AI 写工具确认预览"""
 

@@ -28,8 +28,8 @@ def test_chat_tools_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
         def __init__(self, func): self.func = func
     monkeypatch.setattr(reg, "build_readonly_tools", lambda auth, redis: [Spec("fn")])
     tools = svc._chat_tools(True)
-    assert len(tools) == 1
-    assert callable(tools[0])
+    assert len(tools) == 2
+    assert all(callable(tool) for tool in tools)
 
 
 def test_chat_tools_require_superuser() -> None:
@@ -403,5 +403,5 @@ async def test_ensure_session_and_tools(monkeypatch: pytest.MonkeyPatch) -> None
     import app.modules.task.ai.tools.registry as reg
     monkeypatch.setattr(reg,"build_readonly_tools",lambda auth,redis: [SimpleNamespace(func="f")])
     tools = s._chat_tools(True)
-    assert len(tools) == 1
-    assert callable(tools[0])
+    assert len(tools) == 2
+    assert all(callable(tool) for tool in tools)
