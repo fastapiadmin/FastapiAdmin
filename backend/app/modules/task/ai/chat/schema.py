@@ -172,7 +172,10 @@ class AiModelConfigListResponse(BaseModel):
 
 
 class AiToolSchema(BaseModel):
-    """AI 只读工具清单项"""
+    """AI 工具清单项（含权限/风险元数据）"""
 
     name: str = Field(..., description="工具名")
     description: str = Field(..., description="工具用途（给模型与用户看）")
+    permission: str = Field(default="", description="调用该工具所需的接口权限")
+    risk: str = Field(default="read", description="风险级别：read / write / dangerous")
+    requires_confirmation: bool = Field(default=False, description="写操作是否需要用户确认")

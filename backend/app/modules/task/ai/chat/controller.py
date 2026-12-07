@@ -224,7 +224,16 @@ async def list_ai_tools_controller(
     from app.modules.task.ai.tools.registry import build_readonly_tools
 
     tools = build_readonly_tools(auth, redis)
-    result = [AiToolSchema(name=spec.name, description=spec.description) for spec in tools]
+    result = [
+        AiToolSchema(
+            name=spec.name,
+            description=spec.description,
+            permission=spec.permission,
+            risk=spec.risk,
+            requires_confirmation=spec.requires_confirmation,
+        )
+        for spec in tools
+    ]
     return SuccessResponse(data=result, msg="查询可用工具成功")
 
 

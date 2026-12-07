@@ -72,8 +72,16 @@ def test_tool_list_is_readonly_and_has_no_injected_params() -> None:
         "redis_keys",
     ]
     forbidden = {"auth", "self", "cls", "redis", "db"}
+    expected_permissions = {
+        "server_status": "module_monitor:server:query",
+        "cron_jobs": "module_task:cronjob:job:query",
+        "redis_keys": "module_monitor:cache:query",
+    }
     for tool in tools:
         assert tool.description.strip()
+        assert tool.permission == expected_permissions[tool.name]
+        assert tool.risk == "read"
+        assert tool.requires_confirmation is False
         params = set(inspect.signature(tool.func).parameters)
         assert not (params & forbidden), f"{tool.name} 的签名泄露了闭包参数: {params & forbidden}"
 

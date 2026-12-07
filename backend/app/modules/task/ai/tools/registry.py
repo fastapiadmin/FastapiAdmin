@@ -31,11 +31,14 @@ _MAX_KEYS = 200
 
 @dataclass(frozen=True)
 class ReadonlyToolSpec:
-    """一个只读工具：名字 + 描述 + 可调用对象（供 Agno 注入）。"""
+    """一个只读工具：名字、描述、可调用对象与权限元数据。"""
 
     name: str
     description: str
     func: Callable[..., Awaitable[Any]]
+    permission: str = ""
+    risk: str = "read"
+    requires_confirmation: bool = False
 
 
 def _error(action: str, exc: BaseException) -> dict[str, Any]:
@@ -106,11 +109,32 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
 
     tools: list[ReadonlyToolSpec] = []
     if _has_permission(auth, "module_monitor:server:query"):
-        tools.append(ReadonlyToolSpec("server_status", "查询服务器 CPU/内存/磁盘使用率", server_status))
+        tools.append(
+            ReadonlyToolSpec(
+                "server_status",
+                "查询服务器 CPU/内存/磁盘使用率",
+                server_status,
+                permission="module_monitor:server:query",
+            )
+        )
     if _has_permission(auth, "module_task:cronjob:job:query"):
-        tools.append(ReadonlyToolSpec("cron_jobs", "列出最近的定时任务及其状态", cron_jobs))
+        tools.append(
+            ReadonlyToolSpec(
+                "cron_jobs",
+                "列出最近的定时任务及其状态",
+                cron_jobs,
+                permission="module_task:cronjob:job:query",
+            )
+        )
     if _has_permission(auth, "module_monitor:cache:query"):
-        tools.append(ReadonlyToolSpec("redis_keys", "按模式浏览 Redis 键名（只读，不读取值）", redis_keys))
+        tools.append(
+            ReadonlyToolSpec(
+                "redis_keys",
+                "按模式浏览 Redis 键名（只读，不读取值）",
+                redis_keys,
+                permission="module_monitor:cache:query",
+            )
+        )
     _assert_no_injected_params(tools)
     return tools
 
