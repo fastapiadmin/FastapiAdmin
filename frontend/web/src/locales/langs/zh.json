@@ -376,7 +376,8 @@
       "presetQwen": "通义千问",
       "presetMoonshot": "月之暗面 Moonshot",
       "presetZhipu": "智谱 GLM",
-      "presetOllama": "Ollama (本地)"
+      "presetOllama": "Ollama (本地)",
+      "provider": "服务商"
     },
     "switchLanguage": "切换语言",
     "enable": "启用",

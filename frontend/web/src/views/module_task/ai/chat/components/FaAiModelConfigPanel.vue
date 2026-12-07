@@ -16,14 +16,18 @@
         <!-- 顶部状态栏 -->
         <div class="status-bar">
           <div class="status-info">
-            <span class="status-icon"><FaSvgIcon icon="ri:robot-2-line" /></span>
-            <span class="status-title">{{ $t("common.aiConfig.current") }}</span>
-            <FaStatusTag :type="activeId ? 'primary' : 'info'" effect="dark" size="small">
-              <ElIcon class="tag-icon"
-                ><FaSvgIcon v-if="activeId" icon="ri:checkbox-circle-line" /><Cpu v-else
-              /></ElIcon>
-              <span>{{ activeModelName }}</span>
-            </FaStatusTag>
+            <span class="status-icon"><FaSvgIcon icon="ri:sparkling-line" /></span>
+            <div class="status-copy">
+              <span class="status-title">{{ $t("common.aiConfig.current") }}</span>
+              <strong class="status-model">{{ activeModelName }}</strong>
+            </div>
+            <FaStatusTag
+              v-if="activeId"
+              type="success"
+              effect="light"
+              size="small"
+              :label="$t('common.aiConfig.inUse')"
+            />
           </div>
           <ElButton
             v-if="items.length > 0"
@@ -106,6 +110,7 @@
                           />
                         </div>
                         <div class="item-model">{{ item.model_id }}</div>
+                        <div class="item-base">{{ item.base_url }}</div>
                       </div>
                       <div class="item-actions" @click.stop>
                         <ElTooltip
@@ -207,10 +212,24 @@
               ref="formRef"
               :model="form"
               :rules="rules"
-              label-width="108px"
-              label-position="right"
+              label-position="top"
               @submit.prevent="handleSave"
             >
+              <div class="form-section-title">{{ $t("common.aiConfig.provider") }}</div>
+              <div class="provider-presets">
+                <button
+                  v-for="preset in baseUrlPresets"
+                  :key="preset.label"
+                  type="button"
+                  class="provider-chip"
+                  :class="{ active: form.base_url === preset.url }"
+                  @click="applyProviderPreset(preset)"
+                >
+                  <span class="provider-chip__dot" />
+                  {{ preset.label }}
+                </button>
+              </div>
+
               <div class="form-section-title">连接信息</div>
               <ElFormItem :label="$t('common.aiConfig.configName')" prop="name">
                 <ElInput
@@ -224,28 +243,7 @@
               </ElFormItem>
               <ElFormItem label="Base URL" prop="base_url">
                 <ElInput v-model="form.base_url" placeholder="https://api.openai.com/v1" clearable>
-                  <template #append>
-                    <ElDropdown trigger="click" @command="(v: string) => (form.base_url = v)">
-                      <ElButton text size="small">
-                        {{ $t("common.aiConfig.presetLabel") }}
-                        <ElIcon><ArrowDown /></ElIcon>
-                      </ElButton>
-                      <template #dropdown>
-                        <ElDropdownMenu>
-                          <ElDropdownItem
-                            v-for="preset in baseUrlPresets"
-                            :key="preset.label"
-                            :command="preset.url"
-                          >
-                            <div class="preset-item">
-                              <span class="preset-label">{{ preset.label }}</span>
-                              <span class="preset-url">{{ preset.url }}</span>
-                            </div>
-                          </ElDropdownItem>
-                        </ElDropdownMenu>
-                      </template>
-                    </ElDropdown>
-                  </template>
+                  <template #prefix><FaSvgIcon icon="ri:link" /></template>
                 </ElInput>
               </ElFormItem>
               <ElFormItem label="API Key" prop="api_key">
@@ -255,7 +253,9 @@
                   placeholder="sk-..."
                   show-password
                   clearable
-                />
+                >
+                  <template #prefix><FaSvgIcon icon="ri:key-2-line" /></template>
+                </ElInput>
               </ElFormItem>
               <div class="form-section-title">模型参数</div>
               <ElFormItem :label="$t('common.aiConfig.modelId')" prop="model_id">
@@ -265,7 +265,9 @@
                     :placeholder="$t('common.aiConfig.modelPlaceholder')"
                     clearable
                     class="w-full"
-                  />
+                  >
+                    <template #prefix><FaSvgIcon icon="ri:cpu-line" /></template>
+                  </ElInput>
                   <div class="mt-1.5 flex gap-2">
                     <ElButton :loading="probingModels" @click="fetchAvailableModels">{{
                       $t("common.aiConfig.fetchModels")
@@ -321,7 +323,6 @@ import {
   Plus,
   Edit,
   Delete,
-  Cpu,
   ChatLineSquare,
   ArrowDown,
   RefreshLeft,
@@ -426,16 +427,39 @@ async function testConnection() {
 
 // 常用 Base URL 预设 - 提升用户输入效率
 const baseUrlPresets = [
-  { label: t("common.aiConfig.presetOpenai"), url: "https://api.openai.com/v1" },
-  { label: "DeepSeek", url: "https://api.deepseek.com/v1" },
+  {
+    label: t("common.aiConfig.presetOpenai"),
+    url: "https://api.openai.com/v1",
+    model: "gpt-4o-mini",
+  },
+  { label: "DeepSeek", url: "https://api.deepseek.com/v1", model: "deepseek-chat" },
   {
     label: t("common.aiConfig.presetQwen"),
     url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: "qwen-plus",
   },
-  { label: t("common.aiConfig.presetMoonshot"), url: "https://api.moonshot.cn/v1" },
-  { label: t("common.aiConfig.presetZhipu"), url: "https://open.bigmodel.cn/api/paas/v4" },
-  { label: t("common.aiConfig.presetOllama"), url: "http://localhost:11434/v1" },
+  {
+    label: t("common.aiConfig.presetMoonshot"),
+    url: "https://api.moonshot.cn/v1",
+    model: "moonshot-v1-8k",
+  },
+  {
+    label: t("common.aiConfig.presetZhipu"),
+    url: "https://open.bigmodel.cn/api/paas/v4",
+    model: "glm-4-flash",
+  },
+  {
+    label: t("common.aiConfig.presetOllama"),
+    url: "http://localhost:11434/v1",
+    model: "llama3.1",
+  },
 ];
+
+function applyProviderPreset(preset: (typeof baseUrlPresets)[number]): void {
+  form.base_url = preset.url;
+  if (!form.model_id) form.model_id = preset.model;
+  availableModels.value = [];
+}
 
 const rules: FormRules<AiModelConfigInput> = {
   name: [{ required: true, message: t("common.aiConfig.needName"), trigger: "blur" }],
@@ -1359,5 +1383,96 @@ onMounted(loadList);
     height: auto;
     overflow: visible;
   }
+}
+
+/* 设置弹窗信息层级 */
+.status-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.status-title {
+  font-size: 10px;
+  color: var(--el-text-color-secondary);
+  letter-spacing: 0.04em;
+}
+
+.status-model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--el-text-color-primary);
+  white-space: nowrap;
+}
+
+.provider-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.provider-chip {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 5px 9px;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.provider-chip:hover {
+  color: var(--el-color-primary);
+  border-color: color-mix(in srgb, var(--el-color-primary) 24%, transparent);
+}
+
+.provider-chip.active {
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 9%, var(--el-bg-color));
+  border-color: color-mix(in srgb, var(--el-color-primary) 34%, transparent);
+}
+
+.provider-chip__dot {
+  width: 5px;
+  height: 5px;
+  background: currentcolor;
+  border-radius: 50%;
+  opacity: 0.7;
+}
+
+.config-form-panel .el-form-item {
+  margin-bottom: 14px;
+}
+
+.config-form-panel .el-form-item__label {
+  padding-bottom: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--el-text-color-regular);
+}
+
+.config-form-panel .el-input__prefix {
+  color: var(--el-text-color-placeholder);
+}
+
+.item-base {
+  max-width: 100%;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  color: var(--el-text-color-placeholder);
+  white-space: nowrap;
 }
 </style>
