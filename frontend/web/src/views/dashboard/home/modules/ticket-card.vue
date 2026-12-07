@@ -18,6 +18,16 @@
     <div v-if="loading" class="flex flex-1 items-center justify-center text-xs text-g-500">
       加载中…
     </div>
+    <div v-else-if="loadError" class="flex flex-1 flex-col items-center justify-center gap-3">
+      <ElAlert
+        title="工单加载失败"
+        description="请检查网络或权限后重试"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <ElButton text type="primary" @click="loadTickets">重新加载</ElButton>
+    </div>
     <FaEmptyState
       v-else-if="!tickets.length"
       icon="ri:file-list-3-line"
@@ -62,6 +72,7 @@ defineOptions({ name: "HomeTicketCard" });
 
 const router = useRouter();
 const loading = ref(true);
+const loadError = ref(false);
 const tickets = ref<TicketTable[]>([]);
 
 const STATUS_LABELS: Record<number, string> = {
@@ -92,8 +103,10 @@ async function loadTickets() {
   try {
     const res = await TicketAPI.listTicket({ page_no: 1, page_size: 4 });
     tickets.value = res.data.data?.items ?? [];
+    loadError.value = false;
   } catch {
     tickets.value = [];
+    loadError.value = true;
   } finally {
     loading.value = false;
   }
