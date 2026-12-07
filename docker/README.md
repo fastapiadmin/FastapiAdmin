@@ -223,3 +223,23 @@ docker compose logs -f [服务名]
 ```bash
 git pull && ./deploy.sh local    # 拉取最新代码 → 本机构建并重启容器
 ```
+
+
+## 定时 AI 任务配置
+
+`ai_task.prompt` 使用服务端 OpenAI 兼容接口，不再把密钥打进镜像。生产在 `docker/.env` 中配置：
+
+```bash
+OPENAI_API_KEY=sk-...
+OPENAI_BASE_URL=https://api.example.com/v1
+OPENAI_MODEL=gpt-4o-mini
+```
+
+修改后执行：
+
+```bash
+cd /home/FastapiAdmin/docker
+docker compose up -d --force-recreate backend
+```
+
+未配置时任务会明确报错“未配置 OPENAI_API_KEY/OPENAI_MODEL”，不影响其他定时任务。
