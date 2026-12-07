@@ -1,6 +1,15 @@
 <!-- 定时任务顶部：调度器状态与全局控制 -->
 <template>
   <div class="scheduler-bar" :class="{ 'is-vertical': vertical }">
+    <ElAlert
+      v-if="loadError"
+      class="scheduler-bar__error"
+      title="调度器状态获取失败"
+      description="请检查网络或权限后点击刷新重试"
+      type="error"
+      :closable="false"
+      show-icon
+    />
     <div class="scheduler-hero" :class="statusClass">
       <span class="scheduler-hero__icon"><FaSvgIcon :icon="statusIcon" /></span>
       <div class="scheduler-hero__copy">
@@ -142,6 +151,7 @@ const emit = defineEmits<{ refresh: [] }>();
 
 const loading = ref(false);
 const actionLoading = ref(false);
+const loadError = ref(false);
 const lastRefreshed = ref<Date | null>(null);
 const schedulerJobs = ref<SchedulerJob[]>([]);
 const status = ref<SchedulerStatus>({
@@ -188,6 +198,7 @@ async function loadStatus() {
   try {
     const res = await JobAPI.getSchedulerStatus();
     if (res.data.data) status.value = res.data.data;
+    loadError.value = false;
     try {
       const jobs = await JobAPI.getSchedulerJobs();
       schedulerJobs.value = jobs.data.data || [];
@@ -195,6 +206,9 @@ async function loadStatus() {
       schedulerJobs.value = [];
     }
     lastRefreshed.value = new Date();
+  } catch {
+    loadError.value = true;
+    schedulerJobs.value = [];
   } finally {
     loading.value = false;
   }
@@ -510,6 +524,10 @@ onUnmounted(() => {
 }
 
 .scheduler-bar.is-vertical .scheduler-metrics {
+  width: 100%;
+}
+
+.scheduler-bar__error {
   width: 100%;
 }
 </style>
