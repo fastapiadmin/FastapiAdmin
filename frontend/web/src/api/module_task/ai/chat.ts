@@ -57,6 +57,22 @@ export const AiChatAPI = {
     });
   },
 
+  // ============ AI 写操作确认 ============ //
+  getPendingTools() {
+    return request<ApiResponse<AiToolPending[]>>({
+      url: `${API_PATH}/tools/pending`,
+      method: "get",
+    });
+  },
+
+  confirmTool(confirmationId: string) {
+    return request<ApiResponse<AiToolConfirmResult>>({
+      url: `${API_PATH}/tools/confirm`,
+      method: "post",
+      data: { confirmation_id: confirmationId },
+    });
+  },
+
   // ============ AI 模型配置 ============ //
   getModelConfig() {
     return request<ApiResponse<AiModelConfigList>>({
@@ -226,4 +242,17 @@ export interface ChatSessionDetail {
   updated_time: string | null;
   message_count: number;
   messages: ChatSessionMessage[];
+}
+
+export interface AiToolPending {
+  confirmation_id: string;
+  tool_name: string;
+  summary: string;
+  arguments: Record<string, any>;
+}
+
+export interface AiToolConfirmResult {
+  tool_name: string;
+  status: string;
+  result: Record<string, any>;
 }

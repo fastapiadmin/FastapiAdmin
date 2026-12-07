@@ -33,7 +33,11 @@
             @clear-chat="handleClearChat"
             @toggle-connection="toggleConnection"
             @toggle-sidebar="toggleSidebar"
-          />
+          >
+            <template #actions>
+              <FaAiPendingActions />
+            </template>
+          </FaChatNavbar>
         </div>
         <div class="chat-main flex-1 overflow-hidden">
           <FaChatMessages
@@ -72,6 +76,7 @@ import { Auth } from "@utils/auth";
 import type { ChatMessage, UploadedFile } from "./types";
 import FaSidebar from "./components/FaSidebar.vue";
 import FaChatNavbar from "./components/FaChatNavbar.vue";
+import FaAiPendingActions from "./components/FaAiPendingActions.vue";
 import FaChatMessages from "./components/FaChatMessages.vue";
 import FaChatInput from "./components/FaChatInput.vue";
 import FaAiModelConfigPanel from "./components/FaAiModelConfigPanel.vue";

@@ -21,6 +21,7 @@
     </div>
 
     <div class="navbar-right fa-button-flat">
+      <slot name="actions" />
       <FaStatusTag
         class="connection-status"
         effect="plain"
