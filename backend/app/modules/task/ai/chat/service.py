@@ -227,9 +227,12 @@ class ChatService:
                 getattr(user, "username", None),
             )
             return []
+        from app.modules.task.ai.tools.audit import audit_tool
         from app.modules.task.ai.tools.registry import build_readonly_tools
 
-        return [spec.func for spec in build_readonly_tools(self.auth, self.redis)]
+        return [
+            audit_tool(spec, self.auth) for spec in build_readonly_tools(self.auth, self.redis)
+        ]
 
     async def chat_non_stream(
         self,

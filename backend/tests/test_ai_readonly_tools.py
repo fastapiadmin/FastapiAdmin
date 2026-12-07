@@ -209,3 +209,25 @@ def test_readonly_tools_require_matching_permissions() -> None:
     assert [tool.name for tool in build_readonly_tools(auth, None)] == ["server_status"]
     superuser = SimpleNamespace(user=SimpleNamespace(is_superuser=True), permissions=[])
     assert len(build_readonly_tools(superuser, None)) == 3
+
+
+async def test_audit_wrapper_records_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.modules.task.ai.tools import audit as audit_module
+
+    captured: dict[str, Any] = {}
+
+    async def _write(auth, **kwargs):
+        captured.update(kwargs)
+
+    async def _tool(value: int) -> int:
+        return value + 1
+
+    spec = registry_module.ReadonlyToolSpec(
+        "demo", "demo tool", _tool, permission="module_task:ai:chat:query"
+    )
+    monkeypatch.setattr(audit_module, "write_tool_audit", _write)
+    wrapped = audit_module.audit_tool(spec, SimpleNamespace(user=SimpleNamespace(username="u")))
+    assert await wrapped(1) == 2
+    assert captured["tool_name"] == "demo"
+    assert captured["result"] == 2
+    assert captured["error"] is None

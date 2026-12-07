@@ -1,0 +1,97 @@
+"""AI 工具调用审计：复用现有操作日志表，记录谁通过 AI 调用了什么工具。"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Awaitable, Callable
+from functools import wraps
+from typing import Any
+
+from app.core.base_schema import AuthSchema
+from app.core.database import async_db_session
+from app.core.logger import logger
+
+_SENSITIVE_KEYS = {"api_key", "apikey", "password", "token", "access_token", "refresh_token", "secret"}
+
+
+def _redact(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: ("******" if str(key).lower() in _SENSITIVE_KEYS else _redact(item))
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact(item) for item in value]
+    return value
+
+
+async def write_tool_audit(
+    auth: AuthSchema,
+    *,
+    tool_name: str,
+    arguments: dict[str, Any],
+    result: Any,
+    elapsed: float,
+    error: str | None = None,
+) -> None:
+    """写操作日志；审计失败只告警，不影响 AI 回答。"""
+    from app.modules.system.log.model import OperationLogModel
+
+    user = getattr(auth, "user", None)
+    username = str(getattr(user, "username", None) or "unknown")
+    payload = json.dumps(_redact(arguments), ensure_ascii=False)
+    response = json.dumps(_redact(result), ensure_ascii=False, default=str)
+    if len(payload) > 2000:
+        payload = "请求参数过长"
+    if len(response) > 2000:
+        response = "响应内容过长"
+
+    try:
+        async with async_db_session() as session, session.begin():
+            session.add(
+                OperationLogModel(
+                    username=username,
+                    request_path=f"/ai/tool/{tool_name}",
+                    request_method="AI",
+                    request_payload=payload,
+                    response_code=500 if error else 200,
+                    response_json=json.dumps({"error": error} if error else {"result": response}, ensure_ascii=False),
+                    process_time=f"{elapsed:.2f}s",
+                    description=f"AI 工具调用：{tool_name}",
+                    request_ip="ai",
+                )
+            )
+    except Exception:
+        logger.exception("AI 工具审计写入失败: tool={} user={}", tool_name, username)
+
+
+def audit_tool(spec: Any, auth: AuthSchema) -> Callable[..., Awaitable[Any]]:
+    """包装工具函数，保持原签名（Agno 仍按原参数调用）。"""
+
+    @wraps(spec.func)
+    async def wrapped(*args: Any, **kwargs: Any) -> Any:
+        started = time.perf_counter()
+        try:
+            result = await spec.func(*args, **kwargs)
+        except Exception as exc:
+            await write_tool_audit(
+                auth,
+                tool_name=spec.name,
+                arguments={"args": args, "kwargs": kwargs},
+                result=None,
+                elapsed=time.perf_counter() - started,
+                error=f"{type(exc).__name__}: {exc}"[:300],
+            )
+            raise
+        await write_tool_audit(
+            auth,
+            tool_name=spec.name,
+            arguments={"args": args, "kwargs": kwargs},
+            result=result,
+            elapsed=time.perf_counter() - started,
+            error=None,
+        )
+        return result
+
+    return wrapped
