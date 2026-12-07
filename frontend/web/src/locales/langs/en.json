@@ -376,7 +376,8 @@
       "presetQwen": "Qwen",
       "presetMoonshot": "Moonshot",
       "presetZhipu": "Zhipu GLM",
-      "presetOllama": "Ollama (local)"
+      "presetOllama": "Ollama (local)",
+      "provider": "Provider"
     },
     "switchLanguage": "Switch language",
     "enable": "Enable",
