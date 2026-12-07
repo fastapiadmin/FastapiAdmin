@@ -91,16 +91,6 @@
             <strong>{{ item.last_run_time || "从未运行" }}</strong>
           </div>
         </div>
-
-        <div class="cronjob-card__last">
-          <FaStatusTag
-            :type="lastRunMeta(item).type"
-            :label="lastRunMeta(item).label"
-            size="small"
-            effect="plain"
-          />
-          <span>{{ item.last_run_time || "尚无执行记录" }}</span>
-        </div>
       </template>
 
       <template #footer="{ item }">
@@ -662,19 +652,6 @@ const nodeTriggerLabelMap: Record<string, string> = {
   date: "单次",
 };
 
-/** 最近一次执行状态（后端 last_run_status） */
-const NODE_RUN_STATUS: Record<
-  number,
-  { label: string; type: "success" | "danger" | "warning" | "info" }
-> = {
-  0: { label: "待执行", type: "info" },
-  1: { label: "执行中", type: "warning" },
-  2: { label: "成功", type: "success" },
-  3: { label: "失败", type: "danger" },
-  4: { label: "超时", type: "danger" },
-  5: { label: "已取消", type: "info" },
-};
-
 function formatIntervalText(args?: string): string {
   const raw = (args || "").trim();
   if (!raw) return "间隔未配置";
@@ -711,15 +688,6 @@ function nodeStatusMeta(row: NodeTable): { type: "success" | "info" | "warning";
     return { type: "info", label: row.last_run_time ? "单次已完成" : "单次已过期" };
   }
   return { type: "success", label: "已启用" };
-}
-
-function lastRunMeta(row: NodeTable): {
-  type: "success" | "info" | "warning" | "danger";
-  label: string;
-} {
-  if (!row.last_run_time) return { type: "info", label: "未运行" };
-  const meta = NODE_RUN_STATUS[row.last_run_status ?? -1] ?? { label: "未知", type: "info" };
-  return { type: meta.type as "success" | "info" | "warning" | "danger", label: meta.label };
 }
 
 async function deleteNodeRow(id: number | undefined, name: string | number) {
@@ -1443,9 +1411,9 @@ defineExpose({ refreshData });
 .cronjob-card__plan {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 9px 10px;
-  margin-bottom: 10px;
+  gap: 2px;
+  padding: 7px 9px;
+  margin-bottom: 7px;
   background: var(--fa-surface-2);
   border-radius: 8px;
 }
@@ -1467,7 +1435,7 @@ defineExpose({ refreshData });
 .cronjob-card__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 7px;
 }
 
 .cronjob-card__grid div {
