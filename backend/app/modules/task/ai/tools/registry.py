@@ -53,7 +53,7 @@ def _has_permission(auth: AuthSchema | None, permission: str) -> bool:
     user = getattr(auth, "user", None)
     if getattr(user, "is_superuser", False):
         return True
-    return permission in (auth.permissions or [])
+    return permission in (getattr(auth, "permissions", None) or [])
 
 
 def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[ReadonlyToolSpec]:

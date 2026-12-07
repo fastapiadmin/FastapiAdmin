@@ -53,7 +53,7 @@ def _check_permission(auth: AuthSchema, permission: str) -> bool:
     user = getattr(auth, "user", None)
     if getattr(user, "is_superuser", False):
         return True
-    return permission in (auth.permissions or [])
+    return permission in (getattr(auth, "permissions", None) or [])
 
 
 def _summary(spec: WriteToolSpec, arguments: dict[str, Any]) -> str:

@@ -212,20 +212,14 @@ class ChatService:
         logger.info("流式生成结束: session_id={} chunk_count={}", session_id, chunk_count)
 
     def _chat_tools(self, enabled: bool) -> list[Any]:
-        """按开关构造只读工具（关闭时返回空列表，零行为变化）。
+        """按工具权限逐项授权；关闭时不注入任何工具。
 
-        只读工具会暴露服务器状态、存储源/文件、定时任务和 Redis 键名，
-        属于运维敏感能力，当前仅允许超级管理员使用；普通用户即使请求
-        携带 use_tools=true 也不会获得任何工具。
+        每个工具在注册表里声明自己的接口权限，构建函数负责过滤；
+        写工具只暴露 proposal（生成确认请求），真正执行走确认接口。
         """
         if not enabled:
             return []
-        user = getattr(self.auth, "user", None) if self.auth is not None else None
-        if user is None or not bool(getattr(user, "is_superuser", False)):
-            logger.warning(
-                "AI 只读工具仅超管可用，已拒绝: user={}",
-                getattr(user, "username", None),
-            )
+        if self.auth is None or getattr(self.auth, "user", None) is None:
             return []
         from app.modules.task.ai.tools.audit import audit_tool
         from app.modules.task.ai.tools.registry import build_readonly_tools

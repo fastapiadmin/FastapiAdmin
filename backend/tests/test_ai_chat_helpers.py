@@ -32,11 +32,25 @@ def test_chat_tools_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     assert all(callable(tool) for tool in tools)
 
 
-def test_chat_tools_require_superuser() -> None:
+def test_chat_tools_without_permissions_returns_empty() -> None:
     svc = ChatService.__new__(ChatService)
-    svc.auth = SimpleNamespace(user=SimpleNamespace(is_superuser=False, username="normal"))
+    svc.auth = SimpleNamespace(
+        user=SimpleNamespace(is_superuser=False, username="normal"), permissions=[]
+    )
     svc.redis = None
     assert svc._chat_tools(True) == []
+
+
+def test_chat_tools_normal_user_gets_only_own_proposal() -> None:
+    svc = ChatService.__new__(ChatService)
+    svc.auth = SimpleNamespace(
+        user=SimpleNamespace(is_superuser=False, username="normal"),
+        permissions=["module_task:ai:chat:create"],
+    )
+    svc.redis = None
+    tools = svc._chat_tools(True)
+    assert len(tools) == 1
+    assert callable(tools[0])
 
 
 async def test_model_config_service(monkeypatch: pytest.MonkeyPatch) -> None:
