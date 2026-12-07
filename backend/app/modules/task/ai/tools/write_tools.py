@@ -1,0 +1,129 @@
+"""AI 写工具：只提供待确认的执行定义，不直接注入 Agno。"""
+
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from app.core.base_schema import AuthSchema
+from app.core.database import async_db_session
+from app.modules.system.ticket.schema import TicketCreateSchema
+from app.modules.system.ticket.service import TicketService
+
+from .audit import write_tool_audit
+
+_CONFIRM_KEY = "ai:tool-confirm:"
+_CONFIRM_TTL = 300
+
+
+@dataclass(frozen=True)
+class WriteToolSpec:
+    name: str
+    description: str
+    permission: str
+    risk: str
+    input_schema: type
+    handler: Callable[[AuthSchema, dict[str, Any]], Awaitable[Any]]
+
+
+async def _create_ticket(auth: AuthSchema, arguments: dict[str, Any]) -> dict[str, Any]:
+    data = TicketCreateSchema(**arguments)
+    async with async_db_session() as db, db.begin():
+        ticket = await TicketService(auth, db).create(data)
+    return ticket.model_dump(mode="json")
+
+
+WRITE_TOOLS: dict[str, WriteToolSpec] = {
+    "create_ticket": WriteToolSpec(
+        name="create_ticket",
+        description="创建一个工单，需要用户确认后才会执行",
+        permission="module_task:ai:chat:create",
+        risk="write",
+        input_schema=TicketCreateSchema,
+        handler=_create_ticket,
+    )
+}
+
+
+def _check_permission(auth: AuthSchema, permission: str) -> bool:
+    user = getattr(auth, "user", None)
+    if getattr(user, "is_superuser", False):
+        return True
+    return permission in (auth.permissions or [])
+
+
+def _summary(spec: WriteToolSpec, arguments: dict[str, Any]) -> str:
+    title = arguments.get("title") or "未命名工单"
+    return f"将创建工单「{title}」"
+
+
+async def propose_tool(
+    auth: AuthSchema,
+    redis: Any,
+    tool_name: str,
+    arguments: dict[str, Any],
+) -> dict[str, Any]:
+    spec = WRITE_TOOLS.get(tool_name)
+    if not spec:
+        raise ValueError("不支持的工具")
+    if not _check_permission(auth, spec.permission):
+        raise PermissionError("没有执行该工具的权限")
+    data = spec.input_schema(**arguments).model_dump(mode="json")
+    user_id = str(auth.user.id) if auth.user else ""
+    confirmation_id = uuid.uuid4().hex
+    payload = {
+        "user_id": user_id,
+        "tool_name": tool_name,
+        "arguments": data,
+        "created_at": time.time(),
+    }
+    await redis.set(f"{_CONFIRM_KEY}{confirmation_id}", json.dumps(payload, ensure_ascii=False), ex=_CONFIRM_TTL)
+    return {
+        "confirmation_id": confirmation_id,
+        "tool_name": tool_name,
+        "risk": spec.risk,
+        "requires_confirmation": True,
+        "summary": _summary(spec, data),
+        "expires_in": _CONFIRM_TTL,
+    }
+
+
+async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> dict[str, Any]:
+    key = f"{_CONFIRM_KEY}{confirmation_id}"
+    raw = await redis.get(key)
+    if not raw:
+        raise ValueError("确认已过期，请重新发起")
+    payload = json.loads(raw)
+    if payload.get("user_id") != str(auth.user.id):
+        raise PermissionError("确认不属于当前用户")
+    spec = WRITE_TOOLS.get(payload.get("tool_name"))
+    if not spec:
+        raise ValueError("工具已不可用")
+    await redis.delete(key)
+    started = time.perf_counter()
+    try:
+        result = await spec.handler(auth, payload.get("arguments") or {})
+    except Exception as exc:
+        await write_tool_audit(
+            auth,
+            tool_name=spec.name,
+            arguments=payload.get("arguments") or {},
+            result=None,
+            elapsed=time.perf_counter() - started,
+            error=f"{type(exc).__name__}: {exc}"[:300],
+            confirmed=True,
+        )
+        raise
+    await write_tool_audit(
+        auth,
+        tool_name=spec.name,
+        arguments=payload.get("arguments") or {},
+        result=result,
+        elapsed=time.perf_counter() - started,
+        confirmed=True,
+    )
+    return {"tool_name": spec.name, "status": "success", "result": result}

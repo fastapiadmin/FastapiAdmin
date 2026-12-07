@@ -22,6 +22,9 @@ from .schema import (
     AiModelProbeSchema,
     AiModelTestResultSchema,
     AiModelTestSchema,
+    AiToolConfirmSchema,
+    AiToolProposeOutSchema,
+    AiToolProposeSchema,
     AiToolSchema,
     ChatQuerySchema,
     ChatSessionCreateSchema,
@@ -235,6 +238,48 @@ async def list_ai_tools_controller(
         for spec in tools
     ]
     return SuccessResponse(data=result, msg="查询可用工具成功")
+
+
+@ChatRouter.post(
+    "/tools/propose",
+    summary="发起 AI 写工具确认",
+    response_model=ResponseSchema[AiToolProposeOutSchema],
+)
+async def propose_ai_tool_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    data: Annotated[AiToolProposeSchema, Body(description="写工具与参数")],
+) -> JSONResponse:
+    from app.modules.task.ai.tools.write_tools import propose_tool
+
+    try:
+        result = await propose_tool(auth, redis, data.tool_name, data.arguments)
+    except PermissionError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    except ValueError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="已生成确认请求")
+
+
+@ChatRouter.post(
+    "/tools/confirm",
+    summary="确认并执行 AI 写工具",
+    response_model=ResponseSchema[dict],
+)
+async def confirm_ai_tool_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    data: Annotated[AiToolConfirmSchema, Body(description="确认令牌")],
+) -> JSONResponse:
+    from app.modules.task.ai.tools.write_tools import confirm_tool
+
+    try:
+        result = await confirm_tool(auth, redis, data.confirmation_id)
+    except PermissionError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    except ValueError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="工具执行成功")
 
 
 async def _send_error_and_close(websocket: WebSocket, message: str) -> None:

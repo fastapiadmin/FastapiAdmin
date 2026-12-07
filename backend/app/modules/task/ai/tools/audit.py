@@ -34,6 +34,7 @@ async def write_tool_audit(
     result: Any,
     elapsed: float,
     error: str | None = None,
+    confirmed: bool = False,
 ) -> None:
     """写操作日志；审计失败只告警，不影响 AI 回答。"""
     from app.modules.system.log.model import OperationLogModel
@@ -58,7 +59,7 @@ async def write_tool_audit(
                     response_code=500 if error else 200,
                     response_json=json.dumps({"error": error} if error else {"result": response}, ensure_ascii=False),
                     process_time=f"{elapsed:.2f}s",
-                    description=f"AI 工具调用：{tool_name}",
+                    description=f"AI 工具调用（{'已确认' if confirmed else '自动'}）：{tool_name}",
                     request_ip="ai",
                 )
             )
