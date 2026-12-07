@@ -58,6 +58,13 @@ export const AiChatAPI = {
   },
 
   // ============ AI 写操作确认 ============ //
+  getToolAudits(query: PageQuery) {
+    return request<ApiResponse<PageResult<AiToolAudit>>>({
+      url: `${API_PATH}/tools/audits`,
+      method: "get",
+      params: query,
+    });
+  },
   getPendingTools() {
     return request<ApiResponse<AiToolPending[]>>({
       url: `${API_PATH}/tools/pending`,
@@ -255,4 +262,16 @@ export interface AiToolConfirmResult {
   tool_name: string;
   status: string;
   result: Record<string, any>;
+}
+
+export interface AiToolAudit {
+  id: number;
+  username: string;
+  description?: string | null;
+  request_path: string;
+  request_method: string;
+  response_code: number;
+  process_time?: string | null;
+  request_ip?: string | null;
+  created_time?: string | null;
 }

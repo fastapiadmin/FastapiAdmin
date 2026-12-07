@@ -5,13 +5,16 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Depends, Path, Query, Security, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
 from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
-from app.core.dependencies import AuthPermission, redis_getter, websocket_authenticate
+from app.core.dependencies import AuthPermission, db_getter, redis_getter, websocket_authenticate
 from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
+from app.modules.system.log.schema import OperationLogOutSchema, OperationLogQueryParam
+from app.modules.system.log.service import OperationLogService
 
 from .schema import (
     AiChatRequestSchema,
@@ -239,6 +242,32 @@ async def list_ai_tools_controller(
         for spec in tools
     ]
     return SuccessResponse(data=result, msg="查询可用工具成功")
+
+
+@ChatRouter.get(
+    "/tools/audits",
+    summary="分页查询 AI 工具执行审计",
+    response_model=ResponseSchema[PageResultSchema[OperationLogOutSchema]],
+)
+async def list_ai_tools_audits_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[OperationLogQueryParam, Query()],
+) -> JSONResponse:
+    # 普通用户只能看自己的 AI 工具记录；拥有日志查询权限的管理员可查看全部
+    permissions = set(getattr(auth, "permissions", None) or [])
+    can_view_all = bool(getattr(auth.user, "is_superuser", False)) or "module_system:log:query" in permissions
+    if not can_view_all:
+        search.username = auth.user.username
+    search.request_path = "/ai/tool/"
+    result = await OperationLogService(auth, db).page(
+        page_no=page.page_no,
+        page_size=page.page_size,
+        search=search,
+        order_by=page.order_by,
+    )
+    return SuccessResponse(data=result, msg="查询 AI 工具审计成功")
 
 
 @ChatRouter.get(

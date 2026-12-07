@@ -33,6 +33,34 @@
           </ElButton>
         </div>
       </div>
+      <ElDivider class="ai-pending__divider">最近执行记录</ElDivider>
+      <div v-if="auditLoading" class="ai-pending__state">加载中…</div>
+      <div v-else-if="auditError" class="ai-pending__state">
+        <ElText type="danger" size="small">执行记录加载失败</ElText>
+        <ElButton text type="primary" @click="loadAudits">重试</ElButton>
+      </div>
+      <FaEmptyState
+        v-else-if="!audits.length"
+        icon="ri:history-line"
+        title="暂无执行记录"
+        compact
+      />
+      <div v-else class="ai-pending__audits">
+        <div v-for="audit in audits" :key="audit.id" class="ai-pending__audit">
+          <strong>{{ audit.description || audit.request_path }}</strong>
+          <span
+            >{{ audit.username }} ·
+            {{ audit.created_time ? formatToDate(audit.created_time, "MM-DD HH:mm") : "—" }}</span
+          >
+          <ElTag
+            :type="audit.response_code < 400 ? 'success' : 'danger'"
+            size="small"
+            effect="plain"
+          >
+            {{ audit.response_code }}
+          </ElTag>
+        </div>
+      </div>
       <template #footer>
         <div class="ai-pending__footer">
           <ElText type="info" size="small">确认后立即执行，操作不可撤销</ElText>
@@ -46,7 +74,8 @@
 <script setup lang="ts">
 import { List } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
-import AiChatAPI, { type AiToolPending } from "@/api/module_task/ai/chat";
+import AiChatAPI, { type AiToolAudit, type AiToolPending } from "@/api/module_task/ai/chat";
+import { formatToDate } from "@utils";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
 defineOptions({ name: "FaAiPendingActions" });
@@ -56,6 +85,9 @@ const loading = ref(false);
 const loadError = ref(false);
 const drawerVisible = ref(false);
 const confirmingId = ref("");
+const audits = ref<AiToolAudit[]>([]);
+const auditLoading = ref(false);
+const auditError = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
 
 async function loadPending() {
@@ -76,6 +108,22 @@ async function loadPending() {
 function openDrawer() {
   drawerVisible.value = true;
   void loadPending();
+  void loadAudits();
+}
+
+async function loadAudits() {
+  if (auditLoading.value) return;
+  auditLoading.value = true;
+  auditError.value = false;
+  try {
+    const res = await AiChatAPI.getToolAudits({ page_no: 1, page_size: 10 });
+    audits.value = res.data.data?.items || [];
+  } catch {
+    audits.value = [];
+    auditError.value = true;
+  } finally {
+    auditLoading.value = false;
+  }
 }
 
 async function confirm(item: AiToolPending) {
@@ -83,7 +131,7 @@ async function confirm(item: AiToolPending) {
   try {
     await AiChatAPI.confirmTool(item.confirmation_id);
     ElMessage.success("操作已执行");
-    await loadPending();
+    await Promise.all([loadPending(), loadAudits()]);
   } catch {
     // 请求层已提示错误；刷新列表避免展示过期令牌
     await loadPending();
@@ -152,6 +200,49 @@ onUnmounted(() => {
   font-family: var(--fa-font-mono);
   font-size: 11px;
   color: var(--el-text-color-secondary);
+}
+
+.ai-pending__divider {
+  margin: 18px 0 12px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ai-pending__audits {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-pending__audit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+}
+
+.ai-pending__audit strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--el-text-color-primary);
+  white-space: nowrap;
+}
+
+.ai-pending__audit span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+
+.ai-pending__audit .el-tag {
+  grid-row: 1 / span 2;
+  grid-column: 2;
 }
 
 .ai-pending__footer {
