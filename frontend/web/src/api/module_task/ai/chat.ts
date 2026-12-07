@@ -131,6 +131,8 @@ export interface AiModelConfigInput {
   api_key: string;
   model_id: string;
   temperature: number;
+  max_tokens?: number | null;
+  top_p?: number | null;
 }
 
 export interface AiModelConfigItem extends AiModelConfigInput {

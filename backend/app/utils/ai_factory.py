@@ -47,6 +47,8 @@ class AgnoFactory:
         api_key = settings.OPENAI_API_KEY
         model_id = settings.OPENAI_MODEL
         temperature = self.AGENT_TEMPERATURE
+        max_tokens: int | None = None
+        top_p: float | None = None
 
         if model_config:
             base_url = model_config.get("base_url") or base_url
@@ -54,6 +56,10 @@ class AgnoFactory:
             model_id = model_config.get("model_id") or model_id
             if isinstance(model_config.get("temperature"), (int, float)):
                 temperature = float(model_config["temperature"])
+            if isinstance(model_config.get("max_tokens"), int) and model_config["max_tokens"] > 0:
+                max_tokens = int(model_config["max_tokens"])
+            if isinstance(model_config.get("top_p"), (int, float)):
+                top_p = float(model_config["top_p"])
 
         # 创建 Agent
         fastapiadmin_agent = Agent(
@@ -74,6 +80,8 @@ class AgnoFactory:
                 api_key=api_key,
                 base_url=base_url,
                 temperature=temperature,
+                max_tokens=max_tokens,
+                top_p=top_p,
                 timeout=self.REQUEST_TIMEOUT,
             ),
             members=[fastapiadmin_agent],

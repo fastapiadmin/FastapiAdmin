@@ -145,6 +145,8 @@ class AiModelConfigSchema(AiModelEndpointSchema):
     name: str = Field(..., min_length=1, max_length=50, description="配置名称（用户可读）")
     model_id: str = Field(..., min_length=1, max_length=100, description="模型 ID")
     temperature: float = Field(0.7, ge=0.0, le=2.0, description="温度参数")
+    max_tokens: int | None = Field(None, ge=1, description="最大生成 token 数；为空使用服务商默认")
+    top_p: float | None = Field(None, ge=0.0, le=1.0, description="核采样参数；为空使用服务商默认")
 
     @field_validator("model_id")
     @classmethod

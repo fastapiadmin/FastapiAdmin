@@ -517,7 +517,7 @@ defineExpose({
 
   .sidebar-footer {
     display: flex;
-    justify-content: center;
+    justify-content: stretch;
     padding: 12px;
     border-top: 1px solid var(--el-border-color-light);
 
@@ -525,9 +525,9 @@ defineExpose({
       display: flex;
       gap: 10px;
       align-items: center;
-      justify-content: flex-start;
-      width: auto;
-      padding: 8px 14px;
+      justify-content: center;
+      width: 100%;
+      padding: 8px 12px;
       font-size: 14px;
       color: var(--el-text-color-secondary);
       cursor: pointer;

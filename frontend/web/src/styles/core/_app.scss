@@ -667,6 +667,23 @@ body {
   border-top: 1px solid var(--el-border-color-lighter);
 }
 
+/* 定时任务卡片：紧凑壳层，便于一屏展示两行 */
+.cronjob-card {
+  .fa-card__header {
+    min-height: 44px;
+    padding: 9px 14px;
+  }
+
+  .fa-card__body {
+    padding: 10px 14px;
+  }
+
+  .fa-card__footer {
+    min-height: 38px;
+    padding: 6px 14px;
+  }
+}
+
 /* 文档/说明页分隔线紧凑间距；用组合选择器覆盖 EP 默认 margin，不用 !important */
 .el-divider.fa-divider-tight {
   margin: 12px 0;
