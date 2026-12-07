@@ -2,7 +2,7 @@ import asyncio
 import json
 from typing import Any
 
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, inspect, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import EnvironmentEnum
@@ -199,6 +199,20 @@ class InitializeData:
             logger.info(f"⏭️  {len(skipped)} 张表已有数据，跳过初始化：{', '.join(skipped)}")
 
         await self.__ensure_user_task_menus(db)
+        await self.__ensure_ticket_menu_public(db)
+
+    @staticmethod
+    async def __ensure_ticket_menu_public(db: AsyncSession) -> None:
+        """工单已对所有登录用户开放，清理历史库残留的菜单权限门槛。"""
+        if not isinstance(db, AsyncSession):
+            return
+        result = await db.execute(
+            update(MenuModel)
+            .where(MenuModel.permission.like("module_system:ticket:%"))
+            .values(permission=None)
+        )
+        if result.rowcount:
+            logger.info("✅️ 已清理工单菜单权限门槛: {} 项", result.rowcount)
 
     @staticmethod
     async def __ensure_user_task_menus(db: AsyncSession) -> None:
