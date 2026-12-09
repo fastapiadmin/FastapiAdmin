@@ -55,6 +55,26 @@
           </ul>
           <p v-else class="ops-digest__empty">暂无建议动作</p>
         </section>
+
+        <section class="ops-digest__followup">
+          <template v-if="followup">
+            <ElAlert
+              :title="followup.confirmation_message || '是否创建跟进工单？'"
+              type="warning"
+              :closable="false"
+              show-icon
+            />
+            <div class="ops-digest__followup-actions">
+              <ElButton :disabled="confirming" @click="followup = null">取消</ElButton>
+              <ElButton type="primary" :loading="confirming" @click="confirmFollowup">
+                确认创建工单
+              </ElButton>
+            </div>
+          </template>
+          <ElButton v-else type="primary" plain :loading="starting" @click="startFollowup">
+            创建跟进工单
+          </ElButton>
+        </section>
       </template>
       <template #footer>
         <div class="ops-digest__footer">
@@ -68,6 +88,7 @@
 
 <script setup lang="ts">
 import { DataAnalysis } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
 import AiChatAPI, { type AiOpsDigest } from "@/api/module_task/ai/chat";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
@@ -77,6 +98,9 @@ const visible = ref(false);
 const loading = ref(false);
 const error = ref("");
 const digest = ref<AiOpsDigest | null>(null);
+const followup = ref<{ run_id: string; confirmation_message: string | null } | null>(null);
+const starting = ref(false);
+const confirming = ref(false);
 
 const riskLabel = computed(() => {
   const map: Record<string, string> = { low: "低风险", medium: "中风险", high: "高风险" };
@@ -104,7 +128,34 @@ async function run() {
 
 function open() {
   visible.value = true;
+  followup.value = null;
   if (!digest.value && !loading.value) void run();
+}
+
+async function startFollowup() {
+  starting.value = true;
+  try {
+    const res = await AiChatAPI.startOpsFollowup();
+    followup.value = res.data.data || null;
+  } catch {
+    ElMessage.error("启动跟进流程失败");
+  } finally {
+    starting.value = false;
+  }
+}
+
+async function confirmFollowup() {
+  if (!followup.value) return;
+  confirming.value = true;
+  try {
+    const res = await AiChatAPI.confirmOpsFollowup(followup.value.run_id);
+    ElMessage.success(`已创建跟进工单 #${res.data.data?.result?.ticket_id ?? ""}`);
+    followup.value = null;
+  } catch {
+    ElMessage.error("确认失败或已过期");
+  } finally {
+    confirming.value = false;
+  }
 }
 </script>
 
@@ -162,6 +213,19 @@ function open() {
 .ops-digest__metrics strong {
   font-size: 15px;
   color: var(--el-text-color-primary);
+}
+
+.ops-digest__followup {
+  padding-top: 16px;
+  margin-top: 18px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.ops-digest__followup-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 10px;
 }
 
 .ops-digest__section {

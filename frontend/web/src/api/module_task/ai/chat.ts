@@ -66,6 +66,24 @@ export const AiChatAPI = {
     });
   },
 
+  startOpsFollowup() {
+    return request<ApiResponse<AiOpsFollowupStart>>({
+      url: `${API_PATH}/ops/followup/start`,
+      method: "post",
+      data: {},
+      timeout: 180000,
+    });
+  },
+
+  confirmOpsFollowup(runId: string) {
+    return request<ApiResponse<AiOpsFollowupResult>>({
+      url: `${API_PATH}/ops/followup/confirm`,
+      method: "post",
+      data: { run_id: runId },
+      timeout: 180000,
+    });
+  },
+
   // ============ AI 写操作确认 ============ //
   getToolAudits(query: PageQuery & { tool_name?: string }) {
     return request<ApiResponse<PageResult<AiToolAudit>>>({
@@ -292,4 +310,17 @@ export interface AiOpsDigest {
   actions: string[];
   risk: "low" | "medium" | "high" | "unknown" | string;
   metrics: Record<string, any>;
+}
+
+export interface AiOpsFollowupStart {
+  run_id: string;
+  session_id: string;
+  confirmation_message: string | null;
+  digest: Record<string, any>;
+}
+
+export interface AiOpsFollowupResult {
+  run_id: string;
+  status: string;
+  result: { ticket_id: number; title: string };
 }

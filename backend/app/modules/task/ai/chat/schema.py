@@ -215,6 +215,21 @@ class AiOpsDigestSchema(BaseModel):
     metrics: dict[str, Any] = Field(default_factory=dict)
 
 
+class AiOpsFollowupStartSchema(BaseModel):
+    """原生 HITL 跟进流程的暂停结果"""
+
+    run_id: str
+    session_id: str
+    confirmation_message: str | None = None
+    digest: dict[str, Any] = Field(default_factory=dict)
+
+
+class AiOpsFollowupConfirmSchema(BaseModel):
+    """确认原生 HITL 跟进流程"""
+
+    run_id: str = Field(..., min_length=8, max_length=64)
+
+
 class AiToolSchema(BaseModel):
     """AI 工具清单项（含权限/风险元数据）"""
 

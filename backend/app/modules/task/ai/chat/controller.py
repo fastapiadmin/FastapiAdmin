@@ -26,6 +26,8 @@ from .schema import (
     AiModelTestResultSchema,
     AiModelTestSchema,
     AiOpsDigestSchema,
+    AiOpsFollowupConfirmSchema,
+    AiOpsFollowupStartSchema,
     AiToolConfirmSchema,
     AiToolPendingSchema,
     AiToolProposeOutSchema,
@@ -258,6 +260,45 @@ async def run_ops_digest_controller(
 
     result = await run_ops_digest(auth, redis)
     return SuccessResponse(data=result, msg="运维值班摘要生成成功")
+
+
+@ChatRouter.post(
+    "/ops/followup/start",
+    summary="启动 AI 值班跟进（原生 HITL，暂停等待确认）",
+    response_model=ResponseSchema[AiOpsFollowupStartSchema],
+)
+async def start_ops_followup_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+) -> JSONResponse:
+    from app.modules.task.ai.ops.followup import start_followup
+
+    try:
+        result = await start_followup(auth, redis)
+    except ValueError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="已暂停，等待确认")
+
+
+@ChatRouter.post(
+    "/ops/followup/confirm",
+    summary="确认并继续 AI 值班跟进",
+    response_model=ResponseSchema[dict],
+)
+async def confirm_ops_followup_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    data: Annotated[AiOpsFollowupConfirmSchema, Body(description="暂停的 run_id")],
+) -> JSONResponse:
+    from app.modules.task.ai.ops.followup import confirm_followup
+
+    try:
+        result = await confirm_followup(auth, redis, data.run_id)
+    except PermissionError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    except ValueError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="跟进流程已完成")
 
 
 @ChatRouter.get(
