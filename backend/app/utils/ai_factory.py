@@ -1,6 +1,8 @@
+import re
 from typing import Any
 
 from agno.agent import Agent
+from agno.guardrails import PIIDetectionGuardrail, PromptInjectionGuardrail
 from agno.models.openai.like import OpenAILike
 from agno.team import Team
 
@@ -12,6 +14,32 @@ class AgnoFactory:
 
     # 配置常量
     AGENT_DESCRIPTION = "你是一个有用的AI助手，可以帮助用户回答问题和提供帮助。"
+    # 输入安全：中英文提示词注入模式 + 邮箱/中国手机号脱敏
+    _INJECTION_PATTERNS = [
+        "ignore previous instructions",
+        "ignore your instructions",
+        "system prompt",
+        "jailbreak",
+        "developer mode",
+        "忽略之前的指令",
+        "忽略以上",
+        "忽略前面的要求",
+        "系统提示词",
+        "越狱",
+        "开发者模式",
+    ]
+    _GUARDRAILS = [
+        PromptInjectionGuardrail(injection_patterns=_INJECTION_PATTERNS),
+        PIIDetectionGuardrail(
+            mask_pii=True,
+            enable_ssn_check=False,
+            enable_credit_card_check=False,
+            enable_email_check=True,
+            enable_phone_check=False,
+            custom_patterns={"CN_PHONE": re.compile(r"\b1[3-9]\d{9}\b")},
+        ),
+    ]
+
     AGENT_INSTRUCTIONS = [
         "保持回答简洁明了",
         "如果不确定，请说明",
@@ -95,6 +123,7 @@ class AgnoFactory:
             model=OpenAILike(**model_kwargs),
             members=[fastapiadmin_agent],
             tools=list(tools or []),
+            pre_hooks=list(self._GUARDRAILS),
             instructions=self.AGENT_INSTRUCTIONS,
             expected_output=self.AGENT_EXPECTED_OUTPUT,
             add_datetime_to_context=True,

@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 
 import httpx
+from agno.exceptions import InputCheckError
 from agno.run.team import TeamRunOutput
 from agno.session.team import TeamSession
 from redis.asyncio import Redis
@@ -40,6 +41,17 @@ _NAVIGATION_ROUTES: list[tuple[tuple[str, ...], str, str]] = [
     (("系统日志", "日志"), "/system/log", "系统日志"),
 ]
 _NAVIGATION_KEYWORDS = ("跳转", "打开", "进入", "前往", "去", "浏览", "查看")
+
+_GUARDRAIL_MARKERS = (
+    "potential jailbreaking or prompt injection detected",
+    "potential pii detected",
+)
+_GUARDRAIL_MESSAGE = "输入内容未通过安全校验：请移除提示词注入或敏感个人信息后重试。"
+
+
+def _is_guardrail_block(text: str) -> bool:
+    lowered = (text or "").lower()
+    return any(marker in lowered for marker in _GUARDRAIL_MARKERS)
 
 # 流式工具进度控制标记：前端收到后只更新状态，不写入消息正文
 _TOOL_START = "\x1eTOOL_START:"
@@ -217,7 +229,11 @@ class ChatService:
                         continue
                     if chunk and getattr(chunk, "content", None):
                         chunk_count += 1
-                        yield str(chunk.content)
+                        text = str(chunk.content)
+                        if _is_guardrail_block(text):
+                            yield _GUARDRAIL_MESSAGE
+                            return
+                        yield text
             else:
                 # 兼容非流式直接返回结果的场景
                 result: Any = stream
@@ -226,6 +242,10 @@ class ChatService:
         except asyncio.CancelledError:
             logger.info("生成任务被取消: session_id={}", session_id)
             raise
+        except InputCheckError:
+            logger.warning("AI 输入未通过安全校验: session_id={}", session_id)
+            yield "输入内容未通过安全校验：请移除提示词注入或敏感个人信息后重试。"
+            return
         except Exception as e:
             logger.error(f"流式生成失败: {e}", exc_info=True)
             yield "抱歉，AI 服务暂时不可用，请稍后重试"
@@ -276,6 +296,14 @@ class ChatService:
 
         try:
             response: TeamRunOutput = await agent.arun(input=message)
+        except InputCheckError:
+            logger.warning("AI 输入未通过安全校验: session_id={}", sid)
+            return {
+                "response": "输入内容未通过安全校验：请移除提示词注入或敏感个人信息后重试。",
+                "session_id": sid,
+                "function_calls": None,
+                "action": None,
+            }
         except Exception as e:
             logger.error(f"非流式对话失败: {e}", exc_info=True)
             return {
@@ -286,6 +314,8 @@ class ChatService:
             }
 
         response_text = response.content if response and response.content else ""
+        if _is_guardrail_block(str(response_text)):
+            response_text = _GUARDRAIL_MESSAGE
         action = self._extract_action(response_text) if response_text else None
 
         return {
