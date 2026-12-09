@@ -23,6 +23,8 @@ async def test_online_list_and_filters(monkeypatch: pytest.MonkeyPatch) -> None:
     async def scan(_pattern): return [b"user_session:a", b"user_session:b"]
     async def mget(_keys): return [sessions["a"], sessions["b"]]
     async def delete(*_keys): pass
+    async def exists(_key): return True
+    monkeypatch.setattr(RedisCURD, "exists", staticmethod(exists))
     monkeypatch.setattr(RedisCURD, "scan_keys", staticmethod(scan))
     monkeypatch.setattr(RedisCURD, "mget", staticmethod(mget))
     monkeypatch.setattr(RedisCURD, "delete", staticmethod(delete))
@@ -45,6 +47,8 @@ async def test_online_invalid_token_cleanup(monkeypatch: pytest.MonkeyPatch) -> 
     async def scan(_): return ["user_session:x"]
     async def mget(_): return ["bad"]
     async def delete(*keys): deleted.extend(keys)
+    async def exists(_key): return True
+    monkeypatch.setattr(RedisCURD, "exists", staticmethod(exists))
     monkeypatch.setattr(RedisCURD, "scan_keys", staticmethod(scan))
     monkeypatch.setattr(RedisCURD, "mget", staticmethod(mget))
     monkeypatch.setattr(RedisCURD, "delete", staticmethod(delete))
@@ -140,6 +144,9 @@ async def test_online_list_uses_index_without_scan(monkeypatch: pytest.MonkeyPat
 
         async def srem(self, *args):
             return None
+
+        async def exists(self, key):
+            return True
 
     async def no_scan(*args, **kwargs):
         raise AssertionError("已建立索引时不应全量 SCAN")

@@ -515,6 +515,12 @@ class LoginService:
                 jti=uuid.uuid4().hex,
             ),
         )
+        await RedisCURD(redis).set(
+            key=f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}",
+            value="1",
+            expire=int(access_expires.total_seconds()),
+        )
+
         refresh_token = create_access_token(
             payload=JWTPayloadSchema(
                 sub=session_id,
@@ -647,6 +653,11 @@ class LoginService:
                 exp=now + access_expires,
                 jti=uuid.uuid4().hex,
             ),
+        )
+        await RedisCURD(redis).set(
+            key=f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}",
+            value="1",
+            expire=int(access_expires.total_seconds()),
         )
 
         refresh_token_new = create_access_token(

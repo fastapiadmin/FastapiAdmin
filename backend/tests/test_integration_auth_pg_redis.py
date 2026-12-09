@@ -71,6 +71,7 @@ async def _keys(session_id: str) -> list[str]:
     return [
         f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}",
         f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
+        f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}",
     ]
 
 
@@ -80,7 +81,7 @@ async def test_create_token_writes_session(test_client) -> None:
         assert token.access_token and token.refresh_token
         from app.core.security import decode_access_token
         sid = decode_access_token(token=token.access_token).sub
-        assert await redis.exists(*await _keys(sid)) == 2
+        assert await redis.exists(*await _keys(sid)) == 3
         await redis.delete(*await _keys(sid))
 
 

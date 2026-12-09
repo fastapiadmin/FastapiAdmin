@@ -49,7 +49,7 @@ async def test_create_token(monkeypatch: pytest.MonkeyPatch) -> None:
     req = SimpleNamespace(headers={"user-agent": "ua"}, client=SimpleNamespace(host="1.1.1.1"))
     out = await LoginService.create_token(req, redis, _user(), "pc")
     assert out.access_token == "tok-access" and out.refresh_token == "tok-refresh"
-    assert len(redis.store) == 2
+    assert len(redis.store) == 3
     stored_state = json.loads(next(v for k, v in redis.store.items() if k.startswith("refresh_token:")))
     assert stored_state["current"] != out.refresh_token, "refresh token 不应明文存 Redis"
     assert len(stored_state["current"]) == 64

@@ -102,6 +102,12 @@ class OnlineService:
                 continue
             key_str = key.decode() if isinstance(key, bytes) else key
             session_id = key_str.split(":")[-1]
+            # 只把 access token 仍有效的会话视为“在线”。
+            # USER_SESSION/REFRESH_TOKEN 可以存活 7 天，若只看它们会把已退出或
+            # 长时间无活动的刷新会话一直算作在线，造成“81 个在线、实际 1 人”的假象。
+            if not await RedisCURD(redis).exists(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}"):
+                await OnlineService._srem(redis, session_id)
+                continue
             try:
                 data = json.loads(raw)
                 if not data.get("session_id"):
