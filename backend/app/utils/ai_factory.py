@@ -44,6 +44,7 @@ class AgnoFactory:
         "保持回答简洁明了",
         "如果不确定，请说明",
         "需要系统数据时优先调用提供的工具，不要声称无法访问系统数据",
+        "使用知识库检索结果时，在回答末尾列出引用文档标题",
     ]
     AGENT_EXPECTED_OUTPUT = "中文回答"
     AGENT_TEMPERATURE = 0.7

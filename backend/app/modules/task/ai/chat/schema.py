@@ -218,6 +218,13 @@ class AiKnowledgeDeleteSchema(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
 
 
+class AiKnowledgeAskSchema(BaseModel):
+    """知识库问答"""
+
+    query: str = Field(..., min_length=1, max_length=500)
+    limit: int = Field(default=5, ge=1, le=10)
+
+
 class AiKnowledgeSearchSchema(BaseModel):
     """知识库检索"""
 

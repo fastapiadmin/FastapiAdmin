@@ -34,6 +34,25 @@
       </ElForm>
 
       <ElDivider class="knowledge-divider">已有文档</ElDivider>
+      <ElDivider class="knowledge-divider">知识库问答</ElDivider>
+      <div class="knowledge-ask">
+        <ElInput
+          v-model="askQuery"
+          placeholder="基于知识库提问，例如：忘记密码怎么办？"
+          @keydown.enter.prevent="ask"
+        />
+        <ElButton type="primary" :loading="asking" @click="ask">提问</ElButton>
+      </div>
+      <div v-if="answer" class="knowledge-answer">
+        <p>{{ answer }}</p>
+        <div v-if="citations.length" class="knowledge-citations">
+          <span>引用：</span>
+          <ElTag v-for="item in citations" :key="item.title" size="small" effect="plain">
+            {{ item.title }}
+          </ElTag>
+        </div>
+      </div>
+
       <div v-if="loading" class="knowledge-state">加载中…</div>
       <div v-else-if="error" class="knowledge-state">
         <ElText type="danger" size="small">{{ error }}</ElText>
@@ -73,6 +92,10 @@ const error = ref("");
 const submitting = ref(false);
 const uploading = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
+const askQuery = ref("");
+const asking = ref(false);
+const answer = ref("");
+const citations = ref<Array<{ title: string; source: string }>>([]);
 const form = reactive({ title: "", content: "", source: "manual" });
 
 async function load() {
@@ -138,6 +161,22 @@ async function onFileSelected(event: Event) {
   }
 }
 
+async function ask() {
+  if (!askQuery.value.trim()) return;
+  asking.value = true;
+  answer.value = "";
+  citations.value = [];
+  try {
+    const res = await AiChatAPI.askKnowledge({ query: askQuery.value.trim() });
+    answer.value = res.data.data?.answer || "";
+    citations.value = res.data.data?.citations || [];
+  } catch {
+    ElMessage.error("知识库问答失败");
+  } finally {
+    asking.value = false;
+  }
+}
+
 async function remove(doc: AiKnowledgeDoc) {
   try {
     await ElMessageBox.confirm(`删除知识文档「${doc.name}」？`, "确认删除", {
@@ -185,6 +224,37 @@ async function remove(doc: AiKnowledgeDoc) {
   align-items: center;
   justify-content: center;
   min-height: 140px;
+}
+
+.knowledge-ask {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.knowledge-answer {
+  padding: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--el-text-color-regular);
+  background: var(--el-fill-color-lighter);
+  border-radius: 8px;
+}
+
+.knowledge-answer p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.knowledge-citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .knowledge-list {

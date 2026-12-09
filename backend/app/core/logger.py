@@ -90,6 +90,12 @@ def setup_logger() -> None:
         "sqlalchemy",
         "aiomysql",
         "tzlocal",
+        # OpenAI/HTTP 客户端的 DEBUG 会打印请求头（含 Authorization），必须压到 WARNING
+        "openai",
+        "httpx",
+        "httpcore",
+        "hpack",
+        "urllib3",
     ):
         logging.getLogger(name).setLevel(logging.WARNING)
 

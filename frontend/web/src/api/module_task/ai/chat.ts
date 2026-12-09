@@ -101,6 +101,15 @@ export const AiChatAPI = {
     });
   },
 
+  askKnowledge(body: { query: string; limit?: number }) {
+    return request<ApiResponse<AiKnowledgeAnswer>>({
+      url: `${API_PATH}/knowledge/ask`,
+      method: "post",
+      data: body,
+      timeout: 180000,
+    });
+  },
+
   searchKnowledge(body: { query: string; limit?: number }) {
     return request<ApiResponse<Record<string, any>>>({
       url: `${API_PATH}/knowledge/search`,
@@ -374,4 +383,9 @@ export interface AiKnowledgeDoc {
   source: string;
   chunks: number;
   updated_at?: string | null;
+}
+
+export interface AiKnowledgeAnswer {
+  answer: string;
+  citations: Array<{ title: string; source: string }>;
 }

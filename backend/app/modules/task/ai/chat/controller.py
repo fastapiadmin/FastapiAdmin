@@ -31,6 +31,7 @@ from app.modules.system.log.service import OperationLogService
 from .schema import (
     AiChatRequestSchema,
     AiChatResponseSchema,
+    AiKnowledgeAskSchema,
     AiKnowledgeDeleteSchema,
     AiKnowledgeIngestSchema,
     AiKnowledgeSearchSchema,
@@ -342,6 +343,25 @@ async def upload_knowledge_controller(
     except (RuntimeError, ValueError) as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="文档已写入知识库")
+
+
+@ChatRouter.post(
+    "/knowledge/ask",
+    summary="基于知识库回答并返回引用",
+    response_model=ResponseSchema[dict],
+)
+async def ask_knowledge_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    data: Annotated[AiKnowledgeAskSchema, Body()],
+) -> JSONResponse:
+    from app.modules.task.ai.knowledge.service import ask_knowledge
+
+    try:
+        result = await ask_knowledge(auth, redis, data.query, data.limit)
+    except RuntimeError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="知识库回答成功")
 
 
 @ChatRouter.post(

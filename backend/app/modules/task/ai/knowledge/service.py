@@ -154,3 +154,49 @@ async def ingest_file(filename: str, content: bytes, source: str = "upload") -> 
     finally:
         Path(temp_path).unlink(missing_ok=True)
     return {"title": filename, "source": source, "status": "indexed"}
+
+
+async def ask_knowledge(
+    auth: Any, redis: Any, query: str, limit: int = 5
+) -> dict[str, Any]:
+    """知识库问答：先检索，再把 citations 作为结构化结果返回。"""
+    from app.modules.task.ai.chat.crud import TEAM_ID
+    from app.modules.task.ai.chat.service import get_user_model_config
+    from app.utils.ai_factory import AgnoFactory
+
+    found = await search_knowledge(query, limit)
+    items = found.get("items") or []
+    citations = [
+        {"title": item["title"], "source": item["source"]}
+        for item in items
+        if item.get("title")
+    ]
+    # 去重，保持命中顺序
+    seen: set[tuple[str, str]] = set()
+    citations = [
+        item for item in citations if not (tuple(item.values()) in seen or seen.add(tuple(item.values())))
+    ]
+    if not items:
+        return {"answer": "知识库中没有找到相关内容。", "citations": []}
+
+    context = "\n\n".join(
+        f"【{item['title']}】\n{item['content']}" for item in items
+    )
+    prompt = (
+        "你是一个知识库问答助手。只根据下面的资料回答，不要编造。"
+        "回答末尾列出引用文档标题，格式为「参考：标题1、标题2」。\n\n"
+        f"资料：\n{context}\n\n问题：{query}"
+    )
+    model_config = await get_user_model_config(redis, auth.user.id) if redis is not None else None
+    team = AgnoFactory().create_agent(
+        user_id=auth.user.username or "user",
+        team_id=TEAM_ID,
+        session_id=f"knowledge-ask-{__import__('uuid').uuid4().hex}",
+        model_config=model_config,
+        tools=[],
+    )
+    result = await team.arun(input=prompt)
+    answer = str(getattr(result, "content", None) or "")
+    # 只保留回答中实际提到的文档，避免把全部召回文档都标成“引用”
+    cited = [item for item in citations if item["title"] in answer]
+    return {"answer": answer, "citations": cited or citations}
