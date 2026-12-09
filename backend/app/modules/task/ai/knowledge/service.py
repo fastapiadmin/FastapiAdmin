@@ -40,6 +40,20 @@ async def get_knowledge() -> Any:
             create_schema=True,
         )
         await vector_db.async_create()
+        # 模型下载失败时 Agno 仍可能写入 embedding=NULL 的文档，后续向量检索会
+        # 因 distance=NULL 报错；初始化时清理这类不可检索的脏行。
+        try:
+            from sqlalchemy import text
+
+            with vector_db.db_engine.begin() as conn:
+                conn.execute(
+                    text(
+                        f"DELETE FROM {vector_db.schema}.{vector_db.table_name} "
+                        "WHERE embedding IS NULL"
+                    )
+                )
+        except Exception as exc:
+            logger.warning("知识库脏行清理失败: {}", exc)
         _knowledge = Knowledge(
             name="fastapiadmin_knowledge",
             description="FastapiAdmin 操作手册与故障处理知识库",
