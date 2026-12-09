@@ -20,9 +20,14 @@ from app.core.base_schema import AuthSchema
 from app.core.database import async_db_session
 from app.core.logger import logger
 from app.modules.monitor.cache.browser import RedisBrowserService
+from app.modules.monitor.online.service import OnlineService
 from app.modules.monitor.server.service import ServerService
 from app.modules.system.dept.schema import DeptQueryParam
 from app.modules.system.dept.service import DeptService
+from app.modules.system.dict.schema import DictTypeQueryParam
+from app.modules.system.dict.service import DictTypeService
+from app.modules.system.menu.schema import MenuQueryParam
+from app.modules.system.menu.service import MenuService
 from app.modules.system.notice.schema import NoticeQueryParam
 from app.modules.system.notice.service import NoticeService
 from app.modules.system.role.schema import RoleQueryParam
@@ -32,6 +37,8 @@ from app.modules.system.ticket.service import TicketService
 from app.modules.system.user.schema import UserQueryParam
 from app.modules.system.user.service import UserService
 from app.modules.task.cronjob.job.model import JobModel
+from app.modules.task.cronjob.job.schema import JobQueryParam
+from app.modules.task.cronjob.job.service import JobService
 from app.modules.task.orchestration.schema import OrchestrationQueryParam
 from app.modules.task.orchestration.service import OrchestrationService
 
@@ -231,6 +238,91 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         except Exception as exc:
             return [_error("列出部门", exc)]
 
+    async def list_menus(limit: int = 80) -> list[dict[str, Any]]:
+        """列出菜单树（标题、权限标识、类型、父菜单、状态），平铺返回。"""
+        try:
+            count = max(1, min(int(limit or 80), _MAX_ENTRIES))
+            async with async_db_session() as db:
+                tree = await MenuService(auth, db).tree(MenuQueryParam())
+            flat: list[dict[str, Any]] = []
+
+            def collect(nodes: list[dict[str, Any]]) -> None:
+                for node in nodes:
+                    flat.append(
+                        {
+                            "id": node.get("id"),
+                            "title": node.get("title") or node.get("name"),
+                            "permission": node.get("permission"),
+                            "type": node.get("type"),
+                            "parent_id": node.get("parent_id"),
+                            "status": node.get("status"),
+                        }
+                    )
+                    collect(node.get("children") or [])
+
+            collect(tree)
+            return flat[:count]
+        except Exception as exc:
+            return [_error("列出菜单", exc)]
+
+    async def list_dict_types(limit: int = 30) -> list[dict[str, Any]]:
+        """列出字典类型（名称、编码、状态）。"""
+        try:
+            count = max(1, min(int(limit or 30), _MAX_ENTRIES))
+            async with async_db_session() as db:
+                page = await DictTypeService(auth, db).page(1, count, DictTypeQueryParam())
+            return [
+                {
+                    "id": item.id,
+                    "dict_name": item.dict_name,
+                    "dict_type": item.dict_type,
+                    "status": item.status,
+                }
+                for item in page.items
+            ]
+        except Exception as exc:
+            return [_error("列出字典类型", exc)]
+
+    async def list_job_logs(limit: int = 20) -> list[dict[str, Any]]:
+        """列出最近的定时任务执行日志。"""
+        try:
+            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            async with async_db_session() as db:
+                page = await JobService(auth, db).get_job_log_page(1, count, JobQueryParam())
+            return [
+                {
+                    "job_id": item.job_id,
+                    "job_name": item.job_name,
+                    "trigger_type": item.trigger_type,
+                    "status": item.status,
+                    "error": (item.error or "")[:120],
+                }
+                for item in page.items
+            ]
+        except Exception as exc:
+            return [_error("列出任务执行日志", exc)]
+
+    async def list_online_users(limit: int = 30) -> list[dict[str, Any]]:
+        """列出在线会话（用户名、昵称、登录 IP/时间），不含手机号和邮箱。"""
+        if redis is None:
+            return [{"error": "Redis 不可用"}]
+        try:
+            count = max(1, min(int(limit or 30), _MAX_ENTRIES))
+            async with async_db_session() as db:
+                rows = await OnlineService.get_online_list(redis, db=db)
+            return [
+                {
+                    "user_name": item.get("user_name"),
+                    "name": item.get("name"),
+                    "ipaddr": item.get("ipaddr"),
+                    "login_time": item.get("login_time"),
+                    "browser": item.get("browser"),
+                }
+                for item in rows[:count]
+            ]
+        except Exception as exc:
+            return [_error("列出在线用户", exc)]
+
     async def redis_keys(pattern: str = "*", limit: int = 50) -> dict[str, Any]:
         """按模式浏览 Redis 键名（只返回键名，不读取值）。"""
         if redis is None:
@@ -313,6 +405,42 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                 "列出部门名称、编码、父部门和状态",
                 list_departments,
                 permission="module_system:dept:query",
+            )
+        )
+    if _has_permission(auth, "module_system:menu:query"):
+        tools.append(
+            ReadonlyToolSpec(
+                "list_menus",
+                "列出菜单标题、权限标识、类型和状态",
+                list_menus,
+                permission="module_system:menu:query",
+            )
+        )
+    if _has_permission(auth, "module_system:dict_type:query"):
+        tools.append(
+            ReadonlyToolSpec(
+                "list_dict_types",
+                "列出字典类型名称、编码和状态",
+                list_dict_types,
+                permission="module_system:dict_type:query",
+            )
+        )
+    if _has_permission(auth, "module_task:cronjob:job:query"):
+        tools.append(
+            ReadonlyToolSpec(
+                "list_job_logs",
+                "列出最近的定时任务执行日志",
+                list_job_logs,
+                permission="module_task:cronjob:job:query",
+            )
+        )
+    if _has_permission(auth, "module_monitor:online:query"):
+        tools.append(
+            ReadonlyToolSpec(
+                "list_online_users",
+                "列出在线会话的用户名、昵称、登录 IP 和登录时间",
+                list_online_users,
+                permission="module_monitor:online:query",
             )
         )
     if _has_permission(auth, "module_monitor:cache:query"):

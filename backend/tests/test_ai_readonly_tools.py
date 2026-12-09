@@ -65,6 +65,9 @@ def _authorized_tools(redis=None):
             "module_task:workflow:query",
             "module_system:notice:query",
             "module_system:dept:query",
+            "module_system:menu:query",
+            "module_system:dict_type:query",
+            "module_monitor:online:query",
         ],
     )
     return build_readonly_tools(auth, redis)
@@ -81,6 +84,10 @@ def test_tool_list_is_readonly_and_has_no_injected_params() -> None:
         "list_workflows",
         "list_notices",
         "list_departments",
+        "list_menus",
+        "list_dict_types",
+        "list_job_logs",
+        "list_online_users",
         "redis_keys",
     ]
     forbidden = {"auth", "self", "cls", "redis", "db"}
@@ -93,6 +100,10 @@ def test_tool_list_is_readonly_and_has_no_injected_params() -> None:
         "list_workflows": "module_task:workflow:query",
         "list_notices": "module_system:notice:query",
         "list_departments": "module_system:dept:query",
+        "list_menus": "module_system:menu:query",
+        "list_dict_types": "module_system:dict_type:query",
+        "list_job_logs": "module_task:cronjob:job:query",
+        "list_online_users": "module_monitor:online:query",
         "redis_keys": "module_monitor:cache:query",
     }
     for tool in tools:
@@ -197,7 +208,7 @@ def test_chat_service_tools_switch_off_keeps_behavior() -> None:
     setattr(service, "redis", None)
     assert service._chat_tools(False) == []
     enabled = service._chat_tools(True)
-    assert len(enabled) == 14
+    assert len(enabled) == 18
     assert all(callable(item) for item in enabled)
 
 
@@ -226,7 +237,7 @@ def test_readonly_tools_require_matching_permissions() -> None:
     auth = SimpleNamespace(user=SimpleNamespace(is_superuser=False), permissions=["module_monitor:server:query"])
     assert [tool.name for tool in build_readonly_tools(auth, None)] == ["server_status"]
     superuser = SimpleNamespace(user=SimpleNamespace(is_superuser=True), permissions=[])
-    assert len(build_readonly_tools(superuser, None)) == 9
+    assert len(build_readonly_tools(superuser, None)) == 13
 
 
 async def test_audit_wrapper_records_result(monkeypatch: pytest.MonkeyPatch) -> None:
