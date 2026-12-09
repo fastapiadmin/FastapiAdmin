@@ -131,3 +131,26 @@ async def delete_document(name: str) -> dict[str, Any]:
     knowledge = await get_knowledge()
     ok = await asyncio.to_thread(knowledge.vector_db.delete_by_name, name)
     return {"name": name, "deleted": bool(ok)}
+
+
+async def ingest_file(filename: str, content: bytes, source: str = "upload") -> dict[str, Any]:
+    """通过 Agno reader 解析 PDF/Word/TXT/Markdown 并写入知识库。"""
+    import tempfile
+    from pathlib import Path
+
+    suffix = Path(filename).suffix.lower()
+    if suffix not in {".pdf", ".docx", ".txt", ".md", ".markdown"}:
+        raise ValueError("仅支持 PDF、DOCX、TXT、Markdown 文件")
+    knowledge = await get_knowledge()
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        tmp.write(content)
+        temp_path = tmp.name
+    try:
+        await knowledge.ainsert(
+            name=filename,
+            path=temp_path,
+            metadata={"source": source, "title": filename, "original_name": filename},
+        )
+    finally:
+        Path(temp_path).unlink(missing_ok=True)
+    return {"title": filename, "source": source, "status": "indexed"}

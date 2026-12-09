@@ -73,6 +73,17 @@ export const AiChatAPI = {
     });
   },
 
+  uploadKnowledge(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/knowledge/upload`,
+      method: "post",
+      data: form,
+      timeout: 180000,
+    });
+  },
+
   ingestKnowledge(body: { title: string; content: string; source?: string }) {
     return request<ApiResponse<Record<string, any>>>({
       url: `${API_PATH}/knowledge/text`,

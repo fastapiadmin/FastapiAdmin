@@ -15,6 +15,8 @@ fastapi==0.138.2                       # Web 框架
 fastembed==0.9.1                      # 本地 embedding（知识库）
 numpy==2.5.5                          # FastEmbed 向量计算
 pgvector==0.4.2                       # PostgreSQL 向量类型
+pypdf==6.1.1                          # PDF 知识库解析
+python-docx==1.2.0                    # Word 知识库解析
 psycopg[binary]==3.3.2                # 独立 PostgreSQL 向量库驱动
 greenlet==3.5.2                        # SQLAlchemy 异步必需
 httpx==0.28.1                          # HTTP 客户端

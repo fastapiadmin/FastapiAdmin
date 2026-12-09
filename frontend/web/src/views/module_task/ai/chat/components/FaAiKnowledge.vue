@@ -19,6 +19,16 @@
         </ElFormItem>
         <div class="knowledge-form__footer">
           <ElInput v-model="form.source" class="knowledge-source" placeholder="来源，默认 manual" />
+          <input
+            ref="fileInput"
+            type="file"
+            accept=".pdf,.docx,.txt,.md,.markdown"
+            class="knowledge-file-input"
+            @change="onFileSelected"
+          />
+          <ElButton :loading="uploading" :icon="Upload" @click="fileInput?.click()">
+            上传文档
+          </ElButton>
           <ElButton type="primary" :loading="submitting" @click="submit">写入知识库</ElButton>
         </div>
       </ElForm>
@@ -49,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { Collection } from "@element-plus/icons-vue";
+import { Collection, Upload } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import AiChatAPI, { type AiKnowledgeDoc } from "@/api/module_task/ai/chat";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
@@ -61,6 +71,8 @@ const docs = ref<AiKnowledgeDoc[]>([]);
 const loading = ref(false);
 const error = ref("");
 const submitting = ref(false);
+const uploading = ref(false);
+const fileInput = ref<HTMLInputElement | null>(null);
 const form = reactive({ title: "", content: "", source: "manual" });
 
 async function load() {
@@ -105,6 +117,27 @@ async function submit() {
   }
 }
 
+async function onFileSelected(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  if (file.size > 20 * 1024 * 1024) {
+    ElMessage.warning("文件不能超过 20MB");
+    return;
+  }
+  uploading.value = true;
+  try {
+    await AiChatAPI.uploadKnowledge(file);
+    ElMessage.success("文档已写入知识库");
+    await load();
+  } catch {
+    ElMessage.error("文档解析或写入失败");
+  } finally {
+    uploading.value = false;
+  }
+}
+
 async function remove(doc: AiKnowledgeDoc) {
   try {
     await ElMessageBox.confirm(`删除知识文档「${doc.name}」？`, "确认删除", {
@@ -133,6 +166,10 @@ async function remove(doc: AiKnowledgeDoc) {
 
 .knowledge-source {
   flex: 1;
+}
+
+.knowledge-file-input {
+  display: none;
 }
 
 .knowledge-divider {

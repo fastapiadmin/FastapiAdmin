@@ -2,7 +2,19 @@ import asyncio
 import json
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Path, Query, Security, WebSocket, WebSocketDisconnect, status
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    File,
+    Path,
+    Query,
+    Security,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -307,6 +319,29 @@ async def delete_knowledge_controller(
     except RuntimeError as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="知识文档已删除")
+
+
+@ChatRouter.post(
+    "/knowledge/upload",
+    summary="上传 PDF/Word/TXT/Markdown 到知识库（仅管理员）",
+    response_model=ResponseSchema[dict],
+)
+async def upload_knowledge_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    file: Annotated[UploadFile, File(description="知识库文档")],
+) -> JSONResponse:
+    from app.modules.task.ai.knowledge.service import ingest_file
+
+    if not auth.user.is_superuser:
+        raise CustomException(msg="仅超级管理员可以维护知识库")
+    content = await file.read()
+    if len(content) > 20 * 1024 * 1024:
+        raise CustomException(msg="文件不能超过 20MB")
+    try:
+        result = await ingest_file(file.filename or "document", content)
+    except (RuntimeError, ValueError) as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="文档已写入知识库")
 
 
 @ChatRouter.post(
