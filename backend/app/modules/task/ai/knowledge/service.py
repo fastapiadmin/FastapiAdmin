@@ -1,0 +1,78 @@
+"""知识库：PostgreSQL + pgvector + FastEmbed。
+
+只有配置了 VECTOR_DATABASE_URL 才启用；失败时返回明确状态，不影响聊天主流程。
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+from app.config.setting import settings
+from app.core.logger import logger
+
+_knowledge: Any | None = None
+_lock = asyncio.Lock()
+
+
+async def get_knowledge() -> Any:
+    """懒加载 Agno Knowledge + PgVector + FastEmbed。"""
+    global _knowledge
+    if not settings.VECTOR_DATABASE_URL:
+        raise RuntimeError("未配置 VECTOR_DATABASE_URL，知识库未启用")
+    if _knowledge is not None:
+        return _knowledge
+    async with _lock:
+        if _knowledge is not None:
+            return _knowledge
+        from agno.knowledge.embedder.fastembed import FastEmbedEmbedder
+        from agno.knowledge.knowledge import Knowledge
+        from agno.vectordb.pgvector import PgVector
+
+        embedder = FastEmbedEmbedder(
+            id=settings.FASTEMBED_MODEL,
+            dimensions=settings.FASTEMBED_DIMENSIONS,
+        )
+        vector_db = PgVector(
+            table_name=settings.VECTOR_TABLE_NAME,
+            db_url=settings.VECTOR_DATABASE_URL,
+            embedder=embedder,
+            create_schema=True,
+        )
+        await vector_db.async_create()
+        _knowledge = Knowledge(
+            name="fastapiadmin_knowledge",
+            description="FastapiAdmin 操作手册与故障处理知识库",
+            vector_db=vector_db,
+            max_results=5,
+        )
+        logger.info("知识库已初始化: table={} model={}", settings.VECTOR_TABLE_NAME, settings.FASTEMBED_MODEL)
+        return _knowledge
+
+
+async def ingest_text(title: str, content: str, source: str = "manual") -> dict[str, Any]:
+    knowledge = await get_knowledge()
+    await knowledge.ainsert(
+        name=title,
+        text_content=content,
+        metadata={"source": source, "title": title},
+    )
+    return {"title": title, "source": source, "status": "indexed"}
+
+
+async def search_knowledge(query: str, limit: int = 5) -> dict[str, Any]:
+    knowledge = await get_knowledge()
+    count = max(1, min(int(limit or 5), 10))
+    docs = await knowledge.asearch(query, max_results=count)
+    return {
+        "query": query,
+        "total": len(docs),
+        "items": [
+            {
+                "title": doc.name or "",
+                "content": str(doc.content or "")[:800],
+                "source": (doc.metadata or {}).get("source", "manual") if doc.metadata else "manual",
+            }
+            for doc in docs
+        ],
+    }

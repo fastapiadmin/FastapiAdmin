@@ -238,7 +238,7 @@ RUN pip install --no-cache-dir \\
 COPY backend/ /home/
 # 运行时需要写入的目录（日志、上传、迁移版本目录）预先建好并交给运行用户
 RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin app \\
- && mkdir -p /home/logs /home/static/upload /home/alembic/versions \\
+ && mkdir -p /home/logs /home/static/upload /home/alembic/versions /home/.cache/fastembed /home/.cache/huggingface \\
  && chown -R app:app /home
 USER app
 EXPOSE 8001

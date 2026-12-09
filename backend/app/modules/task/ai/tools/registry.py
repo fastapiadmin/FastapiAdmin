@@ -377,6 +377,15 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         except Exception as exc:
             return _error("列出在线用户", exc)
 
+    async def search_knowledge_docs(query: str, limit: int = 5) -> dict[str, Any]:
+        """检索知识库文档，返回标题、内容片段和来源。"""
+        try:
+            from app.modules.task.ai.knowledge.service import search_knowledge
+
+            return await search_knowledge(query, limit)
+        except Exception as exc:
+            return _error("检索知识库", exc)
+
     async def redis_keys(pattern: str = "*", limit: int = 50) -> dict[str, Any]:
         """按模式浏览 Redis 键名（只返回键名，不读取值）。"""
         if redis is None:
@@ -495,6 +504,15 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                 "汇总在线会话数和用户数并返回部分会话",
                 list_online_users,
                 permission="module_monitor:online:query",
+            )
+        )
+    if _has_permission(auth, "module_task:ai:chat:query"):
+        tools.append(
+            ReadonlyToolSpec(
+                "search_knowledge",
+                "检索知识库中的操作手册、故障处理和业务文档",
+                search_knowledge_docs,
+                permission="module_task:ai:chat:query",
             )
         )
     if _has_permission(auth, "module_monitor:cache:query"):

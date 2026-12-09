@@ -204,6 +204,21 @@ class AiToolProposeOutSchema(BaseModel):
     expires_in: int
 
 
+class AiKnowledgeIngestSchema(BaseModel):
+    """知识库文本写入"""
+
+    title: str = Field(..., min_length=1, max_length=200)
+    content: str = Field(..., min_length=1, max_length=50000)
+    source: str = Field(default="manual", max_length=100)
+
+
+class AiKnowledgeSearchSchema(BaseModel):
+    """知识库检索"""
+
+    query: str = Field(..., min_length=1, max_length=500)
+    limit: int = Field(default=5, ge=1, le=10)
+
+
 class AiOpsDigestSchema(BaseModel):
     """AI 运维值班摘要"""
 

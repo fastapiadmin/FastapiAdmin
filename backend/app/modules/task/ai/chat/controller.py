@@ -19,6 +19,8 @@ from app.modules.system.log.service import OperationLogService
 from .schema import (
     AiChatRequestSchema,
     AiChatResponseSchema,
+    AiKnowledgeIngestSchema,
+    AiKnowledgeSearchSchema,
     AiModelConfigListResponse,
     AiModelConfigSchema,
     AiModelOptionSchema,
@@ -245,6 +247,44 @@ async def list_ai_tools_controller(
         for spec in tools
     ]
     return SuccessResponse(data=result, msg="查询可用工具成功")
+
+
+@ChatRouter.post(
+    "/knowledge/text",
+    summary="写入知识库文本（仅管理员）",
+    response_model=ResponseSchema[dict],
+)
+async def ingest_knowledge_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    data: Annotated[AiKnowledgeIngestSchema, Body()],
+) -> JSONResponse:
+    from app.modules.task.ai.knowledge.service import ingest_text
+
+    if not auth.user.is_superuser:
+        raise CustomException(msg="仅超级管理员可以维护知识库")
+    try:
+        result = await ingest_text(data.title, data.content, data.source)
+    except RuntimeError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="知识已写入")
+
+
+@ChatRouter.post(
+    "/knowledge/search",
+    summary="检索知识库",
+    response_model=ResponseSchema[dict],
+)
+async def search_knowledge_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    data: Annotated[AiKnowledgeSearchSchema, Body()],
+) -> JSONResponse:
+    from app.modules.task.ai.knowledge.service import search_knowledge
+
+    try:
+        result = await search_knowledge(data.query, data.limit)
+    except RuntimeError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="知识库检索成功")
 
 
 @ChatRouter.post(

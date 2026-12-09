@@ -285,6 +285,11 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = ""
     OPENAI_BASE_URL: str = ""  # API Base URL，如 https://api.minimax.chat/v1
+    # 知识库：独立 PostgreSQL + pgvector，不占用业务 MySQL
+    VECTOR_DATABASE_URL: str = ""
+    VECTOR_TABLE_NAME: str = "fastapiadmin_knowledge"
+    FASTEMBED_MODEL: str = "BAAI/bge-small-zh-v1.5"
+    FASTEMBED_DIMENSIONS: int = 512
 
     @model_validator(mode="after")
     def _merge_localhost_hosts(self) -> "Settings":
