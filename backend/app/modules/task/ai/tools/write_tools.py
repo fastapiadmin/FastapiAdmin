@@ -289,48 +289,57 @@ def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
         except Exception as exc:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
 
-    return [
-        ReadonlyToolSpec(
-            "propose_pause_scheduled_job",
-            "发起暂停定时任务的确认请求；用户确认后才会真正暂停",
-            propose_pause_scheduled_job,
-            permission="module_task:cronjob:job:task",
-            risk="dangerous",
-            requires_confirmation=True,
-        ),
-        ReadonlyToolSpec(
-            "propose_resume_scheduled_job",
-            "发起恢复定时任务的确认请求；用户确认后才会真正恢复",
-            propose_resume_scheduled_job,
-            permission="module_task:cronjob:job:task",
-            risk="dangerous",
-            requires_confirmation=True,
-        ),
-        ReadonlyToolSpec(
-            "propose_add_ticket_comment",
-            "发起给工单添加评论的确认请求；用户确认后才会真正写入",
-            propose_add_ticket_comment,
-            permission="module_task:ai:chat:create",
-            risk="write",
-            requires_confirmation=True,
-        ),
-        ReadonlyToolSpec(
-            "propose_update_ticket_status",
-            "发起更新工单状态的确认请求；用户确认后才会真正修改",
-            propose_update_ticket_status,
-            permission="module_task:ai:chat:create",
-            risk="write",
-            requires_confirmation=True,
-        ),
-        ReadonlyToolSpec(
-            "propose_create_ticket",
-            "发起创建工单的确认请求；用户确认后才会真正创建",
-            propose_create_ticket,
-            permission="module_task:ai:chat:create",
-            risk="write",
-            requires_confirmation=True,
+    proposals: list[Any] = []
+    if _check_permission(auth, WRITE_TOOLS["pause_scheduled_job"].permission):
+        proposals.extend(
+            [
+                ReadonlyToolSpec(
+                    "propose_pause_scheduled_job",
+                    "发起暂停定时任务的确认请求；用户确认后才会真正暂停",
+                    propose_pause_scheduled_job,
+                    permission="module_task:cronjob:job:task",
+                    risk="dangerous",
+                    requires_confirmation=True,
+                ),
+                ReadonlyToolSpec(
+                    "propose_resume_scheduled_job",
+                    "发起恢复定时任务的确认请求；用户确认后才会真正恢复",
+                    propose_resume_scheduled_job,
+                    permission="module_task:cronjob:job:task",
+                    risk="dangerous",
+                    requires_confirmation=True,
+                ),
+            ]
         )
-    ]
+    proposals.extend(
+        [
+            ReadonlyToolSpec(
+                "propose_add_ticket_comment",
+                "发起给工单添加评论的确认请求；用户确认后才会真正写入",
+                propose_add_ticket_comment,
+                permission="module_task:ai:chat:create",
+                risk="write",
+                requires_confirmation=True,
+            ),
+            ReadonlyToolSpec(
+                "propose_update_ticket_status",
+                "发起更新工单状态的确认请求；用户确认后才会真正修改",
+                propose_update_ticket_status,
+                permission="module_task:ai:chat:create",
+                risk="write",
+                requires_confirmation=True,
+            ),
+            ReadonlyToolSpec(
+                "propose_create_ticket",
+                "发起创建工单的确认请求；用户确认后才会真正创建",
+                propose_create_ticket,
+                permission="module_task:ai:chat:create",
+                risk="write",
+                requires_confirmation=True,
+            ),
+        ]
+    )
+    return proposals
 
 
 async def list_pending_tools(auth: AuthSchema, redis: Any) -> list[dict[str, Any]]:

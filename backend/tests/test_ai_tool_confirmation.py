@@ -158,3 +158,22 @@ def test_all_write_handlers_are_async() -> None:
 
     for spec in write_tools.WRITE_TOOLS.values():
         assert inspect.iscoroutinefunction(spec.handler), f"{spec.name} handler must be async"
+
+
+def test_proposal_tools_follow_tool_permissions() -> None:
+    from app.modules.task.ai.tools.write_tools import build_proposal_tools
+
+    class _Redis:
+        pass
+
+    ticket_only = _auth(permissions=["module_task:ai:chat:create"])
+    names = {spec.name for spec in build_proposal_tools(ticket_only, _Redis())}
+    assert "propose_create_ticket" in names
+    assert "propose_pause_scheduled_job" not in names
+
+    scheduler = _auth(
+        permissions=["module_task:ai:chat:create", "module_task:cronjob:job:task"]
+    )
+    names = {spec.name for spec in build_proposal_tools(scheduler, _Redis())}
+    assert "propose_pause_scheduled_job" in names
+    assert "propose_resume_scheduled_job" in names

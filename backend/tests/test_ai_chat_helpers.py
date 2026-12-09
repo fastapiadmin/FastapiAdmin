@@ -49,7 +49,7 @@ def test_chat_tools_normal_user_gets_only_own_proposal() -> None:
     )
     svc.redis = None
     tools = svc._chat_tools(True)
-    assert len(tools) == 5
+    assert len(tools) == 3
     assert all(callable(tool) for tool in tools)
 
 
