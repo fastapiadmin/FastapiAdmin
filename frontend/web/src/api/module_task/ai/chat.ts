@@ -42,11 +42,11 @@ export const AiChatAPI = {
     });
   },
 
-  chat(body: { message: string; session_id?: string | null }) {
+  chat(body: { message: string; session_id?: string | null; use_tools?: boolean }) {
     return request<ApiResponse<AiChatResponse>>({
       url: `${API_PATH}/ai-chat`,
       method: "post",
-      data: body,
+      data: { ...body, use_tools: body.use_tools ?? true },
     });
   },
 

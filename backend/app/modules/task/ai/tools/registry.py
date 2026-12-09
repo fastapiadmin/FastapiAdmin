@@ -21,6 +21,8 @@ from app.core.database import async_db_session
 from app.core.logger import logger
 from app.modules.monitor.cache.browser import RedisBrowserService
 from app.modules.monitor.server.service import ServerService
+from app.modules.system.user.schema import UserQueryParam
+from app.modules.system.user.service import UserService
 from app.modules.task.cronjob.job.model import JobModel
 
 # 单次返回的条目上限（防止把大结果塞进上下文）
@@ -96,6 +98,26 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         except Exception as exc:
             return [_error("列出定时任务", exc)]
 
+    async def list_users(limit: int = 20) -> list[dict[str, Any]]:
+        """列出用户（只返回账号、昵称、状态、部门，不返回手机号/邮箱/密码）。"""
+        try:
+            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            async with async_db_session() as db:
+                page = await UserService(auth, db).page(1, count, UserQueryParam())
+            return [
+                {
+                    "id": item.id,
+                    "username": item.username,
+                    "name": item.name,
+                    "status": item.status,
+                    "dept_name": item.dept_name,
+                    "is_superuser": item.is_superuser,
+                }
+                for item in page.items
+            ]
+        except Exception as exc:
+            return [_error("列出用户", exc)]
+
     async def redis_keys(pattern: str = "*", limit: int = 50) -> dict[str, Any]:
         """按模式浏览 Redis 键名（只返回键名，不读取值）。"""
         if redis is None:
@@ -124,6 +146,15 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                 "列出最近的定时任务及其状态",
                 cron_jobs,
                 permission="module_task:cronjob:job:query",
+            )
+        )
+    if _has_permission(auth, "module_system:user:query"):
+        tools.append(
+            ReadonlyToolSpec(
+                "list_users",
+                "列出用户账号、昵称、状态和部门（脱敏，不含手机号/邮箱）",
+                list_users,
+                permission="module_system:user:query",
             )
         )
     if _has_permission(auth, "module_monitor:cache:query"):

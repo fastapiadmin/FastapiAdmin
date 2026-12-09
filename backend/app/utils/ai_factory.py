@@ -12,7 +12,11 @@ class AgnoFactory:
 
     # 配置常量
     AGENT_DESCRIPTION = "你是一个有用的AI助手，可以帮助用户回答问题和提供帮助。"
-    AGENT_INSTRUCTIONS = ["保持回答简洁明了", "如果不确定，请说明"]
+    AGENT_INSTRUCTIONS = [
+        "保持回答简洁明了",
+        "如果不确定，请说明",
+        "需要系统数据时优先调用提供的工具，不要声称无法访问系统数据",
+    ]
     AGENT_EXPECTED_OUTPUT = "中文回答"
     AGENT_TEMPERATURE = 0.7
     NUM_HISTORY_RUNS = 3
@@ -90,6 +94,7 @@ class AgnoFactory:
             session_id=session_id,
             model=OpenAILike(**model_kwargs),
             members=[fastapiadmin_agent],
+            tools=list(tools or []),
             instructions=self.AGENT_INSTRUCTIONS,
             expected_output=self.AGENT_EXPECTED_OUTPUT,
             add_datetime_to_context=True,

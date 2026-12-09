@@ -59,6 +59,7 @@ def _authorized_tools(redis=None):
             "module_monitor:server:query",
             "module_monitor:cache:query",
             "module_task:cronjob:job:query",
+            "module_system:user:query",
         ],
     )
     return build_readonly_tools(auth, redis)
@@ -69,12 +70,14 @@ def test_tool_list_is_readonly_and_has_no_injected_params() -> None:
     assert [tool.name for tool in tools] == [
         "server_status",
         "cron_jobs",
+        "list_users",
         "redis_keys",
     ]
     forbidden = {"auth", "self", "cls", "redis", "db"}
     expected_permissions = {
         "server_status": "module_monitor:server:query",
         "cron_jobs": "module_task:cronjob:job:query",
+        "list_users": "module_system:user:query",
         "redis_keys": "module_monitor:cache:query",
     }
     for tool in tools:
@@ -179,7 +182,7 @@ def test_chat_service_tools_switch_off_keeps_behavior() -> None:
     setattr(service, "redis", None)
     assert service._chat_tools(False) == []
     enabled = service._chat_tools(True)
-    assert len(enabled) == 8
+    assert len(enabled) == 9
     assert all(callable(item) for item in enabled)
 
 
@@ -208,7 +211,7 @@ def test_readonly_tools_require_matching_permissions() -> None:
     auth = SimpleNamespace(user=SimpleNamespace(is_superuser=False), permissions=["module_monitor:server:query"])
     assert [tool.name for tool in build_readonly_tools(auth, None)] == ["server_status"]
     superuser = SimpleNamespace(user=SimpleNamespace(is_superuser=True), permissions=[])
-    assert len(build_readonly_tools(superuser, None)) == 3
+    assert len(build_readonly_tools(superuser, None)) == 4
 
 
 async def test_audit_wrapper_records_result(monkeypatch: pytest.MonkeyPatch) -> None:

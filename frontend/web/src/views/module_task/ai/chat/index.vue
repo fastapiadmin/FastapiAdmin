@@ -230,7 +230,7 @@ const addMessage = (type: "user" | "assistant", content: string, files?: Uploade
     type,
     content,
     timestamp: Date.now(),
-    collapsed: content.length > 200,
+    collapsed: false,
     files,
     loading: type === "assistant" ? true : false,
   });
@@ -240,7 +240,7 @@ const finishLoadingMessages = () => {
   messages.value.forEach((msg) => {
     if (msg.type === "assistant" && msg.loading) {
       msg.loading = false;
-      msg.collapsed = msg.content.length > 200;
+      msg.collapsed = false;
     }
   });
 };
@@ -284,6 +284,8 @@ const handleSendMessage = async (message: string, files?: UploadedFile[]) => {
           message,
           session_id: currentSessionId.value,
           files: files?.map((f) => ({ name: f.name, type: f.type, size: f.size })),
+          // 工具由后端按权限逐项过滤；这里只打开开关
+          use_tools: true,
         })
       );
       // 注意：sending 状态保持为 true，等待 [DONE] / [STOPPED] 标记清除
@@ -349,7 +351,7 @@ const handleSelectSession = async (session: ChatSession) => {
             type: msg.role,
             content: msg.content,
             timestamp: Date.now(),
-            collapsed: msg.content.length > 200,
+            collapsed: false,
             loading: false,
           });
         }
