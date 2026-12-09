@@ -63,7 +63,8 @@ async def ingest_text(title: str, content: str, source: str = "manual") -> dict[
 async def search_knowledge(query: str, limit: int = 5) -> dict[str, Any]:
     knowledge = await get_knowledge()
     count = max(1, min(int(limit or 5), 10))
-    docs = await knowledge.asearch(query, max_results=count)
+    # Agno 的 asearch 在部分 PgVector/线程组合下会丢失 distance；这里显式走同步 search 的线程池。
+    docs = await asyncio.to_thread(knowledge.search, query, max_results=count)
     return {
         "query": query,
         "total": len(docs),
