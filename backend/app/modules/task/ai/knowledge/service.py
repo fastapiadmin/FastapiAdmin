@@ -71,7 +71,7 @@ async def search_knowledge(query: str, limit: int = 5) -> dict[str, Any]:
             {
                 "title": doc.name or "",
                 "content": str(doc.content or "")[:800],
-                "source": (doc.metadata or {}).get("source", "manual") if doc.metadata else "manual",
+                "source": (doc.meta_data or {}).get("source", "manual") if doc.meta_data else "manual",
             }
             for doc in docs
         ],

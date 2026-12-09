@@ -145,6 +145,7 @@ services:
       FASTEMBED_DIMENSIONS: "${FASTEMBED_DIMENSIONS:-512}"
       HF_HOME: "/home/.cache/huggingface"
       FASTEMBED_CACHE_PATH: "/home/.cache/fastembed"
+      HF_ENDPOINT: "${HF_ENDPOINT:-https://hf-mirror.com}"
       # 信任反向代理（nginx）传来的 X-Forwarded-Proto/For：否则 prod 的
       # HTTPSRedirectMiddleware 会把 https 请求误判为 http 造成 301 循环。
       # 只信任应用网络子网（默认 10.255.178.0/24），不要用 "*"——否则客户端可伪造
