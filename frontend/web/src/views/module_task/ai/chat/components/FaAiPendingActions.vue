@@ -35,13 +35,7 @@
       </div>
       <ElDivider class="ai-pending__divider">最近执行记录</ElDivider>
       <div class="ai-pending__filter">
-        <ElSelect
-          v-model="auditTool"
-          size="small"
-          placeholder="全部工具"
-          clearable
-          @change="loadAudits"
-        >
+        <ElSelect v-model="auditTool" size="small" placeholder="全部工具" clearable>
           <ElOption label="全部工具" value="" />
           <ElOption label="创建工单" value="create_ticket" />
           <ElOption label="更新工单状态" value="update_ticket_status" />
@@ -127,6 +121,10 @@ function openDrawer() {
   void loadPending();
   void loadAudits();
 }
+
+watch(auditTool, () => {
+  void loadAudits();
+});
 
 async function loadAudits() {
   if (auditLoading.value) return;
