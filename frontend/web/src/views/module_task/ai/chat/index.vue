@@ -55,6 +55,7 @@
             :is-connected="isConnected"
             @send="handleSendMessage"
             @stop="handleStopMessage"
+            @open-config="configDrawerVisible = true"
           />
         </div>
       </div>

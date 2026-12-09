@@ -83,6 +83,10 @@
                   <ElDropdownItem v-if="items.length === 0" disabled>
                     <span class="dropdown-empty">暂未配置模型，请到"设置 → 配置中心"添加</span>
                   </ElDropdownItem>
+                  <ElDropdownItem command="__custom__" divided>
+                    <ElIcon class="dropdown-icon"><Setting /></ElIcon>
+                    <span class="dropdown-label">自定义</span>
+                  </ElDropdownItem>
                 </ElDropdownMenu>
               </template>
             </ElDropdown>
@@ -140,6 +144,7 @@ import {
   ArrowDown,
   ChatLineSquare,
   MagicStick,
+  Setting,
 } from "@element-plus/icons-vue";
 import type { UploadFile } from "element-plus";
 import type { UploadedFile } from "../types";
@@ -158,6 +163,7 @@ interface Emits {
   (e: "send", message: string, files?: UploadedFile[]): void;
   (e: "stop"): void;
   (e: "model-changed"): void;
+  (e: "open-config"): void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -200,6 +206,10 @@ const handleDropdownVisible = (visible: boolean) => {
 
 const handleSelectModel = async (command: string) => {
   dropdownVisible.value = false;
+  if (command === "__custom__") {
+    emit("open-config");
+    return;
+  }
   if (command === activeId.value) return;
   switching.value = true;
   try {
