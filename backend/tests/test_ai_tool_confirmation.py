@@ -118,3 +118,14 @@ async def test_pending_list_is_user_scoped(monkeypatch: pytest.MonkeyPatch) -> N
     pending = await write_tools.list_pending_tools(_auth(user_id=1), redis)
     assert len(pending) == 1
     assert pending[0]["arguments"]["title"] == "用户一"
+
+
+@pytest.mark.asyncio
+async def test_update_ticket_status_proposal_summary() -> None:
+    redis = _Redis()
+    proposed = await write_tools.propose_tool(
+        _auth(), redis, "update_ticket_status", {"ticket_id": 7, "status": 2}
+    )
+    assert proposed["tool_name"] == "update_ticket_status"
+    assert "工单 #7" in proposed["summary"]
+    assert "已完成" in proposed["summary"]

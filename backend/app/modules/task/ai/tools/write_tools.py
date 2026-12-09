@@ -9,9 +9,11 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import BaseModel, Field
+
 from app.core.base_schema import AuthSchema
 from app.core.database import async_db_session
-from app.modules.system.ticket.schema import TicketCreateSchema
+from app.modules.system.ticket.schema import TicketCreateSchema, TicketUpdateSchema
 from app.modules.system.ticket.service import TicketService
 
 from .audit import write_tool_audit
@@ -30,10 +32,26 @@ class WriteToolSpec:
     handler: Callable[[AuthSchema, dict[str, Any]], Awaitable[Any]]
 
 
+class TicketStatusUpdateSchema(BaseModel):
+    """AI 更新工单状态的参数。"""
+
+    ticket_id: int = Field(..., ge=1, description="工单 ID")
+    status: int = Field(..., ge=0, le=3, description="0 待处理 / 1 处理中 / 2 已完成 / 3 已关闭")
+
+
 async def _create_ticket(auth: AuthSchema, arguments: dict[str, Any]) -> dict[str, Any]:
     data = TicketCreateSchema(**arguments)
     async with async_db_session() as db, db.begin():
         ticket = await TicketService(auth, db).create(data)
+    return ticket.model_dump(mode="json")
+
+
+async def _update_ticket_status(auth: AuthSchema, arguments: dict[str, Any]) -> dict[str, Any]:
+    params = TicketStatusUpdateSchema(**arguments)
+    async with async_db_session() as db, db.begin():
+        ticket = await TicketService(auth, db).update(
+            params.ticket_id, TicketUpdateSchema(status=params.status)
+        )
     return ticket.model_dump(mode="json")
 
 
@@ -45,7 +63,15 @@ WRITE_TOOLS: dict[str, WriteToolSpec] = {
         risk="write",
         input_schema=TicketCreateSchema,
         handler=_create_ticket,
-    )
+    ),
+    "update_ticket_status": WriteToolSpec(
+        name="update_ticket_status",
+        description="更新工单状态，需要用户确认后才会执行",
+        permission="module_task:ai:chat:create",
+        risk="write",
+        input_schema=TicketStatusUpdateSchema,
+        handler=_update_ticket_status,
+    ),
 }
 
 
@@ -57,6 +83,9 @@ def _check_permission(auth: AuthSchema, permission: str) -> bool:
 
 
 def _summary(spec: WriteToolSpec, arguments: dict[str, Any]) -> str:
+    if spec.name == "update_ticket_status":
+        labels = {0: "待处理", 1: "处理中", 2: "已完成", 3: "已关闭"}
+        return f"将工单 #{arguments.get('ticket_id')} 状态改为「{labels.get(arguments.get('status'), '未知')}」"
     title = arguments.get("title") or "未命名工单"
     return f"将创建工单「{title}」"
 
@@ -152,7 +181,27 @@ def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
         except Exception as exc:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
 
+    async def propose_update_ticket_status(ticket_id: int, status: int) -> dict[str, Any]:
+        """发起更新工单状态的确认请求，不直接修改工单。"""
+        try:
+            return await propose_tool(
+                auth,
+                redis,
+                "update_ticket_status",
+                {"ticket_id": ticket_id, "status": status},
+            )
+        except Exception as exc:
+            return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
+
     return [
+        ReadonlyToolSpec(
+            "propose_update_ticket_status",
+            "发起更新工单状态的确认请求；用户确认后才会真正修改",
+            propose_update_ticket_status,
+            permission="module_task:ai:chat:create",
+            risk="write",
+            requires_confirmation=True,
+        ),
         ReadonlyToolSpec(
             "propose_create_ticket",
             "发起创建工单的确认请求；用户确认后才会真正创建",
