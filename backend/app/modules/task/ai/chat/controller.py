@@ -253,14 +253,15 @@ async def list_ai_tools_audits_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
-    search: Annotated[OperationLogQueryParam, Query()],
+    tool_name: Annotated[str | None, Query(max_length=64, description="按工具名筛选")] = None,
 ) -> JSONResponse:
     # 普通用户只能看自己的 AI 工具记录；拥有日志查询权限的管理员可查看全部
+    search = OperationLogQueryParam()
     permissions = set(getattr(auth, "permissions", None) or [])
     can_view_all = bool(getattr(auth.user, "is_superuser", False)) or "module_system:log:query" in permissions
     if not can_view_all:
         search.username = auth.user.username
-    search.request_path = "/ai/tool/"
+    search.request_path = f"/ai/tool/{tool_name}" if tool_name else "/ai/tool/"
     result = await OperationLogService(auth, db).page(
         page_no=page.page_no,
         page_size=page.page_size,

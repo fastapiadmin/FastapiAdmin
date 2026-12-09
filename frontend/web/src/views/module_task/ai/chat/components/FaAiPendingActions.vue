@@ -34,6 +34,22 @@
         </div>
       </div>
       <ElDivider class="ai-pending__divider">最近执行记录</ElDivider>
+      <div class="ai-pending__filter">
+        <ElSelect
+          v-model="auditTool"
+          size="small"
+          placeholder="全部工具"
+          clearable
+          @change="loadAudits"
+        >
+          <ElOption label="全部工具" value="" />
+          <ElOption label="创建工单" value="create_ticket" />
+          <ElOption label="更新工单状态" value="update_ticket_status" />
+          <ElOption label="添加工单评论" value="add_ticket_comment" />
+          <ElOption label="暂停定时任务" value="pause_scheduled_job" />
+          <ElOption label="恢复定时任务" value="resume_scheduled_job" />
+        </ElSelect>
+      </div>
       <div v-if="auditLoading" class="ai-pending__state">加载中…</div>
       <div v-else-if="auditError" class="ai-pending__state">
         <ElText type="danger" size="small">执行记录加载失败</ElText>
@@ -88,6 +104,7 @@ const confirmingId = ref("");
 const audits = ref<AiToolAudit[]>([]);
 const auditLoading = ref(false);
 const auditError = ref(false);
+const auditTool = ref("");
 let timer: ReturnType<typeof setInterval> | undefined;
 
 async function loadPending() {
@@ -116,7 +133,11 @@ async function loadAudits() {
   auditLoading.value = true;
   auditError.value = false;
   try {
-    const res = await AiChatAPI.getToolAudits({ page_no: 1, page_size: 10 });
+    const res = await AiChatAPI.getToolAudits({
+      page_no: 1,
+      page_size: 10,
+      tool_name: auditTool.value || undefined,
+    });
     audits.value = res.data.data?.items || [];
   } catch {
     audits.value = [];
@@ -206,6 +227,16 @@ onUnmounted(() => {
   margin: 18px 0 12px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+.ai-pending__filter {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.ai-pending__filter .el-select {
+  width: 160px;
 }
 
 .ai-pending__audits {

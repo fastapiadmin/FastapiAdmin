@@ -58,7 +58,7 @@ export const AiChatAPI = {
   },
 
   // ============ AI 写操作确认 ============ //
-  getToolAudits(query: PageQuery) {
+  getToolAudits(query: PageQuery & { tool_name?: string }) {
     return request<ApiResponse<PageResult<AiToolAudit>>>({
       url: `${API_PATH}/tools/audits`,
       method: "get",
