@@ -169,7 +169,7 @@ class ChatService:
         session_id = await _ensure_session(crud, query.session_id)
 
         agno_factory = AgnoFactory()
-        tools = self._chat_tools(bool(query.use_tools))
+        tools = self._chat_tools(bool(query.use_tools), session_id=session_id)
         agent = agno_factory.create_agent(
             user_id=self.auth.user.username or "user",
             team_id=TEAM_ID,
@@ -211,7 +211,7 @@ class ChatService:
 
         logger.info("流式生成结束: session_id={} chunk_count={}", session_id, chunk_count)
 
-    def _chat_tools(self, enabled: bool) -> list[Any]:
+    def _chat_tools(self, enabled: bool, session_id: str | None = None) -> list[Any]:
         """按工具权限逐项授权；关闭时不注入任何工具。
 
         每个工具在注册表里声明自己的接口权限，构建函数负责过滤；
@@ -227,9 +227,9 @@ class ChatService:
 
         specs = [
             *build_readonly_tools(self.auth, self.redis),
-            *build_proposal_tools(self.auth, self.redis),
+            *build_proposal_tools(self.auth, self.redis, session_id=session_id),
         ]
-        return [audit_tool(spec, self.auth) for spec in specs]
+        return [audit_tool(spec, self.auth, session_id=session_id) for spec in specs]
 
     async def chat_non_stream(
         self,
@@ -249,7 +249,7 @@ class ChatService:
             session_id=sid,
             db=crud.db,
             model_config=model_config,
-            tools=self._chat_tools(use_tools),
+            tools=self._chat_tools(use_tools, session_id=sid),
         )
 
         try:

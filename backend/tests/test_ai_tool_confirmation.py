@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from typing import Any
 
@@ -177,3 +178,14 @@ def test_proposal_tools_follow_tool_permissions() -> None:
     names = {spec.name for spec in build_proposal_tools(scheduler, _Redis())}
     assert "propose_pause_scheduled_job" in names
     assert "propose_resume_scheduled_job" in names
+
+
+@pytest.mark.asyncio
+async def test_proposal_stores_session_id() -> None:
+    redis = _Redis()
+    await write_tools.propose_tool(
+        _auth(), redis, "create_ticket", {"title": "带会话"}, session_id="session-42"
+    )
+    raw = next(iter(redis.data.values()))
+    payload = json.loads(raw)
+    assert payload["session_id"] == "session-42"

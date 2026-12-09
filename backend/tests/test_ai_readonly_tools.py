@@ -255,8 +255,13 @@ async def test_audit_wrapper_records_result(monkeypatch: pytest.MonkeyPatch) -> 
         "demo", "demo tool", _tool, permission="module_task:ai:chat:query"
     )
     monkeypatch.setattr(audit_module, "write_tool_audit", _write)
-    wrapped = audit_module.audit_tool(spec, SimpleNamespace(user=SimpleNamespace(username="u")))
+    wrapped = audit_module.audit_tool(
+        spec,
+        SimpleNamespace(user=SimpleNamespace(username="u")),
+        session_id="session-1",
+    )
     assert await wrapped(1) == 2
     assert captured["tool_name"] == "demo"
     assert captured["result"] == 2
     assert captured["error"] is None
+    assert captured["session_id"] == "session-1"

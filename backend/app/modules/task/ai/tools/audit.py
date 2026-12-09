@@ -35,6 +35,7 @@ async def write_tool_audit(
     elapsed: float,
     error: str | None = None,
     confirmed: bool = False,
+    session_id: str | None = None,
 ) -> None:
     """写操作日志；审计失败只告警，不影响 AI 回答。"""
     from app.modules.system.log.model import OperationLogModel
@@ -59,7 +60,10 @@ async def write_tool_audit(
                     response_code=500 if error else 200,
                     response_json=json.dumps({"error": error} if error else {"result": response}, ensure_ascii=False),
                     process_time=f"{elapsed:.2f}s",
-                    description=f"AI 工具调用（{'已确认' if confirmed else '自动'}）：{tool_name}",
+                    description=(
+                        f"AI 工具调用（{'已确认' if confirmed else '自动'}）：{tool_name}"
+                        + (f" | session={session_id}" if session_id else "")
+                    )[:255],
                     request_ip="ai",
                 )
             )
@@ -67,7 +71,9 @@ async def write_tool_audit(
         logger.exception("AI 工具审计写入失败: tool={} user={}", tool_name, username)
 
 
-def audit_tool(spec: Any, auth: AuthSchema) -> Callable[..., Awaitable[Any]]:
+def audit_tool(
+    spec: Any, auth: AuthSchema, session_id: str | None = None
+) -> Callable[..., Awaitable[Any]]:
     """包装工具函数，保持原签名（Agno 仍按原参数调用）。"""
 
     @wraps(spec.func)
@@ -83,6 +89,7 @@ def audit_tool(spec: Any, auth: AuthSchema) -> Callable[..., Awaitable[Any]]:
                 result=None,
                 elapsed=time.perf_counter() - started,
                 error=f"{type(exc).__name__}: {exc}"[:300],
+                session_id=session_id,
             )
             raise
         await write_tool_audit(
@@ -92,6 +99,7 @@ def audit_tool(spec: Any, auth: AuthSchema) -> Callable[..., Awaitable[Any]]:
             result=result,
             elapsed=time.perf_counter() - started,
             error=None,
+            session_id=session_id,
         )
         return result
 

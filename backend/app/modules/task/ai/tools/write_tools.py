@@ -165,6 +165,7 @@ async def propose_tool(
     redis: Any,
     tool_name: str,
     arguments: dict[str, Any],
+    session_id: str | None = None,
 ) -> dict[str, Any]:
     spec = WRITE_TOOLS.get(tool_name)
     if not spec:
@@ -178,6 +179,7 @@ async def propose_tool(
         "user_id": user_id,
         "tool_name": tool_name,
         "arguments": data,
+        "session_id": session_id,
         "created_at": time.time(),
     }
     await redis.set(f"{_CONFIRM_KEY}{confirmation_id}", json.dumps(payload, ensure_ascii=False), ex=_CONFIRM_TTL)
@@ -215,6 +217,7 @@ async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> di
             elapsed=time.perf_counter() - started,
             error=f"{type(exc).__name__}: {exc}"[:300],
             confirmed=True,
+            session_id=payload.get("session_id"),
         )
         raise
     await write_tool_audit(
@@ -224,11 +227,14 @@ async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> di
         result=result,
         elapsed=time.perf_counter() - started,
         confirmed=True,
+        session_id=payload.get("session_id"),
     )
     return {"tool_name": spec.name, "status": "success", "result": result}
 
 
-def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
+def build_proposal_tools(
+    auth: AuthSchema, redis: Any, session_id: str | None = None
+) -> list[Any]:
     """向模型暴露“发起确认”工具，不暴露真正执行函数。"""
     from .registry import ReadonlyToolSpec
 
@@ -247,6 +253,7 @@ def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
                 redis,
                 "create_ticket",
                 {"title": title, "ticket_type": ticket_type, "summary": summary},
+                session_id=session_id,
             )
         except Exception as exc:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
@@ -254,14 +261,18 @@ def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
     async def propose_pause_scheduled_job(job_id: str) -> dict[str, Any]:
         """发起暂停定时任务的确认请求，不直接暂停。"""
         try:
-            return await propose_tool(auth, redis, "pause_scheduled_job", {"job_id": job_id})
+            return await propose_tool(
+                auth, redis, "pause_scheduled_job", {"job_id": job_id}, session_id=session_id
+            )
         except Exception as exc:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
 
     async def propose_resume_scheduled_job(job_id: str) -> dict[str, Any]:
         """发起恢复定时任务的确认请求，不直接恢复。"""
         try:
-            return await propose_tool(auth, redis, "resume_scheduled_job", {"job_id": job_id})
+            return await propose_tool(
+                auth, redis, "resume_scheduled_job", {"job_id": job_id}, session_id=session_id
+            )
         except Exception as exc:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
 
@@ -273,6 +284,7 @@ def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
                 redis,
                 "add_ticket_comment",
                 {"ticket_id": ticket_id, "content": content},
+                session_id=session_id,
             )
         except Exception as exc:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
@@ -285,6 +297,7 @@ def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
                 redis,
                 "update_ticket_status",
                 {"ticket_id": ticket_id, "status": status},
+                session_id=session_id,
             )
         except Exception as exc:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
