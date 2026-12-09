@@ -41,6 +41,10 @@ _NAVIGATION_ROUTES: list[tuple[tuple[str, ...], str, str]] = [
 ]
 _NAVIGATION_KEYWORDS = ("跳转", "打开", "进入", "前往", "去", "浏览", "查看")
 
+# 流式工具进度控制标记：前端收到后只更新状态，不写入消息正文
+_TOOL_START = "\x1eTOOL_START:"
+_TOOL_END = "\x1eTOOL_END\x1e"
+
 
 def _session_to_dict(session: TeamSession | dict[str, Any]) -> dict[str, Any]:
     """将 TeamSession 对象或原始字典统一为会话字典"""
@@ -193,6 +197,20 @@ class ChatService:
                     if stop_event is not None and stop_event.is_set():
                         logger.info("用户主动停止生成: session_id={}", session_id)
                         return
+                    event = str(getattr(chunk, "event", "") or "")
+                    if event in {"TeamToolCallStarted", "ToolCallStarted"}:
+                        tool = getattr(chunk, "tool", None)
+                        name = getattr(tool, "tool_name", None) or "工具"
+                        yield f"{_TOOL_START}{name}{_TOOL_END}"
+                        continue
+                    if event in {
+                        "TeamToolCallCompleted",
+                        "ToolCallCompleted",
+                        "TeamToolCallError",
+                        "ToolCallError",
+                    }:
+                        yield _TOOL_END
+                        continue
                     if chunk and getattr(chunk, "content", None):
                         chunk_count += 1
                         yield str(chunk.content)

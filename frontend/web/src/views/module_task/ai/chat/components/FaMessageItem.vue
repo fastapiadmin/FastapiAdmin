@@ -46,6 +46,10 @@
             :max-length="message.collapsed ? 200 : undefined"
           />
         </div>
+        <div v-if="message.type === 'assistant' && message.loading" class="tool-status">
+          <span class="tool-status__dot"></span>
+          {{ message.toolStatus ? `正在查询：${message.toolStatus}` : "正在思考…" }}
+        </div>
         <div
           v-if="message.type === 'assistant' && message.loading && !message.content"
           class="typing-indicator"
@@ -247,6 +251,36 @@ const formatFileSize = (bytes: number): string => {
               var(--chat-area-bg, var(--el-bg-color-overlay))
             );
           }
+        }
+      }
+
+      .tool-status {
+        display: inline-flex;
+        gap: 7px;
+        align-items: center;
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--el-text-color-secondary);
+      }
+
+      .tool-status__dot {
+        width: 6px;
+        height: 6px;
+        background: var(--el-color-primary);
+        border-radius: 50%;
+        animation: tool-pulse 1.2s ease-in-out infinite;
+      }
+
+      @keyframes tool-pulse {
+        0%,
+        100% {
+          opacity: 0.35;
+          transform: scale(0.9);
+        }
+
+        50% {
+          opacity: 1;
+          transform: scale(1.1);
         }
       }
 

@@ -6,6 +6,7 @@ export interface ChatMessage {
   timestamp: number;
   loading?: boolean;
   collapsed?: boolean;
+  toolStatus?: string;
   files?: UploadedFile[];
 }
 

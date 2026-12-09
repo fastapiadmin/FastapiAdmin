@@ -119,6 +119,24 @@ let ws: WebSocket | null = null;
 // 未配置时自动使用当前访问域名，避免构建期写死单一地址
 const WS_URL = import.meta.env.VITE_APP_WS_ENDPOINT?.trim() || undefined;
 
+const TOOL_START = "\x1eTOOL_START:";
+const TOOL_END = "\x1eTOOL_END\x1e";
+const TOOL_LABELS: Record<string, string> = {
+  server_status: "服务器状态",
+  cron_jobs: "定时任务",
+  list_users: "用户",
+  list_roles: "角色",
+  list_tickets: "工单",
+  list_workflows: "流程编排",
+  list_notices: "公告",
+  list_departments: "部门",
+  list_menus: "菜单",
+  list_dict_types: "字典",
+  list_job_logs: "任务日志",
+  list_online_users: "在线用户",
+  redis_keys: "Redis 键",
+};
+
 // ============ WebSocket 操作 ============
 const connectWebSocket = () => {
   // CONNECTING / OPEN / CLOSING 期间一律拒绝重入：
@@ -197,6 +215,21 @@ const toggleConnection = () => {
 // ============ 消息处理 ============
 const handleWebSocketMessage = (data: string) => {
   const text = data || "";
+  const lastMessage = messages.value[messages.value.length - 1];
+
+  // 工具调用进度标记：只更新状态，不写入正文
+  if (text.startsWith(TOOL_START)) {
+    if (lastMessage?.type === "assistant") {
+      const name = text.slice(TOOL_START.length).replace(TOOL_END, "");
+      lastMessage.toolStatus = TOOL_LABELS[name] || name;
+      chatMessagesRef.value?.scrollToBottom();
+    }
+    return;
+  }
+  if (text === TOOL_END) {
+    if (lastMessage?.type === "assistant") lastMessage.toolStatus = undefined;
+    return;
+  }
 
   // 服务端结束标记
   if (text === "[DONE]") {
@@ -212,8 +245,6 @@ const handleWebSocketMessage = (data: string) => {
     ElMessage.info("已停止生成");
     return;
   }
-
-  const lastMessage = messages.value[messages.value.length - 1];
 
   if (lastMessage?.type === "assistant" && lastMessage.loading) {
     lastMessage.content += text;
@@ -241,6 +272,7 @@ const finishLoadingMessages = () => {
     if (msg.type === "assistant" && msg.loading) {
       msg.loading = false;
       msg.collapsed = false;
+      msg.toolStatus = undefined;
     }
   });
 };
