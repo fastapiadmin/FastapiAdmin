@@ -382,7 +382,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         try:
             from app.modules.task.ai.knowledge.service import search_knowledge
 
-            return await search_knowledge(query, limit)
+            return await search_knowledge(query, limit, auth)
         except Exception as exc:
             return _error("检索知识库", exc)
 

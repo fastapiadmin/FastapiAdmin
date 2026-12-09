@@ -277,7 +277,7 @@ async def ingest_knowledge_controller(
     if not auth.user.is_superuser:
         raise CustomException(msg="仅超级管理员可以维护知识库")
     try:
-        result = await ingest_text(data.title, data.content, data.source)
+        result = await ingest_text(data.title, data.content, data.source, data.visibility)
     except RuntimeError as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="知识已写入")
@@ -330,6 +330,7 @@ async def delete_knowledge_controller(
 async def upload_knowledge_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
     file: Annotated[UploadFile, File(description="知识库文档")],
+    visibility: Annotated[str, Query(pattern="^(public|admin)$")] = "public",
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import ingest_file
 
@@ -339,7 +340,7 @@ async def upload_knowledge_controller(
     if len(content) > 20 * 1024 * 1024:
         raise CustomException(msg="文件不能超过 20MB")
     try:
-        result = await ingest_file(file.filename or "document", content)
+        result = await ingest_file(file.filename or "document", content, visibility=visibility)
     except (RuntimeError, ValueError) as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="文档已写入知识库")
@@ -376,7 +377,7 @@ async def search_knowledge_controller(
     from app.modules.task.ai.knowledge.service import search_knowledge
 
     try:
-        result = await search_knowledge(data.query, data.limit)
+        result = await search_knowledge(data.query, data.limit, auth)
     except RuntimeError as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="知识库检索成功")

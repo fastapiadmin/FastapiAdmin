@@ -52,6 +52,15 @@ async def get_knowledge() -> Any:
                         "WHERE embedding IS NULL"
                     )
                 )
+                # 兼容权限上线前写入的文档：默认公开。
+                conn.execute(
+                    text(
+                        f"UPDATE {vector_db.schema}.{vector_db.table_name} "
+                        "SET meta_data = coalesce(meta_data, '{}'::jsonb) || "
+                        "'{\"visibility\":\"public\"}'::jsonb "
+                        "WHERE meta_data->>'visibility' IS NULL"
+                    )
+                )
         except Exception as exc:
             logger.warning("知识库脏行清理失败: {}", exc)
         _knowledge = Knowledge(
@@ -64,21 +73,28 @@ async def get_knowledge() -> Any:
         return _knowledge
 
 
-async def ingest_text(title: str, content: str, source: str = "manual") -> dict[str, Any]:
+async def ingest_text(
+    title: str, content: str, source: str = "manual", visibility: str = "public"
+) -> dict[str, Any]:
     knowledge = await get_knowledge()
     await knowledge.ainsert(
         name=title,
         text_content=content,
-        metadata={"source": source, "title": title},
+        metadata={"source": source, "title": title, "visibility": visibility},
     )
     return {"title": title, "source": source, "status": "indexed"}
 
 
-async def search_knowledge(query: str, limit: int = 5) -> dict[str, Any]:
+async def search_knowledge(
+    query: str, limit: int = 5, auth: Any | None = None
+) -> dict[str, Any]:
     knowledge = await get_knowledge()
     count = max(1, min(int(limit or 5), 10))
+    filters = None
+    if auth is not None and not getattr(auth.user, "is_superuser", False):
+        filters = {"visibility": "public"}
     # Agno 的 asearch 在部分 PgVector/线程组合下会丢失 distance；这里显式走同步 search 的线程池。
-    docs = await asyncio.to_thread(knowledge.search, query, max_results=count)
+    docs = await asyncio.to_thread(knowledge.search, query, max_results=count, filters=filters)
     return {
         "query": query,
         "total": len(docs),
@@ -120,6 +136,7 @@ async def list_documents(limit: int = 100) -> dict[str, Any]:
             {
                 "name": row.name or "",
                 "source": meta.get("source", "manual"),
+                "visibility": meta.get("visibility", "public"),
                 "chunks": int(row.chunks),
                 "updated_at": row.updated_at.isoformat() if row.updated_at else None,
             }
@@ -133,7 +150,9 @@ async def delete_document(name: str) -> dict[str, Any]:
     return {"name": name, "deleted": bool(ok)}
 
 
-async def ingest_file(filename: str, content: bytes, source: str = "upload") -> dict[str, Any]:
+async def ingest_file(
+    filename: str, content: bytes, source: str = "upload", visibility: str = "public"
+) -> dict[str, Any]:
     """通过 Agno reader 解析 PDF/Word/TXT/Markdown 并写入知识库。"""
     import tempfile
     from pathlib import Path
@@ -149,7 +168,7 @@ async def ingest_file(filename: str, content: bytes, source: str = "upload") -> 
         await knowledge.ainsert(
             name=filename,
             path=temp_path,
-            metadata={"source": source, "title": filename, "original_name": filename},
+            metadata={"source": source, "title": filename, "original_name": filename, "visibility": visibility},
         )
     finally:
         Path(temp_path).unlink(missing_ok=True)
@@ -164,7 +183,7 @@ async def ask_knowledge(
     from app.modules.task.ai.chat.service import get_user_model_config
     from app.utils.ai_factory import AgnoFactory
 
-    found = await search_knowledge(query, limit)
+    found = await search_knowledge(query, limit, auth)
     items = found.get("items") or []
     citations = [
         {"title": item["title"], "source": item["source"]}

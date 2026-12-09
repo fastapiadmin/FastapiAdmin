@@ -19,6 +19,10 @@
         </ElFormItem>
         <div class="knowledge-form__footer">
           <ElInput v-model="form.source" class="knowledge-source" placeholder="来源，默认 manual" />
+          <ElSelect v-model="form.visibility" class="knowledge-visibility">
+            <ElOption label="公开" value="public" />
+            <ElOption label="仅管理员" value="admin" />
+          </ElSelect>
           <input
             ref="fileInput"
             type="file"
@@ -68,7 +72,10 @@
         <div v-for="doc in docs" :key="doc.name" class="knowledge-item">
           <div class="knowledge-item__main">
             <strong>{{ doc.name }}</strong>
-            <span>{{ doc.source }} · {{ doc.chunks }} 个分片</span>
+            <span>
+              {{ doc.source }} · {{ doc.visibility === "admin" ? "仅管理员" : "公开" }} ·
+              {{ doc.chunks }} 个分片
+            </span>
           </div>
           <ElButton text type="danger" size="small" @click="remove(doc)">删除</ElButton>
         </div>
@@ -96,7 +103,7 @@ const askQuery = ref("");
 const asking = ref(false);
 const answer = ref("");
 const citations = ref<Array<{ title: string; source: string }>>([]);
-const form = reactive({ title: "", content: "", source: "manual" });
+const form = reactive({ title: "", content: "", source: "manual", visibility: "public" });
 
 async function load() {
   loading.value = true;
@@ -128,6 +135,7 @@ async function submit() {
       title: form.title.trim(),
       content: form.content.trim(),
       source: form.source.trim() || "manual",
+      visibility: form.visibility,
     });
     ElMessage.success("已写入知识库");
     form.title = "";
@@ -151,7 +159,7 @@ async function onFileSelected(event: Event) {
   }
   uploading.value = true;
   try {
-    await AiChatAPI.uploadKnowledge(file);
+    await AiChatAPI.uploadKnowledge(file, form.visibility);
     ElMessage.success("文档已写入知识库");
     await load();
   } catch {
@@ -205,6 +213,10 @@ async function remove(doc: AiKnowledgeDoc) {
 
 .knowledge-source {
   flex: 1;
+}
+
+.knowledge-visibility {
+  width: 110px;
 }
 
 .knowledge-file-input {

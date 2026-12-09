@@ -73,18 +73,19 @@ export const AiChatAPI = {
     });
   },
 
-  uploadKnowledge(file: File) {
+  uploadKnowledge(file: File, visibility = "public") {
     const form = new FormData();
     form.append("file", file);
     return request<ApiResponse<Record<string, any>>>({
       url: `${API_PATH}/knowledge/upload`,
       method: "post",
+      params: { visibility },
       data: form,
       timeout: 180000,
     });
   },
 
-  ingestKnowledge(body: { title: string; content: string; source?: string }) {
+  ingestKnowledge(body: { title: string; content: string; source?: string; visibility?: string }) {
     return request<ApiResponse<Record<string, any>>>({
       url: `${API_PATH}/knowledge/text`,
       method: "post",
@@ -381,6 +382,7 @@ export interface AiOpsFollowupResult {
 export interface AiKnowledgeDoc {
   name: string;
   source: string;
+  visibility?: string;
   chunks: number;
   updated_at?: string | null;
 }

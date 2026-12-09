@@ -210,12 +210,19 @@ class AiKnowledgeIngestSchema(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     content: str = Field(..., min_length=1, max_length=50000)
     source: str = Field(default="manual", max_length=100)
+    visibility: str = Field(default="public", pattern="^(public|admin)$")
 
 
 class AiKnowledgeDeleteSchema(BaseModel):
     """知识库删除"""
 
     name: str = Field(..., min_length=1, max_length=200)
+
+
+class AiKnowledgeUploadSchema(BaseModel):
+    """知识库文件上传附加参数"""
+
+    visibility: str = Field(default="public", pattern="^(public|admin)$")
 
 
 class AiKnowledgeAskSchema(BaseModel):
