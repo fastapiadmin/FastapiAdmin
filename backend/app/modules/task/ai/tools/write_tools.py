@@ -19,6 +19,7 @@ from app.modules.system.ticket.schema import (
     TicketUpdateSchema,
 )
 from app.modules.system.ticket.service import TicketCommentService, TicketService
+from app.modules.task.cronjob.job.service import JobService
 
 from .audit import write_tool_audit
 
@@ -34,6 +35,12 @@ class WriteToolSpec:
     risk: str
     input_schema: type
     handler: Callable[[AuthSchema, dict[str, Any]], Awaitable[Any]]
+
+
+class SchedulerJobControlSchema(BaseModel):
+    """AI 控制单个定时任务的参数。"""
+
+    job_id: str = Field(..., min_length=1, max_length=64, description="调度器任务 ID")
 
 
 class TicketCommentInputSchema(BaseModel):
@@ -55,6 +62,18 @@ async def _create_ticket(auth: AuthSchema, arguments: dict[str, Any]) -> dict[st
     async with async_db_session() as db, db.begin():
         ticket = await TicketService(auth, db).create(data)
     return ticket.model_dump(mode="json")
+
+
+async def _pause_job(auth: AuthSchema, arguments: dict[str, Any]) -> dict[str, Any]:
+    params = SchedulerJobControlSchema(**arguments)
+    JobService.pause_job(job_id=params.job_id)
+    return {"job_id": params.job_id, "action": "pause", "status": "paused"}
+
+
+async def _resume_job(auth: AuthSchema, arguments: dict[str, Any]) -> dict[str, Any]:
+    params = SchedulerJobControlSchema(**arguments)
+    JobService.resume_job(job_id=params.job_id)
+    return {"job_id": params.job_id, "action": "resume", "status": "running"}
 
 
 async def _add_ticket_comment(auth: AuthSchema, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -84,6 +103,22 @@ WRITE_TOOLS: dict[str, WriteToolSpec] = {
         input_schema=TicketCreateSchema,
         handler=_create_ticket,
     ),
+    "pause_scheduled_job": WriteToolSpec(
+        name="pause_scheduled_job",
+        description="暂停一个定时任务，需要用户确认后才会执行",
+        permission="module_task:cronjob:job:task",
+        risk="dangerous",
+        input_schema=SchedulerJobControlSchema,
+        handler=_pause_job,
+    ),
+    "resume_scheduled_job": WriteToolSpec(
+        name="resume_scheduled_job",
+        description="恢复一个定时任务，需要用户确认后才会执行",
+        permission="module_task:cronjob:job:task",
+        risk="dangerous",
+        input_schema=SchedulerJobControlSchema,
+        handler=_resume_job,
+    ),
     "add_ticket_comment": WriteToolSpec(
         name="add_ticket_comment",
         description="给工单添加一条评论，需要用户确认后才会执行",
@@ -111,6 +146,9 @@ def _check_permission(auth: AuthSchema, permission: str) -> bool:
 
 
 def _summary(spec: WriteToolSpec, arguments: dict[str, Any]) -> str:
+    if spec.name in {"pause_scheduled_job", "resume_scheduled_job"}:
+        action = "暂停" if spec.name.startswith("pause") else "恢复"
+        return f"将{action}定时任务 {arguments.get('job_id')}"
     if spec.name == "add_ticket_comment":
         content = str(arguments.get("content") or "")
         preview = content[:30] + ("…" if len(content) > 30 else "")
@@ -213,6 +251,20 @@ def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
         except Exception as exc:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
 
+    async def propose_pause_scheduled_job(job_id: str) -> dict[str, Any]:
+        """发起暂停定时任务的确认请求，不直接暂停。"""
+        try:
+            return await propose_tool(auth, redis, "pause_scheduled_job", {"job_id": job_id})
+        except Exception as exc:
+            return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
+
+    async def propose_resume_scheduled_job(job_id: str) -> dict[str, Any]:
+        """发起恢复定时任务的确认请求，不直接恢复。"""
+        try:
+            return await propose_tool(auth, redis, "resume_scheduled_job", {"job_id": job_id})
+        except Exception as exc:
+            return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
+
     async def propose_add_ticket_comment(ticket_id: int, content: str) -> dict[str, Any]:
         """发起添加工单评论的确认请求，不直接写入评论。"""
         try:
@@ -238,6 +290,22 @@ def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
 
     return [
+        ReadonlyToolSpec(
+            "propose_pause_scheduled_job",
+            "发起暂停定时任务的确认请求；用户确认后才会真正暂停",
+            propose_pause_scheduled_job,
+            permission="module_task:cronjob:job:task",
+            risk="dangerous",
+            requires_confirmation=True,
+        ),
+        ReadonlyToolSpec(
+            "propose_resume_scheduled_job",
+            "发起恢复定时任务的确认请求；用户确认后才会真正恢复",
+            propose_resume_scheduled_job,
+            permission="module_task:cronjob:job:task",
+            risk="dangerous",
+            requires_confirmation=True,
+        ),
         ReadonlyToolSpec(
             "propose_add_ticket_comment",
             "发起给工单添加评论的确认请求；用户确认后才会真正写入",

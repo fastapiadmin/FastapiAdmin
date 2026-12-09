@@ -179,7 +179,7 @@ def test_chat_service_tools_switch_off_keeps_behavior() -> None:
     setattr(service, "redis", None)
     assert service._chat_tools(False) == []
     enabled = service._chat_tools(True)
-    assert len(enabled) == 6
+    assert len(enabled) == 8
     assert all(callable(item) for item in enabled)
 
 

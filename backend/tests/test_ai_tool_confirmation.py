@@ -140,3 +140,21 @@ async def test_add_ticket_comment_proposal_summary() -> None:
     assert proposed["tool_name"] == "add_ticket_comment"
     assert "工单 #8" in proposed["summary"]
     assert "已收到" in proposed["summary"]
+
+
+@pytest.mark.asyncio
+async def test_scheduler_control_proposal_summary() -> None:
+    redis = _Redis()
+    auth = _auth(permissions=["module_task:ai:chat:create", "module_task:cronjob:job:task"])
+    paused = await write_tools.propose_tool(auth, redis, "pause_scheduled_job", {"job_id": "job-1"})
+    assert paused["risk"] == "dangerous"
+    assert "暂停定时任务 job-1" in paused["summary"]
+    resumed = await write_tools.propose_tool(auth, redis, "resume_scheduled_job", {"job_id": "job-1"})
+    assert "恢复定时任务 job-1" in resumed["summary"]
+
+
+def test_all_write_handlers_are_async() -> None:
+    import inspect
+
+    for spec in write_tools.WRITE_TOOLS.values():
+        assert inspect.iscoroutinefunction(spec.handler), f"{spec.name} handler must be async"
