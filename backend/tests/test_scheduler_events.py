@@ -49,6 +49,7 @@ def test_finish_job_temp_and_date(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_dispatch_events(monkeypatch: pytest.MonkeyPatch) -> None:
+    S.SchedulerUtil._last_missed_log_at.clear()
     done=[]
     monkeypatch.setattr(S.SchedulerUtil, "_finish_job_record", classmethod(lambda cls, **kw: done.append(kw)))
     for code in (EVENT_JOB_EXECUTED, EVENT_JOB_ERROR, EVENT_JOB_MISSED, EVENT_JOB_SUBMITTED, EVENT_JOB_REMOVED, EVENT_JOB_ADDED, EVENT_ALL_JOBS_REMOVED):
@@ -73,6 +74,7 @@ def test_dispatch_missed_records_failure(monkeypatch: pytest.MonkeyPatch) -> Non
     """错过执行必须落一条失败日志，而不是只在控制台 warning。"""
     from datetime import datetime
 
+    S.SchedulerUtil._last_missed_log_at.clear()
     done: list[dict] = []
     monkeypatch.setattr(S.SchedulerUtil, "_finish_job_record", classmethod(lambda cls, **kw: done.append(kw)))
     S.SchedulerUtil._dispatch_job_event(
@@ -90,3 +92,11 @@ def test_dispatch_missed_records_failure(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_job_defaults_give_misfire_grace() -> None:
     """默认 1 秒宽限会让轻微抖动直接丢执行；这里锁定为分钟级宽限。"""
     assert S.scheduler._job_defaults["misfire_grace_time"] >= 60
+
+
+def test_missed_log_is_rate_limited() -> None:
+    S.SchedulerUtil._last_missed_log_at.clear()
+    assert S.SchedulerUtil._should_record_missed("job-1", now=100.0) is True
+    assert S.SchedulerUtil._should_record_missed("job-1", now=101.0) is False
+    assert S.SchedulerUtil._should_record_missed("job-1", now=100.0 + 3600) is True
+    assert S.SchedulerUtil._should_record_missed("job-2", now=101.0) is True

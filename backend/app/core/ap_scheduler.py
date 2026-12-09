@@ -2,6 +2,7 @@ import asyncio
 import inspect
 import json
 import re
+import time
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -131,6 +132,10 @@ class SchedulerUtil:
     _maintain_task: asyncio.Task | None = None
     _reconcile_task: asyncio.Task | None = None
     _event_listener_registered: bool = False
+    # 同一任务错过执行的日志限流：APScheduler 停摆恢复后会为每个错过的周期各发一次事件，
+    # 若逐条落库会把历史刷成几十条相同失败。这里按任务每小时只记一条。
+    _MISSED_LOG_COOLDOWN_SECONDS: int = 3600
+    _last_missed_log_at: dict[str, float] = {}
 
     # ------------------------------------------------------------------ #
     # 生命周期（多 worker 下仅持有分布式锁的进程真正运行调度器）
@@ -426,6 +431,15 @@ class SchedulerUtil:
         return job_id
 
     @classmethod
+    def _should_record_missed(cls, job_id: str, now: float | None = None) -> bool:
+        current = time.monotonic() if now is None else now
+        last = cls._last_missed_log_at.get(job_id)
+        if last is not None and current - last < cls._MISSED_LOG_COOLDOWN_SECONDS:
+            return False
+        cls._last_missed_log_at[job_id] = current
+        return True
+
+    @classmethod
     def _dispatch_job_event(cls, event: JobEvent) -> None:
         """APScheduler 事件统一处理（注册为 EVENT_ALL 回调），执行成功/失败均落库。"""
         job_id = str(event.job_id) if hasattr(event, "job_id") else None
@@ -443,6 +457,8 @@ class SchedulerUtil:
             scheduled = getattr(event, "scheduled_run_time", None)
             when = _format_run_time(scheduled) or "计划时间"
             logger.warning(f"任务 {job_id} 错过执行时间: {when}")
+            if not cls._should_record_missed(job_id):
+                return
             # 错过也是一次「没有执行」的失败，必须进入执行记录，否则运维在历史里看不到。
             cls._finish_job_record(
                 job_id=job_id,
