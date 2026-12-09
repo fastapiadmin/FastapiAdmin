@@ -35,6 +35,7 @@
             @toggle-sidebar="toggleSidebar"
           >
             <template #actions>
+              <FaAiOpsDigest />
               <FaAiPendingActions />
             </template>
           </FaChatNavbar>
@@ -78,6 +79,7 @@ import type { ChatMessage, UploadedFile } from "./types";
 import FaSidebar from "./components/FaSidebar.vue";
 import FaChatNavbar from "./components/FaChatNavbar.vue";
 import FaAiPendingActions from "./components/FaAiPendingActions.vue";
+import FaAiOpsDigest from "./components/FaAiOpsDigest.vue";
 import FaChatMessages from "./components/FaChatMessages.vue";
 import FaChatInput from "./components/FaChatInput.vue";
 import FaAiModelConfigPanel from "./components/FaAiModelConfigPanel.vue";

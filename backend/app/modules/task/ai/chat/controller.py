@@ -25,6 +25,7 @@ from .schema import (
     AiModelProbeSchema,
     AiModelTestResultSchema,
     AiModelTestSchema,
+    AiOpsDigestSchema,
     AiToolConfirmSchema,
     AiToolPendingSchema,
     AiToolProposeOutSchema,
@@ -242,6 +243,21 @@ async def list_ai_tools_controller(
         for spec in tools
     ]
     return SuccessResponse(data=result, msg="查询可用工具成功")
+
+
+@ChatRouter.post(
+    "/ops/digest",
+    summary="运行 AI 运维值班 Workflow",
+    response_model=ResponseSchema[AiOpsDigestSchema],
+)
+async def run_ops_digest_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+) -> JSONResponse:
+    from app.modules.task.ai.ops.workflow import run_ops_digest
+
+    result = await run_ops_digest(auth, redis)
+    return SuccessResponse(data=result, msg="运维值班摘要生成成功")
 
 
 @ChatRouter.get(

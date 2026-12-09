@@ -1,0 +1,203 @@
+<template>
+  <div class="ops-digest">
+    <ElButton text :icon="DataAnalysis" :loading="loading" @click="open"> 值班摘要 </ElButton>
+
+    <FaDrawer v-model="visible" title="AI 运维值班" size="min(620px, 94vw)">
+      <div v-if="loading" class="ops-digest__state">正在采集指标并分析…</div>
+      <div v-else-if="error" class="ops-digest__state">
+        <ElAlert
+          title="运维摘要生成失败"
+          :description="error"
+          type="error"
+          :closable="false"
+          show-icon
+        />
+        <ElButton type="primary" @click="run">重试</ElButton>
+      </div>
+      <template v-else-if="digest">
+        <div class="ops-digest__head">
+          <ElTag :type="riskType" effect="light">{{ riskLabel }}</ElTag>
+          <span>{{ digest.metrics?.generated_at || "" }}</span>
+        </div>
+        <p class="ops-digest__summary">{{ digest.summary }}</p>
+
+        <div class="ops-digest__metrics">
+          <div>
+            <span>调度器</span>
+            <strong>{{ digest.metrics?.scheduler?.status || "—" }}</strong>
+          </div>
+          <div>
+            <span>失败日志</span>
+            <strong>{{ digest.metrics?.failed_jobs_recent ?? "—" }}</strong>
+          </div>
+          <div>
+            <span>待处理工单</span>
+            <strong>{{ digest.metrics?.pending_tickets ?? "—" }}</strong>
+          </div>
+          <div>
+            <span>在线用户</span>
+            <strong>{{ digest.metrics?.online_users ?? "—" }}</strong>
+          </div>
+        </div>
+
+        <section class="ops-digest__section">
+          <h4>异常</h4>
+          <ul v-if="digest.anomalies.length">
+            <li v-for="item in digest.anomalies" :key="item">{{ item }}</li>
+          </ul>
+          <p v-else class="ops-digest__empty">暂未发现异常</p>
+        </section>
+
+        <section class="ops-digest__section">
+          <h4>建议动作</h4>
+          <ul v-if="digest.actions.length">
+            <li v-for="item in digest.actions" :key="item">{{ item }}</li>
+          </ul>
+          <p v-else class="ops-digest__empty">暂无建议动作</p>
+        </section>
+      </template>
+      <template #footer>
+        <div class="ops-digest__footer">
+          <ElText type="info" size="small">由 Agno Workflow 生成，不会自动执行任何操作</ElText>
+          <ElButton :loading="loading" @click="run">重新分析</ElButton>
+        </div>
+      </template>
+    </FaDrawer>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { DataAnalysis } from "@element-plus/icons-vue";
+import AiChatAPI, { type AiOpsDigest } from "@/api/module_task/ai/chat";
+import FaDrawer from "@/components/modal/fa-drawer/index.vue";
+
+defineOptions({ name: "FaAiOpsDigest" });
+
+const visible = ref(false);
+const loading = ref(false);
+const error = ref("");
+const digest = ref<AiOpsDigest | null>(null);
+
+const riskLabel = computed(() => {
+  const map: Record<string, string> = { low: "低风险", medium: "中风险", high: "高风险" };
+  return map[digest.value?.risk || "unknown"] || "未知风险";
+});
+const riskType = computed(() => {
+  if (digest.value?.risk === "high") return "danger";
+  if (digest.value?.risk === "medium") return "warning";
+  if (digest.value?.risk === "low") return "success";
+  return "info";
+});
+
+async function run() {
+  loading.value = true;
+  error.value = "";
+  try {
+    const res = await AiChatAPI.runOpsDigest();
+    digest.value = res.data.data || null;
+  } catch {
+    error.value = "请检查网络或 AI 模型配置后重试";
+  } finally {
+    loading.value = false;
+  }
+}
+
+function open() {
+  visible.value = true;
+  if (!digest.value && !loading.value) void run();
+}
+</script>
+
+<style lang="scss" scoped>
+.ops-digest {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ops-digest__state {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+}
+
+.ops-digest__head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ops-digest__summary {
+  margin: 14px 0;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--el-text-color-primary);
+}
+
+.ops-digest__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 8px;
+}
+
+.ops-digest__metrics div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ops-digest__metrics span {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+
+.ops-digest__metrics strong {
+  font-size: 15px;
+  color: var(--el-text-color-primary);
+}
+
+.ops-digest__section {
+  margin-top: 18px;
+}
+
+.ops-digest__section h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--el-text-color-primary);
+}
+
+.ops-digest__section ul {
+  padding-left: 18px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--el-text-color-regular);
+}
+
+.ops-digest__empty {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.ops-digest__footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+@media (width <= 560px) {
+  .ops-digest__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

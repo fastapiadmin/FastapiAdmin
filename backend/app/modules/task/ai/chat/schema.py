@@ -204,6 +204,17 @@ class AiToolProposeOutSchema(BaseModel):
     expires_in: int
 
 
+class AiOpsDigestSchema(BaseModel):
+    """AI 运维值班摘要"""
+
+    session_id: str
+    summary: str
+    anomalies: list[str] = Field(default_factory=list)
+    actions: list[str] = Field(default_factory=list)
+    risk: str = "unknown"
+    metrics: dict[str, Any] = Field(default_factory=dict)
+
+
 class AiToolSchema(BaseModel):
     """AI 工具清单项（含权限/风险元数据）"""
 

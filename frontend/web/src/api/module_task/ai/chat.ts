@@ -57,6 +57,15 @@ export const AiChatAPI = {
     });
   },
 
+  runOpsDigest() {
+    return request<ApiResponse<AiOpsDigest>>({
+      url: `${API_PATH}/ops/digest`,
+      method: "post",
+      data: {},
+      timeout: 180000,
+    });
+  },
+
   // ============ AI 写操作确认 ============ //
   getToolAudits(query: PageQuery & { tool_name?: string }) {
     return request<ApiResponse<PageResult<AiToolAudit>>>({
@@ -274,4 +283,13 @@ export interface AiToolAudit {
   process_time?: string | null;
   request_ip?: string | null;
   created_time?: string | null;
+}
+
+export interface AiOpsDigest {
+  session_id: string;
+  summary: string;
+  anomalies: string[];
+  actions: string[];
+  risk: "low" | "medium" | "high" | "unknown" | string;
+  metrics: Record<string, any>;
 }
