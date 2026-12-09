@@ -210,7 +210,8 @@ class AiKnowledgeIngestSchema(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     content: str = Field(..., min_length=1, max_length=50000)
     source: str = Field(default="manual", max_length=100)
-    visibility: str = Field(default="public", pattern="^(public|admin)$")
+    visibility: str = Field(default="public", pattern="^(public|admin|roles)$")
+    role_ids: list[int] = Field(default_factory=list)
 
 
 class AiKnowledgeDeleteSchema(BaseModel):

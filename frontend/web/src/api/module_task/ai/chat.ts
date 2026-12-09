@@ -85,7 +85,13 @@ export const AiChatAPI = {
     });
   },
 
-  ingestKnowledge(body: { title: string; content: string; source?: string; visibility?: string }) {
+  ingestKnowledge(body: {
+    title: string;
+    content: string;
+    source?: string;
+    visibility?: string;
+    role_ids?: number[];
+  }) {
     return request<ApiResponse<Record<string, any>>>({
       url: `${API_PATH}/knowledge/text`,
       method: "post",

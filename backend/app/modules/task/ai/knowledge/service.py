@@ -74,15 +74,51 @@ async def get_knowledge() -> Any:
 
 
 async def ingest_text(
-    title: str, content: str, source: str = "manual", visibility: str = "public"
+    title: str,
+    content: str,
+    source: str = "manual",
+    visibility: str = "public",
+    role_ids: list[int] | None = None,
 ) -> dict[str, Any]:
     knowledge = await get_knowledge()
     await knowledge.ainsert(
         name=title,
         text_content=content,
-        metadata={"source": source, "title": title, "visibility": visibility},
+        metadata={
+            "source": source,
+            "title": title,
+            "visibility": visibility,
+            "role_ids": role_ids or [],
+        },
     )
     return {"title": title, "source": source, "status": "indexed"}
+
+
+async def _user_role_ids(auth: Any) -> set[int]:
+    from sqlalchemy import text
+
+    from app.core.database import async_db_session
+
+    async with async_db_session() as db:
+        rows = (
+            await db.execute(
+                text("SELECT role_id FROM sys_user_roles WHERE user_id = :uid"),
+                {"uid": auth.user.id},
+            )
+        ).all()
+        return {int(row[0]) for row in rows}
+
+
+def _doc_visible(doc: Any, role_ids: set[int]) -> bool:
+    meta = doc.meta_data or {}
+    visibility = meta.get("visibility", "public")
+    if visibility == "public":
+        return True
+    if visibility == "admin":
+        return False
+    if visibility == "roles":
+        return bool(role_ids & {int(x) for x in (meta.get("role_ids") or [])})
+    return False
 
 
 async def search_knowledge(
@@ -90,11 +126,14 @@ async def search_knowledge(
 ) -> dict[str, Any]:
     knowledge = await get_knowledge()
     count = max(1, min(int(limit or 5), 10))
-    filters = None
-    if auth is not None and not getattr(auth.user, "is_superuser", False):
-        filters = {"visibility": "public"}
+    # 角色过滤包含数组交集，不能只靠 pgvector 的 JSONB contains；先多取候选，
+    # 再按 public / role_ids 精确过滤。
+    fetch_count = count if auth is None or getattr(auth.user, "is_superuser", False) else min(count * 4, 40)
     # Agno 的 asearch 在部分 PgVector/线程组合下会丢失 distance；这里显式走同步 search 的线程池。
-    docs = await asyncio.to_thread(knowledge.search, query, max_results=count, filters=filters)
+    docs = await asyncio.to_thread(knowledge.search, query, max_results=fetch_count)
+    if auth is not None and not getattr(auth.user, "is_superuser", False):
+        role_ids = await _user_role_ids(auth)
+        docs = [doc for doc in docs if _doc_visible(doc, role_ids)][:count]
     return {
         "query": query,
         "total": len(docs),

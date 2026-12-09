@@ -277,7 +277,9 @@ async def ingest_knowledge_controller(
     if not auth.user.is_superuser:
         raise CustomException(msg="仅超级管理员可以维护知识库")
     try:
-        result = await ingest_text(data.title, data.content, data.source, data.visibility)
+        result = await ingest_text(
+            data.title, data.content, data.source, data.visibility, data.role_ids
+        )
     except RuntimeError as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="知识已写入")

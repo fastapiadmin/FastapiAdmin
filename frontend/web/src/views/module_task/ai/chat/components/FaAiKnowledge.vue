@@ -22,6 +22,22 @@
           <ElSelect v-model="form.visibility" class="knowledge-visibility">
             <ElOption label="公开" value="public" />
             <ElOption label="仅管理员" value="admin" />
+            <ElOption label="指定角色" value="roles" />
+          </ElSelect>
+          <ElSelect
+            v-if="form.visibility === 'roles'"
+            v-model="form.roleIds"
+            class="knowledge-roles"
+            multiple
+            collapse-tags
+            placeholder="选择角色"
+          >
+            <ElOption
+              v-for="role in roleOptions"
+              :key="role.value"
+              :label="role.label"
+              :value="role.value"
+            />
           </ElSelect>
           <input
             ref="fileInput"
@@ -88,6 +104,7 @@
 import { Collection, Upload } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import AiChatAPI, { type AiKnowledgeDoc } from "@/api/module_task/ai/chat";
+import RoleAPI from "@/api/module_system/role";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
 defineOptions({ name: "FaAiKnowledge" });
@@ -103,7 +120,14 @@ const askQuery = ref("");
 const asking = ref(false);
 const answer = ref("");
 const citations = ref<Array<{ title: string; source: string }>>([]);
-const form = reactive({ title: "", content: "", source: "manual", visibility: "public" });
+const form = reactive({
+  title: "",
+  content: "",
+  source: "manual",
+  visibility: "public",
+  roleIds: [] as number[],
+});
+const roleOptions = ref<Array<{ label: string; value: number }>>([]);
 
 async function load() {
   loading.value = true;
@@ -119,9 +143,22 @@ async function load() {
   }
 }
 
+async function loadRoles() {
+  try {
+    const res = await RoleAPI.getRoleOptions();
+    roleOptions.value = (res.data.data || []).map((item) => ({
+      label: item.label,
+      value: Number(item.value),
+    }));
+  } catch {
+    roleOptions.value = [];
+  }
+}
+
 function open() {
   visible.value = true;
   void load();
+  void loadRoles();
 }
 
 async function submit() {
@@ -136,6 +173,7 @@ async function submit() {
       content: form.content.trim(),
       source: form.source.trim() || "manual",
       visibility: form.visibility,
+      role_ids: form.visibility === "roles" ? form.roleIds : [],
     });
     ElMessage.success("已写入知识库");
     form.title = "";
@@ -159,7 +197,8 @@ async function onFileSelected(event: Event) {
   }
   uploading.value = true;
   try {
-    await AiChatAPI.uploadKnowledge(file, form.visibility);
+    // 文件上传当前只支持 public/admin，角色级请先用文本写入后调整。
+    await AiChatAPI.uploadKnowledge(file, form.visibility === "roles" ? "admin" : form.visibility);
     ElMessage.success("文档已写入知识库");
     await load();
   } catch {
@@ -217,6 +256,10 @@ async function remove(doc: AiKnowledgeDoc) {
 
 .knowledge-visibility {
   width: 110px;
+}
+
+.knowledge-roles {
+  width: 180px;
 }
 
 .knowledge-file-input {
