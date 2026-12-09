@@ -47,6 +47,23 @@ _MAX_ENTRIES = 200
 _MAX_JOBS = 50
 _MAX_KEYS = 200
 
+_TICKET_STATUS = {0: "待处理", 1: "处理中", 2: "已完成", 3: "已关闭"}
+_TICKET_TYPE = {"bug": "缺陷", "suggestion": "建议", "optimize": "优化", "other": "其他"}
+_WORKFLOW_STATUS = {0: "启用", 1: "停用"}
+_NOTICE_STATUS = {0: "草稿", 1: "已发布", 2: "已归档"}
+_NOTICE_TYPE = {"1": "通知", "2": "公告"}
+_JOB_STATUS = {0: "待执行", 1: "执行中", 2: "成功", 3: "失败", 4: "超时", 5: "已取消"}
+_COMMON_STATUS = {0: "正常", 1: "停用"}
+_MENU_TYPE = {1: "目录", 2: "菜单", 3: "按钮", 4: "外链"}
+_DATA_SCOPE = {1: "仅本人", 2: "本部门及以下", 3: "全部数据"}
+
+
+def _label(mapping: dict, value: object) -> str:
+    try:
+        return mapping.get(int(value), "未知")  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return "未知"
+
 
 @dataclass(frozen=True)
 class ReadonlyToolSpec:
@@ -127,6 +144,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                     "username": item.username,
                     "name": item.name,
                     "status": item.status,
+                    "status_label": _label(_COMMON_STATUS, item.status),
                     "dept_name": item.dept_name,
                     "is_superuser": item.is_superuser,
                 }
@@ -147,7 +165,9 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                     "name": item.name,
                     "code": item.code,
                     "status": item.status,
+                    "status_label": _label(_COMMON_STATUS, item.status),
                     "data_scope": item.data_scope,
+                    "data_scope_label": _label(_DATA_SCOPE, item.data_scope),
                 }
                 for item in page.items
             ]
@@ -165,7 +185,9 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                     "id": item.id,
                     "title": item.title,
                     "ticket_type": str(getattr(item.ticket_type, "value", item.ticket_type)),
+                    "ticket_type_label": _TICKET_TYPE.get(str(getattr(item.ticket_type, "value", item.ticket_type)), "未知"),
                     "status": item.status,
+                    "status_label": _label(_TICKET_STATUS, item.status),
                     "summary": (item.summary or "")[:120],
                 }
                 for item in page.items
@@ -184,6 +206,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                     "id": item.id,
                     "name": item.name,
                     "status": item.status,
+                    "status_label": _label(_WORKFLOW_STATUS, item.status),
                     "node_count": item.node_count,
                     "last_run_status": item.last_run_status,
                 }
@@ -203,7 +226,9 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                     "id": item.id,
                     "title": item.notice_title,
                     "notice_type": item.notice_type,
+                    "notice_type_label": _NOTICE_TYPE.get(str(item.notice_type), "未知"),
                     "status": item.status,
+                    "status_label": _label(_NOTICE_STATUS, item.status),
                     "created_time": item.created_time,
                 }
                 for item in page.items
@@ -229,6 +254,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                             "code": node.get("code"),
                             "parent_id": node.get("parent_id"),
                             "status": node.get("status"),
+                            "status_label": _label(_COMMON_STATUS, node.get("status")),
                         }
                     )
                     collect(node.get("children") or [])
@@ -254,8 +280,10 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                             "title": node.get("title") or node.get("name"),
                             "permission": node.get("permission"),
                             "type": node.get("type"),
+                            "type_label": _label(_MENU_TYPE, node.get("type")),
                             "parent_id": node.get("parent_id"),
                             "status": node.get("status"),
+                            "status_label": _label(_COMMON_STATUS, node.get("status")),
                         }
                     )
                     collect(node.get("children") or [])
@@ -277,6 +305,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                     "dict_name": item.dict_name,
                     "dict_type": item.dict_type,
                     "status": item.status,
+                    "status_label": _label(_COMMON_STATUS, item.status),
                 }
                 for item in page.items
             ]
@@ -295,6 +324,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                     "job_name": item.job_name,
                     "trigger_type": item.trigger_type,
                     "status": item.status,
+                    "status_label": _label(_JOB_STATUS, item.status),
                     "error": (item.error or "")[:120],
                 }
                 for item in page.items
