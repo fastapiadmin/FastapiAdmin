@@ -212,6 +212,12 @@ class AiKnowledgeIngestSchema(BaseModel):
     source: str = Field(default="manual", max_length=100)
 
 
+class AiKnowledgeDeleteSchema(BaseModel):
+    """知识库删除"""
+
+    name: str = Field(..., min_length=1, max_length=200)
+
+
 class AiKnowledgeSearchSchema(BaseModel):
     """知识库检索"""
 

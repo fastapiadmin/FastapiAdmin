@@ -19,6 +19,7 @@ from app.modules.system.log.service import OperationLogService
 from .schema import (
     AiChatRequestSchema,
     AiChatResponseSchema,
+    AiKnowledgeDeleteSchema,
     AiKnowledgeIngestSchema,
     AiKnowledgeSearchSchema,
     AiModelConfigListResponse,
@@ -267,6 +268,45 @@ async def ingest_knowledge_controller(
     except RuntimeError as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="知识已写入")
+
+
+@ChatRouter.get(
+    "/knowledge/list",
+    summary="列出知识库文档（仅管理员）",
+    response_model=ResponseSchema[dict],
+)
+async def list_knowledge_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+) -> JSONResponse:
+    from app.modules.task.ai.knowledge.service import list_documents
+
+    if not auth.user.is_superuser:
+        raise CustomException(msg="仅超级管理员可以维护知识库")
+    try:
+        result = await list_documents()
+    except RuntimeError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="查询知识库成功")
+
+
+@ChatRouter.delete(
+    "/knowledge/delete",
+    summary="删除知识库文档（仅管理员）",
+    response_model=ResponseSchema[dict],
+)
+async def delete_knowledge_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:delete"]))],
+    data: Annotated[AiKnowledgeDeleteSchema, Body()],
+) -> JSONResponse:
+    from app.modules.task.ai.knowledge.service import delete_document
+
+    if not auth.user.is_superuser:
+        raise CustomException(msg="仅超级管理员可以维护知识库")
+    try:
+        result = await delete_document(data.name)
+    except RuntimeError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="知识文档已删除")
 
 
 @ChatRouter.post(

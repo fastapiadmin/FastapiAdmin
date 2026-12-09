@@ -35,6 +35,7 @@
             @toggle-sidebar="toggleSidebar"
           >
             <template #actions>
+              <FaAiKnowledge />
               <FaAiOpsDigest />
               <FaAiPendingActions />
             </template>
@@ -80,6 +81,7 @@ import FaSidebar from "./components/FaSidebar.vue";
 import FaChatNavbar from "./components/FaChatNavbar.vue";
 import FaAiPendingActions from "./components/FaAiPendingActions.vue";
 import FaAiOpsDigest from "./components/FaAiOpsDigest.vue";
+import FaAiKnowledge from "./components/FaAiKnowledge.vue";
 import FaChatMessages from "./components/FaChatMessages.vue";
 import FaChatInput from "./components/FaChatInput.vue";
 import FaAiModelConfigPanel from "./components/FaAiModelConfigPanel.vue";

@@ -66,6 +66,39 @@ export const AiChatAPI = {
     });
   },
 
+  listKnowledge() {
+    return request<ApiResponse<{ total: number; items: AiKnowledgeDoc[] }>>({
+      url: `${API_PATH}/knowledge/list`,
+      method: "get",
+    });
+  },
+
+  ingestKnowledge(body: { title: string; content: string; source?: string }) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/knowledge/text`,
+      method: "post",
+      data: body,
+      timeout: 180000,
+    });
+  },
+
+  deleteKnowledge(name: string) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/knowledge/delete`,
+      method: "delete",
+      data: { name },
+    });
+  },
+
+  searchKnowledge(body: { query: string; limit?: number }) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/knowledge/search`,
+      method: "post",
+      data: body,
+      timeout: 180000,
+    });
+  },
+
   startOpsFollowup() {
     return request<ApiResponse<AiOpsFollowupStart>>({
       url: `${API_PATH}/ops/followup/start`,
@@ -323,4 +356,11 @@ export interface AiOpsFollowupResult {
   run_id: string;
   status: string;
   result: { ticket_id: number; title: string };
+}
+
+export interface AiKnowledgeDoc {
+  name: string;
+  source: string;
+  chunks: number;
+  updated_at?: string | null;
 }

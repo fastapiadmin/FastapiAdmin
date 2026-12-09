@@ -91,3 +91,43 @@ async def search_knowledge(query: str, limit: int = 5) -> dict[str, Any]:
             for doc in docs
         ],
     }
+
+
+async def list_documents(limit: int = 100) -> dict[str, Any]:
+    """列出知识库文档（按名称聚合 chunk），用于管理界面。"""
+    from sqlalchemy import func, select
+
+    knowledge = await get_knowledge()
+    vector_db = knowledge.vector_db
+    table = vector_db.table
+    count = max(1, min(int(limit or 100), 200))
+    with vector_db.Session() as session:
+        rows = session.execute(
+            select(
+                table.c.name,
+                table.c.meta_data,
+                func.count().label("chunks"),
+                func.max(table.c.created_at).label("updated_at"),
+            )
+            .group_by(table.c.name, table.c.meta_data)
+            .order_by(func.max(table.c.created_at).desc())
+            .limit(count)
+        ).all()
+    items = []
+    for row in rows:
+        meta = row.meta_data or {}
+        items.append(
+            {
+                "name": row.name or "",
+                "source": meta.get("source", "manual"),
+                "chunks": int(row.chunks),
+                "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            }
+        )
+    return {"total": len(items), "items": items}
+
+
+async def delete_document(name: str) -> dict[str, Any]:
+    knowledge = await get_knowledge()
+    ok = await asyncio.to_thread(knowledge.vector_db.delete_by_name, name)
+    return {"name": name, "deleted": bool(ok)}
