@@ -49,7 +49,10 @@
                 <ElDropdownMenu>
                   <ElDropdownItem command="__default__" :class="{ 'is-active': !activeId }">
                     <ElIcon class="dropdown-icon"><MagicStick /></ElIcon>
-                    <span class="dropdown-label">系统默认</span>
+                    <div class="dropdown-content">
+                      <div class="dropdown-label">系统默认</div>
+                      <div class="dropdown-meta">使用系统默认模型</div>
+                    </div>
                     <FaStatusTag
                       v-if="!activeId"
                       type="success"
