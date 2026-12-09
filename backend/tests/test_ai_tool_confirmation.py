@@ -129,3 +129,14 @@ async def test_update_ticket_status_proposal_summary() -> None:
     assert proposed["tool_name"] == "update_ticket_status"
     assert "工单 #7" in proposed["summary"]
     assert "已完成" in proposed["summary"]
+
+
+@pytest.mark.asyncio
+async def test_add_ticket_comment_proposal_summary() -> None:
+    redis = _Redis()
+    proposed = await write_tools.propose_tool(
+        _auth(), redis, "add_ticket_comment", {"ticket_id": 8, "content": "已收到，正在处理"}
+    )
+    assert proposed["tool_name"] == "add_ticket_comment"
+    assert "工单 #8" in proposed["summary"]
+    assert "已收到" in proposed["summary"]

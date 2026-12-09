@@ -28,7 +28,7 @@ def test_chat_tools_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
         def __init__(self, func): self.func = func
     monkeypatch.setattr(reg, "build_readonly_tools", lambda auth, redis: [Spec("fn")])
     tools = svc._chat_tools(True)
-    assert len(tools) == 3
+    assert len(tools) == 4
     assert all(callable(tool) for tool in tools)
 
 
@@ -49,7 +49,7 @@ def test_chat_tools_normal_user_gets_only_own_proposal() -> None:
     )
     svc.redis = None
     tools = svc._chat_tools(True)
-    assert len(tools) == 2
+    assert len(tools) == 3
     assert all(callable(tool) for tool in tools)
 
 
@@ -417,5 +417,5 @@ async def test_ensure_session_and_tools(monkeypatch: pytest.MonkeyPatch) -> None
     import app.modules.task.ai.tools.registry as reg
     monkeypatch.setattr(reg,"build_readonly_tools",lambda auth,redis: [SimpleNamespace(func="f")])
     tools = s._chat_tools(True)
-    assert len(tools) == 3
+    assert len(tools) == 4
     assert all(callable(tool) for tool in tools)

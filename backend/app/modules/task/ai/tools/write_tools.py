@@ -13,8 +13,12 @@ from pydantic import BaseModel, Field
 
 from app.core.base_schema import AuthSchema
 from app.core.database import async_db_session
-from app.modules.system.ticket.schema import TicketCreateSchema, TicketUpdateSchema
-from app.modules.system.ticket.service import TicketService
+from app.modules.system.ticket.schema import (
+    TicketCommentCreateSchema,
+    TicketCreateSchema,
+    TicketUpdateSchema,
+)
+from app.modules.system.ticket.service import TicketCommentService, TicketService
 
 from .audit import write_tool_audit
 
@@ -32,6 +36,13 @@ class WriteToolSpec:
     handler: Callable[[AuthSchema, dict[str, Any]], Awaitable[Any]]
 
 
+class TicketCommentInputSchema(BaseModel):
+    """AI 添加工单评论的参数。"""
+
+    ticket_id: int = Field(..., ge=1, description="工单 ID")
+    content: str = Field(..., min_length=1, max_length=2000, description="评论内容")
+
+
 class TicketStatusUpdateSchema(BaseModel):
     """AI 更新工单状态的参数。"""
 
@@ -44,6 +55,15 @@ async def _create_ticket(auth: AuthSchema, arguments: dict[str, Any]) -> dict[st
     async with async_db_session() as db, db.begin():
         ticket = await TicketService(auth, db).create(data)
     return ticket.model_dump(mode="json")
+
+
+async def _add_ticket_comment(auth: AuthSchema, arguments: dict[str, Any]) -> dict[str, Any]:
+    params = TicketCommentInputSchema(**arguments)
+    async with async_db_session() as db, db.begin():
+        comment = await TicketCommentService(auth, db).create(
+            params.ticket_id, TicketCommentCreateSchema(content=params.content)
+        )
+    return comment.model_dump(mode="json")
 
 
 async def _update_ticket_status(auth: AuthSchema, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -64,6 +84,14 @@ WRITE_TOOLS: dict[str, WriteToolSpec] = {
         input_schema=TicketCreateSchema,
         handler=_create_ticket,
     ),
+    "add_ticket_comment": WriteToolSpec(
+        name="add_ticket_comment",
+        description="给工单添加一条评论，需要用户确认后才会执行",
+        permission="module_task:ai:chat:create",
+        risk="write",
+        input_schema=TicketCommentInputSchema,
+        handler=_add_ticket_comment,
+    ),
     "update_ticket_status": WriteToolSpec(
         name="update_ticket_status",
         description="更新工单状态，需要用户确认后才会执行",
@@ -83,6 +111,10 @@ def _check_permission(auth: AuthSchema, permission: str) -> bool:
 
 
 def _summary(spec: WriteToolSpec, arguments: dict[str, Any]) -> str:
+    if spec.name == "add_ticket_comment":
+        content = str(arguments.get("content") or "")
+        preview = content[:30] + ("…" if len(content) > 30 else "")
+        return f"将给工单 #{arguments.get('ticket_id')} 添加评论「{preview}」"
     if spec.name == "update_ticket_status":
         labels = {0: "待处理", 1: "处理中", 2: "已完成", 3: "已关闭"}
         return f"将工单 #{arguments.get('ticket_id')} 状态改为「{labels.get(arguments.get('status'), '未知')}」"
@@ -181,6 +213,18 @@ def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
         except Exception as exc:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
 
+    async def propose_add_ticket_comment(ticket_id: int, content: str) -> dict[str, Any]:
+        """发起添加工单评论的确认请求，不直接写入评论。"""
+        try:
+            return await propose_tool(
+                auth,
+                redis,
+                "add_ticket_comment",
+                {"ticket_id": ticket_id, "content": content},
+            )
+        except Exception as exc:
+            return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
+
     async def propose_update_ticket_status(ticket_id: int, status: int) -> dict[str, Any]:
         """发起更新工单状态的确认请求，不直接修改工单。"""
         try:
@@ -194,6 +238,14 @@ def build_proposal_tools(auth: AuthSchema, redis: Any) -> list[Any]:
             return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
 
     return [
+        ReadonlyToolSpec(
+            "propose_add_ticket_comment",
+            "发起给工单添加评论的确认请求；用户确认后才会真正写入",
+            propose_add_ticket_comment,
+            permission="module_task:ai:chat:create",
+            risk="write",
+            requires_confirmation=True,
+        ),
         ReadonlyToolSpec(
             "propose_update_ticket_status",
             "发起更新工单状态的确认请求；用户确认后才会真正修改",
