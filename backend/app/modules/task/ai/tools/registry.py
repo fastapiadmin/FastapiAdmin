@@ -46,6 +46,10 @@ from app.modules.task.orchestration.service import OrchestrationService
 _MAX_ENTRIES = 200
 _MAX_JOBS = 50
 _MAX_KEYS = 200
+_MAX_LIST_ROWS = 30
+_MAX_MENU_ROWS = 40
+_MAX_ONLINE_ROWS = 20
+_MAX_JOB_LOG_ROWS = 20
 
 _TICKET_STATUS = {0: "待处理", 1: "处理中", 2: "已完成", 3: "已关闭"}
 _TICKET_TYPE = {"bug": "缺陷", "suggestion": "建议", "optimize": "优化", "other": "其他"}
@@ -75,6 +79,17 @@ class ReadonlyToolSpec:
     permission: str = ""
     risk: str = "read"
     requires_confirmation: bool = False
+
+
+def _envelope(items: list[dict[str, Any]], total: int, summary: dict[str, Any] | None = None) -> dict[str, Any]:
+    """统一列表结果：总数、返回数、是否截断、摘要、明细。"""
+    return {
+        "total": total,
+        "returned": len(items),
+        "truncated": total > len(items),
+        "summary": summary or {},
+        "items": items,
+    }
 
 
 def _error(action: str, exc: BaseException) -> dict[str, Any]:
@@ -135,7 +150,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
     async def list_users(limit: int = 20) -> list[dict[str, Any]]:
         """列出用户（只返回账号、昵称、状态、部门，不返回手机号/邮箱/密码）。"""
         try:
-            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            count = max(1, min(int(limit or 20), _MAX_LIST_ROWS))
             async with async_db_session() as db:
                 page = await UserService(auth, db).page(1, count, UserQueryParam())
             return [
@@ -156,7 +171,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
     async def list_roles(limit: int = 20) -> list[dict[str, Any]]:
         """列出角色（名称、编码、状态、数据范围）。"""
         try:
-            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            count = max(1, min(int(limit or 20), _MAX_LIST_ROWS))
             async with async_db_session() as db:
                 page = await RoleService(auth, db).page(1, count, RoleQueryParam())
             return [
@@ -177,7 +192,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
     async def list_tickets(limit: int = 20) -> list[dict[str, Any]]:
         """列出最近工单（标题、类型、状态、摘要）。"""
         try:
-            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            count = max(1, min(int(limit or 20), _MAX_LIST_ROWS))
             async with async_db_session() as db:
                 page = await TicketService(auth, db).page(1, count, TicketQueryParam())
             return [
@@ -198,7 +213,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
     async def list_workflows(limit: int = 20) -> list[dict[str, Any]]:
         """列出流程编排（名称、状态、节点数、最近运行状态）。"""
         try:
-            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            count = max(1, min(int(limit or 20), _MAX_LIST_ROWS))
             async with async_db_session() as db:
                 page = await OrchestrationService(auth, db).page(1, count, OrchestrationQueryParam())
             return [
@@ -218,7 +233,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
     async def list_notices(limit: int = 20) -> list[dict[str, Any]]:
         """列出公告（标题、类型、状态、创建时间）。"""
         try:
-            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            count = max(1, min(int(limit or 20), _MAX_LIST_ROWS))
             async with async_db_session() as db:
                 page = await NoticeService(auth, db).page(1, count, NoticeQueryParam())
             return [
@@ -239,7 +254,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
     async def list_departments(limit: int = 50) -> list[dict[str, Any]]:
         """列出部门（名称、编码、父部门、状态），按树展开为平铺列表。"""
         try:
-            count = max(1, min(int(limit or 50), _MAX_ENTRIES))
+            count = max(1, min(int(limit or 50), _MAX_LIST_ROWS))
             async with async_db_session() as db:
                 tree = await DeptService(auth, db).tree(DeptQueryParam())
 
@@ -267,7 +282,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
     async def list_menus(limit: int = 80) -> list[dict[str, Any]]:
         """列出菜单树（标题、权限标识、类型、父菜单、状态），平铺返回。"""
         try:
-            count = max(1, min(int(limit or 80), _MAX_ENTRIES))
+            count = max(1, min(int(limit or 40), _MAX_MENU_ROWS))
             async with async_db_session() as db:
                 tree = await MenuService(auth, db).tree(MenuQueryParam())
             flat: list[dict[str, Any]] = []
@@ -289,14 +304,17 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                     collect(node.get("children") or [])
 
             collect(tree)
-            return flat[:count]
+            type_counts: dict[str, int] = {}
+            for item in flat:
+                type_counts[item["type_label"]] = type_counts.get(item["type_label"], 0) + 1
+            return _envelope(flat[:count], len(flat), {"by_type": type_counts})
         except Exception as exc:
-            return [_error("列出菜单", exc)]
+            return _error("列出菜单", exc)
 
     async def list_dict_types(limit: int = 30) -> list[dict[str, Any]]:
         """列出字典类型（名称、编码、状态）。"""
         try:
-            count = max(1, min(int(limit or 30), _MAX_ENTRIES))
+            count = max(1, min(int(limit or 30), _MAX_LIST_ROWS))
             async with async_db_session() as db:
                 page = await DictTypeService(auth, db).page(1, count, DictTypeQueryParam())
             return [
@@ -315,10 +333,10 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
     async def list_job_logs(limit: int = 20) -> list[dict[str, Any]]:
         """列出最近的定时任务执行日志。"""
         try:
-            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            count = max(1, min(int(limit or 20), _MAX_JOB_LOG_ROWS))
             async with async_db_session() as db:
                 page = await JobService(auth, db).get_job_log_page(1, count, JobQueryParam())
-            return [
+            items = [
                 {
                     "job_id": item.job_id,
                     "job_name": item.job_name,
@@ -329,18 +347,22 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                 }
                 for item in page.items
             ]
+            by_status: dict[str, int] = {}
+            for item in items:
+                by_status[item["status_label"]] = by_status.get(item["status_label"], 0) + 1
+            return _envelope(items, page.total, {"by_status": by_status})
         except Exception as exc:
-            return [_error("列出任务执行日志", exc)]
+            return _error("列出任务执行日志", exc)
 
     async def list_online_users(limit: int = 30) -> list[dict[str, Any]]:
         """列出在线会话（用户名、昵称、登录 IP/时间），不含手机号和邮箱。"""
         if redis is None:
             return [{"error": "Redis 不可用"}]
         try:
-            count = max(1, min(int(limit or 30), _MAX_ENTRIES))
+            count = max(1, min(int(limit or 20), _MAX_ONLINE_ROWS))
             async with async_db_session() as db:
                 rows = await OnlineService.get_online_list(redis, db=db)
-            return [
+            items = [
                 {
                     "user_name": item.get("user_name"),
                     "name": item.get("name"),
@@ -350,8 +372,10 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                 }
                 for item in rows[:count]
             ]
+            users = {item.get("user_name") for item in rows if item.get("user_name")}
+            return _envelope(items, len(rows), {"unique_users": len(users)})
         except Exception as exc:
-            return [_error("列出在线用户", exc)]
+            return _error("列出在线用户", exc)
 
     async def redis_keys(pattern: str = "*", limit: int = 50) -> dict[str, Any]:
         """按模式浏览 Redis 键名（只返回键名，不读取值）。"""
@@ -441,7 +465,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         tools.append(
             ReadonlyToolSpec(
                 "list_menus",
-                "列出菜单标题、权限标识、类型和状态",
+                "汇总菜单类型/状态并返回部分菜单明细",
                 list_menus,
                 permission="module_system:menu:query",
             )
@@ -459,7 +483,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         tools.append(
             ReadonlyToolSpec(
                 "list_job_logs",
-                "列出最近的定时任务执行日志",
+                "汇总最近任务执行状态并返回部分日志",
                 list_job_logs,
                 permission="module_task:cronjob:job:query",
             )
@@ -468,7 +492,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         tools.append(
             ReadonlyToolSpec(
                 "list_online_users",
-                "列出在线会话的用户名、昵称、登录 IP 和登录时间",
+                "汇总在线会话数和用户数并返回部分会话",
                 list_online_users,
                 permission="module_monitor:online:query",
             )
