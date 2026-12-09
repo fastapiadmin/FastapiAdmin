@@ -15,7 +15,7 @@ def _auth():
 
 def test_build_tools_names_and_signatures() -> None:
     tools = r.build_readonly_tools(_auth(), redis=None)
-    assert [t.name for t in tools] == ["server_status", "cron_jobs", "list_users", "list_roles", "redis_keys"]
+    assert [t.name for t in tools] == ["server_status", "cron_jobs", "list_users", "list_roles", "list_tickets", "list_workflows", "list_notices", "list_departments", "redis_keys"]
 
 
 def test_injected_param_guard() -> None:

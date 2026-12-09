@@ -21,11 +21,19 @@ from app.core.database import async_db_session
 from app.core.logger import logger
 from app.modules.monitor.cache.browser import RedisBrowserService
 from app.modules.monitor.server.service import ServerService
+from app.modules.system.dept.schema import DeptQueryParam
+from app.modules.system.dept.service import DeptService
+from app.modules.system.notice.schema import NoticeQueryParam
+from app.modules.system.notice.service import NoticeService
 from app.modules.system.role.schema import RoleQueryParam
 from app.modules.system.role.service import RoleService
+from app.modules.system.ticket.schema import TicketQueryParam
+from app.modules.system.ticket.service import TicketService
 from app.modules.system.user.schema import UserQueryParam
 from app.modules.system.user.service import UserService
 from app.modules.task.cronjob.job.model import JobModel
+from app.modules.task.orchestration.schema import OrchestrationQueryParam
+from app.modules.task.orchestration.service import OrchestrationService
 
 # 单次返回的条目上限（防止把大结果塞进上下文）
 _MAX_ENTRIES = 200
@@ -139,6 +147,90 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         except Exception as exc:
             return [_error("列出角色", exc)]
 
+    async def list_tickets(limit: int = 20) -> list[dict[str, Any]]:
+        """列出最近工单（标题、类型、状态、摘要）。"""
+        try:
+            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            async with async_db_session() as db:
+                page = await TicketService(auth, db).page(1, count, TicketQueryParam())
+            return [
+                {
+                    "id": item.id,
+                    "title": item.title,
+                    "ticket_type": str(getattr(item.ticket_type, "value", item.ticket_type)),
+                    "status": item.status,
+                    "summary": (item.summary or "")[:120],
+                }
+                for item in page.items
+            ]
+        except Exception as exc:
+            return [_error("列出工单", exc)]
+
+    async def list_workflows(limit: int = 20) -> list[dict[str, Any]]:
+        """列出流程编排（名称、状态、节点数、最近运行状态）。"""
+        try:
+            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            async with async_db_session() as db:
+                page = await OrchestrationService(auth, db).page(1, count, OrchestrationQueryParam())
+            return [
+                {
+                    "id": item.id,
+                    "name": item.name,
+                    "status": item.status,
+                    "node_count": item.node_count,
+                    "last_run_status": item.last_run_status,
+                }
+                for item in page.items
+            ]
+        except Exception as exc:
+            return [_error("列出流程编排", exc)]
+
+    async def list_notices(limit: int = 20) -> list[dict[str, Any]]:
+        """列出公告（标题、类型、状态、创建时间）。"""
+        try:
+            count = max(1, min(int(limit or 20), _MAX_ENTRIES))
+            async with async_db_session() as db:
+                page = await NoticeService(auth, db).page(1, count, NoticeQueryParam())
+            return [
+                {
+                    "id": item.id,
+                    "title": item.notice_title,
+                    "notice_type": item.notice_type,
+                    "status": item.status,
+                    "created_time": item.created_time,
+                }
+                for item in page.items
+            ]
+        except Exception as exc:
+            return [_error("列出公告", exc)]
+
+    async def list_departments(limit: int = 50) -> list[dict[str, Any]]:
+        """列出部门（名称、编码、父部门、状态），按树展开为平铺列表。"""
+        try:
+            count = max(1, min(int(limit or 50), _MAX_ENTRIES))
+            async with async_db_session() as db:
+                tree = await DeptService(auth, db).tree(DeptQueryParam())
+
+            flat: list[dict[str, Any]] = []
+
+            def collect(nodes: list[dict[str, Any]]) -> None:
+                for node in nodes:
+                    flat.append(
+                        {
+                            "id": node.get("id"),
+                            "name": node.get("name"),
+                            "code": node.get("code"),
+                            "parent_id": node.get("parent_id"),
+                            "status": node.get("status"),
+                        }
+                    )
+                    collect(node.get("children") or [])
+
+            collect(tree)
+            return flat[:count]
+        except Exception as exc:
+            return [_error("列出部门", exc)]
+
     async def redis_keys(pattern: str = "*", limit: int = 50) -> dict[str, Any]:
         """按模式浏览 Redis 键名（只返回键名，不读取值）。"""
         if redis is None:
@@ -185,6 +277,42 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                 "列出角色名称、编码、状态和数据范围",
                 list_roles,
                 permission="module_system:role:query",
+            )
+        )
+    if _has_permission(auth, "module_task:ai:chat:query"):
+        tools.append(
+            ReadonlyToolSpec(
+                "list_tickets",
+                "列出最近的工单及其类型、状态、摘要",
+                list_tickets,
+                permission="module_task:ai:chat:query",
+            )
+        )
+    if _has_permission(auth, "module_task:workflow:query"):
+        tools.append(
+            ReadonlyToolSpec(
+                "list_workflows",
+                "列出流程编排及其状态、节点数和最近运行状态",
+                list_workflows,
+                permission="module_task:workflow:query",
+            )
+        )
+    if _has_permission(auth, "module_system:notice:query"):
+        tools.append(
+            ReadonlyToolSpec(
+                "list_notices",
+                "列出公告标题、类型、状态和创建时间",
+                list_notices,
+                permission="module_system:notice:query",
+            )
+        )
+    if _has_permission(auth, "module_system:dept:query"):
+        tools.append(
+            ReadonlyToolSpec(
+                "list_departments",
+                "列出部门名称、编码、父部门和状态",
+                list_departments,
+                permission="module_system:dept:query",
             )
         )
     if _has_permission(auth, "module_monitor:cache:query"):
