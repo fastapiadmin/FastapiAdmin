@@ -100,6 +100,8 @@ class AgnoFactory:
             add_datetime_to_context=True,
             add_history_to_context=True,
             markdown=True,
+            stream_events=True,
+            stream_member_events=False,
             num_history_runs=self.NUM_HISTORY_RUNS,
             input_schema=None,
             output_schema=None,

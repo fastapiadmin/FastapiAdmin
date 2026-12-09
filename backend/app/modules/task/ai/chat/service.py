@@ -211,6 +211,10 @@ class ChatService:
                     }:
                         yield _TOOL_END
                         continue
+                    # 完成事件可能再次携带完整回答；前面已通过 RunContent 增量输出，
+                    # 这里跳过，避免同一回答重复两遍。
+                    if event in {"TeamRunCompleted", "RunCompleted"}:
+                        continue
                     if chunk and getattr(chunk, "content", None):
                         chunk_count += 1
                         yield str(chunk.content)
