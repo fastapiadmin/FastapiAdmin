@@ -1,24 +1,56 @@
 <template>
-  <div class="ai-center fa-full-height">
-    <div class="ai-center__head">
-      <div>
-        <h2>AI 智能体中心</h2>
-        <p>配置智能体、协作团队和可复用技能；运行时仍受当前用户权限与工具白名单约束。</p>
+  <FaTablePage
+    v-model:show-search-bar="showSearchBar"
+    v-model:columns="columns"
+    :loading="loading.agents || loading.teams || loading.skills"
+    layout="refresh"
+    @refresh="refreshAll"
+  >
+    <template #subheader>
+      <div class="ai-center__head">
+        <div>
+          <h2>AI 智能体中心</h2>
+          <p>配置智能体、协作团队和可复用技能；运行时仍受当前用户权限与工具白名单约束。</p>
+        </div>
+        <ElTag effect="plain" type="info">Agno Team</ElTag>
       </div>
-      <ElTag effect="plain" type="info">Agno Team</ElTag>
-    </div>
+    </template>
+
+    <template #header-left>
+      <ElButton
+        v-if="activeTab === 'agent'"
+        v-hasPerm="['module_task:ai:agent:create']"
+        type="primary"
+        @click="openAgent()"
+      >
+        新增智能体
+      </ElButton>
+      <ElButton
+        v-else-if="activeTab === 'team'"
+        v-hasPerm="['module_task:ai:team:create']"
+        type="primary"
+        @click="openTeam()"
+      >
+        新增团队
+      </ElButton>
+      <ElButton
+        v-else
+        v-hasPerm="['module_task:ai:skill:create']"
+        type="primary"
+        @click="openSkill()"
+      >
+        新增技能
+      </ElButton>
+    </template>
 
     <ElTabs v-model="activeTab" class="ai-center__tabs">
       <ElTabPane label="智能体" name="agent">
-        <div class="ai-toolbar">
-          <ElButton v-hasPerm="['module_task:ai:agent:create']" type="primary" @click="openAgent()">
-            新增智能体
-          </ElButton>
-          <ElButton @click="loadAgents">刷新</ElButton>
-        </div>
         <ElTable v-loading="loading.agents" :data="agents" stripe>
           <ElTableColumn prop="name" label="名称" min-width="140" />
           <ElTableColumn prop="code" label="编码" min-width="140" />
+          <ElTableColumn label="部门" width="120">
+            <template #default="{ row }">{{ deptName(row.dept_id) }}</template>
+          </ElTableColumn>
           <ElTableColumn prop="description" label="说明" min-width="180" show-overflow-tooltip />
           <ElTableColumn label="工具" min-width="180">
             <template #default="{ row }">
@@ -59,15 +91,12 @@
       </ElTabPane>
 
       <ElTabPane label="智能团队" name="team">
-        <div class="ai-toolbar">
-          <ElButton v-hasPerm="['module_task:ai:team:create']" type="primary" @click="openTeam()">
-            新增团队
-          </ElButton>
-          <ElButton @click="loadTeams">刷新</ElButton>
-        </div>
         <ElTable v-loading="loading.teams" :data="teams" stripe>
           <ElTableColumn prop="name" label="名称" min-width="140" />
           <ElTableColumn prop="code" label="编码" min-width="130" />
+          <ElTableColumn label="部门" width="120">
+            <template #default="{ row }">{{ deptName(row.dept_id) }}</template>
+          </ElTableColumn>
           <ElTableColumn prop="mode" label="模式" width="120" />
           <ElTableColumn label="成员" min-width="180">
             <template #default="{ row }">
@@ -108,12 +137,6 @@
       </ElTabPane>
 
       <ElTabPane label="技能" name="skill">
-        <div class="ai-toolbar">
-          <ElButton v-hasPerm="['module_task:ai:skill:create']" type="primary" @click="openSkill()">
-            新增技能
-          </ElButton>
-          <ElButton @click="loadSkills">刷新</ElButton>
-        </div>
         <ElTable v-loading="loading.skills" :data="skills" stripe>
           <ElTableColumn prop="name" label="名称" min-width="140" />
           <ElTableColumn prop="code" label="编码" min-width="140" />
@@ -150,6 +173,21 @@
               placeholder="小写字母开头，如 ops_helper"
               :disabled="dialog.editingId !== null"
             />
+          </ElFormItem>
+          <ElFormItem label="所属部门">
+            <ElSelect
+              v-model="agentForm.dept_id"
+              clearable
+              class="ai-full"
+              placeholder="全局，不限制部门"
+            >
+              <ElOption
+                v-for="dept in deptOptions"
+                :key="dept.value"
+                :label="dept.label"
+                :value="dept.value"
+              />
+            </ElSelect>
           </ElFormItem>
           <ElFormItem label="说明"><ElInput v-model="agentForm.description" /></ElFormItem>
           <ElFormItem label="角色指令">
@@ -200,6 +238,21 @@
               placeholder="如 ops_team"
               :disabled="dialog.editingId !== null"
             />
+          </ElFormItem>
+          <ElFormItem label="所属部门">
+            <ElSelect
+              v-model="teamForm.dept_id"
+              clearable
+              class="ai-full"
+              placeholder="全局，不限制部门"
+            >
+              <ElOption
+                v-for="dept in deptOptions"
+                :key="dept.value"
+                :label="dept.label"
+                :value="dept.value"
+              />
+            </ElSelect>
           </ElFormItem>
           <ElFormItem label="说明"><ElInput v-model="teamForm.description" /></ElFormItem>
           <ElFormItem label="成员智能体" required>
@@ -270,11 +323,12 @@
         <ElButton type="primary" :loading="runDialog.loading" @click="runTeam">运行</ElButton>
       </template>
     </ElDialog>
-  </div>
+  </FaTablePage>
 </template>
 
 <script setup lang="ts">
 import { ElMessage, ElMessageBox } from "element-plus";
+import DeptAPI, { type DeptTable } from "@/api/module_system/dept";
 import ManagementAPI, {
   type AiAgent,
   type AiSkill,
@@ -291,6 +345,9 @@ const agents = ref<AiAgent[]>([]);
 const teams = ref<AiTeam[]>([]);
 const skills = ref<AiSkill[]>([]);
 const tools = ref<AiToolOption[]>([]);
+const showSearchBar = ref(false);
+const columns = ref<any[]>([]);
+const deptOptions = ref<Array<{ label: string; value: number }>>([]);
 
 const dialog = reactive<{
   visible: boolean;
@@ -378,6 +435,34 @@ async function loadSkills() {
   }
 }
 
+async function loadDepts() {
+  try {
+    const res = await DeptAPI.listDept({});
+    const rows = res.data.data || [];
+    const flat: Array<{ label: string; value: number }> = [];
+    const walk = (nodes: DeptTable[], prefix = "") => {
+      for (const node of nodes) {
+        const label = prefix ? `${prefix} / ${node.name}` : String(node.name || "");
+        if (node.id) flat.push({ label, value: node.id });
+        if (node.children?.length) walk(node.children, label);
+      }
+    };
+    walk(rows);
+    deptOptions.value = flat;
+  } catch {
+    deptOptions.value = [];
+  }
+}
+
+function deptName(id?: number | null) {
+  if (!id) return "全局";
+  return deptOptions.value.find((item) => item.value === id)?.label || `#${id}`;
+}
+
+async function refreshAll() {
+  await Promise.all([loadAgents(), loadTeams(), loadSkills()]);
+}
+
 async function loadTools() {
   try {
     const res = await ManagementAPI.listTools();
@@ -420,6 +505,7 @@ function openTeam(row?: any) {
     enable_planning: false,
     enable_reflection: false,
     max_reflections: 2,
+    dept_id: null,
     status: 0,
   });
   dialog.type = "team";
@@ -520,16 +606,11 @@ async function runTeam() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadAgents(), loadTeams(), loadSkills(), loadTools()]);
+  await Promise.all([loadAgents(), loadTeams(), loadSkills(), loadTools(), loadDepts()]);
 });
 </script>
 
 <style lang="scss" scoped>
-.ai-center {
-  padding: 16px;
-  overflow: auto;
-}
-
 .ai-center__head {
   display: flex;
   gap: 16px;
@@ -548,19 +629,6 @@ onMounted(async () => {
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--el-text-color-secondary);
-}
-
-.ai-center__tabs {
-  padding: 0 12px 12px;
-  background: var(--default-box-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: var(--fa-radius-md, 12px);
-}
-
-.ai-toolbar {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
 }
 
 .ai-muted {
