@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import inspect
+import time
 import uuid
 from typing import Any
 
@@ -125,6 +127,7 @@ class AiTeamService(_BaseService):
         skill_map = await self._load_skills(agent_rows)
         mcp_map = await self._load_mcp_servers(agent_rows)
         mcp_toolkits: list[Any] = []
+        mcp_prefixes: set[str] = set()
         from app.modules.task.ai.tools.audit import audit_tool
         from app.modules.task.ai.tools.registry import build_readonly_tools
 
@@ -155,13 +158,55 @@ class AiTeamService(_BaseService):
                         kwargs["command"] = server.command
                     else:
                         kwargs["url"] = server.url
-                    toolkit = MCPTools(**kwargs)
+                    prefix = f"mcp_{server.code}"
+                    mcp_prefixes.add(prefix)
+                    toolkit = MCPTools(**kwargs, tool_name_prefix=prefix)
                     mcp_toolkits.append(toolkit)
                     tools.append(toolkit)
             skill_text = "\n\n".join(
                 skill_map[code].instructions for code in (row.skill_codes or []) if code in skill_map
             )
             instructions = "\n\n".join(part for part in (row.instructions, skill_text) if part)
+            async def mcp_audit_hook(
+                function_name: str,
+                function_call: Any,
+                arguments: dict[str, Any],
+                _prefixes: set[str] = mcp_prefixes,
+                _sid: str = sid,
+            ) -> Any:
+                if not any(function_name.startswith(prefix) for prefix in _prefixes):
+                    result = function_call(**arguments)
+                    return await result if inspect.isawaitable(result) else result
+                started = time.perf_counter()
+                try:
+                    result = function_call(**arguments)
+                    if inspect.isawaitable(result):
+                        result = await result
+                except Exception as exc:
+                    from app.modules.task.ai.tools.audit import write_tool_audit
+
+                    await write_tool_audit(
+                        self.auth,
+                        tool_name=function_name,
+                        arguments=arguments,
+                        result=None,
+                        elapsed=time.perf_counter() - started,
+                        error=f"{type(exc).__name__}: {exc}"[:300],
+                        session_id=_sid,
+                    )
+                    raise
+                from app.modules.task.ai.tools.audit import write_tool_audit
+
+                await write_tool_audit(
+                    self.auth,
+                    tool_name=function_name,
+                    arguments=arguments,
+                    result=result,
+                    elapsed=time.perf_counter() - started,
+                    session_id=_sid,
+                )
+                return result
+
             members.append(
                 Agent(
                     id=row.code,
@@ -169,6 +214,7 @@ class AiTeamService(_BaseService):
                     description=row.description or row.name,
                     instructions=instructions or None,
                     tools=tools,
+                    tool_hooks=[mcp_audit_hook] if mcp_prefixes else None,
                 )
             )
         from agno.team import Team
