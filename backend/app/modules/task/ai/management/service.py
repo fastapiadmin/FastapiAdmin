@@ -92,6 +92,27 @@ class AiTeamService(_BaseService):
 
     async def run(self, id: int, message: str, session_id: str | None, redis: Any = None) -> dict[str, Any]:
         team_row = await AiTeamCRUD(self.auth, self.db).get_or_404(id=id)
+        return await self._run_row(team_row, message, session_id, redis)
+
+    async def run_by_code(
+        self, code: str, message: str, session_id: str | None, redis: Any = None
+    ) -> dict[str, Any]:
+        """按编码运行，供流程编排节点使用；权限由运行时 auth 上下文决定。"""
+        team_row = (
+            await self.db.execute(
+                select(AiTeamModel).where(
+                    AiTeamModel.code == code,
+                    AiTeamModel.is_deleted.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if team_row is None:
+            raise CustomException(msg=f"智能团队不存在: {code}")
+        return await self._run_row(team_row, message, session_id, redis)
+
+    async def _run_row(
+        self, team_row: AiTeamModel, message: str, session_id: str | None, redis: Any = None
+    ) -> dict[str, Any]:
         if team_row.status != 0:
             raise CustomException(msg="智能团队已停用")
         agent_rows = await self._load_agents(team_row)

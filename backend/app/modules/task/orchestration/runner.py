@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import time
 from collections import defaultdict
@@ -336,10 +337,13 @@ async def run_graph(graph: GraphSchema) -> dict[str, Any]:
                 if handler is None or spec is None:
                     raise ValueError(f"处理器不可用：{key}")
                 params = _normalize_params(node, spec)
-                output = await asyncio.wait_for(
-                    asyncio.to_thread(handler, **params),
-                    timeout=MAX_NODE_SECONDS,
-                )
+                if inspect.iscoroutinefunction(handler):
+                    output = await asyncio.wait_for(handler(**params), timeout=MAX_NODE_SECONDS)
+                else:
+                    output = await asyncio.wait_for(
+                        asyncio.to_thread(handler, **params),
+                        timeout=MAX_NODE_SECONDS,
+                    )
                 output = _jsonable(output)
                 result["output"] = output
                 result["status"] = "success"

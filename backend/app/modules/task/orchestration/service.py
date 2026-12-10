@@ -162,10 +162,16 @@ class OrchestrationService:
         errors = validate_graph(graph, strict=True)
         if errors:
             raise CustomException(msg="运行前校验未通过：" + "；".join(errors[:8]))
+        from app.modules.task.ai.management.context import reset_execution_auth, set_execution_auth
+
+        token = set_execution_auth(self.auth)
         try:
-            result = await run_graph(graph)
-        except GraphValidationError as exc:
-            raise CustomException(msg="运行前校验未通过：" + "；".join(exc.errors[:8])) from exc
+            try:
+                result = await run_graph(graph)
+            except GraphValidationError as exc:
+                raise CustomException(msg="运行前校验未通过：" + "；".join(exc.errors[:8])) from exc
+        finally:
+            reset_execution_auth(token)
         run = OrchestrationRunModel(
             orchestration_id=row.id,
             orchestration_name=row.name,
