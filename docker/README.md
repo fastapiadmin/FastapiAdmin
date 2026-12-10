@@ -20,6 +20,8 @@ docker/
 │   ├── conf/
 │   │   └── redis.conf      # Redis 持久化配置文件
 │   └── data/               # Redis 数据文件（自动生成）
+├── pgvector/               # 向量库持久化（生产绑定 ./pgvector/data 时）
+├── model-cache/            # FastEmbed 模型缓存（生产绑定 ./model-cache 时）
 ├── docker-compose.yaml     # Docker Compose 编排文件
 ├── .env                    # 环境变量配置文件（.gitignore 已排除）
 ├── .env.example            # 环境变量示例文件
@@ -60,6 +62,12 @@ docker/
    | `DEPLOY_ENV` | 否 | `prod` | 部署环境（dev/prod） |
    | `BACKEND_IMAGE_TAG` | 否 | `3.0.0` | 后端镜像标签 |
    | `NGINX_SERVER_NAME` | 否 | `service.fastapiadmin.com` | Nginx 域名 |
+   | `VECTOR_DB_PASSWORD` | 生产必填 | `fastapiadmin_vectors`（仅本地兜底） | 独立 PostgreSQL/pgvector 密码，必须与 MySQL/Redis 密码不同 |
+   | `VECTOR_DB_PORT` | 否 | `5433` | 向量库仅绑定 `127.0.0.1` |
+   | `VECTOR_TABLE_NAME` | 否 | `fastapiadmin_knowledge` | 知识库向量表名 |
+   | `FASTEMBED_MODEL` | 否 | `BAAI/bge-small-zh-v1.5` | FastEmbed 模型 |
+   | `FASTEMBED_DIMENSIONS` | 否 | `512` | embedding 维度，必须与模型一致 |
+   | `HF_ENDPOINT` | 否 | `https://hf-mirror.com` | 首次下载模型的 HuggingFace 镜像 |
 
 2. **SSL 证书配置**（可选，但生产环境必须）
 
@@ -72,6 +80,103 @@ docker/
 
    # 生产环境请使用正规 CA 签发的证书
    ```
+
+## 知识库 / pgvector 部署说明
+
+知识库使用**独立的 PostgreSQL + pgvector**，不复用业务 MySQL。
+
+### 服务
+
+`docker-compose.yaml` 已内置：
+
+```text
+postgres-vector   pgvector/pgvector:pg16
+  ├─ 数据库：fastapiadmin_vectors
+  ├─ 用户：fastapiadmin
+  ├─ 容器端口：5432
+  └─ 宿主机端口：127.0.0.1:${VECTOR_DB_PORT:-5433}
+```
+
+后端会自动注入：
+
+```text
+VECTOR_DATABASE_URL=postgresql+psycopg://fastapiadmin:<VECTOR_DB_PASSWORD>@postgres-vector:5432/fastapiadmin_vectors
+VECTOR_TABLE_NAME
+FASTEMBED_MODEL
+FASTEMBED_DIMENSIONS
+FASTEMBED_CACHE_PATH=/home/.cache/fastembed
+HF_HOME=/home/.cache/huggingface
+HF_ENDPOINT
+```
+
+### 启动
+
+```bash
+cp docker/.env.example docker/.env
+# 编辑 MYSQL/ REDIS / VECTOR_DB_PASSWORD，不要使用示例值
+chmod 600 docker/.env
+
+cd docker
+docker compose --env-file .env up -d
+```
+
+服务健康：
+
+```bash
+docker compose ps postgres-vector
+docker compose exec -T postgres-vector pg_isready -U fastapiadmin -d fastapiadmin_vectors
+```
+
+pgvector 扩展通常由后端首次初始化知识库时自动创建；如需手动确认：
+
+```bash
+docker compose exec -T postgres-vector \
+  psql -U fastapiadmin -d fastapiadmin_vectors \
+  -c "CREATE EXTENSION IF NOT EXISTS vector;"
+```
+
+### FastEmbed 模型缓存
+
+首次使用知识库时才会下载 embedding 模型，成功后缓存到 `model_cache` 卷（容器内 `/home/.cache`），重启不会重复下载。
+
+```text
+服务器不能直连 huggingface.co 时，保留：
+HF_ENDPOINT=https://hf-mirror.com
+```
+
+如需提前预热，首次部署后触发一次知识库查询/写入，确认日志出现模型下载完成。
+
+### 升级 / 清理
+
+```bash
+# 只升级后端，不删除向量数据
+docker compose up -d --no-deps --build backend
+
+# 注意：会删除 MySQL、Redis、向量库和模型缓存，生产禁止随意执行
+docker compose down -v
+```
+
+生产如果使用宿主机绑定目录，需要保证：
+
+```text
+pgvector/data  → postgres-vector 可写（Postgres UID 999）
+model-cache/   → backend 运行用户可写（app UID 1000）
+```
+
+### 向量库排查
+
+```bash
+# 查看 pgvector 日志
+docker compose logs -f postgres-vector
+
+# 查看后端向量配置和知识库初始化日志
+docker compose logs -f backend | grep -Ei "knowledge|vector|fastembed"
+
+# 检查向量表
+docker compose exec -T postgres-vector \
+  psql -U fastapiadmin -d fastapiadmin_vectors \
+  -c "SELECT extversion FROM pg_extension WHERE extname='vector';"
+```
 
 ## 部署方式
 
@@ -141,7 +246,7 @@ docker compose up -d --no-deps --build [service_name]
 | 前端 | `https://your-domain/web` |
 | Swagger API 文档 | `https://your-domain/docs` |
 | ReDoc API 文档 | `https://your-domain/redoc` |
-| API 健康检查 | `https://your-domain/health` |
+| API 健康检查 | `https://your-domain/api/v1/monitor/health/check` |
 | 后台登录 | 默认账号 `admin`，密码 `123456` |
 
 > **注意**: `docs`（官网）和 `app`（移动端 H5）默认不参与部署，如需启用请取消 docker-compose.yaml 中相关卷挂载注释。
@@ -151,6 +256,7 @@ docker compose up -d --no-deps --build [service_name]
 | 服务 | CPU 限制 | 内存限制 | 内存预留 |
 |------|----------|----------|----------|
 | MySQL | 无限制 | 1 GB | 256 MB |
+| postgres-vector | 无限制 | 建议 1 GB | 256 MB |
 | Redis | 无限制 | 512 MB | 128 MB |
 | Backend | 1 核 | 1 GB | 256 MB |
 | Nginx | 0.5 核 | 256 MB | 64 MB |
@@ -167,7 +273,7 @@ docker compose up -d --no-deps --build [service_name]
 cd docker
 docker compose logs -f [服务名]
 
-# 服务名：backend, nginx, mysql, redis
+# 服务名：backend, nginx, mysql, redis, postgres-vector
 ```
 
 各容器的日志会被 Docker 自动轮转，限制为每个容器最多保留 3 个日志文件，每个最大 10MB。可在 `docker-compose.yaml` 中调整 `logging` 配置。
@@ -208,7 +314,9 @@ docker compose logs -f [服务名]
 | 数据库连接失败 | 确保 `.env` 中数据库配置正确，MySQL 容器正常运行 |
 | 端口冲突 | 修改 `.env` 中的端口配置，重新部署 |
 | MySQL 数据目录权限问题 | `sudo chown -R 999:999 docker/mysql/data && sudo chmod -R 755 docker/mysql/data` |
-| 后端健康检查失败 | 确保 MySQL 和 Redis 容器已就绪，查看后端日志：`docker compose logs backend` |
+| 后端健康检查失败 | 确保 MySQL、Redis、postgres-vector 容器已就绪，查看后端日志：`docker compose logs backend` |
+| 知识库首次检索超时 | 检查 `HF_ENDPOINT` 和服务器出网；模型首次下载需要额外时间 |
+| `postgres-vector` unhealthy | 检查 `VECTOR_DB_PASSWORD` 是否包含 shell 特殊字符导致 URL 解析异常，或查看容器日志 |
 
 ## 安全建议
 
@@ -217,6 +325,7 @@ docker compose logs -f [服务名]
 3. **使用正规 SSL 证书**：生产中不要使用自签名证书
 4. **限制端口访问**：通过防火墙只开放 80/443 端口
 5. **及时更新**：定期执行部署脚本获取最新版本
+6. **向量库独立密码**：`VECTOR_DB_PASSWORD` 不要与 MySQL/Redis 共用，且只绑定 `127.0.0.1` 或容器网络
 
 ## 版本更新
 

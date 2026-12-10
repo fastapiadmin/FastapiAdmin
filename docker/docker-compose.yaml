@@ -95,6 +95,7 @@ services:
       TZ: "Asia/Shanghai"
       POSTGRES_DB: "fastapiadmin_vectors"
       POSTGRES_USER: "fastapiadmin"
+      # 本地未配置时使用兼容默认值；生产必须在 docker/.env 设置独立密码
       POSTGRES_PASSWORD: "${VECTOR_DB_PASSWORD:-fastapiadmin_vectors}"
     ports:
       - "127.0.0.1:${VECTOR_DB_PORT:-5433}:5432"
@@ -207,6 +208,8 @@ services:
       mysql:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      postgres-vector:
         condition: service_healthy
     networks:
       - app_network

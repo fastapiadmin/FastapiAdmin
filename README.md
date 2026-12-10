@@ -211,6 +211,7 @@ FastapiAdmin/            # Monorepo 全栈工程
 - **单实例部署**：实时功能（内部聊天 WebSocket、定时任务调度器）基于单实例内存连接与本地调度实现，请以**单实例方式**部署。如需水平扩展，请自行引入 Redis Pub/Sub 或消息队列。
 - **密钥安全**：所有第三方密钥（AI、云存储等）请配置在 `backend/env/.env.*` 环境变量中，**切勿提交到仓库或写入数据库**。
 - **数据库迁移**：正式环境请使用 Alembic 迁移（`uv run alembic upgrade head`）管理表结构变更，`create_all` 仅用于首次初始化的兜底。
+- **知识库向量库**：Compose 已内置独立 `postgres-vector`（pgvector/pg16）。部署前必须配置 `VECTOR_DB_PASSWORD`；首次使用知识库会下载 FastEmbed 模型并缓存到 `model_cache` 卷，模型下载、迁移和排查见 [Docker 部署文档](docker/README.md#知识库--pgvector-部署说明)。
 
 <details>
 <summary><b>生产部署运维手册（点击展开）</b></summary>

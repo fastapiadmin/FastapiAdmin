@@ -194,6 +194,7 @@ FastapiAdmin/            # Monorepo full-stack project
 - **Single-instance deployment**: Real-time features (internal chat WebSocket, scheduled task scheduler) rely on in-memory connections and local scheduling within a single instance — please deploy as a **single instance**. For horizontal scaling, integrate Redis Pub/Sub or a message queue yourself.
 - **Key security**: Configure all third-party keys (AI, cloud storage, etc.) in the `backend/env/.env.*` environment variables. **Never commit them to the repository or store them in the database**.
 - **Database migrations**: Manage schema changes with Alembic migrations in production (`uv run alembic upgrade head`); `create_all` is only a fallback for first-time initialization.
+- **Knowledge vector DB**: Compose includes a dedicated `postgres-vector` (pgvector/pg16). Set `VECTOR_DB_PASSWORD` before deployment. The first knowledge-base use downloads the FastEmbed model into the `model_cache` volume; see [Docker deployment](docker/README.md#知识库--pgvector-部署说明) for model download, migrations and troubleshooting.
 
 <details>
 <summary><b>Production deployment & operations (click to expand)</b></summary>
