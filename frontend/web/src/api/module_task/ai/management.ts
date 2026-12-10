@@ -54,6 +54,7 @@ export interface AiMcpServer {
   command?: string | null;
   url?: string | null;
   allowed_tools: string[];
+  tool_permissions: Record<string, string>;
   timeout_seconds: number;
   status?: number;
   created_time?: string;

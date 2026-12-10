@@ -116,6 +116,7 @@ class AiMcpCreateSchema(_CodeMixin):
     command: str | None = Field(default=None, max_length=2000)
     url: str | None = Field(default=None, max_length=500)
     allowed_tools: list[str] = Field(default_factory=list)
+    tool_permissions: dict[str, str] = Field(default_factory=dict)
     timeout_seconds: int = Field(default=10, ge=1, le=120)
     status: int = Field(default=0, ge=0, le=1)
 
@@ -125,6 +126,8 @@ class AiMcpCreateSchema(_CodeMixin):
             raise ValueError("stdio 必须填写启动命令")
         if self.transport != "stdio" and not (self.url or "").strip():
             raise ValueError("SSE/HTTP 必须填写地址")
+        if self.tool_permissions and not self.allowed_tools:
+            raise ValueError("配置工具权限映射时必须同时填写工具白名单")
         return self
 
 

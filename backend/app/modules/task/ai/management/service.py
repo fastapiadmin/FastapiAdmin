@@ -149,9 +149,12 @@ class AiTeamService(_BaseService):
                     server = mcp_map.get(str(code))
                     if server is None or server.status != 0:
                         continue
+                    included_tools = self._permitted_mcp_tools(server)
+                    if included_tools == []:
+                        continue
                     kwargs: dict[str, Any] = {
                         "transport": server.transport,
-                        "include_tools": server.allowed_tools or None,
+                        "include_tools": included_tools,
                         "timeout_seconds": server.timeout_seconds,
                     }
                     if server.transport == "stdio":
@@ -297,6 +300,20 @@ class AiTeamService(_BaseService):
                 "duration": getattr(metrics, "duration", 0) or 0,
             } if metrics else None,
         }
+
+    def _permitted_mcp_tools(self, server: AiMcpServerModel) -> list[str] | None:
+        """按工具级权限过滤 MCP 白名单；无策略时保持原白名单。"""
+        policies = server.tool_permissions or {}
+        if not policies:
+            return list(server.allowed_tools or []) or None
+        if not server.allowed_tools:
+            return []
+        allowed: list[str] = []
+        for name in server.allowed_tools:
+            permission = str(policies.get(name) or "").strip()
+            if not permission or getattr(self.auth.user, "is_superuser", False) or permission in (self.auth.permissions or []):
+                allowed.append(name)
+        return allowed
 
     async def _load_agents(self, team_row: AiTeamModel) -> list[AiAgentModel]:
         codes = [str(code) for code in (team_row.member_codes or [])]

@@ -386,6 +386,34 @@
               placeholder="逗号分隔；留空表示服务端全部工具（仍建议配置）"
             />
           </ElFormItem>
+          <ElFormItem label="工具权限映射">
+            <div class="ai-policy-list">
+              <div v-for="(item, index) in mcpPermissionRows" :key="index" class="ai-policy-row">
+                <ElInput v-model="item.tool" size="small" placeholder="工具名，如 echo" />
+                <ElInput
+                  v-model="item.permission"
+                  size="small"
+                  placeholder="权限，如 module_task:ai:mcp:query"
+                />
+                <ElButton
+                  text
+                  type="danger"
+                  size="small"
+                  @click="mcpPermissionRows.splice(index, 1)"
+                >
+                  删除
+                </ElButton>
+              </div>
+              <ElButton
+                text
+                type="primary"
+                size="small"
+                @click="mcpPermissionRows.push({ tool: '', permission: '' })"
+              >
+                添加工具权限
+              </ElButton>
+            </div>
+          </ElFormItem>
           <ElFormItem label="连接超时（秒）">
             <ElInputNumber v-model="mcpForm.timeout_seconds" :min="1" :max="120" />
           </ElFormItem>
@@ -493,10 +521,12 @@ const mcpForm = reactive<AiMcpServer>({
   command: "",
   url: "",
   allowed_tools: [],
+  tool_permissions: {},
   timeout_seconds: 10,
   status: 0,
 });
 const mcpAllowedText = ref("");
+const mcpPermissionRows = ref<Array<{ tool: string; permission: string }>>([]);
 
 const runDialog = reactive<{
   visible: boolean;
@@ -602,16 +632,24 @@ function openMcp(row?: any) {
     command: "",
     url: "",
     allowed_tools: [],
+    tool_permissions: {},
     timeout_seconds: 10,
     status: 0,
   });
   mcpAllowedText.value = "";
+  mcpPermissionRows.value = [];
   dialog.type = "mcp";
   dialog.editingId = row?.id ?? null;
   dialog.title = row ? "编辑 MCP 服务" : "新增 MCP 服务";
   if (row) {
     Object.assign(mcpForm, row);
     mcpAllowedText.value = (row.allowed_tools || []).join(", ");
+    mcpPermissionRows.value = Object.entries(row.tool_permissions || {}).map(
+      ([tool, permission]) => ({
+        tool,
+        permission: String(permission),
+      })
+    );
   }
   dialog.visible = true;
 }
@@ -679,6 +717,12 @@ async function submit() {
         .split(",")
         .map((item) => item.trim())
         .filter(Boolean);
+      mcpForm.tool_permissions = Object.fromEntries(
+        mcpPermissionRows.value
+          .filter((item) => item.tool.trim())
+          .map((item) => [item.tool.trim(), item.permission.trim()])
+          .filter(([, permission]) => Boolean(permission))
+      );
       if (dialog.editingId) await ManagementAPI.updateMcpServer(dialog.editingId, mcpForm);
       else await ManagementAPI.createMcpServer(mcpForm);
       await loadMcpServers();
@@ -799,6 +843,19 @@ onMounted(async () => {
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+.ai-policy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.ai-policy-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
 
 .ai-field-hint {
