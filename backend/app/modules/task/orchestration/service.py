@@ -225,4 +225,4 @@ class OrchestrationService:
 
     @staticmethod
     def handlers() -> dict:
-        return SchedulerUtil.list_builtin_handlers()
+        return SchedulerUtil.list_builtin_handlers(include_async=True, include_scheduled=False)

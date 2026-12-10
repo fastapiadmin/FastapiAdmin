@@ -775,7 +775,9 @@ class SchedulerUtil:
         return handler
 
     @classmethod
-    def list_builtin_handlers(cls) -> dict[str, Any]:
+    def list_builtin_handlers(
+        cls, *, include_async: bool = False, include_scheduled: bool = True
+    ) -> dict[str, Any]:
         """列出可用的内置处理器及其参数描述。
 
         只扫描 handlers 包内显式声明了 HANDLER_SPECS 的模块，并逐个用内置解析器
@@ -795,8 +797,14 @@ class SchedulerUtil:
             module = importlib.import_module(f"{cls.BUILTIN_HANDLERS_MODULE}.{module_info.name}")
             for spec in getattr(module, "HANDLER_SPECS", ()) or ():
                 try:
-                    cls.resolve_builtin_handler(f"{cls.BUILTIN_PREFIX}{spec.key}")
+                    handler = cls.resolve_builtin_handler(f"{cls.BUILTIN_PREFIX}{spec.key}")
                 except ValueError:
+                    continue
+                if handler is None:
+                    continue
+                if inspect.iscoroutinefunction(handler) and not include_async:
+                    continue
+                if spec.key == "ai_team_scheduled.run" and not include_scheduled:
                     continue
                 items.append(
                     {

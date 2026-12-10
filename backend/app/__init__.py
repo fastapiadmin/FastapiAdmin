@@ -1,5 +1,6 @@
 """FastapiAdmin 应用工厂：唯一的应用构建与生命周期定义点。"""
 
+import asyncio
 from collections.abc import AsyncGenerator
 from typing import Any
 
@@ -45,6 +46,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     logger.info("✅ Redis数据字典 初始化完成")
     await SchedulerUtil.init_scheduler(redis=app.state.redis)
     logger.info("✅ 定时任务调度器 初始化完成")
+    from app.modules.task.ai.management.worker import set_main_loop, set_main_redis
+
+    set_main_loop(asyncio.get_running_loop())
+    set_main_redis(app.state.redis)
 
     console_start(
         host=settings.SERVER_HOST,

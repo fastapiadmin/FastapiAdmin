@@ -33,7 +33,7 @@ class GraphValidationError(ValueError):
 
 
 def _spec_map() -> dict[str, dict[str, Any]]:
-    payload = SchedulerUtil.list_builtin_handlers()
+    payload = SchedulerUtil.list_builtin_handlers(include_async=True, include_scheduled=False)
     return {item["key"]: item for item in payload.get("items", [])}
 
 
