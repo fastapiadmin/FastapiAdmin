@@ -16,6 +16,7 @@ from .schema import (
     AiAgentOutSchema,
     AiAgentQueryParam,
     AiAgentUpdateSchema,
+    AiDeptOptionSchema,
     AiSkillCreateSchema,
     AiSkillOutSchema,
     AiSkillQueryParam,
@@ -167,6 +168,35 @@ async def delete_skills(
 ) -> JSONResponse:
     await AiSkillService(auth, db).delete(ids)
     return SuccessResponse(msg="删除技能成功")
+
+
+@AiManagementRouter.get("/departments", summary="查询部门选项", response_model=ResponseSchema[list[AiDeptOptionSchema]])
+async def list_departments(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:query"]))],
+    db: DB,
+) -> JSONResponse:
+    from sqlalchemy import select
+
+    from app.modules.system.dept.model import DeptModel
+
+    rows = (
+        await db.execute(
+            select(DeptModel).where(DeptModel.is_deleted.is_(False)).order_by(DeptModel.order.asc(), DeptModel.id.asc())
+        )
+    ).scalars().all()
+    by_id = {row.id: row for row in rows}
+    items: list[AiDeptOptionSchema] = []
+    for row in rows:
+        parts = [row.name]
+        parent_id = row.parent_id
+        seen = {row.id}
+        while parent_id and parent_id in by_id and parent_id not in seen:
+            seen.add(parent_id)
+            parent = by_id[parent_id]
+            parts.append(parent.name)
+            parent_id = parent.parent_id
+        items.append(AiDeptOptionSchema(value=row.id, label=" / ".join(reversed(parts))))
+    return SuccessResponse(data=items, msg="查询部门选项成功")
 
 
 @AiManagementRouter.get("/tools", summary="查询可用只读工具", response_model=ResponseSchema[list[AiToolOptionSchema]])

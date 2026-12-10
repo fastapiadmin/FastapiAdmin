@@ -118,6 +118,13 @@ const ManagementAPI = {
   deleteSkill(ids: number[]) {
     return request<ApiResponse>({ url: `${API_PATH}/skills`, method: "delete", data: ids });
   },
+  listDepartments() {
+    return request<ApiResponse<Array<{ value: number; label: string }>>>({
+      url: `${API_PATH}/departments`,
+      method: "get",
+    });
+  },
+
   listTools() {
     return request<ApiResponse<AiToolOption[]>>({ url: `${API_PATH}/tools`, method: "get" });
   },

@@ -111,3 +111,8 @@ class AiTeamRunSchema(BaseModel):
 class AiToolOptionSchema(BaseModel):
     name: str
     description: str
+
+
+class AiDeptOptionSchema(BaseModel):
+    value: int
+    label: str

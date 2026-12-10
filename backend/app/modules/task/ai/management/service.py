@@ -224,19 +224,34 @@ class AiTeamService(_BaseService):
 
     async def _load_agents(self, team_row: AiTeamModel) -> list[AiAgentModel]:
         codes = [str(code) for code in (team_row.member_codes or [])]
-        if not codes:
-            return []
-        rows = (
-            await self.db.execute(
-                select(AiAgentModel).where(
-                    AiAgentModel.code.in_(codes),
-                    AiAgentModel.status == 0,
-                    AiAgentModel.is_deleted.is_(False),
+        if codes:
+            rows = (
+                await self.db.execute(
+                    select(AiAgentModel).where(
+                        AiAgentModel.code.in_(codes),
+                        AiAgentModel.status == 0,
+                        AiAgentModel.is_deleted.is_(False),
+                    )
                 )
+            ).scalars().all()
+            by_code = {row.code: row for row in rows}
+            return [by_code[code] for code in codes if code in by_code]
+        # 未显式选择成员时，按部门自动组装；显式成员始终优先。
+        if team_row.dept_id:
+            return list(
+                (
+                    await self.db.execute(
+                        select(AiAgentModel)
+                        .where(
+                            AiAgentModel.dept_id == team_row.dept_id,
+                            AiAgentModel.status == 0,
+                            AiAgentModel.is_deleted.is_(False),
+                        )
+                        .order_by(AiAgentModel.id.asc())
+                    )
+                ).scalars().all()
             )
-        ).scalars().all()
-        by_code = {row.code: row for row in rows}
-        return [by_code[code] for code in codes if code in by_code]
+        return []
 
     async def _load_skills(self, agents: list[AiAgentModel]) -> dict[str, AiSkillModel]:
         codes = {code for row in agents for code in (row.skill_codes or [])}

@@ -328,7 +328,6 @@
 
 <script setup lang="ts">
 import { ElMessage, ElMessageBox } from "element-plus";
-import DeptAPI, { type DeptTable } from "@/api/module_system/dept";
 import ManagementAPI, {
   type AiAgent,
   type AiSkill,
@@ -437,18 +436,8 @@ async function loadSkills() {
 
 async function loadDepts() {
   try {
-    const res = await DeptAPI.listDept({});
-    const rows = res.data.data || [];
-    const flat: Array<{ label: string; value: number }> = [];
-    const walk = (nodes: DeptTable[], prefix = "") => {
-      for (const node of nodes) {
-        const label = prefix ? `${prefix} / ${node.name}` : String(node.name || "");
-        if (node.id) flat.push({ label, value: node.id });
-        if (node.children?.length) walk(node.children, label);
-      }
-    };
-    walk(rows);
-    deptOptions.value = flat;
+    const res = await ManagementAPI.listDepartments();
+    deptOptions.value = res.data.data || [];
   } catch {
     deptOptions.value = [];
   }
@@ -532,7 +521,9 @@ async function submit() {
       else await ManagementAPI.createAgent(agentForm);
       await loadAgents();
     } else if (dialog.type === "team") {
-      if (!teamForm.member_codes.length) return ElMessage.warning("至少选择一个成员智能体");
+      if (!teamForm.member_codes.length && !teamForm.dept_id) {
+        return ElMessage.warning("请选择成员智能体，或指定所属部门使用自动成员");
+      }
       if (dialog.editingId) await ManagementAPI.updateTeam(dialog.editingId, teamForm);
       else await ManagementAPI.createTeam(teamForm);
       await loadTeams();
@@ -628,6 +619,12 @@ onMounted(async () => {
 .ai-center__head p {
   margin: 4px 0 0;
   font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ai-field-hint {
+  font-size: 11px;
+  line-height: 1.5;
   color: var(--el-text-color-secondary);
 }
 
