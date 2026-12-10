@@ -46,10 +46,13 @@
             class="knowledge-file-input"
             @change="onFileSelected"
           />
-          <ElButton :loading="uploading" :icon="Upload" @click="fileInput?.click()">
+          <ElButton v-if="!editing" :loading="uploading" :icon="Upload" @click="fileInput?.click()">
             上传文档
           </ElButton>
-          <ElButton type="primary" :loading="submitting" @click="submit">写入知识库</ElButton>
+          <ElButton type="primary" :loading="submitting" @click="submit">
+            {{ editing ? "保存修改" : "写入知识库" }}
+          </ElButton>
+          <ElButton v-if="editing" @click="cancelEdit">取消</ElButton>
         </div>
       </ElForm>
 
@@ -70,6 +73,75 @@
           <ElTag v-for="item in citations" :key="item.title" size="small" effect="plain">
             {{ item.title }}
           </ElTag>
+        </div>
+        <div class="knowledge-eval">
+          <ElInput v-model="evalExpected" size="small" placeholder="参考答案（可选）" />
+          <ElButton size="small" :loading="evaluating" @click="evaluate">质量评测</ElButton>
+        </div>
+        <div v-if="evalResult" class="knowledge-eval__result">
+          <ElTag :type="evalResult.passed ? 'success' : 'danger'" size="small">
+            {{ evalResult.score ?? "-" }}/10 · {{ evalResult.passed ? "通过" : "未通过" }}
+          </ElTag>
+          <span>{{ evalResult.reason }}</span>
+        </div>
+      </div>
+
+      <ElDivider class="knowledge-divider">检索评测</ElDivider>
+      <div class="knowledge-eval">
+        <ElInput v-model="retrievalQuery" size="small" placeholder="问题" />
+        <ElInput v-model="retrievalExpected" size="small" placeholder="期望命中的文档标题" />
+        <ElButton size="small" :loading="retrievalLoading" @click="evaluateRetrieval">
+          运行
+        </ElButton>
+      </div>
+      <div v-if="retrievalResult" class="knowledge-eval__result">
+        <ElTag :type="retrievalResult.hit_rate > 0 ? 'success' : 'danger'" size="small">
+          hit@{{ retrievalResult.top_k }} {{ (retrievalResult.hit_rate * 100).toFixed(0) }}%
+        </ElTag>
+        <span>MRR {{ retrievalResult.mrr.toFixed(2) }}</span>
+      </div>
+      <div class="knowledge-eval">
+        <ElInput v-model="caseSetName" size="small" placeholder="用例集名称" />
+        <ElButton size="small" @click="saveCaseSet">保存用例集</ElButton>
+      </div>
+      <div v-if="caseSets.length" class="knowledge-history">
+        <div v-for="set in caseSets" :key="set.id" class="knowledge-history-item">
+          <div>
+            <strong>{{ set.name }}</strong>
+            <span>{{ set.cases?.length || 0 }} 条用例</span>
+          </div>
+          <div class="knowledge-history-actions">
+            <ElButton text size="small" @click="loadCaseSet(set)">载入</ElButton>
+            <ElButton text type="danger" size="small" @click="removeCaseSet(set)">删除</ElButton>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="retrievalResult?.items.length" class="knowledge-retrieval-list">
+        <div
+          v-for="item in retrievalResult.items"
+          :key="item.query"
+          class="knowledge-retrieval-item"
+        >
+          <span>{{ item.hit ? "✓" : "✗" }} {{ item.query }}</span>
+          <span>{{ item.rank ? `第 ${item.rank} 位` : "未命中" }}</span>
+        </div>
+      </div>
+
+      <ElDivider class="knowledge-divider">评测历史</ElDivider>
+      <div v-if="!evalRecords.length" class="knowledge-history-empty">暂无评测记录</div>
+      <div v-else class="knowledge-history">
+        <div v-for="record in evalRecords" :key="record.id" class="knowledge-history-item">
+          <div>
+            <strong>{{ record.name }}</strong>
+            <span>
+              {{ record.eval_type === "retrieval" ? "检索" : "回答" }} ·
+              {{ record.created_time || "" }}
+            </span>
+          </div>
+          <ElButton text type="danger" size="small" @click="removeEvalRecord(record)"
+            >删除</ElButton
+          >
         </div>
       </div>
 
@@ -93,7 +165,11 @@
               {{ doc.chunks }} 个分片
             </span>
           </div>
-          <ElButton text type="danger" size="small" @click="remove(doc)">删除</ElButton>
+          <div class="knowledge-item__actions">
+            <ElButton text type="primary" size="small" @click="startEdit(doc)">编辑</ElButton>
+            <ElButton text size="small" @click="reindex(doc)">重新索引</ElButton>
+            <ElButton text type="danger" size="small" @click="remove(doc)">删除</ElButton>
+          </div>
         </div>
       </div>
     </FaDrawer>
@@ -103,7 +179,13 @@
 <script setup lang="ts">
 import { Collection, Upload } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import AiChatAPI, { type AiKnowledgeDoc } from "@/api/module_task/ai/chat";
+import AiChatAPI, {
+  type AiAnswerEval,
+  type AiEvalCaseSet,
+  type AiEvalRecord,
+  type AiKnowledgeDoc,
+  type AiRetrievalEval,
+} from "@/api/module_task/ai/chat";
 import RoleAPI from "@/api/module_system/role";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
@@ -120,6 +202,16 @@ const askQuery = ref("");
 const asking = ref(false);
 const answer = ref("");
 const citations = ref<Array<{ title: string; source: string }>>([]);
+const evalExpected = ref("");
+const evaluating = ref(false);
+const evalResult = ref<AiAnswerEval | null>(null);
+const retrievalQuery = ref("");
+const retrievalExpected = ref("");
+const retrievalLoading = ref(false);
+const retrievalResult = ref<AiRetrievalEval | null>(null);
+const evalRecords = ref<AiEvalRecord[]>([]);
+const caseSetName = ref("");
+const caseSets = ref<AiEvalCaseSet[]>([]);
 const form = reactive({
   title: "",
   content: "",
@@ -128,6 +220,8 @@ const form = reactive({
   roleIds: [] as number[],
 });
 const roleOptions = ref<Array<{ label: string; value: number }>>([]);
+const editName = ref("");
+const editing = computed(() => Boolean(editName.value));
 
 async function load() {
   loading.value = true;
@@ -159,6 +253,8 @@ function open() {
   visible.value = true;
   void load();
   void loadRoles();
+  void loadEvalRecords();
+  void loadCaseSets();
 }
 
 async function submit() {
@@ -168,21 +264,70 @@ async function submit() {
   }
   submitting.value = true;
   try {
-    await AiChatAPI.ingestKnowledge({
+    const payload = {
       title: form.title.trim(),
       content: form.content.trim(),
       source: form.source.trim() || "manual",
       visibility: form.visibility,
       role_ids: form.visibility === "roles" ? form.roleIds : [],
-    });
-    ElMessage.success("已写入知识库");
-    form.title = "";
-    form.content = "";
+    };
+    if (editing.value) {
+      await AiChatAPI.updateKnowledge({ ...payload, old_name: editName.value });
+      ElMessage.success("知识文档已更新");
+    } else {
+      await AiChatAPI.ingestKnowledge(payload);
+      ElMessage.success("已写入知识库");
+    }
+    resetForm();
     await load();
   } catch {
-    ElMessage.error("写入失败，请检查模型或向量库");
+    ElMessage.error(
+      editing.value ? "更新失败，请检查模型或向量库" : "写入失败，请检查模型或向量库"
+    );
   } finally {
     submitting.value = false;
+  }
+}
+
+function resetForm() {
+  form.title = "";
+  form.content = "";
+  form.source = "manual";
+  form.visibility = "public";
+  form.roleIds = [];
+  editName.value = "";
+}
+
+function cancelEdit() {
+  resetForm();
+}
+
+async function startEdit(doc: AiKnowledgeDoc) {
+  try {
+    const res = await AiChatAPI.detailKnowledge(doc.name);
+    const detail = res.data.data;
+    if (!detail) throw new Error("empty");
+    editName.value = detail.name;
+    form.title = detail.name;
+    form.content = detail.content;
+    form.source = detail.source || "manual";
+    form.visibility = detail.visibility || "public";
+    form.roleIds = detail.role_ids || [];
+  } catch {
+    ElMessage.error("加载文档详情失败");
+  }
+}
+
+async function reindex(doc: AiKnowledgeDoc) {
+  try {
+    await ElMessageBox.confirm(`重新解析并向量化「${doc.name}」？`, "重新索引", {
+      type: "warning",
+    });
+    await AiChatAPI.reindexKnowledge(doc.name);
+    ElMessage.success("已重新索引");
+    await load();
+  } catch {
+    /* 用户取消或请求失败 */
   }
 }
 
@@ -220,10 +365,124 @@ async function ask() {
     const res = await AiChatAPI.askKnowledge({ query: askQuery.value.trim() });
     answer.value = res.data.data?.answer || "";
     citations.value = res.data.data?.citations || [];
+    evalResult.value = null;
   } catch {
     ElMessage.error("知识库问答失败");
   } finally {
     asking.value = false;
+  }
+}
+
+async function evaluate() {
+  if (!answer.value) return;
+  evaluating.value = true;
+  try {
+    const res = await AiChatAPI.evaluateAnswer({
+      query: askQuery.value.trim(),
+      answer: answer.value,
+      expected_answer: evalExpected.value.trim(),
+    });
+    evalResult.value = res.data.data || null;
+    await loadEvalRecords();
+  } catch {
+    ElMessage.error("回答评测失败");
+  } finally {
+    evaluating.value = false;
+  }
+}
+
+async function loadCaseSets() {
+  try {
+    const res = await AiChatAPI.listEvalCaseSets();
+    caseSets.value = res.data.data || [];
+  } catch {
+    caseSets.value = [];
+  }
+}
+
+async function saveCaseSet() {
+  if (!caseSetName.value.trim()) {
+    ElMessage.warning("请填写用例集名称");
+    return;
+  }
+  if (!retrievalQuery.value.trim() || !retrievalExpected.value.trim()) {
+    ElMessage.warning("请先填写问题和期望文档标题");
+    return;
+  }
+  try {
+    await AiChatAPI.saveEvalCaseSet(caseSetName.value.trim(), [
+      {
+        query: retrievalQuery.value.trim(),
+        expected_title: retrievalExpected.value.trim(),
+      },
+    ]);
+    ElMessage.success("用例集已保存");
+    caseSetName.value = "";
+    await loadCaseSets();
+  } catch {
+    ElMessage.error("保存用例集失败");
+  }
+}
+
+function loadCaseSet(set: AiEvalCaseSet) {
+  const first = set.cases?.[0];
+  if (!first) return;
+  retrievalQuery.value = first.query;
+  retrievalExpected.value = first.expected_title;
+  ElMessage.success(`已载入：${set.name}`);
+}
+
+async function removeCaseSet(set: AiEvalCaseSet) {
+  try {
+    await AiChatAPI.deleteEvalCaseSet(set.id);
+    ElMessage.success("用例集已删除");
+    await loadCaseSets();
+  } catch {
+    ElMessage.error("删除用例集失败");
+  }
+}
+
+async function loadEvalRecords() {
+  try {
+    const res = await AiChatAPI.listEvalRecords();
+    evalRecords.value = res.data.data || [];
+  } catch {
+    evalRecords.value = [];
+  }
+}
+
+async function removeEvalRecord(record: AiEvalRecord) {
+  try {
+    await AiChatAPI.deleteEvalRecord(record.id);
+    ElMessage.success("评测记录已删除");
+    await loadEvalRecords();
+  } catch {
+    ElMessage.error("删除评测记录失败");
+  }
+}
+
+async function evaluateRetrieval() {
+  if (!retrievalQuery.value.trim() || !retrievalExpected.value.trim()) {
+    ElMessage.warning("请填写问题和期望文档标题");
+    return;
+  }
+  retrievalLoading.value = true;
+  try {
+    const res = await AiChatAPI.evaluateRetrieval({
+      cases: [
+        {
+          query: retrievalQuery.value.trim(),
+          expected_title: retrievalExpected.value.trim(),
+        },
+      ],
+      top_k: 5,
+    });
+    retrievalResult.value = res.data.data || null;
+    await loadEvalRecords();
+  } catch {
+    ElMessage.error("检索评测失败");
+  } finally {
+    retrievalLoading.value = false;
   }
 }
 
@@ -305,6 +564,84 @@ async function remove(doc: AiKnowledgeDoc) {
   white-space: pre-wrap;
 }
 
+.knowledge-eval {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.knowledge-history-empty {
+  padding: 8px 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.knowledge-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.knowledge-history-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 6px;
+}
+
+.knowledge-history-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.knowledge-history-item div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.knowledge-history-item strong {
+  font-size: 12px;
+  color: var(--el-text-color-primary);
+}
+
+.knowledge-history-item span {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+
+.knowledge-retrieval-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.knowledge-retrieval-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 8px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 4px;
+}
+
+.knowledge-eval__result {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+
 .knowledge-citations {
   display: flex;
   flex-wrap: wrap;
@@ -344,6 +681,13 @@ async function remove(doc: AiKnowledgeDoc) {
   font-size: 13px;
   color: var(--el-text-color-primary);
   white-space: nowrap;
+}
+
+.knowledge-item__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  align-items: center;
 }
 
 .knowledge-item__main span {

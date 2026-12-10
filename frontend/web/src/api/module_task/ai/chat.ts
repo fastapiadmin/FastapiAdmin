@@ -100,11 +100,108 @@ export const AiChatAPI = {
     });
   },
 
+  detailKnowledge(name: string) {
+    return request<ApiResponse<AiKnowledgeDetail>>({
+      url: `${API_PATH}/knowledge/detail`,
+      method: "get",
+      params: { name },
+    });
+  },
+
+  updateKnowledge(body: {
+    old_name: string;
+    title: string;
+    content: string;
+    source?: string;
+    visibility?: string;
+    role_ids?: number[];
+  }) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/knowledge/update`,
+      method: "put",
+      data: body,
+      timeout: 180000,
+    });
+  },
+
+  reindexKnowledge(name: string) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/knowledge/reindex`,
+      method: "post",
+      data: { name },
+      timeout: 180000,
+    });
+  },
+
   deleteKnowledge(name: string) {
     return request<ApiResponse<Record<string, any>>>({
       url: `${API_PATH}/knowledge/delete`,
       method: "delete",
       data: { name },
+    });
+  },
+
+  saveEvalCaseSet(name: string, cases: Array<{ query: string; expected_title: string }>) {
+    return request<ApiResponse<{ id: number }>>({
+      url: `${API_PATH}/knowledge/eval/cases/save`,
+      method: "post",
+      data: { name, cases },
+    });
+  },
+
+  listEvalCaseSets() {
+    return request<ApiResponse<AiEvalCaseSet[]>>({
+      url: `${API_PATH}/knowledge/eval/cases/list`,
+      method: "get",
+    });
+  },
+
+  deleteEvalCaseSet(recordId: number) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/knowledge/eval/cases/delete`,
+      method: "delete",
+      data: { record_id: recordId },
+    });
+  },
+
+  listEvalRecords() {
+    return request<ApiResponse<AiEvalRecord[]>>({
+      url: `${API_PATH}/knowledge/eval/list`,
+      method: "get",
+    });
+  },
+
+  deleteEvalRecord(recordId: number) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/knowledge/eval/delete`,
+      method: "delete",
+      data: { record_id: recordId },
+    });
+  },
+
+  evaluateRetrieval(body: {
+    cases: Array<{ query: string; expected_title: string }>;
+    top_k?: number;
+  }) {
+    return request<ApiResponse<AiRetrievalEval>>({
+      url: `${API_PATH}/knowledge/retrieval/eval`,
+      method: "post",
+      data: body,
+      timeout: 180000,
+    });
+  },
+
+  evaluateAnswer(body: {
+    query: string;
+    answer: string;
+    expected_answer?: string;
+    criteria?: string;
+  }) {
+    return request<ApiResponse<AiAnswerEval>>({
+      url: `${API_PATH}/knowledge/answer/eval`,
+      method: "post",
+      data: body,
+      timeout: 180000,
     });
   },
 
@@ -123,6 +220,21 @@ export const AiChatAPI = {
       method: "post",
       data: body,
       timeout: 180000,
+    });
+  },
+
+  listMemory() {
+    return request<ApiResponse<AiMemory[]>>({
+      url: `${API_PATH}/memory/list`,
+      method: "get",
+    });
+  },
+
+  deleteMemory(memoryIds: string[] = []) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/memory/delete`,
+      method: "delete",
+      data: { memory_ids: memoryIds },
     });
   },
 
@@ -277,6 +389,7 @@ export interface ChatSession {
   workflow_data: Record<string, any> | null;
   metadata: Record<string, any> | null;
   runs: Array<Record<string, any>> | null;
+  metrics?: SessionMetrics | null;
   summary: Record<string, any> | null;
   created_at: number | null;
   updated_at: number | null;
@@ -313,6 +426,17 @@ export interface AiChatResponse {
   action: Record<string, any> | null;
 }
 
+export interface SessionMetrics {
+  run_count: number;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  reasoning_tokens: number;
+  cache_read_tokens: number;
+  duration: number;
+  avg_duration: number;
+}
+
 export interface ChatSessionDetail {
   session_id: string;
   agent_id: string | null;
@@ -326,6 +450,7 @@ export interface ChatSessionDetail {
   workflow_data: Record<string, any> | null;
   metadata: Record<string, any> | null;
   runs: Array<Record<string, any>> | null;
+  metrics?: SessionMetrics | null;
   summary: Record<string, any> | null;
   created_at: number | null;
   updated_at: number | null;
@@ -396,4 +521,60 @@ export interface AiKnowledgeDoc {
 export interface AiKnowledgeAnswer {
   answer: string;
   citations: Array<{ title: string; source: string }>;
+}
+
+export interface AiKnowledgeDetail {
+  name: string;
+  content: string;
+  source: string;
+  visibility: string;
+  role_ids: number[];
+}
+
+export interface AiMemory {
+  memory_id?: string;
+  memory: string;
+  topics?: string[];
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AiAnswerEval {
+  score: number | null;
+  passed: boolean;
+  reason: string;
+  criteria: string;
+  pass_rate: number;
+}
+
+export interface AiRetrievalEvalItem {
+  query: string;
+  expected_title: string;
+  hit: boolean;
+  rank: number | null;
+  titles: string[];
+}
+
+export interface AiRetrievalEval {
+  total: number;
+  top_k: number;
+  hit_rate: number;
+  mrr: number;
+  items: AiRetrievalEvalItem[];
+}
+
+export interface AiEvalRecord {
+  id: number;
+  name: string;
+  eval_type: string;
+  cases: any;
+  result: any;
+  created_time?: string | null;
+}
+
+export interface AiEvalCaseSet {
+  id: number;
+  name: string;
+  cases: Array<{ query: string; expected_title: string }>;
+  created_time?: string | null;
 }

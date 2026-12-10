@@ -1,0 +1,128 @@
+<template>
+  <div class="memory-entry">
+    <ElButton text :icon="Memo" @click="open">记忆</ElButton>
+
+    <FaDrawer v-model="visible" title="AI 记忆" size="min(520px, 92vw)">
+      <div class="memory-head">
+        <span>Agno 会从对话中提取长期偏好和事实，跨会话使用。</span>
+        <ElButton text type="danger" :disabled="!items.length" @click="clearAll">全部清除</ElButton>
+      </div>
+      <div v-if="loading" class="memory-state">加载中…</div>
+      <FaEmptyState v-else-if="!items.length" icon="ri:brain-line" title="暂无 AI 记忆" compact />
+      <div v-else class="memory-list">
+        <div v-for="item in items" :key="item.memory_id" class="memory-item">
+          <p>{{ item.memory }}</p>
+          <div class="memory-meta">
+            <span>{{ item.updated_at || item.created_at || "" }}</span>
+            <ElButton text type="danger" size="small" @click="remove(item)">删除</ElButton>
+          </div>
+        </div>
+      </div>
+    </FaDrawer>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { Memo } from "@element-plus/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import AiChatAPI, { type AiMemory } from "@/api/module_task/ai/chat";
+import FaDrawer from "@/components/modal/fa-drawer/index.vue";
+
+defineOptions({ name: "FaAiMemory" });
+
+const visible = ref(false);
+const loading = ref(false);
+const items = ref<AiMemory[]>([]);
+
+async function load() {
+  loading.value = true;
+  try {
+    const res = await AiChatAPI.listMemory();
+    items.value = res.data.data || [];
+  } catch {
+    items.value = [];
+  } finally {
+    loading.value = false;
+  }
+}
+
+function open() {
+  visible.value = true;
+  void load();
+}
+
+async function remove(item: AiMemory) {
+  if (!item.memory_id) return;
+  try {
+    await AiChatAPI.deleteMemory([item.memory_id]);
+    ElMessage.success("记忆已删除");
+    await load();
+  } catch {
+    ElMessage.error("删除记忆失败");
+  }
+}
+
+async function clearAll() {
+  try {
+    await ElMessageBox.confirm("清除当前用户的全部 AI 记忆？", "确认清除", { type: "warning" });
+    await AiChatAPI.deleteMemory();
+    ElMessage.success("记忆已清除");
+    await load();
+  } catch {
+    /* 用户取消或请求失败 */
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.memory-entry {
+  display: inline-flex;
+  align-items: center;
+}
+
+.memory-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.memory-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  color: var(--el-text-color-secondary);
+}
+
+.memory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.memory-item {
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+}
+
+.memory-item p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-primary);
+}
+
+.memory-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+</style>

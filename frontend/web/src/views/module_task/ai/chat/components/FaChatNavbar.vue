@@ -21,6 +21,9 @@
     </div>
 
     <div class="navbar-right fa-button-flat">
+      <span v-if="metrics && metrics.total_tokens" class="navbar-usage">
+        {{ metrics.total_tokens }} tokens · {{ formatDuration(metrics.duration) }}
+      </span>
       <slot name="actions" />
       <FaStatusTag
         class="connection-status"
@@ -49,11 +52,13 @@
 <script setup lang="ts">
 import { Connection, Loading, Delete, Setting } from "@element-plus/icons-vue";
 import { resolveIconForFaSvgIcon } from "@utils";
+import type { SessionMetrics } from "../types";
 
 interface Props {
   connectionStatus: "connected" | "connecting" | "disconnected";
   isConnected: boolean;
   messageCount: number;
+  metrics?: SessionMetrics | null;
   isSidebarCollapsed?: boolean;
   showTitle?: boolean;
 }
@@ -85,6 +90,11 @@ const connectionStatusText = computed(() => {
 
 const hasMessages = computed(() => props.messageCount > 0);
 
+function formatDuration(seconds = 0) {
+  if (seconds < 1) return `${Math.round(seconds * 1000)}ms`;
+  return `${seconds.toFixed(1)}s`;
+}
+
 const handleClearChat = () => emit("clear-chat");
 const handleToggleConnection = () => emit("toggle-connection");
 const toggleSidebar = () => emit("toggle-sidebar");
@@ -101,6 +111,12 @@ const toggleSidebar = () => emit("toggle-sidebar");
     display: flex;
     gap: 12px;
     align-items: center;
+  }
+
+  .navbar-usage {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    white-space: nowrap;
   }
 
   .navbar-title {

@@ -226,6 +226,71 @@ class AiKnowledgeUploadSchema(BaseModel):
     visibility: str = Field(default="public", pattern="^(public|admin)$")
 
 
+class AiKnowledgeUpdateSchema(BaseModel):
+    """知识库文档更新"""
+
+    old_name: str = Field(..., min_length=1, max_length=200)
+    title: str = Field(..., min_length=1, max_length=200)
+    content: str = Field(..., min_length=1, max_length=50000)
+    source: str = Field(default="manual", max_length=100)
+    visibility: str = Field(default="public", pattern="^(public|admin|roles)$")
+    role_ids: list[int] = Field(default_factory=list)
+
+
+class AiKnowledgeReindexSchema(BaseModel):
+    """知识库重新索引"""
+
+    name: str = Field(..., min_length=1, max_length=200)
+
+
+class AiRetrievalEvalCaseSchema(BaseModel):
+    """单条检索评测用例"""
+
+    query: str = Field(..., min_length=1, max_length=500)
+    expected_title: str = Field(..., min_length=1, max_length=200)
+
+
+class AiRetrievalEvalSchema(BaseModel):
+    """知识库检索评测"""
+
+    cases: list[AiRetrievalEvalCaseSchema] = Field(..., min_length=1, max_length=20)
+    top_k: int = Field(default=5, ge=1, le=10)
+
+
+class AiEvalCaseSetSchema(BaseModel):
+    """保存评测用例集"""
+
+    name: str = Field(..., min_length=1, max_length=200)
+    cases: list[AiRetrievalEvalCaseSchema] = Field(..., min_length=1, max_length=50)
+
+
+class AiEvalCaseSetDeleteSchema(BaseModel):
+    """删除评测用例集"""
+
+    record_id: int = Field(..., ge=1)
+
+
+class AiEvalDeleteSchema(BaseModel):
+    """删除评测记录"""
+
+    record_id: int = Field(..., ge=1)
+
+
+class AiAnswerEvalSchema(BaseModel):
+    """AI 回答质量评测"""
+
+    query: str = Field(..., min_length=1, max_length=2000)
+    answer: str = Field(..., min_length=1, max_length=30000)
+    expected_answer: str = Field(default="", max_length=10000)
+    criteria: str = Field(default="", max_length=2000)
+
+
+class AiMemoryDeleteSchema(BaseModel):
+    """删除用户记忆"""
+
+    memory_ids: list[str] = Field(default_factory=list)
+
+
 class AiKnowledgeAskSchema(BaseModel):
     """知识库问答"""
 

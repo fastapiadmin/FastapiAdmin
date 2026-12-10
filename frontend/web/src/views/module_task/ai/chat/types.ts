@@ -28,6 +28,18 @@ export interface SessionMessage {
   created_time?: string;
 }
 
+// 会话运行指标
+export interface SessionMetrics {
+  run_count: number;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  reasoning_tokens: number;
+  cache_read_tokens: number;
+  duration: number;
+  avg_duration: number;
+}
+
 // 会话详情类型
 export interface SessionDetail {
   id: string;
@@ -36,4 +48,5 @@ export interface SessionDetail {
   updated_time?: string;
   message_count: number;
   messages: SessionMessage[];
+  metrics?: SessionMetrics;
 }

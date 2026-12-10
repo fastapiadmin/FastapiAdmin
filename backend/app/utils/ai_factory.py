@@ -52,6 +52,37 @@ class AgnoFactory:
     REQUEST_TIMEOUT = 60.0  # LLM 请求总超时（秒），流式响应需放长
     CONNECT_TIMEOUT = 10.0  # TCP 连接超时（秒）
 
+    def build_model(self, model_config: dict[str, Any] | None = None) -> OpenAILike:
+        """构建 OpenAI 兼容模型，供 Team 和 Eval 复用。"""
+        base_url = settings.OPENAI_BASE_URL
+        api_key = settings.OPENAI_API_KEY
+        model_id = settings.OPENAI_MODEL
+        temperature = self.AGENT_TEMPERATURE
+        max_tokens: int | None = None
+        top_p: float | None = None
+        if model_config:
+            base_url = model_config.get("base_url") or base_url
+            api_key = model_config.get("api_key") or api_key
+            model_id = model_config.get("model_id") or model_id
+            if isinstance(model_config.get("temperature"), (int, float)):
+                temperature = float(model_config["temperature"])
+            if isinstance(model_config.get("max_tokens"), int) and model_config["max_tokens"] > 0:
+                max_tokens = int(model_config["max_tokens"])
+            if isinstance(model_config.get("top_p"), (int, float)):
+                top_p = float(model_config["top_p"])
+        kwargs: dict[str, Any] = {
+            "id": model_id,
+            "api_key": api_key,
+            "base_url": base_url,
+            "temperature": temperature,
+            "timeout": self.REQUEST_TIMEOUT,
+        }
+        if max_tokens is not None:
+            kwargs["max_tokens"] = max_tokens
+        if top_p is not None:
+            kwargs["top_p"] = top_p
+        return OpenAILike(**kwargs)
+
     def create_agent(
         self,
         user_id: str,
@@ -60,6 +91,9 @@ class AgnoFactory:
         db: Any | None = None,
         model_config: dict[str, Any] | None = None,
         tools: list[Any] | None = None,
+        enable_memory: bool | None = None,
+        enable_session_summary: bool | None = None,
+        enable_tool_compression: bool | None = None,
     ) -> Team:
         """创建带 Agent 的 Team 实例。
 
@@ -75,24 +109,13 @@ class AgnoFactory:
         返回:
         - Team: 配置好的 Team。
         """
-        # 优先使用运行时配置，否则 fallback 到系统 settings
-        base_url = settings.OPENAI_BASE_URL
-        api_key = settings.OPENAI_API_KEY
-        model_id = settings.OPENAI_MODEL
-        temperature = self.AGENT_TEMPERATURE
-        max_tokens: int | None = None
-        top_p: float | None = None
+        model = self.build_model(model_config)
 
-        if model_config:
-            base_url = model_config.get("base_url") or base_url
-            api_key = model_config.get("api_key") or api_key
-            model_id = model_config.get("model_id") or model_id
-            if isinstance(model_config.get("temperature"), (int, float)):
-                temperature = float(model_config["temperature"])
-            if isinstance(model_config.get("max_tokens"), int) and model_config["max_tokens"] > 0:
-                max_tokens = int(model_config["max_tokens"])
-            if isinstance(model_config.get("top_p"), (int, float)):
-                top_p = float(model_config["top_p"])
+        use_memory = settings.AI_ENABLE_USER_MEMORY if enable_memory is None else enable_memory
+        use_summary = settings.AI_ENABLE_SESSION_SUMMARY if enable_session_summary is None else enable_session_summary
+        use_compression = (
+            settings.AI_ENABLE_TOOL_COMPRESSION if enable_tool_compression is None else enable_tool_compression
+        )
 
         # 创建 Agent
         fastapiadmin_agent = Agent(
@@ -103,25 +126,12 @@ class AgnoFactory:
             tools=list(tools or []),
         )
 
-        # 生成参数为空时不传入，保留服务商默认值
-        model_kwargs: dict[str, Any] = {
-            "id": model_id,
-            "api_key": api_key,
-            "base_url": base_url,
-            "temperature": temperature,
-            "timeout": self.REQUEST_TIMEOUT,
-        }
-        if max_tokens is not None:
-            model_kwargs["max_tokens"] = max_tokens
-        if top_p is not None:
-            model_kwargs["top_p"] = top_p
-
         # 创建 Team
         fastapiadmin_team = Team(
             id=team_id,
             user_id=user_id,
             session_id=session_id,
-            model=OpenAILike(**model_kwargs),
+            model=model,
             members=[fastapiadmin_agent],
             tools=list(tools or []),
             pre_hooks=list(self._GUARDRAILS),
@@ -129,6 +139,14 @@ class AgnoFactory:
             expected_output=self.AGENT_EXPECTED_OUTPUT,
             add_datetime_to_context=True,
             add_history_to_context=True,
+            # Agno 原生记忆 / 会话摘要 / 工具结果压缩
+            update_memory_on_run=use_memory,
+            add_memories_to_context=use_memory,
+            enable_session_summaries=use_summary,
+            add_session_summary_to_context=use_summary,
+            compress_tool_results=use_compression,
+            # 深度推理默认关闭，避免每次对话都多轮思考
+            reasoning=settings.AI_ENABLE_REASONING,
             markdown=True,
             stream_events=True,
             stream_member_events=False,

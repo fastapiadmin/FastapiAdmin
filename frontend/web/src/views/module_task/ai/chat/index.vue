@@ -28,6 +28,7 @@
             :connection-status="connectionStatus"
             :is-connected="isConnected"
             :message-count="messages.length"
+            :metrics="sessionMetrics"
             :is-sidebar-collapsed="isSidebarCollapsed"
             :show-title="!props.standalone"
             @clear-chat="handleClearChat"
@@ -36,6 +37,7 @@
           >
             <template #actions>
               <FaAiKnowledge />
+              <FaAiMemory />
               <FaAiOpsDigest />
               <FaAiPendingActions />
             </template>
@@ -75,6 +77,7 @@ defineOptions({
 
 import { ElMessage, ElMessageBox } from "element-plus";
 import AiChatAPI, { type ChatSession } from "@/api/module_task/ai/chat";
+import type { SessionMetrics } from "./types";
 import { Auth } from "@utils/auth";
 import type { ChatMessage, UploadedFile } from "./types";
 import FaSidebar from "./components/FaSidebar.vue";
@@ -82,6 +85,7 @@ import FaChatNavbar from "./components/FaChatNavbar.vue";
 import FaAiPendingActions from "./components/FaAiPendingActions.vue";
 import FaAiOpsDigest from "./components/FaAiOpsDigest.vue";
 import FaAiKnowledge from "./components/FaAiKnowledge.vue";
+import FaAiMemory from "./components/FaAiMemory.vue";
 import FaChatMessages from "./components/FaChatMessages.vue";
 import FaChatInput from "./components/FaChatInput.vue";
 import FaAiModelConfigPanel from "./components/FaAiModelConfigPanel.vue";
@@ -96,6 +100,7 @@ const sending = ref(false);
 const isConnected = ref(false);
 const connectionStatus = ref<"connected" | "connecting" | "disconnected">("disconnected");
 const error = ref("");
+const sessionMetrics = ref<SessionMetrics | null>(null);
 const currentSessionId = ref<string | null>(null);
 const MOBILE_BREAKPOINT = 800;
 const isSidebarCollapsed = ref(false);
@@ -396,6 +401,7 @@ const handleSelectSession = async (session: ChatSession) => {
 
     currentSessionId.value = session.id;
     messages.value = loaded;
+    sessionMetrics.value = sessionData.metrics || null;
     error.value = "";
     if (isMobileViewport.value) isSidebarCollapsed.value = true;
     ElMessage.success(`已切换到会话：${session.title}`);
@@ -409,6 +415,7 @@ const handleNewSession = () => {
   if (sending.value) handleStopMessage();
   currentSessionId.value = null;
   messages.value = [];
+  sessionMetrics.value = null;
   error.value = "";
   if (isMobileViewport.value) isSidebarCollapsed.value = true;
   ElMessage.success("已开启新对话");
@@ -424,6 +431,7 @@ const handleClearChat = async () => {
     sessionRequestSeq++;
     if (sending.value) handleStopMessage();
     messages.value = [];
+    sessionMetrics.value = null;
     error.value = "";
     ElMessage.success("对话已清空");
   } catch {

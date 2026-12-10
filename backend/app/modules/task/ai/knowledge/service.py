@@ -11,6 +11,8 @@ from typing import Any
 from app.config.setting import settings
 from app.core.logger import logger
 
+from .pgvector_hybrid import ChineseHybridPgVector, ChineseLexicalReranker
+
 _knowledge: Any | None = None
 _lock = asyncio.Lock()
 
@@ -27,17 +29,20 @@ async def get_knowledge() -> Any:
             return _knowledge
         from agno.knowledge.embedder.fastembed import FastEmbedEmbedder
         from agno.knowledge.knowledge import Knowledge
-        from agno.vectordb.pgvector import PgVector
+        from agno.vectordb.search import SearchType
 
         embedder = FastEmbedEmbedder(
             id=settings.FASTEMBED_MODEL,
             dimensions=settings.FASTEMBED_DIMENSIONS,
         )
-        vector_db = PgVector(
+        vector_db = ChineseHybridPgVector(
             table_name=settings.VECTOR_TABLE_NAME,
             db_url=settings.VECTOR_DATABASE_URL,
             embedder=embedder,
             create_schema=True,
+            search_type=SearchType.hybrid,
+            vector_score_weight=0.6,
+            reranker=ChineseLexicalReranker(),
         )
         await vector_db.async_create()
         # 模型下载失败时 Agno 仍可能写入 embedding=NULL 的文档，后续向量检索会
@@ -229,7 +234,7 @@ async def ask_knowledge(
     auth: Any, redis: Any, query: str, limit: int = 5
 ) -> dict[str, Any]:
     """知识库问答：先检索，再把 citations 作为结构化结果返回。"""
-    from app.modules.task.ai.chat.crud import TEAM_ID
+    from app.modules.task.ai.chat.crud import TEAM_ID, _get_agno_db
     from app.modules.task.ai.chat.service import get_user_model_config
     from app.utils.ai_factory import AgnoFactory
 
@@ -263,9 +268,104 @@ async def ask_knowledge(
         session_id=f"knowledge-ask-{__import__('uuid').uuid4().hex}",
         model_config=model_config,
         tools=[],
+        db=_get_agno_db(),
+        enable_memory=False,
+        enable_session_summary=False,
     )
     result = await team.arun(input=prompt)
     answer = str(getattr(result, "content", None) or "")
     # 只保留回答中实际提到的文档，避免把全部召回文档都标成“引用”
     cited = [item for item in citations if item["title"] in answer]
     return {"answer": answer, "citations": cited or citations}
+
+
+async def get_document(name: str) -> dict[str, Any]:
+    """读取文档详情，合并分片内容供编辑。"""
+    from sqlalchemy import select
+
+    knowledge = await get_knowledge()
+    table = knowledge.vector_db.table
+    with knowledge.vector_db.Session() as session:
+        rows = session.execute(
+            select(table.c.content, table.c.meta_data, table.c.created_at)
+            .where(table.c.name == name)
+            .order_by(table.c.created_at.asc())
+        ).all()
+    if not rows:
+        raise ValueError("知识文档不存在")
+    meta = rows[0].meta_data or {}
+    content = "\n".join(str(row.content) for row in rows if row.content)
+    return {
+        "name": name,
+        "content": content,
+        "source": meta.get("source", "manual"),
+        "visibility": meta.get("visibility", "public"),
+        "role_ids": meta.get("role_ids") or [],
+    }
+
+
+async def update_document(
+    old_name: str,
+    title: str,
+    content: str,
+    source: str = "manual",
+    visibility: str = "public",
+    role_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """更新文档：删除旧分片后重新写入，标题变化也会同步。"""
+    await get_document(old_name)
+    await delete_document(old_name)
+    result = await ingest_text(title, content, source, visibility, role_ids)
+    result["old_name"] = old_name
+    return result
+
+
+async def reindex_document(name: str) -> dict[str, Any]:
+    """按现有内容重新解析、切片和向量化。"""
+    detail = await get_document(name)
+    await delete_document(name)
+    result = await ingest_text(
+        detail["name"],
+        detail["content"],
+        detail["source"],
+        detail["visibility"],
+        detail["role_ids"],
+    )
+    result["reindexed"] = True
+    return result
+
+
+async def evaluate_retrieval(
+    auth: Any, cases: list[dict[str, str]], top_k: int = 5
+) -> dict[str, Any]:
+    """按问题/期望标题评测检索命中率与 MRR，不调用 LLM。"""
+    k = max(1, min(int(top_k or 5), 10))
+    evaluated: list[dict[str, Any]] = []
+    reciprocal_ranks: list[float] = []
+    for case in cases:
+        query = str(case.get("query") or "").strip()
+        expected = str(case.get("expected_title") or "").strip()
+        if not query or not expected:
+            continue
+        result = await search_knowledge(query, k, auth)
+        titles = [item["title"] for item in result["items"]]
+        rank = next((index + 1 for index, title in enumerate(titles) if title == expected), 0)
+        hit = rank > 0
+        evaluated.append(
+            {
+                "query": query,
+                "expected_title": expected,
+                "hit": hit,
+                "rank": rank or None,
+                "titles": titles,
+            }
+        )
+        reciprocal_ranks.append(1.0 / rank if rank else 0.0)
+    total = len(evaluated)
+    return {
+        "total": total,
+        "top_k": k,
+        "hit_rate": round(sum(item["hit"] for item in evaluated) / total, 4) if total else 0.0,
+        "mrr": round(sum(reciprocal_ranks) / total, 4) if total else 0.0,
+        "items": evaluated,
+    }

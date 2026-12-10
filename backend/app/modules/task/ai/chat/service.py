@@ -109,6 +109,44 @@ def _extract_messages(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return messages
 
 
+def _aggregate_run_metrics(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """汇总 Agno run metrics，供会话详情/前端展示。"""
+    totals = {
+        "run_count": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "reasoning_tokens": 0,
+        "cache_read_tokens": 0,
+        "duration": 0.0,
+    }
+    for run in runs:
+        metrics = run.get("metrics") if isinstance(run, dict) else None
+        if not isinstance(metrics, dict):
+            continue
+        totals["run_count"] += 1
+        for key in (
+            "input_tokens",
+            "output_tokens",
+            "total_tokens",
+            "reasoning_tokens",
+            "cache_read_tokens",
+        ):
+            value = metrics.get(key)
+            if isinstance(value, (int, float)):
+                totals[key] += value
+        duration = metrics.get("duration")
+        if isinstance(duration, (int, float)):
+            totals["duration"] += float(duration)
+    if totals["run_count"]:
+        totals["duration"] = round(totals["duration"], 3)
+        totals["avg_duration"] = round(totals["duration"] / totals["run_count"], 3)
+    else:
+        totals["duration"] = 0.0
+        totals["avg_duration"] = 0.0
+    return totals
+
+
 def _unix_to_datetime(timestamp: int | None) -> str | None:
     """将Unix时间戳转换为日期时间字符串"""
     if timestamp is None:
@@ -146,6 +184,7 @@ def _format_session_data(session: TeamSession | dict[str, Any], with_messages: b
         "updated_time": _unix_to_datetime(session_dict.get("updated_at")),
         "message_count": len(messages) if with_messages else len(runs),
         "messages": messages,
+        "metrics": _aggregate_run_metrics(runs),
     }
 
     # summary 可能是 SessionSummary 对象，提取其 summary 字段

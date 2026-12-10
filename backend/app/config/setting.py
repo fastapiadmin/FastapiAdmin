@@ -285,6 +285,11 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = ""
     OPENAI_BASE_URL: str = ""  # API Base URL，如 https://api.minimax.chat/v1
+    # Agno 运行时能力开关（按需开启，失败时 Agno 自身降级，不阻断主回答）
+    AI_ENABLE_USER_MEMORY: bool = True  # 跨会话用户记忆：自动提取、注入上下文
+    AI_ENABLE_SESSION_SUMMARY: bool = True  # 长会话摘要：压缩历史、注入上下文
+    AI_ENABLE_TOOL_COMPRESSION: bool = True  # 工具结果压缩：控制长工具输出占用上下文
+    AI_ENABLE_REASONING: bool = False  # 深度推理：更慢更贵，默认关闭
     # 知识库：独立 PostgreSQL + pgvector，不占用业务 MySQL
     VECTOR_DATABASE_URL: str = ""
     VECTOR_TABLE_NAME: str = "fastapiadmin_knowledge"
