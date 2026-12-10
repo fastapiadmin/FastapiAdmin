@@ -35,12 +35,30 @@
             <span>{{ detail.spans.length }} spans · {{ detail.trace.duration_ms }}ms</span>
           </div>
           <div class="trace-spans">
-            <div v-for="span in detail.spans" :key="span.span_id" class="trace-span">
-              <div class="trace-span__name">
-                <span class="trace-span__kind">{{ span.span_kind }}</span>
-                <span>{{ span.name }}</span>
+            <div v-for="span in detail.spans" :key="span.span_id" class="trace-span-block">
+              <div class="trace-span" @click="toggleSpan(span.span_id)">
+                <div class="trace-span__name">
+                  <ElTag :type="spanTagType(span)" size="small" effect="plain">
+                    {{ spanCategory(span) }}
+                  </ElTag>
+                  <span>{{ span.name }}</span>
+                </div>
+                <span class="trace-span__duration">{{ span.duration_ms }}ms</span>
               </div>
-              <span class="trace-span__duration">{{ span.duration_ms }}ms</span>
+              <div v-if="expandedSpan === span.span_id" class="trace-span__detail">
+                <div v-if="span.attributes?.['input.value']">
+                  <strong>输入</strong>
+                  <pre>{{ shortValue(span.attributes["input.value"]) }}</pre>
+                </div>
+                <div v-if="span.attributes?.['output.value']">
+                  <strong>输出</strong>
+                  <pre>{{ shortValue(span.attributes["output.value"]) }}</pre>
+                </div>
+                <div v-if="span.attributes?.['llm.model_name']">
+                  <strong>模型</strong>
+                  <span>{{ span.attributes["llm.model_name"] }}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -61,6 +79,7 @@ const loading = ref(false);
 const traces = ref<AiTrace[]>([]);
 const current = ref<AiTrace | null>(null);
 const detail = ref<{ trace: AiTrace; spans: AiSpan[] } | null>(null);
+const expandedSpan = ref<string | null>(null);
 
 async function load() {
   loading.value = true;
@@ -81,6 +100,7 @@ function open() {
 
 async function showDetail(trace: AiTrace) {
   current.value = trace;
+  expandedSpan.value = null;
   try {
     const res = await AiChatAPI.getTraceDetail(trace.trace_id);
     detail.value = res.data.data || null;
@@ -91,6 +111,40 @@ async function showDetail(trace: AiTrace) {
 
 function formatTime(value: string) {
   return value ? value.replace("T", " ").slice(0, 19) : "";
+}
+
+function spanCategory(span: AiSpan) {
+  const name = span.name.toLowerCase();
+  if (name.includes("mcp_") || name.startsWith("mcp")) return "MCP";
+  if (name.includes("get_skill") || name.includes("skill")) return "技能";
+  if (span.attributes?.["openinference.span.kind"] === "TOOL" || name.includes("tool"))
+    return "工具";
+  if (name.includes("openai") || name.includes("llm")) return "模型";
+  if (name.includes("team") || name.includes("agent")) return "Team";
+  return "其他";
+}
+
+function spanTagType(span: AiSpan) {
+  switch (spanCategory(span)) {
+    case "MCP":
+      return "warning";
+    case "技能":
+      return "success";
+    case "工具":
+      return "primary";
+    case "模型":
+      return "info";
+    default:
+      return "info";
+  }
+}
+
+function toggleSpan(id: string) {
+  expandedSpan.value = expandedSpan.value === id ? null : id;
+}
+
+function shortValue(value: unknown) {
+  return String(value || "").slice(0, 1200);
 }
 </script>
 
@@ -174,6 +228,12 @@ function formatTime(value: string) {
   overflow: auto;
 }
 
+.trace-span-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .trace-span {
   display: flex;
   gap: 12px;
@@ -204,5 +264,35 @@ function formatTime(value: string) {
 .trace-span__duration {
   flex-shrink: 0;
   color: var(--el-text-color-secondary);
+}
+
+.trace-span__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-lighter);
+  border-radius: 5px;
+}
+
+.trace-span__detail strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--el-text-color-primary);
+}
+
+.trace-span__detail pre {
+  max-height: 160px;
+  padding: 6px;
+  margin: 0;
+  overflow: auto;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  background: var(--el-bg-color);
+  border-radius: 4px;
 }
 </style>
