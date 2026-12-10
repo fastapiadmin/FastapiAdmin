@@ -24,8 +24,8 @@ class RoleCreateSchema(BaseModel):
     data_scope: int | None = Field(
         default=1,
         ge=1,
-        le=3,
-        description="数据权限范围(1:仅本人 2:本部门及以下 3:全部)",
+        le=4,
+        description="数据权限范围(1:仅本人 2:本部门及以下 3:全部 4:自定义部门及子部门)",
     )
     status: int = Field(default=0, ge=0, le=1, description="状态(0:启动 1:停用)")
     description: str | None = Field(default=None, max_length=255, description="描述")
@@ -52,9 +52,10 @@ class RolePermissionSettingSchema(BaseModel):
     data_scope: int = Field(
         default=1,
         ge=1,
-        le=3,
-        description="数据权限范围(1:仅本人 2:本部门及以下 3:全部)",
+        le=4,
+        description="数据权限范围(1:仅本人 2:本部门及以下 3:全部 4:自定义部门及子部门)",
     )
+    dept_ids: list[int] = Field(default_factory=list, description="自定义数据权限部门ID列表")
     role_ids: list[int] = Field(default_factory=list, description="角色ID列表")
     menu_ids: list[int] = Field(default_factory=list, description="菜单ID列表")
 
@@ -80,6 +81,13 @@ class RoleOutSchema(RoleCreateSchema, BaseSchema, UserBySchema):
     model_config = ConfigDict(from_attributes=True)
 
     menus: list[MenuOutSchema] = Field(default_factory=list, description="角色菜单列表")
+    data_scope_depts: list[int] = Field(default_factory=list, description="自定义数据权限部门ID列表")
+
+    @field_validator("data_scope_depts", mode="before")
+    @classmethod
+    def default_data_scope_depts(cls, value):
+        """数据库历史行可能为 NULL，统一成空列表。"""
+        return value or []
 
 
 class RoleQueryParam(BaseQueryParam, UserByQueryParam):

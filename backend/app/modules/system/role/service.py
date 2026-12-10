@@ -200,8 +200,12 @@ class RoleService:
         """
         await self._set_role_menus(role_ids=data.role_ids, menu_ids=data.menu_ids)
 
-        # 设置数据权限范围（自定义部门关联已废弃，直接清空）
-        await RoleCRUD(self.auth, self.db).set(ids=data.role_ids, data_scope=data.data_scope)
+        # 设置数据权限范围；仅自定义范围保存部门列表
+        await RoleCRUD(self.auth, self.db).set(
+            ids=data.role_ids,
+            data_scope=data.data_scope,
+            data_scope_depts=data.dept_ids if data.data_scope == 4 else [],
+        )
 
     async def _load_roles(self, role_ids: list[int], preload: list[str]) -> Sequence[RoleModel]:
         """加载角色并校验存在性。"""
@@ -269,6 +273,7 @@ class RoleService:
             1: "仅本人数据权限",
             2: "本部门及以下数据权限",
             3: "全部数据权限",
+            4: "自定义部门及子部门数据权限",
         }
 
         # 处理数据

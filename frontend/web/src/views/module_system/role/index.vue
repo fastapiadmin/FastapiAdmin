@@ -136,6 +136,11 @@
                 type="warning"
                 label="本部门及以下数据权限"
               />
+              <FaStatusTag
+                v-else-if="row?.data_scope === 4"
+                type="info"
+                label="自定义部门及子部门"
+              />
               <FaStatusTag v-else type="success" label="全部数据权限" />
             </template>
           </FaDescriptions>
@@ -485,7 +490,9 @@ async function handleAdd() {
 
 function scopeText(scope?: number | null) {
   return (
-    ({ 1: "仅本人", 2: "本部门及以下", 3: "全部" } as Record<number, string>)[Number(scope)] ?? "—"
+    ({ 1: "仅本人", 2: "本部门及以下", 3: "全部", 4: "自定义部门" } as Record<number, string>)[
+      Number(scope)
+    ] ?? "—"
   );
 }
 
@@ -590,6 +597,7 @@ const {
           1: { type: "primary", text: "仅本人数据权限" },
           2: { type: "warning", text: "本部门及以下数据权限" },
           3: { type: "success", text: "全部数据权限" },
+          4: { type: "info", text: "自定义部门及子部门" },
         },
       },
       { prop: "order", label: "排序", width: 80, showOverflowTooltip: true },

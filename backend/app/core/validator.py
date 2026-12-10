@@ -338,12 +338,12 @@ def role_permission_request_validator(data: Any) -> Any:
     异常:
     - CustomException: 请求数据无效时抛出。
     """
-    # 与 RoleModel.data_scope / Permission 常量保持一致：1=本人，2=本部门及以下，3=全部。
-    # 自定义数据权限（4/5）当前未实现，不能放行，否则会被 Permission 误判为全部数据。
+    # 与 RoleModel.data_scope / Permission 常量保持一致：1=本人，2=本部门及以下，3=全部，4=自定义部门及子部门。
     data_scopes = {
         1: "仅本人数据权限",
         2: "本部门及以下数据权限",
         3: "全部数据权限",
+        4: "自定义部门及子部门数据权限",
     }
 
     if data.data_scope not in data_scopes:
@@ -351,6 +351,9 @@ def role_permission_request_validator(data: Any) -> Any:
             code=RET.ERROR.code,
             msg=f"数据权限范围必须为: {','.join(map(str, data_scopes.keys()))}",
         )
+
+    if data.data_scope == 4 and not getattr(data, "dept_ids", []):
+        raise CustomException(code=RET.ERROR.code, msg="自定义数据权限必须选择部门")
 
     if not data.role_ids:
         raise CustomException(code=RET.ERROR.code, msg="角色不能为空")

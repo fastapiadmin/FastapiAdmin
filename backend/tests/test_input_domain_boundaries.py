@@ -110,7 +110,7 @@ def test_user_update_allows_omitted_password() -> None:
     _invalid(UserUpdateSchema, {"name": "名" * 33})
 
 
-# ── 角色：编码 2-64、名称、排序、data_scope 1-3、status 0/1 ──
+# ── 角色：编码 2-64、名称、排序、data_scope 1-4、status 0/1 ──
 @pytest.mark.parametrize(
     ("case", "field", "value", "ok"),
     [
@@ -127,7 +127,8 @@ def test_user_update_allows_omitted_password() -> None:
         ("ROLE-SCOPE-001", "data_scope", 0, False),
         ("ROLE-SCOPE-002", "data_scope", 1, True),
         ("ROLE-SCOPE-003", "data_scope", 3, True),
-        ("ROLE-SCOPE-004", "data_scope", 4, False),
+        ("ROLE-SCOPE-004", "data_scope", 4, True),
+        ("ROLE-SCOPE-005", "data_scope", 5, False),
         ("ROLE-STATUS-001", "status", 0, True),
         ("ROLE-STATUS-002", "status", 1, True),
         ("ROLE-STATUS-003", "status", 2, False),

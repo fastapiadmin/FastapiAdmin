@@ -1,12 +1,10 @@
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.base_schema import AuthSchema
 from app.core.logger import logger
-from app.utils.common_util import get_child_id_map, get_child_recursion
 
 
 def collect_role_permissions(user: Any) -> tuple[list[str], list[int]]:
@@ -39,6 +37,7 @@ class Permission:
     DATA_SCOPE_SELF = 1  # 仅本人数据
     DATA_SCOPE_DEPT_AND_CHILD = 2  # 本部门及以下数据
     DATA_SCOPE_ALL = 3  # 全部数据
+    DATA_SCOPE_CUSTOM = 4  # 自定义部门及子部门
 
     def __init__(self, model: Any, auth: AuthSchema, db: AsyncSession) -> None:
         self.model = model
@@ -118,20 +117,19 @@ class Permission:
 
     async def _load_user_data_scopes(self) -> set[int]:
         """读取当前用户角色的数据权限范围集合（data_scope 值）。"""
-        from app.modules.system.role.model import RoleModel  # 延迟导入：core 导入期不依赖业务层（守卫不变式 3）
-        from app.modules.system.user.model import UserModel
+        from sqlalchemy import text
 
-        stmt = (
-            select(RoleModel.data_scope)
-            .join(RoleModel.users)
-            .where(
-                UserModel.id == self.auth.user.id,
-                RoleModel.status == 0,
-                RoleModel.is_deleted.is_(False),
+        rows = (
+            await self.db.execute(
+                text(
+                    "SELECT r.data_scope FROM sys_role r "
+                    "JOIN sys_user_roles ur ON ur.role_id = r.id "
+                    "WHERE ur.user_id = :uid AND r.status = 0 AND r.is_deleted = 0"
+                ),
+                {"uid": self.auth.user.id},
             )
-        )
-        rows = (await self.db.execute(stmt)).scalars().all()
-        return {int(scope) for scope in rows}
+        ).all()
+        return {int(row[0]) for row in rows}
 
     async def _get_accessible_dept_ids(self, data_scopes: set) -> set[int]:
         accessible_dept_ids = set()
@@ -145,11 +143,65 @@ class Permission:
                 logger.warning(f"子部门数据权限计算失败，降级为本部门范围: {e}")
                 accessible_dept_ids.add(user_dept_id)
 
+        if self.DATA_SCOPE_CUSTOM in data_scopes:
+            selected = await self._load_custom_dept_ids()
+            for dept_id in selected:
+                try:
+                    accessible_dept_ids.update(await self._load_dept_children(dept_id))
+                except Exception as e:
+                    logger.warning(f"自定义部门数据权限计算失败，跳过该部门 {dept_id}: {e}")
+
         return accessible_dept_ids
+
+    async def _load_custom_dept_ids(self) -> set[int]:
+        """读取当前用户角色配置的自定义部门 ID 集合。"""
+        from sqlalchemy import text
+
+        rows = (
+            await self.db.execute(
+                text(
+                    "SELECT r.data_scope_depts FROM sys_role r "
+                    "JOIN sys_user_roles ur ON ur.role_id = r.id "
+                    "WHERE ur.user_id = :uid AND r.data_scope = 4 "
+                    "AND r.status = 0 AND r.is_deleted = 0"
+                ),
+                {"uid": self.auth.user.id},
+            )
+        ).all()
+        result: set[int] = set()
+        for row in rows:
+            value = row[0]
+            if isinstance(value, str):
+                import json
+
+                try:
+                    value = json.loads(value)
+                except (TypeError, ValueError):
+                    value = []
+            if isinstance(value, list):
+                result.update(int(item) for item in value if str(item).isdigit())
+        return result
 
     async def _load_dept_children(self, dept_id: int) -> set[int]:
         """按部门树计算某部门的子部门 ID 集合（含自身）。"""
-        from app.modules.system.dept.model import DeptModel  # 延迟导入：core 导入期不依赖业务层（守卫不变式 3）
+        from sqlalchemy import text
 
-        dept_objs = (await self.db.execute(select(DeptModel))).scalars().all()
-        return set(get_child_recursion(id=dept_id, id_map=get_child_id_map(dept_objs)))
+        rows = (
+            await self.db.execute(
+                text("SELECT id, parent_id FROM sys_dept WHERE is_deleted = 0")
+            )
+        ).all()
+        children: dict[int, list[int]] = {}
+        for row in rows:
+            parent = row[1]
+            if parent is not None:
+                children.setdefault(int(parent), []).append(int(row[0]))
+        result: set[int] = set()
+        stack = [dept_id]
+        while stack:
+            current = stack.pop()
+            if current in result:
+                continue
+            result.add(current)
+            stack.extend(children.get(current, []))
+        return result

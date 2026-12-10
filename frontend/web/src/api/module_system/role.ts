@@ -88,6 +88,7 @@ export interface RoleTable extends BaseType {
   order?: number;
   code: string;
   data_scope?: number;
+  data_scope_depts?: number[];
   menus?: permissionMenuType[];
   status?: number;
   description?: string;
@@ -104,6 +105,7 @@ export interface RoleForm extends BaseFormType {
 
 export interface permissionDataType {
   data_scope: number;
+  dept_ids?: number[];
   role_ids: RoleTable["id"][];
   menu_ids: permissionMenuType["id"][];
 }

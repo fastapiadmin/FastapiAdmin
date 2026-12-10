@@ -38,7 +38,19 @@
                     <ElOption :key="1" label="仅本人数据权限" :value="1" />
                     <ElOption :key="2" label="本部门及以下数据权限" :value="2" />
                     <ElOption :key="3" label="全部数据权限" :value="3" />
+                    <ElOption :key="4" label="自定义部门及子部门" :value="4" />
                   </ElSelect>
+                </ElFormItem>
+                <ElFormItem v-if="permissionState.data_scope === 4" label="选择部门">
+                  <ElTree
+                    ref="deptTreeRef"
+                    class="role-dept-tree"
+                    :data="deptTree"
+                    node-key="id"
+                    show-checkbox
+                    default-expand-all
+                    :props="{ label: 'name', children: 'children' }"
+                  />
                 </ElFormItem>
               </ElForm>
             </div>
@@ -86,9 +98,10 @@
 import { QuestionFilled } from "@element-plus/icons-vue";
 import RoleAPI, { permissionDataType } from "@/api/module_system/role";
 import MenuAPI, { MenuTable } from "@/api/module_system/menu";
+import DeptAPI, { type DeptTable } from "@/api/module_system/dept";
 import { DeviceEnum } from "@/enums/settings/device.enum";
 import { useUserStore, useAppStore } from "@stores";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElTree } from "element-plus";
 import type FaMenuTreeTable from "@/components/navigation/fa-menu-tree-table/index.vue";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
@@ -118,6 +131,8 @@ const drawerVisible = computed({
 const loading = ref(false);
 const rawMenuTree = ref<MenuTable[]>([]);
 const menuCheckedIds = ref<number[]>([]);
+const deptTree = ref<DeptTable[]>([]);
+const deptTreeRef = ref<InstanceType<typeof ElTree>>();
 const menuTreeTableRef = ref<InstanceType<typeof FaMenuTreeTable>>();
 
 const permissionState = ref<permissionDataType>({
@@ -129,8 +144,12 @@ const permissionState = ref<permissionDataType>({
 const init = async () => {
   loading.value = true;
   try {
-    const menuResponse = await MenuAPI.listMenu();
+    const [menuResponse, deptResponse] = await Promise.all([
+      MenuAPI.listMenu(),
+      DeptAPI.listDept({}),
+    ]);
     rawMenuTree.value = menuResponse.data.data || [];
+    deptTree.value = deptResponse.data.data || [];
 
     const roleResponse = await RoleAPI.detailRole(props.roleId);
     const savedMenuIds = roleResponse.data.data.menus?.map((menu) => menu.id) || [];
@@ -139,9 +158,12 @@ const init = async () => {
       role_ids: [props.roleId],
       menu_ids: savedMenuIds,
       data_scope: roleResponse.data.data.data_scope || 1,
+      dept_ids: roleResponse.data.data.data_scope_depts || [],
     };
 
     menuCheckedIds.value = savedMenuIds;
+    await nextTick();
+    deptTreeRef.value?.setCheckedKeys(permissionState.value.dept_ids || []);
   } catch {
     // 已由全局拦截器提示
   } finally {
@@ -168,6 +190,10 @@ async function handleDrawerSave() {
       role_ids: [props.roleId],
       menu_ids,
       data_scope: permissionState.value.data_scope,
+      dept_ids:
+        permissionState.value.data_scope === 4
+          ? (deptTreeRef.value?.getCheckedKeys(true) as number[]) || []
+          : [],
     };
 
     await RoleAPI.setPermission(submitData);
