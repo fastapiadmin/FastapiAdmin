@@ -336,12 +336,13 @@ class AiTeamService(_BaseService):
             return [by_code[code] for code in codes if code in by_code]
         # 未显式选择成员时，按部门自动组装；显式成员始终优先。
         if team_row.dept_id:
+            dept_ids = await self._dept_and_children(team_row.dept_id)
             return list(
                 (
                     await self.db.execute(
                         select(AiAgentModel)
                         .where(
-                            AiAgentModel.dept_id == team_row.dept_id,
+                            AiAgentModel.dept_id.in_(dept_ids),
                             AiAgentModel.status == 0,
                             AiAgentModel.is_deleted.is_(False),
                         )
@@ -350,6 +351,28 @@ class AiTeamService(_BaseService):
                 ).scalars().all()
             )
         return []
+
+    async def _dept_and_children(self, dept_id: int) -> list[int]:
+        from app.modules.system.dept.model import DeptModel
+
+        rows = (
+            await self.db.execute(
+                select(DeptModel.id, DeptModel.parent_id).where(DeptModel.is_deleted.is_(False))
+            )
+        ).all()
+        children: dict[int, list[int]] = {}
+        for row_id, parent_id in rows:
+            if parent_id is not None:
+                children.setdefault(int(parent_id), []).append(int(row_id))
+        result: list[int] = []
+        stack = [int(dept_id)]
+        while stack:
+            current = stack.pop()
+            if current in result:
+                continue
+            result.append(current)
+            stack.extend(children.get(current, []))
+        return result
 
     async def _load_mcp_servers(self, agents: list[AiAgentModel]) -> dict[str, AiMcpServerModel]:
         codes = {code for row in agents for code in (row.mcp_server_codes or [])}

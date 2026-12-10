@@ -110,6 +110,14 @@
                 effect="plain"
                 >{{ code }}</ElTag
               >
+              <ElTag
+                v-if="!(row.member_codes || []).length && row.dept_id"
+                size="small"
+                type="info"
+                effect="plain"
+              >
+                部门及子部门自动
+              </ElTag>
             </template>
           </ElTableColumn>
           <ElTableColumn label="规划/反思" width="120">
@@ -310,8 +318,13 @@
             </ElSelect>
           </ElFormItem>
           <ElFormItem label="说明"><ElInput v-model="teamForm.description" /></ElFormItem>
-          <ElFormItem label="成员智能体" required>
-            <ElSelect v-model="teamForm.member_codes" multiple class="ai-full">
+          <ElFormItem label="成员智能体">
+            <ElSelect
+              v-model="teamForm.member_codes"
+              multiple
+              class="ai-full"
+              placeholder="留空则自动使用所设部门及子部门的启用智能体"
+            >
               <ElOption
                 v-for="agent in agents"
                 :key="agent.code"
@@ -319,6 +332,9 @@
                 :value="agent.code"
               />
             </ElSelect>
+            <span class="ai-field-hint"
+              >显式成员优先；留空且选择部门时，自动使用该部门及子部门的启用智能体。</span
+            >
           </ElFormItem>
           <ElFormItem label="协作模式">
             <ElSelect v-model="teamForm.mode" class="ai-full">
