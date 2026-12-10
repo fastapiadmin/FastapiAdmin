@@ -145,6 +145,12 @@ class AiMcpQueryParam(BaseQueryParam):
     status: int | None = Field(None, json_schema_extra={"q": "eq"})
 
 
+class AiMcpDailyStatSchema(BaseModel):
+    date: str
+    calls: int
+    errors: int
+
+
 class AiMcpStatsItemSchema(BaseModel):
     path: str
     server_code: str = "unknown"

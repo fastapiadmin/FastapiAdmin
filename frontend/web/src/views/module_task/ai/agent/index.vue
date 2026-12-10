@@ -464,7 +464,14 @@
       </template>
     </ElDialog>
 
-    <ElDialog v-model="mcpStatsVisible" title="MCP 调用统计（近 7 天）" width="min(720px, 94vw)">
+    <ElDialog v-model="mcpStatsVisible" title="MCP 调用统计" width="min(720px, 94vw)">
+      <div class="ai-toolbar">
+        <span class="ai-muted">统计周期</span>
+        <ElSelect v-model="mcpStatsDays" style="width: 120px" @change="loadMcpStats">
+          <ElOption label="近 7 天" :value="7" />
+          <ElOption label="近 30 天" :value="30" />
+        </ElSelect>
+      </div>
       <ElTable v-loading="mcpStatsLoading" :data="mcpStats?.items || []" stripe>
         <ElTableColumn prop="server_name" label="MCP 服务" min-width="140" show-overflow-tooltip />
         <ElTableColumn prop="tool" label="工具" min-width="160" show-overflow-tooltip />
@@ -474,6 +481,12 @@
         <ElTableColumn label="平均耗时" width="110">
           <template #default="{ row }">{{ row.avg_ms }}ms</template>
         </ElTableColumn>
+      </ElTable>
+      <ElDivider class="knowledge-divider">按天趋势</ElDivider>
+      <ElTable :data="mcpStats?.daily || []" size="small" stripe>
+        <ElTableColumn prop="date" label="日期" min-width="140" />
+        <ElTableColumn prop="calls" label="调用" width="90" />
+        <ElTableColumn prop="errors" label="失败" width="90" />
       </ElTable>
       <FaEmptyState
         v-if="!mcpStatsLoading && !(mcpStats?.items || []).length"
@@ -571,6 +584,7 @@ const mcpPermissionRows = ref<Array<{ tool: string; permission: string }>>([]);
 const mcpStatsVisible = ref(false);
 const mcpStatsLoading = ref(false);
 const mcpStats = ref<AiMcpStats | null>(null);
+const mcpStatsDays = ref(7);
 
 const runDialog = reactive<{
   visible: boolean;
@@ -813,17 +827,21 @@ async function removeMcp(row: any) {
   }
 }
 
-async function openMcpStats() {
-  mcpStatsVisible.value = true;
+async function loadMcpStats() {
   mcpStatsLoading.value = true;
   try {
-    const res = await ManagementAPI.getMcpStats(7);
+    const res = await ManagementAPI.getMcpStats(mcpStatsDays.value);
     mcpStats.value = res.data.data || null;
   } catch {
     mcpStats.value = null;
   } finally {
     mcpStatsLoading.value = false;
   }
+}
+
+function openMcpStats() {
+  mcpStatsVisible.value = true;
+  void loadMcpStats();
 }
 
 async function testMcp(row: any) {

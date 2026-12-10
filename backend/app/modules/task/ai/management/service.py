@@ -451,16 +451,23 @@ class AiMcpService(_BaseService):
         ).all()
         server_names = {str(code): str(name) for code, name in server_rows}
         grouped: dict[str, dict[str, Any]] = {}
+        daily: dict[str, dict[str, Any]] = {}
         for row in rows:
             item = grouped.setdefault(
                 row.request_path,
                 {"path": row.request_path, "calls": 0, "success": 0, "errors": 0, "total_ms": 0.0, "last_time": None},
             )
+            if row.created_time:
+                day = row.created_time.date().isoformat()
+                daily_item = daily.setdefault(day, {"date": day, "calls": 0, "errors": 0})
+                daily_item["calls"] += 1
             item["calls"] += 1
             if row.response_code and 200 <= int(row.response_code) < 300:
                 item["success"] += 1
             else:
                 item["errors"] += 1
+                if row.created_time:
+                    daily.setdefault(row.created_time.date().isoformat(), {"date": row.created_time.date().isoformat(), "calls": 0, "errors": 0})["errors"] += 1
             try:
                 item["total_ms"] += float(str(row.process_time or "0").rstrip("s")) * 1000
             except ValueError:
@@ -484,7 +491,12 @@ class AiMcpService(_BaseService):
             item["avg_ms"] = round(total / item["calls"], 2) if item["calls"] else 0.0
             items.append(item)
         items.sort(key=lambda item: item["calls"], reverse=True)
-        return {"days": days, "total": sum(item["calls"] for item in items), "items": items}
+        return {
+            "days": days,
+            "total": sum(item["calls"] for item in items),
+            "items": items,
+            "daily": [daily[key] for key in sorted(daily.keys())],
+        }
 
     async def test_connection(self, id: int) -> dict[str, Any]:
         """连接 MCP Server 并返回工具名；不执行任何工具。"""

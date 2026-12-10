@@ -203,4 +203,5 @@ export interface AiMcpStats {
   days: number;
   total: number;
   items: AiMcpStatsItem[];
+  daily: Array<{ date: string; calls: number; errors: number }>;
 }
