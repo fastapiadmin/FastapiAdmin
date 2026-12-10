@@ -424,7 +424,7 @@
     <ElDialog v-model="mcpStatsVisible" title="MCP 调用统计" width="min(720px, 94vw)">
       <div class="ai-toolbar">
         <span class="ai-muted">统计周期</span>
-        <ElSelect v-model="mcpStatsDays" style="width: 120px" @change="loadMcpStats">
+        <ElSelect v-model="mcpStatsDays" class="ai-stats-days" @change="loadMcpStats">
           <ElOption label="近 7 天" :value="7" />
           <ElOption label="近 30 天" :value="30" />
         </ElSelect>
@@ -969,6 +969,10 @@ onMounted(async () => {
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+.ai-stats-days {
+  width: 120px;
 }
 
 .ai-toolbar {
