@@ -73,13 +73,13 @@ export const AiChatAPI = {
     });
   },
 
-  uploadKnowledge(file: File, visibility = "public") {
+  uploadKnowledge(file: File, visibility = "public", roleIds: number[] = []) {
     const form = new FormData();
     form.append("file", file);
     return request<ApiResponse<Record<string, any>>>({
       url: `${API_PATH}/knowledge/upload`,
       method: "post",
-      params: { visibility },
+      params: { visibility, role_ids: roleIds.join(",") },
       data: form,
       timeout: 180000,
     });

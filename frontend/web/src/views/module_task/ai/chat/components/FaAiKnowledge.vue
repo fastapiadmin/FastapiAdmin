@@ -197,8 +197,11 @@ async function onFileSelected(event: Event) {
   }
   uploading.value = true;
   try {
-    // 文件上传当前只支持 public/admin，角色级请先用文本写入后调整。
-    await AiChatAPI.uploadKnowledge(file, form.visibility === "roles" ? "admin" : form.visibility);
+    await AiChatAPI.uploadKnowledge(
+      file,
+      form.visibility,
+      form.visibility === "roles" ? form.roleIds : []
+    );
     ElMessage.success("文档已写入知识库");
     await load();
   } catch {

@@ -96,6 +96,9 @@ def setup_logger() -> None:
         "httpcore",
         "hpack",
         "urllib3",
+        "filelock",
+        "huggingface_hub",
+        "fastembed",
     ):
         logging.getLogger(name).setLevel(logging.WARNING)
 

@@ -176,6 +176,7 @@ async def list_documents(limit: int = 100) -> dict[str, Any]:
                 "name": row.name or "",
                 "source": meta.get("source", "manual"),
                 "visibility": meta.get("visibility", "public"),
+                "role_ids": meta.get("role_ids") or [],
                 "chunks": int(row.chunks),
                 "updated_at": row.updated_at.isoformat() if row.updated_at else None,
             }
@@ -190,7 +191,11 @@ async def delete_document(name: str) -> dict[str, Any]:
 
 
 async def ingest_file(
-    filename: str, content: bytes, source: str = "upload", visibility: str = "public"
+    filename: str,
+    content: bytes,
+    source: str = "upload",
+    visibility: str = "public",
+    role_ids: list[int] | None = None,
 ) -> dict[str, Any]:
     """通过 Agno reader 解析 PDF/Word/TXT/Markdown 并写入知识库。"""
     import tempfile
@@ -207,7 +212,13 @@ async def ingest_file(
         await knowledge.ainsert(
             name=filename,
             path=temp_path,
-            metadata={"source": source, "title": filename, "original_name": filename, "visibility": visibility},
+            metadata={
+                "source": source,
+                "title": filename,
+                "original_name": filename,
+                "visibility": visibility,
+                "role_ids": role_ids or [],
+            },
         )
     finally:
         Path(temp_path).unlink(missing_ok=True)

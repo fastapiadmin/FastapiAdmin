@@ -332,7 +332,8 @@ async def delete_knowledge_controller(
 async def upload_knowledge_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
     file: Annotated[UploadFile, File(description="知识库文档")],
-    visibility: Annotated[str, Query(pattern="^(public|admin)$")] = "public",
+    visibility: Annotated[str, Query(pattern="^(public|admin|roles)$")] = "public",
+    role_ids: Annotated[str, Query(max_length=500, description="角色 ID，逗号分隔")] = "",
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import ingest_file
 
@@ -341,8 +342,16 @@ async def upload_knowledge_controller(
     content = await file.read()
     if len(content) > 20 * 1024 * 1024:
         raise CustomException(msg="文件不能超过 20MB")
+    parsed_role_ids = [int(x) for x in role_ids.split(",") if x.strip().isdigit()]
+    if visibility == "roles" and not parsed_role_ids:
+        raise CustomException(msg="角色可见文档必须至少选择一个角色")
     try:
-        result = await ingest_file(file.filename or "document", content, visibility=visibility)
+        result = await ingest_file(
+            file.filename or "document",
+            content,
+            visibility=visibility,
+            role_ids=parsed_role_ids,
+        )
     except (RuntimeError, ValueError) as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="文档已写入知识库")
