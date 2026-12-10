@@ -1,0 +1,253 @@
+"""AI 智能体中心服务与 TeamRuntime。"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.base_schema import AuthSchema
+from app.core.exceptions import CustomException
+from app.utils.ai_factory import AgnoFactory
+from app.utils.common_util import search_to_dict
+
+from .crud import AiAgentCRUD, AiSkillCRUD, AiTeamCRUD
+from .model import AiAgentModel, AiSkillModel, AiTeamModel
+from .schema import (
+    AiAgentCreateSchema,
+    AiAgentOutSchema,
+    AiAgentQueryParam,
+    AiAgentUpdateSchema,
+    AiSkillCreateSchema,
+    AiSkillOutSchema,
+    AiSkillQueryParam,
+    AiSkillUpdateSchema,
+    AiTeamCreateSchema,
+    AiTeamOutSchema,
+    AiTeamQueryParam,
+    AiTeamUpdateSchema,
+)
+
+
+class _BaseService:
+    def __init__(self, auth: AuthSchema, db: AsyncSession) -> None:
+        self.auth = auth
+        self.db = db
+
+    async def _page(self, crud: Any, out_schema: Any, page_no: int, page_size: int, search: Any, order_by: Any):
+        return await crud.page(
+            offset=(page_no - 1) * page_size,
+            limit=page_size,
+            order_by=order_by or [{"id": "asc"}],
+            search=search_to_dict(search),
+            out_schema=out_schema,
+        )
+
+    async def _delete(self, crud: Any, ids: list[int]) -> None:
+        if not ids:
+            raise CustomException(msg="请选择要删除的数据")
+        await crud.delete(ids=ids)
+
+
+class AiAgentService(_BaseService):
+    async def page(self, page_no: int, page_size: int, search: AiAgentQueryParam | None = None, order_by=None):
+        return await self._page(AiAgentCRUD(self.auth, self.db), AiAgentOutSchema, page_no, page_size, search, order_by)
+
+    async def detail(self, id: int) -> AiAgentOutSchema:
+        obj = await AiAgentCRUD(self.auth, self.db).get_or_404(id=id)
+        return AiAgentOutSchema.model_validate(obj)
+
+    async def create(self, data: AiAgentCreateSchema) -> AiAgentOutSchema:
+        obj = await AiAgentCRUD(self.auth, self.db).create(data=data)
+        return AiAgentOutSchema.model_validate(obj)
+
+    async def update(self, id: int, data: AiAgentUpdateSchema) -> AiAgentOutSchema:
+        obj = await AiAgentCRUD(self.auth, self.db).update(id=id, data=data)
+        return AiAgentOutSchema.model_validate(obj)
+
+    async def delete(self, ids: list[int]) -> None:
+        await self._delete(AiAgentCRUD(self.auth, self.db), ids)
+
+
+class AiTeamService(_BaseService):
+    async def page(self, page_no: int, page_size: int, search: AiTeamQueryParam | None = None, order_by=None):
+        return await self._page(AiTeamCRUD(self.auth, self.db), AiTeamOutSchema, page_no, page_size, search, order_by)
+
+    async def detail(self, id: int) -> AiTeamOutSchema:
+        obj = await AiTeamCRUD(self.auth, self.db).get_or_404(id=id)
+        return AiTeamOutSchema.model_validate(obj)
+
+    async def create(self, data: AiTeamCreateSchema) -> AiTeamOutSchema:
+        obj = await AiTeamCRUD(self.auth, self.db).create(data=data)
+        return AiTeamOutSchema.model_validate(obj)
+
+    async def update(self, id: int, data: AiTeamUpdateSchema) -> AiTeamOutSchema:
+        obj = await AiTeamCRUD(self.auth, self.db).update(id=id, data=data)
+        return AiTeamOutSchema.model_validate(obj)
+
+    async def delete(self, ids: list[int]) -> None:
+        await self._delete(AiTeamCRUD(self.auth, self.db), ids)
+
+    async def run(self, id: int, message: str, session_id: str | None, redis: Any = None) -> dict[str, Any]:
+        team_row = await AiTeamCRUD(self.auth, self.db).get_or_404(id=id)
+        if team_row.status != 0:
+            raise CustomException(msg="智能团队已停用")
+        agent_rows = await self._load_agents(team_row)
+        if not agent_rows:
+            raise CustomException(msg="智能团队没有可用成员")
+        skill_map = await self._load_skills(agent_rows)
+        from app.modules.task.ai.tools.audit import audit_tool
+        from app.modules.task.ai.tools.registry import build_readonly_tools
+
+        available_tools = {item.name: item for item in build_readonly_tools(self.auth, redis)}
+        sid = session_id or f"ai-team-{uuid.uuid4().hex}"
+        factory = AgnoFactory()
+        model_config = next((row.llm_config for row in agent_rows if row.llm_config), None)
+        model = factory.build_model(model_config)
+        members = []
+        from agno.agent import Agent
+
+        for row in agent_rows:
+            allowed = [available_tools[name] for name in (row.tool_keys or []) if name in available_tools]
+            tools = [audit_tool(spec, self.auth, session_id=sid) for spec in allowed]
+            skill_text = "\n\n".join(
+                skill_map[code].instructions for code in (row.skill_codes or []) if code in skill_map
+            )
+            instructions = "\n\n".join(part for part in (row.instructions, skill_text) if part)
+            members.append(
+                Agent(
+                    id=row.code,
+                    name=row.name,
+                    description=row.description or row.name,
+                    instructions=instructions or None,
+                    tools=tools,
+                )
+            )
+        from agno.team import Team
+        from agno.team.mode import TeamMode
+
+        mode = "tasks" if team_row.enable_planning else team_row.mode
+        team = Team(
+            id=f"dept:{team_row.dept_id or 0}:{team_row.code}",
+            name=team_row.name,
+            user_id=self.auth.user.username or "user",
+            session_id=sid,
+            model=model,
+            members=members,
+            mode=TeamMode(mode),
+            max_iterations=team_row.max_iterations,
+            instructions=team_row.instructions or None,
+            expected_output="中文回答",
+            pre_hooks=list(factory._GUARDRAILS),  # noqa: SLF001 - 复用统一输入安全策略
+            markdown=True,
+            add_history_to_context=True,
+            add_datetime_to_context=True,
+            db=__import__("app.modules.task.ai.chat.crud", fromlist=["_get_agno_db"])._get_agno_db(),
+        )
+        result = await team.arun(input=message)
+        content = str(getattr(result, "content", "") or "")
+        reflections = 0
+        reflection_reason = ""
+        if team_row.enable_reflection and content:
+            from agno.eval.agent_as_judge import AgentAsJudgeEval
+
+            for _ in range(team_row.max_reflections):
+                reflections += 1
+                evaluator = AgentAsJudgeEval(
+                    name="ai_team_reflection",
+                    criteria=(
+                        "评估回答是否准确、完整、直接解决任务、没有编造事实或越权承诺。"
+                        f"原始任务：{message}"
+                    ),
+                    scoring_strategy="numeric",
+                    threshold=7,
+                    model=model,
+                    db=__import__("app.modules.task.ai.chat.crud", fromlist=["_get_agno_db"])._get_agno_db(),
+                    telemetry=False,
+                    print_summary=False,
+                    print_results=False,
+                )
+                try:
+                    judged = await evaluator.arun(input=message, output=content)
+                except Exception as exc:  # noqa: BLE001 - 反思失败不能吞掉主回答
+                    from app.core.logger import logger
+
+                    logger.warning("AI 团队反思评测失败，保留当前回答: {}", exc)
+                    break
+                first = judged.results[0] if judged and judged.results else None
+                if first is None or first.passed:
+                    reflection_reason = first.reason if first else ""
+                    break
+                reflection_reason = first.reason
+                retry = (
+                    f"原始任务：{message}\n\n"
+                    f"上一轮回答未通过质量检查，原因：{first.reason}\n"
+                    "请基于原任务修正回答，不要重复错误。"
+                )
+                result = await team.arun(input=retry)
+                content = str(getattr(result, "content", "") or "")
+        metrics = getattr(result, "metrics", None)
+        return {
+            "content": content,
+            "session_id": sid,
+            "team_id": team.id,
+            "reflections": reflections,
+            "reflection_reason": reflection_reason,
+            "metrics": {
+                "total_tokens": getattr(metrics, "total_tokens", 0) or 0,
+                "duration": getattr(metrics, "duration", 0) or 0,
+            } if metrics else None,
+        }
+
+    async def _load_agents(self, team_row: AiTeamModel) -> list[AiAgentModel]:
+        codes = [str(code) for code in (team_row.member_codes or [])]
+        if not codes:
+            return []
+        rows = (
+            await self.db.execute(
+                select(AiAgentModel).where(
+                    AiAgentModel.code.in_(codes),
+                    AiAgentModel.status == 0,
+                    AiAgentModel.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        by_code = {row.code: row for row in rows}
+        return [by_code[code] for code in codes if code in by_code]
+
+    async def _load_skills(self, agents: list[AiAgentModel]) -> dict[str, AiSkillModel]:
+        codes = {code for row in agents for code in (row.skill_codes or [])}
+        if not codes:
+            return {}
+        rows = (
+            await self.db.execute(
+                select(AiSkillModel).where(
+                    AiSkillModel.code.in_(list(codes)),
+                    AiSkillModel.status == 0,
+                    AiSkillModel.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        return {row.code: row for row in rows}
+
+
+class AiSkillService(_BaseService):
+    async def page(self, page_no: int, page_size: int, search: AiSkillQueryParam | None = None, order_by=None):
+        return await self._page(AiSkillCRUD(self.auth, self.db), AiSkillOutSchema, page_no, page_size, search, order_by)
+
+    async def detail(self, id: int) -> AiSkillOutSchema:
+        obj = await AiSkillCRUD(self.auth, self.db).get_or_404(id=id)
+        return AiSkillOutSchema.model_validate(obj)
+
+    async def create(self, data: AiSkillCreateSchema) -> AiSkillOutSchema:
+        obj = await AiSkillCRUD(self.auth, self.db).create(data=data)
+        return AiSkillOutSchema.model_validate(obj)
+
+    async def update(self, id: int, data: AiSkillUpdateSchema) -> AiSkillOutSchema:
+        obj = await AiSkillCRUD(self.auth, self.db).update(id=id, data=data)
+        return AiSkillOutSchema.model_validate(obj)
+
+    async def delete(self, ids: list[int]) -> None:
+        await self._delete(AiSkillCRUD(self.auth, self.db), ids)

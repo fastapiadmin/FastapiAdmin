@@ -1,0 +1,58 @@
+"""AI 智能体中心数据模型。"""
+
+from sqlalchemy import Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.base_model import JSONType, ModelMixin, UserMixin
+
+
+class AiAgentModel(ModelMixin, UserMixin):
+    """可复用的 AI 智能体定义。"""
+
+    __tablename__: str = "ai_agent_definition"
+    __table_args__: dict[str, str] = {"comment": "AI智能体定义表"}
+
+    name: Mapped[str] = mapped_column(String(64), nullable=False, comment="名称")
+    code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True, comment="编码")
+    description: Mapped[str | None] = mapped_column(Text, nullable=True, comment="说明")
+    instructions: Mapped[str | None] = mapped_column(Text, nullable=True, comment="角色指令")
+    llm_config: Mapped[dict | None] = mapped_column(JSONType, nullable=True, comment="模型配置")
+    tool_keys: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="工具白名单")
+    skill_codes: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="技能编码")
+    visibility: Mapped[str] = mapped_column(String(16), default="public", nullable=False, comment="public/admin/roles")
+    role_ids: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="可见角色")
+    dept_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, comment="所属部门")
+    status: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="状态(0:启用 1:停用)")
+
+
+class AiTeamModel(ModelMixin, UserMixin):
+    """AI 智能团队定义。"""
+
+    __tablename__: str = "ai_team_definition"
+    __table_args__: dict[str, str] = {"comment": "AI智能团队定义表"}
+
+    name: Mapped[str] = mapped_column(String(64), nullable=False, comment="名称")
+    code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True, comment="编码")
+    description: Mapped[str | None] = mapped_column(Text, nullable=True, comment="说明")
+    mode: Mapped[str] = mapped_column(String(16), default="coordinate", nullable=False, comment="协作模式")
+    member_codes: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="成员智能体编码")
+    instructions: Mapped[str | None] = mapped_column(Text, nullable=True, comment="团队指令")
+    dept_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, comment="所属部门")
+    max_iterations: Mapped[int] = mapped_column(Integer, default=10, nullable=False, comment="最大迭代")
+    enable_planning: Mapped[bool] = mapped_column(default=False, nullable=False, comment="任务规划")
+    enable_reflection: Mapped[bool] = mapped_column(default=False, nullable=False, comment="反思")
+    max_reflections: Mapped[int] = mapped_column(Integer, default=2, nullable=False, comment="最大反思轮次")
+    status: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="状态(0:启用 1:停用)")
+
+
+class AiSkillModel(ModelMixin, UserMixin):
+    """可复用的提示词技能。"""
+
+    __tablename__: str = "ai_skill_definition"
+    __table_args__: dict[str, str] = {"comment": "AI技能定义表"}
+
+    name: Mapped[str] = mapped_column(String(64), nullable=False, comment="名称")
+    code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True, comment="编码")
+    description: Mapped[str | None] = mapped_column(Text, nullable=True, comment="说明")
+    instructions: Mapped[str] = mapped_column(Text, nullable=False, comment="技能提示词")
+    status: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="状态(0:启用 1:停用)")

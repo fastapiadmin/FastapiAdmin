@@ -1,0 +1,180 @@
+"""AI 智能体中心接口。"""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Depends, Path, Query, Security, status
+from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.common.response import ResponseSchema, SuccessResponse
+from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
+from app.core.dependencies import AuthPermission, db_getter, redis_getter
+from app.core.router_class import OperationLogRoute
+
+from .schema import (
+    AiAgentCreateSchema,
+    AiAgentOutSchema,
+    AiAgentQueryParam,
+    AiAgentUpdateSchema,
+    AiSkillCreateSchema,
+    AiSkillOutSchema,
+    AiSkillQueryParam,
+    AiSkillUpdateSchema,
+    AiTeamCreateSchema,
+    AiTeamOutSchema,
+    AiTeamQueryParam,
+    AiTeamRunSchema,
+    AiTeamUpdateSchema,
+    AiToolOptionSchema,
+)
+from .service import AiAgentService, AiSkillService, AiTeamService
+
+AiManagementRouter = APIRouter(route_class=OperationLogRoute, prefix="/ai/management", tags=["AI 智能体中心"])
+
+DB = Annotated[AsyncSession, Depends(db_getter)]
+
+
+# ── 智能体 ──────────────────────────────────────────────────────────
+@AiManagementRouter.get("/agents", summary="查询智能体", response_model=ResponseSchema[PageResultSchema[AiAgentOutSchema]])
+async def list_agents(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:query"]))],
+    db: DB,
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[AiAgentQueryParam, Query()],
+) -> JSONResponse:
+    data = await AiAgentService(auth, db).page(page.page_no, page.page_size, search, page.order_by)
+    return SuccessResponse(data=data, msg="查询智能体成功")
+
+
+@AiManagementRouter.post("/agents", status_code=status.HTTP_201_CREATED, summary="新增智能体", response_model=ResponseSchema[AiAgentOutSchema])
+async def create_agent(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:create"]))],
+    db: DB,
+    data: Annotated[AiAgentCreateSchema, Body()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiAgentService(auth, db).create(data), msg="创建智能体成功")
+
+
+@AiManagementRouter.put("/agents/{id}", summary="更新智能体", response_model=ResponseSchema[AiAgentOutSchema])
+async def update_agent(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:update"]))],
+    db: DB,
+    id: Annotated[int, Path(ge=1)],
+    data: Annotated[AiAgentUpdateSchema, Body()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiAgentService(auth, db).update(id, data), msg="更新智能体成功")
+
+
+@AiManagementRouter.delete("/agents", summary="删除智能体", response_model=ResponseSchema[None])
+async def delete_agents(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:delete"]))],
+    db: DB,
+    ids: Annotated[list[int], Body()],
+) -> JSONResponse:
+    await AiAgentService(auth, db).delete(ids)
+    return SuccessResponse(msg="删除智能体成功")
+
+
+# ── 智能团队 ────────────────────────────────────────────────────────
+@AiManagementRouter.get("/teams", summary="查询智能团队", response_model=ResponseSchema[PageResultSchema[AiTeamOutSchema]])
+async def list_teams(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:query"]))],
+    db: DB,
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[AiTeamQueryParam, Query()],
+) -> JSONResponse:
+    data = await AiTeamService(auth, db).page(page.page_no, page.page_size, search, page.order_by)
+    return SuccessResponse(data=data, msg="查询智能团队成功")
+
+
+@AiManagementRouter.post("/teams", status_code=status.HTTP_201_CREATED, summary="新增智能团队", response_model=ResponseSchema[AiTeamOutSchema])
+async def create_team(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:create"]))],
+    db: DB,
+    data: Annotated[AiTeamCreateSchema, Body()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiTeamService(auth, db).create(data), msg="创建智能团队成功")
+
+
+@AiManagementRouter.put("/teams/{id}", summary="更新智能团队", response_model=ResponseSchema[AiTeamOutSchema])
+async def update_team(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:update"]))],
+    db: DB,
+    id: Annotated[int, Path(ge=1)],
+    data: Annotated[AiTeamUpdateSchema, Body()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiTeamService(auth, db).update(id, data), msg="更新智能团队成功")
+
+
+@AiManagementRouter.delete("/teams", summary="删除智能团队", response_model=ResponseSchema[None])
+async def delete_teams(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:delete"]))],
+    db: DB,
+    ids: Annotated[list[int], Body()],
+) -> JSONResponse:
+    await AiTeamService(auth, db).delete(ids)
+    return SuccessResponse(msg="删除智能团队成功")
+
+
+@AiManagementRouter.post("/teams/{id}/run", summary="运行智能团队", response_model=ResponseSchema[dict])
+async def run_team(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:run"]))],
+    db: DB,
+    redis: Annotated[object, Depends(redis_getter)],
+    id: Annotated[int, Path(ge=1)],
+    data: Annotated[AiTeamRunSchema, Body()],
+) -> JSONResponse:
+    result = await AiTeamService(auth, db).run(id, data.message, data.session_id, redis)
+    return SuccessResponse(data=result, msg="智能团队运行完成")
+
+
+# ── 技能 ────────────────────────────────────────────────────────────
+@AiManagementRouter.get("/skills", summary="查询技能", response_model=ResponseSchema[PageResultSchema[AiSkillOutSchema]])
+async def list_skills(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:skill:query"]))],
+    db: DB,
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[AiSkillQueryParam, Query()],
+) -> JSONResponse:
+    data = await AiSkillService(auth, db).page(page.page_no, page.page_size, search, page.order_by)
+    return SuccessResponse(data=data, msg="查询技能成功")
+
+
+@AiManagementRouter.post("/skills", status_code=status.HTTP_201_CREATED, summary="新增技能", response_model=ResponseSchema[AiSkillOutSchema])
+async def create_skill(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:skill:create"]))],
+    db: DB,
+    data: Annotated[AiSkillCreateSchema, Body()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiSkillService(auth, db).create(data), msg="创建技能成功")
+
+
+@AiManagementRouter.put("/skills/{id}", summary="更新技能", response_model=ResponseSchema[AiSkillOutSchema])
+async def update_skill(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:skill:update"]))],
+    db: DB,
+    id: Annotated[int, Path(ge=1)],
+    data: Annotated[AiSkillUpdateSchema, Body()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiSkillService(auth, db).update(id, data), msg="更新技能成功")
+
+
+@AiManagementRouter.delete("/skills", summary="删除技能", response_model=ResponseSchema[None])
+async def delete_skills(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:skill:delete"]))],
+    db: DB,
+    ids: Annotated[list[int], Body()],
+) -> JSONResponse:
+    await AiSkillService(auth, db).delete(ids)
+    return SuccessResponse(msg="删除技能成功")
+
+
+@AiManagementRouter.get("/tools", summary="查询可用只读工具", response_model=ResponseSchema[list[AiToolOptionSchema]])
+async def list_tools(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:query"]))],
+    redis: Annotated[object, Depends(redis_getter)],
+) -> JSONResponse:
+    from app.modules.task.ai.tools.registry import build_readonly_tools
+
+    tools = [AiToolOptionSchema(name=item.name, description=item.description) for item in build_readonly_tools(auth, redis)]
+    return SuccessResponse(data=tools, msg="查询工具成功")

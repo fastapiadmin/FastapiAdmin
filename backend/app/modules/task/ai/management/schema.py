@@ -1,0 +1,113 @@
+"""AI 智能体中心 Schema。"""
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.base_schema import BaseQueryParam, BaseSchema
+
+CODE_PATTERN = r"^[a-z][a-z0-9_]{1,63}$"
+
+
+class _CodeMixin(BaseModel):
+    code: str = Field(..., min_length=2, max_length=64, description="编码")
+
+    @field_validator("code")
+    @classmethod
+    def _code(cls, value: str) -> str:
+        import re
+
+        value = value.strip()
+        if not re.fullmatch(CODE_PATTERN, value):
+            raise ValueError("编码需以小写字母开头，仅含小写字母、数字、下划线")
+        return value
+
+
+class AiAgentCreateSchema(_CodeMixin):
+    name: str = Field(..., min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=2000)
+    instructions: str | None = Field(default=None, max_length=20000)
+    llm_config: dict | None = None
+    tool_keys: list[str] = Field(default_factory=list)
+    skill_codes: list[str] = Field(default_factory=list)
+    visibility: str = Field(default="public", pattern="^(public|admin|roles)$")
+    role_ids: list[int] = Field(default_factory=list)
+    dept_id: int | None = None
+    status: int = Field(default=0, ge=0, le=1)
+
+
+class AiAgentUpdateSchema(AiAgentCreateSchema):
+    pass
+
+
+class AiAgentOutSchema(AiAgentCreateSchema, BaseSchema):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AiAgentQueryParam(BaseQueryParam):
+    name: str | None = Field(None, json_schema_extra={"q": "like"})
+    code: str | None = Field(None, json_schema_extra={"q": "eq"})
+    status: int | None = Field(None, json_schema_extra={"q": "eq"})
+
+
+class AiTeamCreateSchema(_CodeMixin):
+    name: str = Field(..., min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=2000)
+    mode: str = Field(default="coordinate", pattern="^(coordinate|route|broadcast|tasks)$")
+    member_codes: list[str] = Field(default_factory=list)
+    instructions: str | None = Field(default=None, max_length=20000)
+    dept_id: int | None = None
+    max_iterations: int = Field(default=10, ge=1, le=30)
+    enable_planning: bool = False
+    enable_reflection: bool = False
+    max_reflections: int = Field(default=2, ge=1, le=3)
+    status: int = Field(default=0, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _planning(self):
+        if self.enable_planning and self.mode != "tasks":
+            self.mode = "tasks"
+        return self
+
+
+class AiTeamUpdateSchema(AiTeamCreateSchema):
+    pass
+
+
+class AiTeamOutSchema(AiTeamCreateSchema, BaseSchema):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AiTeamQueryParam(BaseQueryParam):
+    name: str | None = Field(None, json_schema_extra={"q": "like"})
+    code: str | None = Field(None, json_schema_extra={"q": "eq"})
+    status: int | None = Field(None, json_schema_extra={"q": "eq"})
+
+
+class AiSkillCreateSchema(_CodeMixin):
+    name: str = Field(..., min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=2000)
+    instructions: str = Field(..., min_length=1, max_length=20000)
+    status: int = Field(default=0, ge=0, le=1)
+
+
+class AiSkillUpdateSchema(AiSkillCreateSchema):
+    pass
+
+
+class AiSkillOutSchema(AiSkillCreateSchema, BaseSchema):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AiSkillQueryParam(BaseQueryParam):
+    name: str | None = Field(None, json_schema_extra={"q": "like"})
+    code: str | None = Field(None, json_schema_extra={"q": "eq"})
+    status: int | None = Field(None, json_schema_extra={"q": "eq"})
+
+
+class AiTeamRunSchema(BaseModel):
+    message: str = Field(..., min_length=1, max_length=10000)
+    session_id: str | None = Field(default=None, max_length=100)
+
+
+class AiToolOptionSchema(BaseModel):
+    name: str
+    description: str

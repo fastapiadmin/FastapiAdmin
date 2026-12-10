@@ -21,6 +21,7 @@ from app.modules.system.ticket.controller import TicketRouter
 from app.modules.system.user.controller import UserRouter
 from app.modules.system.versions.controller import VersionRouter
 from app.modules.task.ai.chat.controller import ChatRouter
+from app.modules.task.ai.management.controller import AiManagementRouter
 from app.modules.task.cronjob.job.controller import CronJobRouter
 from app.modules.task.cronjob.node.controller import CronJobNodeRouter
 from app.modules.task.orchestration.controller import OrchestrationRouter
@@ -52,6 +53,7 @@ DOMAIN_CONTROLLERS: dict[str, list[APIRouter]] = {
         CronJobNodeRouter,
         OrchestrationRouter,
         ChatRouter,
+        AiManagementRouter,
     ],
     "/generator": [GenRouter],
     "/common": [FileRouter],

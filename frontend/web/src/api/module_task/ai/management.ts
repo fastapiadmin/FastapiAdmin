@@ -1,0 +1,126 @@
+import { request } from "@utils";
+
+const API_PATH = "/task/ai/management";
+
+export interface AiAgent {
+  id?: number;
+  name: string;
+  code: string;
+  description?: string | null;
+  instructions?: string | null;
+  llm_config?: Record<string, any> | null;
+  tool_keys?: string[];
+  skill_codes?: string[];
+  visibility?: string;
+  dept_id?: number | null;
+  status?: number;
+  created_time?: string;
+}
+
+export interface AiTeam {
+  id?: number;
+  name: string;
+  code: string;
+  description?: string | null;
+  mode: string;
+  member_codes: string[];
+  instructions?: string | null;
+  dept_id?: number | null;
+  max_iterations: number;
+  enable_planning: boolean;
+  enable_reflection: boolean;
+  max_reflections: number;
+  status?: number;
+  created_time?: string;
+}
+
+export interface AiSkill {
+  id?: number;
+  name: string;
+  code: string;
+  description?: string | null;
+  instructions: string;
+  status?: number;
+  created_time?: string;
+}
+
+export interface AiToolOption {
+  name: string;
+  description: string;
+}
+
+const ManagementAPI = {
+  listAgents(params: Record<string, any> = {}) {
+    return request<ApiResponse<PageResult<AiAgent>>>({
+      url: `${API_PATH}/agents`,
+      method: "get",
+      params,
+    });
+  },
+  createAgent(body: AiAgent) {
+    return request<ApiResponse<AiAgent>>({ url: `${API_PATH}/agents`, method: "post", data: body });
+  },
+  updateAgent(id: number, body: AiAgent) {
+    return request<ApiResponse<AiAgent>>({
+      url: `${API_PATH}/agents/${id}`,
+      method: "put",
+      data: body,
+    });
+  },
+  deleteAgent(ids: number[]) {
+    return request<ApiResponse>({ url: `${API_PATH}/agents`, method: "delete", data: ids });
+  },
+  listTeams(params: Record<string, any> = {}) {
+    return request<ApiResponse<PageResult<AiTeam>>>({
+      url: `${API_PATH}/teams`,
+      method: "get",
+      params,
+    });
+  },
+  createTeam(body: AiTeam) {
+    return request<ApiResponse<AiTeam>>({ url: `${API_PATH}/teams`, method: "post", data: body });
+  },
+  updateTeam(id: number, body: AiTeam) {
+    return request<ApiResponse<AiTeam>>({
+      url: `${API_PATH}/teams/${id}`,
+      method: "put",
+      data: body,
+    });
+  },
+  deleteTeam(ids: number[]) {
+    return request<ApiResponse>({ url: `${API_PATH}/teams`, method: "delete", data: ids });
+  },
+  runTeam(id: number, body: { message: string; session_id?: string }) {
+    return request<ApiResponse<{ content: string; session_id: string; metrics?: any }>>({
+      url: `${API_PATH}/teams/${id}/run`,
+      method: "post",
+      data: body,
+      timeout: 180000,
+    });
+  },
+  listSkills(params: Record<string, any> = {}) {
+    return request<ApiResponse<PageResult<AiSkill>>>({
+      url: `${API_PATH}/skills`,
+      method: "get",
+      params,
+    });
+  },
+  createSkill(body: AiSkill) {
+    return request<ApiResponse<AiSkill>>({ url: `${API_PATH}/skills`, method: "post", data: body });
+  },
+  updateSkill(id: number, body: AiSkill) {
+    return request<ApiResponse<AiSkill>>({
+      url: `${API_PATH}/skills/${id}`,
+      method: "put",
+      data: body,
+    });
+  },
+  deleteSkill(ids: number[]) {
+    return request<ApiResponse>({ url: `${API_PATH}/skills`, method: "delete", data: ids });
+  },
+  listTools() {
+    return request<ApiResponse<AiToolOption[]>>({ url: `${API_PATH}/tools`, method: "get" });
+  },
+};
+
+export default ManagementAPI;
