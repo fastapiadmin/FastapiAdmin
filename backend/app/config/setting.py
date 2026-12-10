@@ -290,6 +290,7 @@ class Settings(BaseSettings):
     AI_ENABLE_SESSION_SUMMARY: bool = True  # 长会话摘要：压缩历史、注入上下文
     AI_ENABLE_TOOL_COMPRESSION: bool = True  # 工具结果压缩：控制长工具输出占用上下文
     AI_ENABLE_REASONING: bool = False  # 深度推理：更慢更贵，默认关闭
+    AI_ENABLE_TRACING: bool = True  # Agno OpenTelemetry 轨迹落库
     # 知识库：独立 PostgreSQL + pgvector，不占用业务 MySQL
     VECTOR_DATABASE_URL: str = ""
     VECTOR_TABLE_NAME: str = "fastapiadmin_knowledge"

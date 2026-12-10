@@ -38,6 +38,7 @@
             <template #actions>
               <FaAiKnowledge />
               <FaAiMemory />
+              <FaAiTraces />
               <FaAiOpsDigest />
               <FaAiPendingActions />
             </template>
@@ -86,6 +87,7 @@ import FaAiPendingActions from "./components/FaAiPendingActions.vue";
 import FaAiOpsDigest from "./components/FaAiOpsDigest.vue";
 import FaAiKnowledge from "./components/FaAiKnowledge.vue";
 import FaAiMemory from "./components/FaAiMemory.vue";
+import FaAiTraces from "./components/FaAiTraces.vue";
 import FaChatMessages from "./components/FaChatMessages.vue";
 import FaChatInput from "./components/FaChatInput.vue";
 import FaAiModelConfigPanel from "./components/FaAiModelConfigPanel.vue";

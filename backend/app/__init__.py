@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     from app.modules.system.dict.service import DictDataService
     from app.modules.system.params.service import ParamsService
     from app.modules.task.ai.chat.crud import init_agno_tables
+    from app.modules.task.ai.chat.tracing import setup_agno_tracing
     from app.scripts.initialize import InitializeData
 
     validate_jwt_configuration()
@@ -34,6 +35,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     logger.info(f"✅ {settings.DATABASE_TYPE} 连接初始化完成")
     await init_agno_tables()
     logger.info("✅ AI 会话表 初始化完成")
+    setup_agno_tracing()
     await redis_connect(app, status=True)
     bind_permission_cache_redis(app.state.redis)
     logger.info("✅ Redis 连接初始化完成")

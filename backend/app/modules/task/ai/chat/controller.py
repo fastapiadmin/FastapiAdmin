@@ -220,6 +220,56 @@ async def evaluate_answer_controller(
 
 
 @ChatRouter.get(
+    "/trace/list",
+    summary="查询当前用户的 AI 运行轨迹",
+    response_model=ResponseSchema[dict],
+)
+async def trace_list_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    session_id: Annotated[str | None, Query(max_length=100)] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> JSONResponse:
+    from app.modules.task.ai.chat.crud import _get_agno_db
+
+    traces, total = await _get_agno_db().get_traces(
+        user_id=auth.user.username or "user",
+        session_id=session_id,
+        limit=page_size,
+        page=page,
+    )
+    return SuccessResponse(
+        data={"total": total, "items": [item.to_dict() for item in traces]},
+        msg="查询运行轨迹成功",
+    )
+
+
+@ChatRouter.get(
+    "/trace/detail/{trace_id}",
+    summary="查询运行轨迹详情",
+    response_model=ResponseSchema[dict],
+)
+async def trace_detail_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    trace_id: Annotated[str, Path(min_length=1, max_length=64)],
+) -> JSONResponse:
+    from app.modules.task.ai.chat.crud import _get_agno_db
+
+    db = _get_agno_db()
+    trace = await db.get_trace(trace_id=trace_id)
+    if trace is None or trace.user_id != (auth.user.username or "user"):
+        raise CustomException(msg="运行轨迹不存在")
+    spans = await db.get_spans(trace_id=trace_id, limit=200)
+    return SuccessResponse(
+        data={
+            "trace": trace.to_dict(),
+            "spans": [item.to_dict() for item in spans],
+        },
+        msg="查询运行轨迹详情成功",
+    )
+
+
+@ChatRouter.get(
     "/memory/list",
     summary="查看当前用户的 AI 记忆",
     response_model=ResponseSchema[list[dict]],

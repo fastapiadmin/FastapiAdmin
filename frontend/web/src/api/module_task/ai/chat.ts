@@ -223,6 +223,21 @@ export const AiChatAPI = {
     });
   },
 
+  listTraces(params?: { session_id?: string; page?: number; page_size?: number }) {
+    return request<ApiResponse<{ total: number; items: AiTrace[] }>>({
+      url: `${API_PATH}/trace/list`,
+      method: "get",
+      params,
+    });
+  },
+
+  getTraceDetail(traceId: string) {
+    return request<ApiResponse<{ trace: AiTrace; spans: AiSpan[] }>>({
+      url: `${API_PATH}/trace/detail/${traceId}`,
+      method: "get",
+    });
+  },
+
   listMemory() {
     return request<ApiResponse<AiMemory[]>>({
       url: `${API_PATH}/memory/list`,
@@ -577,4 +592,33 @@ export interface AiEvalCaseSet {
   name: string;
   cases: Array<{ query: string; expected_title: string }>;
   created_time?: string | null;
+}
+
+export interface AiTrace {
+  trace_id: string;
+  name: string;
+  status: string;
+  start_time: string;
+  end_time: string;
+  duration_ms: number;
+  total_spans: number;
+  error_count: number;
+  run_id?: string | null;
+  session_id?: string | null;
+  user_id?: string | null;
+  created_at: string;
+}
+
+export interface AiSpan {
+  span_id: string;
+  trace_id: string;
+  parent_span_id?: string | null;
+  name: string;
+  span_kind: string;
+  status_code: string;
+  status_message?: string | null;
+  start_time: string;
+  end_time: string;
+  duration_ms: number;
+  attributes: Record<string, any>;
 }
