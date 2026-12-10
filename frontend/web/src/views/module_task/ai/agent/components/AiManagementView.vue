@@ -640,17 +640,62 @@ function openEdit(row: any) {
   dialog.visible = true;
 }
 
+function pickPayload(source: Record<string, any>): Record<string, any> {
+  const fields: Record<string, string[]> = {
+    agent: [
+      "name",
+      "code",
+      "description",
+      "instructions",
+      "llm_config",
+      "tool_keys",
+      "skill_codes",
+      "mcp_server_codes",
+      "visibility",
+      "role_ids",
+      "dept_id",
+      "status",
+    ],
+    team: [
+      "name",
+      "code",
+      "description",
+      "mode",
+      "member_codes",
+      "instructions",
+      "dept_id",
+      "max_iterations",
+      "enable_planning",
+      "enable_reflection",
+      "max_reflections",
+      "status",
+    ],
+    skill: ["name", "code", "description", "instructions", "status"],
+    mcp: [
+      "name",
+      "code",
+      "description",
+      "transport",
+      "command",
+      "url",
+      "allowed_tools",
+      "tool_permissions",
+      "timeout_seconds",
+      "status",
+    ],
+  };
+  return Object.fromEntries(
+    (fields[props.mode] || []).filter((key) => key in source).map((key) => [key, source[key]])
+  );
+}
+
 async function submit() {
+  await dataFormRef.value?.clearValidate?.();
   const valid = await dataFormRef.value?.validate?.();
   if (valid === false) return;
   submitLoading.value = true;
   try {
-    const payload: any = { ...formData.value };
-    delete payload.id;
-    delete payload.created_time;
-    delete payload.updated_time;
-    delete payload.created_by;
-    delete payload.updated_by;
+    const payload: any = pickPayload(formData.value);
     if (props.mode === "mcp") {
       payload.allowed_tools = String(payload.allowed_tools_text || "")
         .split(",")
