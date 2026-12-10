@@ -1,5 +1,7 @@
 # FastapiAdmin AI 智能体平台规划
 
+> 实现状态（2026-12-11）：Phase 0 / Phase 1 已完成；Phase 2 的规划与反思已落地；Phase 3 的 `ai_team.run` 编排节点与 `ai_team_scheduled.run` 定时节点已落地；Phase 4 的 MCP 只读、工具级 RBAC、审计与统计已完成；Phase 5 HITL 工单桥接仍待补。
+
 > 目标：把 Agno 的 Agent / Team / Workflow / Memory / Tracing 能力，接到 FastapiAdmin 已有的部门、权限、流程编排和定时任务体系里，形成可配置、可审计、可运营的 AI 能力，而不是再造一套业务平台。
 
 ## 一、总体定位
@@ -27,30 +29,35 @@ FastapiAdmin
 4. 所有 AI 工具调用仍经过现有权限、审计、HITL。
 5. 新页面必须复用系统现有 `FaTable` / `FaForm` / `FaDrawer` / 权限指令。
 
-## 二、菜单规划
+## 二、菜单现状
 
-现有「任务管理」下已有：
-
-```text
-AI 智能助手（隐藏快速入口）
-AI 会话记录
-流程编排
-定时任务
-```
-
-新增一级业务菜单「AI 智能体中心」，挂在「任务管理」下：
+「任务管理」下当前实际菜单：
 
 ```text
 任务管理
-├─ AI 智能助手（隐藏）
-├─ AI 会话记录
-├─ AI 智能体中心
-│  ├─ 智能体
-│  ├─ 智能团队
-│  ├─ MCP 服务
-│  └─ 运行记录
+├─ 智能体        /task/ai/agent
+├─ 智能团队      /task/ai/team
+├─ 技能          /task/ai/skill
+├─ MCP 服务      /task/ai/mcp
 ├─ 流程编排
 └─ 定时任务
+```
+
+四个 AI 页面分别对应独立路由页，共用同一套管理组件与 CRUD 骨架：
+
+```text
+frontend/web/src/views/module_task/ai/agent/index.vue
+frontend/web/src/views/module_task/ai/team/index.vue
+frontend/web/src/views/module_task/ai/skill/index.vue
+frontend/web/src/views/module_task/ai/mcp/index.vue
+frontend/web/src/views/module_task/ai/agent/components/AiManagementView.vue
+```
+
+页面统一使用：
+
+```text
+FaTablePage / FaSearchBar / FaTableHeaderLeft / FaTable / FaDialog / FaForm
+useTable / useTableSelection
 ```
 
 权限编码：
@@ -58,22 +65,14 @@ AI 会话记录
 ```text
 module_task:ai:agent:query / create / update / delete
 module_task:ai:team:query / create / update / delete / run
-module_task:ai:mcp:query / create / update / delete / test
-module_task:ai:run:query
+module_task:ai:skill:query / create / update / delete
+module_task:ai:mcp:query / create / update / delete
 ```
 
-菜单实现方式：
-
-- 新增 Alembic 菜单迁移，使用 `sys_menu`，父级为现有 `Task` 菜单。
-- 按钮权限挂到对应页面下。
-- 角色授权仍走现有角色权限抽屉。
-- 页面组件放在：
+菜单迁移：
 
 ```text
-frontend/web/src/views/module_task/ai/agent/index.vue
-frontend/web/src/views/module_task/ai/team/index.vue
-frontend/web/src/views/module_task/ai/mcp/index.vue
-frontend/web/src/views/module_task/ai/run/index.vue
+e8f9a0b1c2d3  # 拆分四个 AI 菜单
 ```
 
 ## 三、页面设计
@@ -98,7 +97,7 @@ frontend/web/src/views/module_task/ai/run/index.vue
 操作：
 
 ```text
-查询 / 新建 / 编辑 / 删除 / 测试对话
+查询 / 新建 / 编辑 / 删除 / 批量删除
 ```
 
 约束：
@@ -146,9 +145,10 @@ session_id = 独立运行会话
 
 ```text
 名称 / 编码
-传输方式：stdio / sse / streamable_http
+传输方式：stdio / sse / streamable-http
 命令或 URL
-允许的工具白名单
+工具白名单
+工具权限映射（工具 → 系统权限）
 超时
 状态
 ```
@@ -156,7 +156,7 @@ session_id = 独立运行会话
 操作：
 
 ```text
-查询 / 新建 / 编辑 / 删除 / 连通性测试 / 工具发现
+查询 / 新建 / 编辑 / 删除 / 连通性测试 / 工具发现 / 调用统计
 ```
 
 安全约束：
@@ -166,9 +166,11 @@ session_id = 独立运行会话
 - 每个 MCP 工具仍要映射到系统权限。
 - MCP 调用必须进入现有工具审计。
 
-### 4. 运行记录
+### 4. 运行记录（规划，尚未独立建页）
 
-统一展示：
+当前可用入口是聊天页「轨迹」和操作日志；统一运行记录页尚未实现。
+
+规划展示：
 
 ```text
 运行类型：chat / team / plan / workflow / scheduler
@@ -197,8 +199,10 @@ id / uuid
 name / code
 description
 instructions
-model_config JSON
+llm_config JSON
 tool_keys JSON
+skill_codes JSON
+mcp_server_codes JSON
 visibility（public/admin/roles）
 role_ids JSON
 dept_id
@@ -211,72 +215,89 @@ created/updated/deleted
 ```text
 id / uuid
 name / code
-mode
-member_agent_ids JSON
-dept_id
+description
+mode（coordinate/route/broadcast/tasks）
+member_codes JSON
 instructions
+dept_id
 max_iterations
 enable_planning
 enable_reflection
 max_reflections
 status
+created/updated/deleted
 ```
 
-### 3. ai_mcp_server
+### 3. ai_skill_definition
 
 ```text
 id / uuid
 name / code
-transport
-command / url
-allowed_tools JSON
-timeout_seconds
+description
+instructions（作为 Agno Skill 指令）
 status
+created/updated/deleted
 ```
 
-### 4. ai_run_record
+当前通过 `DbSkillLoader` 适配为 Agno Skill；SKILL.md 的 scripts/references 尚未接入。
+
+### 4. ai_mcp_server
 
 ```text
 id / uuid
-run_type
-team_code / agent_code
-session_id
-trace_id
+name / code
+transport（stdio/sse/streamable-http）
+command / url
+allowed_tools JSON
+tool_permissions JSON（工具 → 系统权限）
+timeout_seconds
 status
-input_summary
-output_summary
-metrics JSON
-error
-started_at / ended_at / duration_ms
-created_id
+created/updated/deleted
+```
+
+### 5. 暂未建表：运行记录
+
+`ai_run_record` 仍是规划项。当前运行记录主要落在：
+
+```text
+Agno sessions
+Agno traces
+OperationLog
+task_orchestration_run
+调度执行记录
 ```
 
 说明：
 
 - 不复制 Agno 的 messages/runs；Agno session 仍是原始对话源。
-- `ai_run_record` 只做业务索引和筛选。
-- 任务规划步骤可先存 `metrics`/`output_summary` 或后续加 `ai_plan_step` 表。
+- 运行轨迹通过 `agno_traces` / `agno_spans` 查询。
+- 任务规划步骤暂未单独建表。
 
-## 五、运行时设计
+## 五、运行时现状
 
-新增薄适配层：
+实际实现：
 
 ```text
-app/modules/task/ai/runtime/
-  ├─ factory.py       # 根据定义构建 Agent/Team
-  ├─ team_runtime.py  # 运行团队、任务规划、反思
-  ├─ workflow_runtime.py
-  ├─ mcp_registry.py  # MCP Server 注册与工具发现
-  └─ run_recorder.py  # 运行记录/trace 关联
+app/modules/task/ai/management/
+  ├─ model.py         # Agent / Team / Skill / MCP 定义
+  ├─ service.py       # CRUD + TeamRuntime + MCP 过滤/测试/统计
+  ├─ skill_loader.py   # DB → Agno Skills
+  ├─ context.py        # 流程编排当前用户上下文
+  ├─ auth.py           # 定时任务执行人 Auth
+  └─ worker.py         # 同步调度器 → 主事件循环桥接
 ```
 
-核心接口：
+核心运行流程：
 
-```python
-class AiRuntime:
-    async def run_team(team_code, message, auth, session_id=None): ...
-    async def run_workflow(workflow_code, payload, auth): ...
-    async def run_agent(agent_code, message, auth): ...
+```text
+TeamService.run(code)
+  → 读取团队/成员/技能/MCP
+  → 技能：DbSkillLoader → Agno Skills
+  → 工具：现有只读工具 + 权限过滤
+  → MCP：MCPTools + 工具白名单 + 工具级权限
+  → Agno Team
+  → 可选 tasks 规划
+  → 可选 AgentAsJudgeEval 反思
 ```
 
 约束：
@@ -285,7 +306,9 @@ class AiRuntime:
 - 工具白名单与用户权限取交集。
 - 部门范围在工具层继续使用现有 `Permission`，不由 Agno 负责。
 - 团队模式默认 `coordinate`，只有显式开启才用 `tasks`。
-- 反思最多 2 轮，且只对标记为高风险/高质量的团队开启。
+- 反思默认关闭，开启后最多 2~3 轮。
+- 定时任务必须显式指定执行人，不默认超级管理员。
+- 流程编排通过 `ai_team.run` 异步 handler；定时任务通过 `ai_team_scheduled.run` 主循环桥接。
 
 ## 六、Agno 能力接入方式
 
@@ -328,8 +351,9 @@ agno.tools.mcp.MCPTools
 
 ```text
 现有 task_orchestration 仍是业务编排主引擎
-新增 AI 节点：
+已实现 AI 节点：
   ai.team.run
+待实现：
   ai.workflow.run
 ```
 
@@ -337,54 +361,52 @@ agno.tools.mcp.MCPTools
 
 ```text
 现有 APScheduler 仍是调度主引擎
-新增内置 handler：
-  ai.team.run
+已实现内置 handler：
+  ai_team_scheduled.run
 ```
 
 不启用 Agno Scheduler。
 
-## 七、分期计划
+## 七、分期计划与状态
 
-### Phase 0：基础与菜单
+### Phase 0：基础与菜单 —— 已完成
 
-- 新增规划/数据模型/迁移。
-- 新增「AI 智能体中心」菜单和权限。
-- 新增 Runtime 抽象，默认不改变现有聊天行为。
-- 验收：菜单可见、权限生效、迁移通过、旧功能不回归。
+- 数据模型与迁移。
+- 「智能体 / 智能团队 / 技能 / MCP 服务」四个独立菜单和页面。
+- 统一复用系统 CRUD 页面骨架。
 
-### Phase 1：智能体 + 智能团队
+### Phase 1：智能体 + 智能团队 —— 已完成
 
-- Agent/Team CRUD API 和页面。
-- 团队按部门/角色动态构建。
-- 默认提供 1 个通用团队，现有聊天继续兼容。
-- 验收：可创建团队并运行；工具/知识权限正确；trace 可查。
+- Agent/Team CRUD。
+- 按部门及子部门自动组装成员。
+- 运行时按当前用户 `AuthSchema` 过滤工具。
+- 运行结果可进入 Agno session / trace。
 
-### Phase 2：任务规划 + 反思
+### Phase 2：任务规划 + 反思 —— 已完成核心能力
 
 - `TeamMode.tasks` 可配置。
-- 运行记录展示计划步骤。
-- 反思评分接入 AgentAsJudgeEval。
-- 验收：复杂任务可拆解；反思最多 2 轮；有失败兜底。
+- AgentAsJudgeEval 反思，支持最大轮次与失败降级。
+- 运行记录独立页尚未实现，当前由 trace / 操作日志承载。
 
-### Phase 3：编排/定时任务串联
+### Phase 3：编排/定时任务串联 —— 部分完成
 
 - `run_graph` 支持 async handler。
-- 新增 `ai.team.run` / `ai.workflow.run` handler。
-- 定时任务节点可调用 AI 团队。
-- 明确服务身份和只读工具。
-- 验收：流程图可运行 AI 节点；定时任务执行记录包含输出。
+- `ai.team.run` 流程编排节点已实现。
+- `ai_team_scheduled.run` 定时任务节点已实现，显式指定执行人。
+- `ai.workflow.run` 仍待实现。
 
-### Phase 4：MCP
+### Phase 4：MCP —— 已完成只读闭环
 
-- 安装 `mcp` 依赖。
-- MCP Server 注册/测试/工具发现。
-- 只读 + 白名单 + 审计。
-- 验收：一个只读 MCP 工具可被指定团队调用。
+- `mcp` 依赖与兼容版本固定。
+- MCP Server 注册 / 测试 / 工具发现。
+- 工具白名单 + 工具级 RBAC。
+- 工具调用审计与调用统计。
+- 当前未强制拦截写工具，后续需做调用策略治理。
 
-### Phase 5：HITL 与运营
+### Phase 5：HITL 与运营 —— 待完成
 
-- AI Workflow 的 `requires_confirmation` 映射到系统工单/审批。
-- 运行记录与 trace/评测历史统一入口。
+- Agno Workflow 的 `requires_confirmation` 映射到系统工单/审批。
+- 统一运行记录页面。
 - 验收：AI 暂停 → 工单 → 审批 → 恢复。
 
 ## 八、明确不做
@@ -398,16 +420,11 @@ agno.tools.mcp.MCPTools
 不让 AI 绕过 Permission / data_scope
 ```
 
-## 九、首个可交付切片
-
-Phase 1 第一刀：
+## 九、当前下一步
 
 ```text
-1. ai_agent_definition / ai_team_definition 表与迁移
-2. 智能体、智能团队两个页面
-3. TeamRuntime：按 code 构建 Team
-4. 一个“通用分析团队”种子
-5. 运行接口返回 session_id / trace_id
+1. ai.workflow.run 编排节点
+2. HITL → 系统工单桥接
+3. 技能 scripts/references
+4. 统一运行记录页面
 ```
-
-这是最小闭环，不触碰现有流程编排和定时任务，但为后续串联留好接口。

@@ -161,7 +161,7 @@ FastapiAdmin/            # Monorepo full-stack project
 | Backend | FastAPI · Pydantic 2 · SQLAlchemy 2 · Alembic · Redis |
 | Web | Vue 3 · TypeScript · Vite · Element Plus · Pinia · Tailwind |
 | Mobile | UniApp · Vue 3 · Wot Design Uni |
-| AI | Agno · pluggable model providers |
+| AI | Agno · FastEmbed · pgvector · pluggable model providers |
 | Deploy | Docker Compose · Nginx · SSL |
 
 ## 📌 Built-in Features
@@ -184,7 +184,8 @@ FastapiAdmin/            # Monorepo full-stack project
 |--------|-------------|
 | 🧩 Task Management | Scheduled tasks + visual workflow orchestration (built-in business nodes) |
 | 🔧 Code Generator | Table → full frontend/backend code |
-| 🤖 AI Chat | Agno-powered agent conversations |
+| 🤖 AI Agent Center | Agents / Teams / Skills / MCP servers |
+| 🧠 AI Chat | Agno conversations, memory, knowledge base and traces |
 | 💬 Internal Chat | Text-only private / group chat between users (WebSocket real-time push + unread badge) |
 
 ## 🚦 Deployment Notes

@@ -178,7 +178,7 @@ FastapiAdmin/            # Monorepo 全栈工程
 | 后端 | FastAPI · Pydantic 2 · SQLAlchemy 2 · Alembic · Redis |
 | Web | Vue 3 · TypeScript · Vite · Element Plus · Pinia · Tailwind |
 | 移动端 | UniApp · Vue 3 · Wot Design Uni |
-| AI | Agno · 可切换模型供应商 |
+| AI | Agno · FastEmbed · pgvector · 可切换模型供应商 |
 | 部署 | Docker Compose · Nginx · SSL |
 
 ## 📌 内置功能
@@ -201,7 +201,8 @@ FastapiAdmin/            # Monorepo 全栈工程
 |------|---------|
 | 🧩 任务管理 | 定时任务调度 + 可视化工作流编排（内置业务节点） |
 | 🔧 代码生成器 | 选表 → 生成前后端全量代码 |
-| 🤖 AI 对话 | 基于 Agno 的智能体对话 |
+| 🤖 AI 智能体中心 | 智能体 / 智能团队 / 技能 / MCP 服务 |
+| 🧠 AI 对话 | 基于 Agno 的对话、记忆、知识库与运行轨迹 |
 | 💬 内部聊天 | 系统内用户**纯文字**私聊 / 群聊（WebSocket 实时推送 + 未读角标） |
 
 ## 🚦 部署说明
