@@ -125,6 +125,8 @@ class AiTeamService(_BaseService):
         if not agent_rows:
             raise CustomException(msg="智能团队没有可用成员")
         skill_map = await self._load_skills(agent_rows)
+
+
         mcp_map = await self._load_mcp_servers(agent_rows)
         mcp_toolkits: list[Any] = []
         mcp_prefixes: set[str] = set()
@@ -138,6 +140,9 @@ class AiTeamService(_BaseService):
         model = factory.build_model(model_config)
         members = []
         from agno.agent import Agent
+        from agno.skills import Skills
+
+        from .skill_loader import DbSkillLoader
 
         for row in agent_rows:
             allowed = [available_tools[name] for name in (row.tool_keys or []) if name in available_tools]
@@ -166,10 +171,9 @@ class AiTeamService(_BaseService):
                     toolkit = MCPTools(**kwargs, tool_name_prefix=prefix)
                     mcp_toolkits.append(toolkit)
                     tools.append(toolkit)
-            skill_text = "\n\n".join(
-                skill_map[code].instructions for code in (row.skill_codes or []) if code in skill_map
-            )
-            instructions = "\n\n".join(part for part in (row.instructions, skill_text) if part)
+            agent_skills = [skill_map[code] for code in (row.skill_codes or []) if code in skill_map]
+            skills_obj = Skills([DbSkillLoader(agent_skills)]) if agent_skills else None
+
             async def mcp_audit_hook(
                 function_name: str,
                 function_call: Any,
@@ -215,8 +219,9 @@ class AiTeamService(_BaseService):
                     id=row.code,
                     name=row.name,
                     description=row.description or row.name,
-                    instructions=instructions or None,
+                    instructions=row.instructions or None,
                     tools=tools,
+                    skills=skills_obj,
                     tool_hooks=[mcp_audit_hook] if mcp_prefixes else None,
                 )
             )
