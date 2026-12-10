@@ -13,13 +13,17 @@ from app.core.exceptions import CustomException
 from app.utils.ai_factory import AgnoFactory
 from app.utils.common_util import search_to_dict
 
-from .crud import AiAgentCRUD, AiSkillCRUD, AiTeamCRUD
-from .model import AiAgentModel, AiSkillModel, AiTeamModel
+from .crud import AiAgentCRUD, AiMcpCRUD, AiSkillCRUD, AiTeamCRUD
+from .model import AiAgentModel, AiMcpServerModel, AiSkillModel, AiTeamModel
 from .schema import (
     AiAgentCreateSchema,
     AiAgentOutSchema,
     AiAgentQueryParam,
     AiAgentUpdateSchema,
+    AiMcpCreateSchema,
+    AiMcpOutSchema,
+    AiMcpQueryParam,
+    AiMcpUpdateSchema,
     AiSkillCreateSchema,
     AiSkillOutSchema,
     AiSkillQueryParam,
@@ -119,6 +123,8 @@ class AiTeamService(_BaseService):
         if not agent_rows:
             raise CustomException(msg="智能团队没有可用成员")
         skill_map = await self._load_skills(agent_rows)
+        mcp_map = await self._load_mcp_servers(agent_rows)
+        mcp_toolkits: list[Any] = []
         from app.modules.task.ai.tools.audit import audit_tool
         from app.modules.task.ai.tools.registry import build_readonly_tools
 
@@ -133,6 +139,25 @@ class AiTeamService(_BaseService):
         for row in agent_rows:
             allowed = [available_tools[name] for name in (row.tool_keys or []) if name in available_tools]
             tools = [audit_tool(spec, self.auth, session_id=sid) for spec in allowed]
+            if row.mcp_server_codes:
+                from agno.tools.mcp import MCPTools
+
+                for code in row.mcp_server_codes:
+                    server = mcp_map.get(str(code))
+                    if server is None or server.status != 0:
+                        continue
+                    kwargs: dict[str, Any] = {
+                        "transport": server.transport,
+                        "include_tools": server.allowed_tools or None,
+                        "timeout_seconds": server.timeout_seconds,
+                    }
+                    if server.transport == "stdio":
+                        kwargs["command"] = server.command
+                    else:
+                        kwargs["url"] = server.url
+                    toolkit = MCPTools(**kwargs)
+                    mcp_toolkits.append(toolkit)
+                    tools.append(toolkit)
             skill_text = "\n\n".join(
                 skill_map[code].instructions for code in (row.skill_codes or []) if code in skill_map
             )
@@ -209,6 +234,11 @@ class AiTeamService(_BaseService):
                 )
                 result = await team.arun(input=retry)
                 content = str(getattr(result, "content", "") or "")
+        for toolkit in mcp_toolkits:
+            try:
+                await toolkit.close()
+            except Exception:
+                pass
         metrics = getattr(result, "metrics", None)
         return {
             "content": content,
@@ -253,6 +283,20 @@ class AiTeamService(_BaseService):
             )
         return []
 
+    async def _load_mcp_servers(self, agents: list[AiAgentModel]) -> dict[str, AiMcpServerModel]:
+        codes = {code for row in agents for code in (row.mcp_server_codes or [])}
+        if not codes:
+            return {}
+        rows = (
+            await self.db.execute(
+                select(AiMcpServerModel).where(
+                    AiMcpServerModel.code.in_(list(codes)),
+                    AiMcpServerModel.is_deleted.is_(False),
+                )
+            )
+        ).scalars().all()
+        return {row.code: row for row in rows}
+
     async def _load_skills(self, agents: list[AiAgentModel]) -> dict[str, AiSkillModel]:
         codes = {code for row in agents for code in (row.skill_codes or [])}
         if not codes:
@@ -267,6 +311,49 @@ class AiTeamService(_BaseService):
             )
         ).scalars().all()
         return {row.code: row for row in rows}
+
+
+class AiMcpService(_BaseService):
+    async def page(self, page_no: int, page_size: int, search: AiMcpQueryParam | None = None, order_by=None):
+        return await self._page(AiMcpCRUD(self.auth, self.db), AiMcpOutSchema, page_no, page_size, search, order_by)
+
+    async def detail(self, id: int) -> AiMcpOutSchema:
+        obj = await AiMcpCRUD(self.auth, self.db).get_or_404(id=id)
+        return AiMcpOutSchema.model_validate(obj)
+
+    async def create(self, data: AiMcpCreateSchema) -> AiMcpOutSchema:
+        obj = await AiMcpCRUD(self.auth, self.db).create(data=data)
+        return AiMcpOutSchema.model_validate(obj)
+
+    async def update(self, id: int, data: AiMcpUpdateSchema) -> AiMcpOutSchema:
+        obj = await AiMcpCRUD(self.auth, self.db).update(id=id, data=data)
+        return AiMcpOutSchema.model_validate(obj)
+
+    async def delete(self, ids: list[int]) -> None:
+        await self._delete(AiMcpCRUD(self.auth, self.db), ids)
+
+    async def test_connection(self, id: int) -> dict[str, Any]:
+        """连接 MCP Server 并返回工具名；不执行任何工具。"""
+        row = await AiMcpCRUD(self.auth, self.db).get_or_404(id=id)
+        from agno.tools.mcp import MCPTools
+
+        kwargs: dict[str, Any] = {
+            "transport": row.transport,
+            "include_tools": row.allowed_tools or None,
+            "timeout_seconds": row.timeout_seconds,
+        }
+        if row.transport == "stdio":
+            kwargs["command"] = row.command
+        else:
+            kwargs["url"] = row.url
+        toolkit = MCPTools(**kwargs)
+        try:
+            await toolkit.connect()
+            functions = getattr(toolkit, "functions", None) or {}
+            names = sorted(functions.keys()) if isinstance(functions, dict) else []
+            return {"connected": True, "tool_count": len(names), "tools": names}
+        finally:
+            await toolkit.close()
 
 
 class AiSkillService(_BaseService):

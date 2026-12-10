@@ -17,6 +17,10 @@ from .schema import (
     AiAgentQueryParam,
     AiAgentUpdateSchema,
     AiDeptOptionSchema,
+    AiMcpCreateSchema,
+    AiMcpOutSchema,
+    AiMcpQueryParam,
+    AiMcpUpdateSchema,
     AiSkillCreateSchema,
     AiSkillOutSchema,
     AiSkillQueryParam,
@@ -28,7 +32,7 @@ from .schema import (
     AiTeamUpdateSchema,
     AiToolOptionSchema,
 )
-from .service import AiAgentService, AiSkillService, AiTeamService
+from .service import AiAgentService, AiMcpService, AiSkillService, AiTeamService
 
 AiManagementRouter = APIRouter(route_class=OperationLogRoute, prefix="/ai/management", tags=["AI 智能体中心"])
 
@@ -127,6 +131,56 @@ async def run_team(
 ) -> JSONResponse:
     result = await AiTeamService(auth, db).run(id, data.message, data.session_id, redis)
     return SuccessResponse(data=result, msg="智能团队运行完成")
+
+
+# ── MCP 服务 ─────────────────────────────────────────────────────────
+@AiManagementRouter.get("/mcp", summary="查询 MCP 服务", response_model=ResponseSchema[PageResultSchema[AiMcpOutSchema]])
+async def list_mcp(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:query"]))],
+    db: DB,
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[AiMcpQueryParam, Query()],
+) -> JSONResponse:
+    data = await AiMcpService(auth, db).page(page.page_no, page.page_size, search, page.order_by)
+    return SuccessResponse(data=data, msg="查询 MCP 服务成功")
+
+
+@AiManagementRouter.post("/mcp", status_code=status.HTTP_201_CREATED, summary="新增 MCP 服务", response_model=ResponseSchema[AiMcpOutSchema])
+async def create_mcp(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:create"]))],
+    db: DB,
+    data: Annotated[AiMcpCreateSchema, Body()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiMcpService(auth, db).create(data), msg="创建 MCP 服务成功")
+
+
+@AiManagementRouter.put("/mcp/{id}", summary="更新 MCP 服务", response_model=ResponseSchema[AiMcpOutSchema])
+async def update_mcp(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:update"]))],
+    db: DB,
+    id: Annotated[int, Path(ge=1)],
+    data: Annotated[AiMcpUpdateSchema, Body()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiMcpService(auth, db).update(id, data), msg="更新 MCP 服务成功")
+
+
+@AiManagementRouter.delete("/mcp", summary="删除 MCP 服务", response_model=ResponseSchema[None])
+async def delete_mcp(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:delete"]))],
+    db: DB,
+    ids: Annotated[list[int], Body()],
+) -> JSONResponse:
+    await AiMcpService(auth, db).delete(ids)
+    return SuccessResponse(msg="删除 MCP 服务成功")
+
+
+@AiManagementRouter.post("/mcp/{id}/test", summary="测试 MCP 连接", response_model=ResponseSchema[dict])
+async def test_mcp(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:query"]))],
+    db: DB,
+    id: Annotated[int, Path(ge=1)],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiMcpService(auth, db).test_connection(id), msg="MCP 连接测试完成")
 
 
 # ── 技能 ────────────────────────────────────────────────────────────

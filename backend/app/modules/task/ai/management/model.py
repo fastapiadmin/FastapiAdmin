@@ -19,6 +19,7 @@ class AiAgentModel(ModelMixin, UserMixin):
     llm_config: Mapped[dict | None] = mapped_column(JSONType, nullable=True, comment="模型配置")
     tool_keys: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="工具白名单")
     skill_codes: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="技能编码")
+    mcp_server_codes: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="MCP服务编码")
     visibility: Mapped[str] = mapped_column(String(16), default="public", nullable=False, comment="public/admin/roles")
     role_ids: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="可见角色")
     dept_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, comment="所属部门")
@@ -55,4 +56,21 @@ class AiSkillModel(ModelMixin, UserMixin):
     code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True, comment="编码")
     description: Mapped[str | None] = mapped_column(Text, nullable=True, comment="说明")
     instructions: Mapped[str] = mapped_column(Text, nullable=False, comment="技能提示词")
+    status: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="状态(0:启用 1:停用)")
+
+
+class AiMcpServerModel(ModelMixin, UserMixin):
+    """外部 MCP Server 登记。"""
+
+    __tablename__: str = "ai_mcp_server"
+    __table_args__: dict[str, str] = {"comment": "AI MCP服务表"}
+
+    name: Mapped[str] = mapped_column(String(64), nullable=False, comment="名称")
+    code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True, comment="编码")
+    description: Mapped[str | None] = mapped_column(Text, nullable=True, comment="说明")
+    transport: Mapped[str] = mapped_column(String(16), default="streamable-http", nullable=False, comment="stdio/sse/streamable-http")
+    command: Mapped[str | None] = mapped_column(Text, nullable=True, comment="stdio 启动命令")
+    url: Mapped[str | None] = mapped_column(String(500), nullable=True, comment="SSE/HTTP 地址")
+    allowed_tools: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="工具白名单")
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=10, nullable=False, comment="连接超时")
     status: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="状态(0:启用 1:停用)")

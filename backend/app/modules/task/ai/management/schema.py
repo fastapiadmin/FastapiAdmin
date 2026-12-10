@@ -28,6 +28,7 @@ class AiAgentCreateSchema(_CodeMixin):
     llm_config: dict | None = None
     tool_keys: list[str] = Field(default_factory=list)
     skill_codes: list[str] = Field(default_factory=list)
+    mcp_server_codes: list[str] = Field(default_factory=list)
     visibility: str = Field(default="public", pattern="^(public|admin|roles)$")
     role_ids: list[int] = Field(default_factory=list)
     dept_id: int | None = None
@@ -106,6 +107,43 @@ class AiSkillQueryParam(BaseQueryParam):
 class AiTeamRunSchema(BaseModel):
     message: str = Field(..., min_length=1, max_length=10000)
     session_id: str | None = Field(default=None, max_length=100)
+
+
+class AiMcpCreateSchema(_CodeMixin):
+    name: str = Field(..., min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=2000)
+    transport: str = Field(default="streamable-http", pattern="^(stdio|sse|streamable-http)$")
+    command: str | None = Field(default=None, max_length=2000)
+    url: str | None = Field(default=None, max_length=500)
+    allowed_tools: list[str] = Field(default_factory=list)
+    timeout_seconds: int = Field(default=10, ge=1, le=120)
+    status: int = Field(default=0, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _endpoint(self):
+        if self.transport == "stdio" and not (self.command or "").strip():
+            raise ValueError("stdio 必须填写启动命令")
+        if self.transport != "stdio" and not (self.url or "").strip():
+            raise ValueError("SSE/HTTP 必须填写地址")
+        return self
+
+
+class AiMcpUpdateSchema(AiMcpCreateSchema):
+    pass
+
+
+class AiMcpOutSchema(AiMcpCreateSchema, BaseSchema):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AiMcpQueryParam(BaseQueryParam):
+    name: str | None = Field(None, json_schema_extra={"q": "like"})
+    code: str | None = Field(None, json_schema_extra={"q": "eq"})
+    status: int | None = Field(None, json_schema_extra={"q": "eq"})
+
+
+class AiMcpTestSchema(BaseModel):
+    code: str = Field(..., min_length=1, max_length=64)
 
 
 class AiToolOptionSchema(BaseModel):

@@ -11,6 +11,7 @@ export interface AiAgent {
   llm_config?: Record<string, any> | null;
   tool_keys?: string[];
   skill_codes?: string[];
+  mcp_server_codes?: string[];
   visibility?: string;
   dept_id?: number | null;
   status?: number;
@@ -40,6 +41,20 @@ export interface AiSkill {
   code: string;
   description?: string | null;
   instructions: string;
+  status?: number;
+  created_time?: string;
+}
+
+export interface AiMcpServer {
+  id?: number;
+  name: string;
+  code: string;
+  description?: string | null;
+  transport: string;
+  command?: string | null;
+  url?: string | null;
+  allowed_tools: string[];
+  timeout_seconds: number;
   status?: number;
   created_time?: string;
 }
@@ -118,6 +133,38 @@ const ManagementAPI = {
   deleteSkill(ids: number[]) {
     return request<ApiResponse>({ url: `${API_PATH}/skills`, method: "delete", data: ids });
   },
+  listMcpServers(params: Record<string, any> = {}) {
+    return request<ApiResponse<PageResult<AiMcpServer>>>({
+      url: `${API_PATH}/mcp`,
+      method: "get",
+      params,
+    });
+  },
+  createMcpServer(body: AiMcpServer) {
+    return request<ApiResponse<AiMcpServer>>({
+      url: `${API_PATH}/mcp`,
+      method: "post",
+      data: body,
+    });
+  },
+  updateMcpServer(id: number, body: AiMcpServer) {
+    return request<ApiResponse<AiMcpServer>>({
+      url: `${API_PATH}/mcp/${id}`,
+      method: "put",
+      data: body,
+    });
+  },
+  deleteMcpServer(ids: number[]) {
+    return request<ApiResponse>({ url: `${API_PATH}/mcp`, method: "delete", data: ids });
+  },
+  testMcpServer(id: number) {
+    return request<ApiResponse<{ connected: boolean; tool_count: number; tools: string[] }>>({
+      url: `${API_PATH}/mcp/${id}/test`,
+      method: "post",
+      timeout: 120000,
+    });
+  },
+
   listDepartments() {
     return request<ApiResponse<Array<{ value: number; label: string }>>>({
       url: `${API_PATH}/departments`,

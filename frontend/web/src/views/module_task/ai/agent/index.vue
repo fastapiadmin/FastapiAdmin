@@ -34,12 +34,15 @@
         新增团队
       </ElButton>
       <ElButton
-        v-else
+        v-else-if="activeTab === 'skill'"
         v-hasPerm="['module_task:ai:skill:create']"
         type="primary"
         @click="openSkill()"
       >
         新增技能
+      </ElButton>
+      <ElButton v-else v-hasPerm="['module_task:ai:mcp:create']" type="primary" @click="openMcp()">
+        新增 MCP 服务
       </ElButton>
     </template>
 
@@ -156,6 +159,43 @@
           </ElTableColumn>
         </ElTable>
       </ElTabPane>
+      <ElTabPane label="MCP 服务" name="mcp">
+        <ElTable v-loading="loading.mcp" :data="mcpServers" stripe>
+          <ElTableColumn prop="name" label="名称" min-width="140" />
+          <ElTableColumn prop="code" label="编码" min-width="130" />
+          <ElTableColumn prop="transport" label="传输" width="130" />
+          <ElTableColumn label="地址/命令" min-width="220" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.url || row.command || "—" }}</template>
+          </ElTableColumn>
+          <ElTableColumn label="工具白名单" min-width="180">
+            <template #default="{ row }">
+              <ElTag
+                v-for="tool in row.allowed_tools || []"
+                :key="tool"
+                size="small"
+                effect="plain"
+                >{{ tool }}</ElTag
+              >
+              <span v-if="!(row.allowed_tools || []).length" class="ai-muted">全部</span>
+            </template>
+          </ElTableColumn>
+          <ElTableColumn label="操作" width="230" fixed="right">
+            <template #default="{ row }">
+              <ElButton
+                v-hasPerm="['module_task:ai:mcp:query']"
+                link
+                type="success"
+                size="small"
+                @click="testMcp(row)"
+              >
+                测试
+              </ElButton>
+              <ElButton link type="primary" size="small" @click="openMcp(row)">编辑</ElButton>
+              <ElButton link type="danger" size="small" @click="removeMcp(row)">删除</ElButton>
+            </template>
+          </ElTableColumn>
+        </ElTable>
+      </ElTabPane>
     </ElTabs>
 
     <ElDialog
@@ -210,6 +250,21 @@
                 :key="skill.code"
                 :label="`${skill.name} (${skill.code})`"
                 :value="skill.code"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem label="MCP 服务">
+            <ElSelect
+              v-model="agentForm.mcp_server_codes"
+              multiple
+              class="ai-full"
+              placeholder="不选则不加载 MCP 工具"
+            >
+              <ElOption
+                v-for="server in mcpServers"
+                :key="server.code"
+                :label="`${server.name} (${server.code})`"
+                :value="server.code"
               />
             </ElSelect>
           </ElFormItem>
@@ -289,7 +344,7 @@
           </div>
         </template>
 
-        <template v-else>
+        <template v-else-if="dialog.type === 'skill'">
           <ElFormItem label="名称" required><ElInput v-model="skillForm.name" /></ElFormItem>
           <ElFormItem label="编码" required>
             <ElInput v-model="skillForm.code" :disabled="dialog.editingId !== null" />
@@ -297,6 +352,42 @@
           <ElFormItem label="说明"><ElInput v-model="skillForm.description" /></ElFormItem>
           <ElFormItem label="技能提示词" required>
             <ElInput v-model="skillForm.instructions" type="textarea" :rows="6" />
+          </ElFormItem>
+        </template>
+
+        <template v-else>
+          <ElFormItem label="名称" required><ElInput v-model="mcpForm.name" /></ElFormItem>
+          <ElFormItem label="编码" required>
+            <ElInput
+              v-model="mcpForm.code"
+              :disabled="dialog.editingId !== null"
+              placeholder="如 docs_mcp"
+            />
+          </ElFormItem>
+          <ElFormItem label="传输方式">
+            <ElSelect v-model="mcpForm.transport" class="ai-full">
+              <ElOption label="Streamable HTTP" value="streamable-http" />
+              <ElOption label="SSE" value="sse" />
+              <ElOption label="stdio" value="stdio" />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem v-if="mcpForm.transport === 'stdio'" label="启动命令" required>
+            <ElInput
+              v-model="mcpForm.command"
+              placeholder="如 npx -y @modelcontextprotocol/server-filesystem /data"
+            />
+          </ElFormItem>
+          <ElFormItem v-else label="服务地址" required>
+            <ElInput v-model="mcpForm.url" placeholder="https://example.com/mcp" />
+          </ElFormItem>
+          <ElFormItem label="工具白名单">
+            <ElInput
+              v-model="mcpAllowedText"
+              placeholder="逗号分隔；留空表示服务端全部工具（仍建议配置）"
+            />
+          </ElFormItem>
+          <ElFormItem label="连接超时（秒）">
+            <ElInputNumber v-model="mcpForm.timeout_seconds" :min="1" :max="120" />
           </ElFormItem>
         </template>
       </ElForm>
@@ -330,6 +421,7 @@
 import { ElMessage, ElMessageBox } from "element-plus";
 import ManagementAPI, {
   type AiAgent,
+  type AiMcpServer,
   type AiSkill,
   type AiTeam,
   type AiToolOption,
@@ -338,11 +430,12 @@ import ManagementAPI, {
 defineOptions({ name: "AiAgentCenter" });
 
 const activeTab = ref("agent");
-const loading = reactive({ agents: false, teams: false, skills: false });
+const loading = reactive({ agents: false, teams: false, skills: false, mcp: false });
 const submitting = ref(false);
 const agents = ref<AiAgent[]>([]);
 const teams = ref<AiTeam[]>([]);
 const skills = ref<AiSkill[]>([]);
+const mcpServers = ref<AiMcpServer[]>([]);
 const tools = ref<AiToolOption[]>([]);
 const showSearchBar = ref(false);
 const columns = ref<any[]>([]);
@@ -350,7 +443,7 @@ const deptOptions = ref<Array<{ label: string; value: number }>>([]);
 
 const dialog = reactive<{
   visible: boolean;
-  type: "agent" | "team" | "skill";
+  type: "agent" | "team" | "skill" | "mcp";
   title: string;
   editingId: number | null;
 }>({
@@ -367,6 +460,8 @@ const agentForm = reactive<AiAgent>({
   instructions: "",
   tool_keys: [],
   skill_codes: [],
+  mcp_server_codes: [],
+  dept_id: null,
   status: 0,
 });
 const teamForm = reactive<AiTeam>({
@@ -380,6 +475,7 @@ const teamForm = reactive<AiTeam>({
   enable_planning: false,
   enable_reflection: false,
   max_reflections: 2,
+  dept_id: null,
   status: 0,
 });
 const skillForm = reactive<AiSkill>({
@@ -389,6 +485,18 @@ const skillForm = reactive<AiSkill>({
   instructions: "",
   status: 0,
 });
+const mcpForm = reactive<AiMcpServer>({
+  name: "",
+  code: "",
+  description: "",
+  transport: "streamable-http",
+  command: "",
+  url: "",
+  allowed_tools: [],
+  timeout_seconds: 10,
+  status: 0,
+});
+const mcpAllowedText = ref("");
 
 const runDialog = reactive<{
   visible: boolean;
@@ -449,7 +557,19 @@ function deptName(id?: number | null) {
 }
 
 async function refreshAll() {
-  await Promise.all([loadAgents(), loadTeams(), loadSkills()]);
+  await Promise.all([loadAgents(), loadTeams(), loadSkills(), loadMcpServers()]);
+}
+
+async function loadMcpServers() {
+  loading.mcp = true;
+  try {
+    const res = await ManagementAPI.listMcpServers({ page_no: 1, page_size: 100 });
+    mcpServers.value = res.data.data?.items || [];
+  } catch {
+    mcpServers.value = [];
+  } finally {
+    loading.mcp = false;
+  }
 }
 
 async function loadTools() {
@@ -471,6 +591,29 @@ function resetAgent() {
     skill_codes: [],
     status: 0,
   });
+}
+
+function openMcp(row?: any) {
+  Object.assign(mcpForm, {
+    name: "",
+    code: "",
+    description: "",
+    transport: "streamable-http",
+    command: "",
+    url: "",
+    allowed_tools: [],
+    timeout_seconds: 10,
+    status: 0,
+  });
+  mcpAllowedText.value = "";
+  dialog.type = "mcp";
+  dialog.editingId = row?.id ?? null;
+  dialog.title = row ? "编辑 MCP 服务" : "新增 MCP 服务";
+  if (row) {
+    Object.assign(mcpForm, row);
+    mcpAllowedText.value = (row.allowed_tools || []).join(", ");
+  }
+  dialog.visible = true;
 }
 
 function openAgent(row?: any) {
@@ -527,10 +670,18 @@ async function submit() {
       if (dialog.editingId) await ManagementAPI.updateTeam(dialog.editingId, teamForm);
       else await ManagementAPI.createTeam(teamForm);
       await loadTeams();
-    } else {
+    } else if (dialog.type === "skill") {
       if (dialog.editingId) await ManagementAPI.updateSkill(dialog.editingId, skillForm);
       else await ManagementAPI.createSkill(skillForm);
       await loadSkills();
+    } else {
+      mcpForm.allowed_tools = mcpAllowedText.value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+      if (dialog.editingId) await ManagementAPI.updateMcpServer(dialog.editingId, mcpForm);
+      else await ManagementAPI.createMcpServer(mcpForm);
+      await loadMcpServers();
     }
     ElMessage.success("保存成功");
     dialog.visible = false;
@@ -560,6 +711,27 @@ async function removeTeam(row: any) {
     await loadTeams();
   } catch {
     /* cancelled */
+  }
+}
+
+async function removeMcp(row: any) {
+  try {
+    await ElMessageBox.confirm(`删除 MCP 服务「${row.name}」？`, "确认删除", { type: "warning" });
+    await ManagementAPI.deleteMcpServer([row.id!]);
+    ElMessage.success("已删除");
+    await loadMcpServers();
+  } catch {
+    /* cancelled */
+  }
+}
+
+async function testMcp(row: any) {
+  try {
+    const res = await ManagementAPI.testMcpServer(row.id!);
+    const data = res.data.data;
+    ElMessage.success(`MCP 已连接，发现 ${data?.tool_count || 0} 个工具`);
+  } catch {
+    ElMessage.error("MCP 连接失败，请检查命令、地址和网络");
   }
 }
 
@@ -597,7 +769,14 @@ async function runTeam() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadAgents(), loadTeams(), loadSkills(), loadTools(), loadDepts()]);
+  await Promise.all([
+    loadAgents(),
+    loadTeams(),
+    loadSkills(),
+    loadMcpServers(),
+    loadTools(),
+    loadDepts(),
+  ]);
 });
 </script>
 
