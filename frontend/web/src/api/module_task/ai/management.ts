@@ -158,6 +158,13 @@ const ManagementAPI = {
   deleteMcpServer(ids: number[]) {
     return request<ApiResponse>({ url: `${API_PATH}/mcp`, method: "delete", data: ids });
   },
+  getMcpStats(days = 7) {
+    return request<ApiResponse<AiMcpStats>>({
+      url: `${API_PATH}/mcp/stats`,
+      method: "get",
+      params: { days },
+    });
+  },
   testMcpServer(id: number) {
     return request<ApiResponse<{ connected: boolean; tool_count: number; tools: string[] }>>({
       url: `${API_PATH}/mcp/${id}/test`,
@@ -179,3 +186,18 @@ const ManagementAPI = {
 };
 
 export default ManagementAPI;
+
+export interface AiMcpStatsItem {
+  path: string;
+  calls: number;
+  success: number;
+  errors: number;
+  avg_ms: number;
+  last_time?: string | null;
+}
+
+export interface AiMcpStats {
+  days: number;
+  total: number;
+  items: AiMcpStatsItem[];
+}

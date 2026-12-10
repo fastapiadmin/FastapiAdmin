@@ -423,6 +423,52 @@ class AiMcpService(_BaseService):
     async def delete(self, ids: list[int]) -> None:
         await self._delete(AiMcpCRUD(self.auth, self.db), ids)
 
+    async def stats(self, days: int = 7) -> dict[str, Any]:
+        """从操作日志聚合 MCP 工具调用。"""
+        from datetime import UTC, datetime, timedelta
+
+        from sqlalchemy import desc, select
+
+        from app.modules.system.log.model import OperationLogModel
+
+        days = max(1, min(int(days or 7), 90))
+        since = datetime.now(UTC) - timedelta(days=days)
+        rows = (
+            await self.db.execute(
+                select(OperationLogModel)
+                .where(
+                    OperationLogModel.request_path.like("/ai/tool/mcp_%"),
+                    OperationLogModel.created_time >= since,
+                )
+                .order_by(desc(OperationLogModel.id))
+                .limit(5000)
+            )
+        ).scalars().all()
+        grouped: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            item = grouped.setdefault(
+                row.request_path,
+                {"path": row.request_path, "calls": 0, "success": 0, "errors": 0, "total_ms": 0.0, "last_time": None},
+            )
+            item["calls"] += 1
+            if row.response_code and 200 <= int(row.response_code) < 300:
+                item["success"] += 1
+            else:
+                item["errors"] += 1
+            try:
+                item["total_ms"] += float(str(row.process_time or "0").rstrip("s")) * 1000
+            except ValueError:
+                pass
+            if item["last_time"] is None and row.created_time:
+                item["last_time"] = row.created_time.isoformat()
+        items = []
+        for item in grouped.values():
+            total = item.pop("total_ms")
+            item["avg_ms"] = round(total / item["calls"], 2) if item["calls"] else 0.0
+            items.append(item)
+        items.sort(key=lambda item: item["calls"], reverse=True)
+        return {"days": days, "total": sum(item["calls"] for item in items), "items": items}
+
     async def test_connection(self, id: int) -> dict[str, Any]:
         """连接 MCP Server 并返回工具名；不执行任何工具。"""
         row = await AiMcpCRUD(self.auth, self.db).get_or_404(id=id)

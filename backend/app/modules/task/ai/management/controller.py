@@ -174,6 +174,15 @@ async def delete_mcp(
     return SuccessResponse(msg="删除 MCP 服务成功")
 
 
+@AiManagementRouter.get("/mcp/stats", summary="MCP 调用统计", response_model=ResponseSchema[dict])
+async def mcp_stats(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:query"]))],
+    db: DB,
+    days: Annotated[int, Query(ge=1, le=90)] = 7,
+) -> JSONResponse:
+    return SuccessResponse(data=await AiMcpService(auth, db).stats(days), msg="查询 MCP 调用统计成功")
+
+
 @AiManagementRouter.post("/mcp/{id}/test", summary="测试 MCP 连接", response_model=ResponseSchema[dict])
 async def test_mcp(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:query"]))],

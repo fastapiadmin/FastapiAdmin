@@ -168,6 +168,11 @@
         </ElTable>
       </ElTabPane>
       <ElTabPane label="MCP 服务" name="mcp">
+        <div class="ai-toolbar">
+          <ElButton v-hasPerm="['module_task:ai:mcp:query']" @click="openMcpStats"
+            >调用统计</ElButton
+          >
+        </div>
         <ElTable v-loading="loading.mcp" :data="mcpServers" stripe>
           <ElTableColumn prop="name" label="名称" min-width="140" />
           <ElTableColumn prop="code" label="编码" min-width="130" />
@@ -458,6 +463,24 @@
         <ElButton type="primary" :loading="runDialog.loading" @click="runTeam">运行</ElButton>
       </template>
     </ElDialog>
+
+    <ElDialog v-model="mcpStatsVisible" title="MCP 调用统计（近 7 天）" width="min(720px, 94vw)">
+      <ElTable v-loading="mcpStatsLoading" :data="mcpStats?.items || []" stripe>
+        <ElTableColumn prop="path" label="工具" min-width="240" show-overflow-tooltip />
+        <ElTableColumn prop="calls" label="调用" width="80" />
+        <ElTableColumn prop="success" label="成功" width="80" />
+        <ElTableColumn prop="errors" label="失败" width="80" />
+        <ElTableColumn label="平均耗时" width="110">
+          <template #default="{ row }">{{ row.avg_ms }}ms</template>
+        </ElTableColumn>
+      </ElTable>
+      <FaEmptyState
+        v-if="!mcpStatsLoading && !(mcpStats?.items || []).length"
+        icon="ri:bar-chart-line"
+        title="暂无 MCP 调用"
+        compact
+      />
+    </ElDialog>
   </FaTablePage>
 </template>
 
@@ -466,6 +489,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import ManagementAPI, {
   type AiAgent,
   type AiMcpServer,
+  type AiMcpStats,
   type AiSkill,
   type AiTeam,
   type AiToolOption,
@@ -543,6 +567,9 @@ const mcpForm = reactive<AiMcpServer>({
 });
 const mcpAllowedText = ref("");
 const mcpPermissionRows = ref<Array<{ tool: string; permission: string }>>([]);
+const mcpStatsVisible = ref(false);
+const mcpStatsLoading = ref(false);
+const mcpStats = ref<AiMcpStats | null>(null);
 
 const runDialog = reactive<{
   visible: boolean;
@@ -785,6 +812,19 @@ async function removeMcp(row: any) {
   }
 }
 
+async function openMcpStats() {
+  mcpStatsVisible.value = true;
+  mcpStatsLoading.value = true;
+  try {
+    const res = await ManagementAPI.getMcpStats(7);
+    mcpStats.value = res.data.data || null;
+  } catch {
+    mcpStats.value = null;
+  } finally {
+    mcpStatsLoading.value = false;
+  }
+}
+
 async function testMcp(row: any) {
   try {
     const res = await ManagementAPI.testMcpServer(row.id!);
@@ -859,6 +899,12 @@ onMounted(async () => {
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+.ai-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
 .ai-policy-list {

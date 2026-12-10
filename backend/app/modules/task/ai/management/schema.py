@@ -145,6 +145,15 @@ class AiMcpQueryParam(BaseQueryParam):
     status: int | None = Field(None, json_schema_extra={"q": "eq"})
 
 
+class AiMcpStatsItemSchema(BaseModel):
+    path: str
+    calls: int
+    success: int
+    errors: int
+    avg_ms: float
+    last_time: str | None = None
+
+
 class AiMcpTestSchema(BaseModel):
     code: str = Field(..., min_length=1, max_length=64)
 
