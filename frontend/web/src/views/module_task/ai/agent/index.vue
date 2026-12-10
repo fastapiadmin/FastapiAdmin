@@ -466,7 +466,8 @@
 
     <ElDialog v-model="mcpStatsVisible" title="MCP 调用统计（近 7 天）" width="min(720px, 94vw)">
       <ElTable v-loading="mcpStatsLoading" :data="mcpStats?.items || []" stripe>
-        <ElTableColumn prop="path" label="工具" min-width="240" show-overflow-tooltip />
+        <ElTableColumn prop="server_name" label="MCP 服务" min-width="140" show-overflow-tooltip />
+        <ElTableColumn prop="tool" label="工具" min-width="160" show-overflow-tooltip />
         <ElTableColumn prop="calls" label="调用" width="80" />
         <ElTableColumn prop="success" label="成功" width="80" />
         <ElTableColumn prop="errors" label="失败" width="80" />

@@ -444,6 +444,12 @@ class AiMcpService(_BaseService):
                 .limit(5000)
             )
         ).scalars().all()
+        server_rows = (
+            await self.db.execute(
+                select(AiMcpServerModel.code, AiMcpServerModel.name).where(AiMcpServerModel.is_deleted.is_(False))
+            )
+        ).all()
+        server_names = {str(code): str(name) for code, name in server_rows}
         grouped: dict[str, dict[str, Any]] = {}
         for row in rows:
             item = grouped.setdefault(
@@ -463,6 +469,17 @@ class AiMcpService(_BaseService):
                 item["last_time"] = row.created_time.isoformat()
         items = []
         for item in grouped.values():
+            raw = item["path"].removeprefix("/ai/tool/mcp_")
+            server_code = "unknown"
+            tool = raw
+            for code in sorted(server_names, key=len, reverse=True):
+                if raw == code or raw.startswith(f"{code}_"):
+                    server_code = code
+                    tool = raw[len(code) + 1 :] if raw.startswith(f"{code}_") else ""
+                    break
+            item["server_code"] = server_code
+            item["server_name"] = server_names.get(server_code, "未知服务")
+            item["tool"] = tool
             total = item.pop("total_ms")
             item["avg_ms"] = round(total / item["calls"], 2) if item["calls"] else 0.0
             items.append(item)

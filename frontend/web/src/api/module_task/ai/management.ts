@@ -189,6 +189,9 @@ export default ManagementAPI;
 
 export interface AiMcpStatsItem {
   path: string;
+  server_code: string;
+  server_name: string;
+  tool: string;
   calls: number;
   success: number;
   errors: number;

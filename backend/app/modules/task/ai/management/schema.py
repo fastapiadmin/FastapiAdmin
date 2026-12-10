@@ -147,6 +147,9 @@ class AiMcpQueryParam(BaseQueryParam):
 
 class AiMcpStatsItemSchema(BaseModel):
     path: str
+    server_code: str = "unknown"
+    server_name: str = "未知服务"
+    tool: str = ""
     calls: int
     success: int
     errors: int
