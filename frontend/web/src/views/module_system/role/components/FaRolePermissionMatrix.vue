@@ -9,66 +9,82 @@
         class="role-matrix__search"
         :prefix-icon="Search"
       />
+      <ElButton type="primary" size="small" plain @click="toggleExpandAll">
+        <template #icon>
+          <FaSvgIcon :icon="isExpanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" />
+        </template>
+        {{ isExpanded ? "收起" : "展开" }}
+      </ElButton>
+      <ElCheckbox v-model="parentChildLinked">父子联动</ElCheckbox>
       <span class="role-matrix__count">已选 {{ selectedCount }} 项</span>
     </div>
 
     <ElScrollbar class="role-matrix__scroll">
       <div class="role-matrix__head">
-        <span class="role-matrix__check" />
-        <span class="role-matrix__name">菜单</span>
-        <span class="role-matrix__scope">数据权限</span>
-        <span class="role-matrix__buttons">按钮权限</span>
+        <span />
+        <span>菜单</span>
+        <span>数据权限</span>
+        <span>按钮权限</span>
       </div>
 
-      <div
-        v-for="row in visibleRows"
-        :key="row.node.id"
-        class="role-matrix__row"
-        :class="{ 'is-dir': row.node.type === 1 }"
+      <ElTree
+        ref="treeRef"
+        :data="treeData"
+        node-key="id"
+        show-checkbox
+        :check-strictly="!parentChildLinked"
+        :default-expand-all="isExpanded"
+        :indent="0"
+        :filter-node-method="filterNode"
+        :props="{ children: 'children', label: 'name' }"
+        @check="onTreeCheck"
       >
-        <div class="role-matrix__check">
-          <ElCheckbox
-            :model-value="isMenuChecked(row)"
-            :indeterminate="isMenuIndeterminate(row)"
-            @change="toggleMenu(row)"
-          />
-        </div>
+        <template #default="{ data }">
+          <div class="role-tree-node">
+            <div
+              class="role-tree-node__name"
+              :style="{ paddingLeft: `${depthMap.get(data.id) || 0}px` }"
+            >
+              <FaMenuRouteIcon v-if="data.icon" :icon="data.icon" />
+              <span class="role-tree-node__label">{{ data.name }}</span>
+              <ElTag :type="nodeMeta(data).type" size="small" effect="plain">
+                {{ nodeMeta(data).label }}
+              </ElTag>
+            </div>
 
-        <div class="role-matrix__name" :style="{ paddingLeft: `${row.depth * 18}px` }">
-          <FaMenuRouteIcon v-if="row.node.icon" :icon="row.node.icon" />
-          <span class="role-matrix__label">{{ row.node.name }}</span>
-          <ElTag :type="nodeMeta(row.node).type" size="small" effect="plain">
-            {{ nodeMeta(row.node).label }}
-          </ElTag>
-        </div>
+            <div class="role-tree-node__scope">
+              <ElTooltip content="由顶部数据范围统一控制，不按菜单单独设置" placement="top">
+                <ElTag size="small" type="info" effect="plain">角色级</ElTag>
+              </ElTooltip>
+            </div>
 
-        <div class="role-matrix__scope">
-          <ElTooltip content="由顶部数据范围统一控制，不按菜单单独设置" placement="top">
-            <ElTag size="small" type="info" effect="plain">角色级</ElTag>
-          </ElTooltip>
-        </div>
-
-        <div class="role-matrix__buttons">
-          <ElCheckbox
-            v-for="button in row.buttons"
-            :key="button.id"
-            :model-value="selected.has(button.id!)"
-            @change="toggleButton(button, row)"
-          >
-            <span class="role-matrix__button-label">
-              {{ button.name }}
-              <ElTag v-if="button.type === 4" size="small" type="danger" effect="plain">链接</ElTag>
-            </span>
-          </ElCheckbox>
-          <span v-if="!row.buttons.length" class="role-matrix__empty">—</span>
-        </div>
-      </div>
+            <div class="role-tree-node__buttons">
+              <ElCheckbox
+                v-for="button in buttonsMap.get(data.id) || []"
+                :key="button.id"
+                :model-value="selectedButtons.has(button.id!)"
+                @change="toggleButton(button, data.id!)"
+              >
+                <span class="role-tree-node__button-label">
+                  {{ button.name }}
+                  <ElTag v-if="button.type === 4" size="small" type="danger" effect="plain"
+                    >链接</ElTag
+                  >
+                </span>
+              </ElCheckbox>
+              <span v-if="!(buttonsMap.get(data.id) || []).length" class="role-tree-node__empty"
+                >—</span
+              >
+            </div>
+          </div>
+        </template>
+      </ElTree>
 
       <FaEmptyState
-        v-if="!loading && !visibleRows.length"
+        v-if="!loading && !treeData.length"
         icon="ri:shield-keyhole-line"
-        title="没有匹配的菜单"
-        description="换一个关键词试试"
+        title="暂无菜单"
+        description="菜单数据为空"
         compact
       />
     </ElScrollbar>
@@ -87,12 +103,6 @@ interface MenuNode {
   children?: MenuNode[];
 }
 
-interface MatrixRow {
-  node: MenuNode;
-  depth: number;
-  buttons: MenuNode[];
-}
-
 const props = withDefaults(
   defineProps<{
     menuTree: MenuNode[];
@@ -102,8 +112,12 @@ const props = withDefaults(
   { checkedIds: () => [], loading: false }
 );
 
-const selected = ref<Set<number>>(new Set());
+const treeRef = ref<any>(null);
 const filterText = ref("");
+const isExpanded = ref(true);
+const parentChildLinked = ref(true);
+const selectedButtons = ref<Set<number>>(new Set());
+const depthMap = ref<Map<number, number>>(new Map());
 
 const NODE_META: Record<
   number,
@@ -114,6 +128,7 @@ const NODE_META: Record<
   3: { type: "success", label: "按钮" },
   4: { type: "danger", label: "链接" },
 };
+
 function nodeMeta(node: MenuNode): {
   type: "primary" | "success" | "warning" | "danger" | "info";
   label: string;
@@ -121,102 +136,159 @@ function nodeMeta(node: MenuNode): {
   return NODE_META[node.type ?? 2] ?? NODE_META[2]!;
 }
 
-const flatRows = computed<MatrixRow[]>(() => {
-  const out: MatrixRow[] = [];
-  const walk = (nodes: MenuNode[], depth: number) => {
+const isAction = (node: MenuNode) => node.type === 3 || node.type === 4;
+
+/** 树只渲染目录/菜单，按钮和链接作为父节点的内联权限项 */
+const treeData = computed<MenuNode[]>(() => {
+  const build = (nodes: MenuNode[], depth: number): MenuNode[] => {
+    const out: MenuNode[] = [];
     for (const node of nodes) {
-      if (!node.id) continue;
-      if (node.type === 3 || node.type === 4) continue;
-      const buttons = (node.children || []).filter(
-        (child) => child.id && (child.type === 3 || child.type === 4)
-      );
-      out.push({ node, depth, buttons });
-      if (node.children?.length) walk(node.children, depth + 1);
+      if (!node.id || isAction(node)) continue;
+      depthMap.value.set(node.id, depth * 20);
+      out.push({
+        ...node,
+        children: node.children?.length ? build(node.children, depth + 1) : undefined,
+      });
     }
+    return out;
   };
-  walk(props.menuTree, 0);
-  return out;
+  return build(props.menuTree, 0);
 });
 
-const visibleRows = computed(() => {
-  const keyword = filterText.value.trim().toLowerCase();
-  if (!keyword) return flatRows.value;
-  return flatRows.value.filter(
-    (row) =>
-      (row.node.name || "").toLowerCase().includes(keyword) ||
-      row.buttons.some((button) => (button.name || "").toLowerCase().includes(keyword))
-  );
+const buttonsMap = computed(() => {
+  const map = new Map<number, MenuNode[]>();
+  const walk = (nodes: MenuNode[]) => {
+    for (const node of nodes) {
+      if (node.id && node.type === 2) {
+        map.set(
+          node.id,
+          (node.children || []).filter(isAction).filter((item) => item.id)
+        );
+      }
+      if (node.children?.length) walk(node.children);
+    }
+  };
+  walk(props.menuTree);
+  return map;
 });
 
 const selectedCount = computed(() => {
-  let count = 0;
-  for (const row of flatRows.value) {
-    if (selected.value.has(row.node.id!)) count++;
-    count += row.buttons.filter((button) => selected.value.has(button.id!)).length;
-  }
-  return count;
+  const menuCount = (treeRef.value?.getCheckedKeys?.() as number[] | undefined)?.length || 0;
+  return menuCount + selectedButtons.value.size;
 });
 
-function descendants(row: MatrixRow): number[] {
+const getNodesMap = () => treeRef.value?.store?.nodesMap as Record<number, any> | undefined;
+
+function filterNode(value: string, data: MenuNode) {
+  if (!value) return true;
+  const keyword = value.toLowerCase();
+  if ((data.name || "").toLowerCase().includes(keyword)) return true;
+  return (buttonsMap.value.get(data.id!) || []).some((button) =>
+    (button.name || "").toLowerCase().includes(keyword)
+  );
+}
+
+function toggleExpandAll() {
+  isExpanded.value = !isExpanded.value;
+  nextTick(() => {
+    const nodesMap = getNodesMap();
+    if (!nodesMap) return;
+    for (const node of Object.values(nodesMap)) {
+      node.expanded = isExpanded.value;
+    }
+  });
+}
+
+function descendantButtons(node: MenuNode): number[] {
   const ids: number[] = [];
-  const collect = (node: MenuNode) => {
-    for (const child of node.children || []) {
-      if (child.id) ids.push(child.id);
-      collect(child);
+  const walk = (current: MenuNode) => {
+    for (const child of current.children || []) {
+      if (isAction(child) && child.id) ids.push(child.id);
+      walk(child);
     }
   };
-  collect(row.node);
+  walk(node);
   return ids;
 }
 
-function isMenuChecked(row: MatrixRow) {
-  if (selected.value.has(row.node.id!)) return true;
-  return row.buttons.length > 0 && row.buttons.every((button) => selected.value.has(button.id!));
+function setTreeChecked(id: number, checked: boolean) {
+  treeRef.value?.setChecked(id, checked, false);
 }
 
-function isMenuIndeterminate(row: MatrixRow) {
-  if (selected.value.has(row.node.id!)) return false;
-  const checked = row.buttons.filter((button) => selected.value.has(button.id!)).length;
-  return checked > 0 && checked < row.buttons.length;
-}
+function initSelected() {
+  const actionIds = new Set<number>();
+  const menuIds: number[] = [];
+  const actionOwner = new Map<number, number>();
+  const walk = (nodes: MenuNode[], owner?: number) => {
+    for (const node of nodes) {
+      if (isAction(node) && node.id) {
+        if (owner) actionOwner.set(node.id, owner);
+      } else if (node.id) {
+        menuIds.push(node.id);
+      }
+      if (node.children?.length) walk(node.children, node.type === 2 ? node.id : owner);
+    }
+  };
+  walk(props.menuTree);
 
-function commit(next: Set<number>) {
-  selected.value = next;
-}
-
-function toggleMenu(row: MatrixRow) {
-  const next = new Set(selected.value);
-  const ids = [row.node.id!, ...descendants(row)];
-  if (isMenuChecked(row)) {
-    ids.forEach((id) => next.delete(id));
-  } else {
-    ids.forEach((id) => next.add(id));
+  for (const id of props.checkedIds || []) {
+    if (actionOwner.has(id)) actionIds.add(id);
   }
-  commit(next);
+  selectedButtons.value = actionIds;
+
+  nextTick(() => {
+    const validMenuIds = new Set(menuIds);
+    treeRef.value?.setCheckedKeys((props.checkedIds || []).filter((id) => validMenuIds.has(id)));
+    // 已保存的按钮权限要保证其父菜单也被勾选
+    for (const id of actionIds) {
+      const owner = actionOwner.get(id);
+      if (owner) setTreeChecked(owner, true);
+    }
+  });
 }
 
-function toggleButton(button: MenuNode, row: MatrixRow) {
-  const next = new Set(selected.value);
+function onTreeCheck(node: MenuNode, state: { checkedKeys: Array<number | string> }) {
+  const checked = state.checkedKeys.includes(node.id!);
+  const buttons = parentChildLinked.value
+    ? descendantButtons(node)
+    : node.type === 2
+      ? (buttonsMap.value.get(node.id!) || []).map((button) => button.id!)
+      : [];
+  if (!buttons.length) return;
+  const next = new Set(selectedButtons.value);
+  if (checked) buttons.forEach((id) => next.add(id));
+  else buttons.forEach((id) => next.delete(id));
+  selectedButtons.value = next;
+}
+
+function toggleButton(button: MenuNode, ownerId: number) {
+  const next = new Set(selectedButtons.value);
   if (next.has(button.id!)) {
     next.delete(button.id!);
   } else {
     next.add(button.id!);
-    next.add(row.node.id!);
+    nextTick(() => setTreeChecked(ownerId, true));
   }
-  commit(next);
+  selectedButtons.value = next;
 }
 
-function initSelected() {
-  selected.value = new Set(props.checkedIds || []);
+function getCheckedIds(): number[] {
+  const menuIds = (treeRef.value?.getCheckedKeys?.() as number[] | undefined) || [];
+  return [...new Set([...menuIds, ...selectedButtons.value])];
 }
 
-watch(() => props.checkedIds, initSelected, { immediate: true });
-watch(() => props.menuTree, initSelected);
+watch(
+  () => props.checkedIds,
+  () => initSelected(),
+  { immediate: true }
+);
+watch(
+  () => props.menuTree,
+  () => initSelected()
+);
+watch(filterText, (value) => treeRef.value?.filter(value));
 
-defineExpose({
-  getCheckedIds: () => [...selected.value],
-  refresh: initSelected,
-});
+defineExpose({ getCheckedIds, refresh: initSelected });
 </script>
 
 <style lang="scss" scoped>
@@ -239,6 +311,7 @@ defineExpose({
 }
 
 .role-matrix__count {
+  margin-left: auto;
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
@@ -251,52 +324,39 @@ defineExpose({
 }
 
 .role-matrix__head,
-.role-matrix__row {
+.role-tree-node {
   display: grid;
-  grid-template-columns: 42px minmax(220px, 1.3fr) 110px minmax(280px, 2fr);
+  grid-template-columns: minmax(260px, 1.3fr) 110px minmax(300px, 2fr);
   gap: 12px;
   align-items: center;
-  min-width: 900px;
+  min-width: 760px;
 }
 
 .role-matrix__head {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 9px 14px;
+  padding: 9px 14px 9px 56px;
   font-size: 12px;
   font-weight: 600;
   color: var(--el-text-color-secondary);
   background: var(--el-fill-color-light);
 }
 
-.role-matrix__row {
-  min-height: 52px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--el-border-color-lighter);
+.role-tree-node {
+  flex: 1;
+  min-width: 760px;
+  padding: 3px 14px 3px 0;
 }
 
-.role-matrix__row:hover {
-  background: var(--el-fill-color-lighter);
-}
-
-.role-matrix__row.is-dir {
-  background: var(--el-fill-color-lighter);
-}
-
-.role-matrix__check {
-  display: flex;
-  justify-content: center;
-}
-
-.role-matrix__name {
+.role-tree-node__name {
   display: flex;
   gap: 8px;
   align-items: center;
   min-width: 0;
 }
 
-.role-matrix__label {
+.role-tree-node__label {
   overflow: hidden;
   font-size: 13px;
   color: var(--el-text-color-primary);
@@ -304,21 +364,21 @@ defineExpose({
   white-space: nowrap;
 }
 
-.role-matrix__buttons {
+.role-tree-node__buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 6px 16px;
   align-items: center;
 }
 
-.role-matrix__button-label {
+.role-tree-node__button-label {
   display: inline-flex;
   gap: 4px;
   align-items: center;
   font-size: 12px;
 }
 
-.role-matrix__empty {
+.role-tree-node__empty {
   font-size: 12px;
   color: var(--el-text-color-placeholder);
 }
