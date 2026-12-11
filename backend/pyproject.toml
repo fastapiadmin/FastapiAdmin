@@ -34,6 +34,8 @@ dependencies = [
     "websockets>=16.0,<17.0",                   # websocket 通信
     "aiosqlite==0.22.1",                        # 内嵌知识库（app/modules/ai/chat）固定使用 sqlite，故列入核心
     "openai==2.46.0",
+    "pgvector==0.4.2",                          # 知识库：Agno PgVector 依赖
+    "fastembed==0.9.1",                         # 知识库：本地 embedding 模型
     "pydantic[email]>=2.12.5",
     "cryptography==50.0.0",                  # Fernet 加密（AI 密钥等静态敏感数据）
 ]
