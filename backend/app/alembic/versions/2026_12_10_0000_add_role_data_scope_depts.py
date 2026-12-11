@@ -4,8 +4,8 @@ Revision ID: f2a3b4c5d6e7
 Revises: e1f2a3b4c5d6
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision: str = "f2a3b4c5d6e7"
 down_revision: str | None = "e1f2a3b4c5d6"
