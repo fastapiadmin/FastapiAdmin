@@ -70,6 +70,7 @@ export interface MenuTable extends BaseType {
   icon?: string;
   order?: number;
   permission?: string;
+  access_permission?: string | null;
   route_name?: string;
   route_path?: string;
   component_path?: string;
@@ -100,6 +101,7 @@ export interface MenuForm extends BaseFormType {
   icon?: string;
   order?: number;
   permission?: string;
+  access_permission?: string | null;
   route_name?: string;
   route_path?: string;
   component_path?: string;

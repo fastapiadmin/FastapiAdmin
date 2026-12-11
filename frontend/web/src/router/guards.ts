@@ -19,6 +19,7 @@ import { Auth } from "@utils/auth";
 import { isHttpError, ApiStatus } from "@utils/http";
 import { refreshState } from "./refresh";
 import { getMainScrollEl } from "@/hooks/core/useCommon";
+import { checkPerm } from "@/utils/checkPerm";
 
 /** 全局 loading 状态（用于路由切换时显示加载遮罩） */
 const globalLoading = ref(false);
@@ -89,6 +90,21 @@ export function setupBeforeEachGuard(router: Router): void {
     // 访问根路径 → 跳转首页
     if (to.path === "/") {
       return { path: HOME_PAGE_PATH, replace: true };
+    }
+
+    // 页面级权限：有路由但当前用户没有页面访问码
+    const accessPermission = to.meta.accessPermission;
+    if (typeof accessPermission === "string" && accessPermission && !checkPerm(accessPermission)) {
+      return { path: "/403", replace: true };
+    }
+
+    // AI 页面菜单被后端按 access_permission 过滤后，直达 URL 会落到 404。
+    // 这类已受保护的页面统一回 403，而不是静默回首页。
+    if (
+      to.path.startsWith("/task/ai/") &&
+      to.matched.some((route) => route.name === "CatchAll404")
+    ) {
+      return { path: "/403", replace: true };
     }
   });
 }
@@ -178,6 +194,9 @@ async function handleDynamicRoutes(
 
     if (!hasPermission) {
       console.warn(`[路由守卫] 无权限访问: ${to.path}，重定向至首页`);
+      if (to.path.startsWith("/task/ai/")) {
+        return { path: "/403", replace: true };
+      }
     }
 
     // 权限检查后跳转到安全路径

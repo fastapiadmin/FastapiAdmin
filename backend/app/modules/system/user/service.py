@@ -257,13 +257,44 @@ class UserService:
             menu_ids = set(self.auth.menu_ids)
             if not menu_ids:
                 return []
-            return [
+            menus = [
                 MenuOutSchema.model_validate(menu)
                 for menu in await MenuCRUD(self.auth, self.db).get_list(
                     search={"id": ("in", list(menu_ids)), **_pc_only},
                     order_by=[{"order": "asc"}],
                 )
             ]
+            return self._filter_menus_by_access(menus)
+
+    def _filter_menus_by_access(self, menus: list[MenuOutSchema]) -> list[MenuOutSchema]:
+        """按页面访问权限过滤菜单树。
+
+        access_permission 为空表示兼容旧菜单，不做页面级限制；
+        有值时要求当前用户拥有该权限，否则该节点及全部后代都不下发。
+        目录在所有子节点被过滤后一并移除，避免侧栏出现空目录。
+        """
+        allowed = set(self.auth.permissions)
+        by_id = {menu.id: menu for menu in menus if menu.id is not None}
+        by_parent: dict[int | None, list[MenuOutSchema]] = {}
+        for menu in menus:
+            parent_id = menu.parent_id if menu.parent_id in by_id else None
+            by_parent.setdefault(parent_id, []).append(menu)
+
+        def walk(menu: MenuOutSchema) -> list[MenuOutSchema]:
+            access = getattr(menu, "access_permission", None)
+            if access and access not in allowed:
+                return []
+            children: list[MenuOutSchema] = []
+            for child in by_parent.get(menu.id, []):
+                children.extend(walk(child))
+            if menu.type == 1 and not children:
+                return []
+            return [menu, *children]
+
+        result: list[MenuOutSchema] = []
+        for root in by_parent.get(None, []):
+            result.extend(walk(root))
+        return result
 
     async def update_current_info(self, data: CurrentUserUpdateSchema) -> UserOutSchema:
         user_id = self.auth.user.id

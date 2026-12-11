@@ -9,7 +9,7 @@
         ref="formRef"
         :model="modelValue"
         :label-position="labelPosition"
-        @keyup.enter="emit('search', modelValue)"
+        @keyup.enter="!disabledSearch && emit('search', modelValue)"
         v-bind="{ ...$attrs }"
       >
         <ElRow :gutter="gutter">

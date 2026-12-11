@@ -13,6 +13,7 @@ class MenuCreateSchema(BaseModel):
     type: int = Field(..., ge=1, le=4, description="菜单类型(1:目录 2:菜单 3:按钮 4:外链)")
     order: int = Field(..., ge=0, description="显示顺序")
     permission: str | None = Field(default=None, max_length=100, description="权限标识")
+    access_permission: str | None = Field(default=None, max_length=100, description="页面访问权限码")
     icon: str | None = Field(default=None, max_length=50, description="菜单图标")
     route_name: str | None = Field(default=None, max_length=100, description="路由名称")
     route_path: str | None = Field(default=None, max_length=200, description="路由地址")
@@ -56,6 +57,7 @@ class MenuCreateSchema(BaseModel):
                 "name",
                 "icon",
                 "permission",
+                "access_permission",
                 "route_name",
                 "route_path",
                 "component_path",
@@ -99,6 +101,7 @@ class MenuUpdateSchema(BaseModel):
     type: int | None = Field(default=None, ge=1, le=4, description="菜单类型(1:目录 2:菜单 3:按钮 4:外链)")
     order: int | None = Field(default=None, ge=0, description="显示顺序")
     permission: str | None = Field(default=None, max_length=100, description="权限标识")
+    access_permission: str | None = Field(default=None, max_length=100, description="页面访问权限码")
     icon: str | None = Field(default=None, max_length=50, description="菜单图标")
     route_name: str | None = Field(default=None, max_length=100, description="路由名称")
     route_path: str | None = Field(default=None, max_length=200, description="路由地址")
@@ -140,6 +143,7 @@ class MenuUpdateSchema(BaseModel):
                 "name",
                 "icon",
                 "permission",
+                "access_permission",
                 "route_name",
                 "route_path",
                 "component_path",

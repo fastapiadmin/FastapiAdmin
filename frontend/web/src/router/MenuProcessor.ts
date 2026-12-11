@@ -77,6 +77,7 @@ function mapMenuNode(item: MenuTable, depth = 0, parentAbsolutePath = ""): AppRo
     showBadge: !!item.show_badge,
     showTextBadge: item.show_text_badge || undefined,
     scope: item.scope,
+    accessPermission: item.access_permission || undefined,
   };
 
   return {

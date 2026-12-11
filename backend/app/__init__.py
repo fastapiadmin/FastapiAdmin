@@ -22,7 +22,7 @@ from .utils.console import console_end, console_start
 async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     from app.core.ap_scheduler import SchedulerUtil
     from app.core.database import async_engine
-    from app.core.permission_cache import bind_permission_cache_redis
+    from app.core.permission_cache import bind_permission_cache_redis, clear_permission_cache
     from app.core.redis_crud import redis_connect
     from app.core.security import validate_jwt_configuration
     from app.modules.system.dict.service import DictDataService
@@ -39,6 +39,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     setup_agno_tracing()
     await redis_connect(app, status=True)
     bind_permission_cache_redis(app.state.redis)
+    # 迁移可能改变菜单/按钮权限，启动时清一次权限缓存，避免用户继续使用旧快照
+    await clear_permission_cache()
     logger.info("✅ Redis 连接初始化完成")
     await ParamsService.init_cache(redis=app.state.redis)
     logger.info("✅ Redis系统参数 初始化完成")

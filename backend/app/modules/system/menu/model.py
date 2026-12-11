@@ -26,6 +26,9 @@ class MenuModel(ModelMixin):
     type: Mapped[int] = mapped_column(Integer, nullable=False, default=2, comment="菜单类型(1:目录 2:菜单 3:按钮 4:链接)")
     order: Mapped[int] = mapped_column(Integer, nullable=False, default=999, index=True, comment="显示排序")
     permission: Mapped[str | None] = mapped_column(String(100), comment="权限标识(如:module_system:user:query)")
+    access_permission: Mapped[str | None] = mapped_column(
+        String(100), comment="页面访问权限码；为空表示不做页面级限制"
+    )
     icon: Mapped[str | None] = mapped_column(String(50), comment="菜单图标")
     route_name: Mapped[str | None] = mapped_column(String(100), comment="路由名称")
     route_path: Mapped[str | None] = mapped_column(String(200), index=True, comment="路由路径")

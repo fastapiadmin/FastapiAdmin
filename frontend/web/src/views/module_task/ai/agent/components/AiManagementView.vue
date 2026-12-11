@@ -1,5 +1,11 @@
 <template>
+  <FaNoPermission
+    v-if="!canView || !canQuery"
+    :title="pageNoPermissionTitle"
+    :description="pageNoPermissionDescription"
+  />
   <FaTablePage
+    v-else
     v-model:show-search-bar="showSearchBar"
     v-model:columns="columnChecks"
     :loading="loading"
@@ -12,9 +18,9 @@
         v-model="searchForm"
         :items="searchItems"
         :show-expand="false"
-        :show-reset="true"
-        :show-search="true"
-        :disabled-search="false"
+        :show-reset="canSearch"
+        :show-search="canSearch"
+        :disabled-search="!canSearch"
         :default-expanded="false"
         @search="handleSearch"
         @reset="handleReset"
@@ -166,6 +172,8 @@ import ManagementAPI, {
   type AiToolOption,
 } from "@/api/module_task/ai/management";
 import type { ColumnOption } from "@/types/component";
+import FaNoPermission from "@/components/feedback/fa-no-permission/index.vue";
+import { checkPerm } from "@/utils/checkPerm";
 import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
 import type FaForm from "@/components/forms/fa-form/index.vue";
@@ -189,6 +197,15 @@ const pageIcons = {
 const pageLabel = computed(() => pageLabels[props.mode]);
 const pageIcon = computed(() => pageIcons[props.mode]);
 const permPrefix = computed(() => `module_task:ai:${props.mode}`);
+const canView = computed(() => checkPerm(`${permPrefix.value}:view`));
+const canQuery = computed(() => checkPerm(`${permPrefix.value}:query`));
+const canSearch = computed(() => checkPerm(`${permPrefix.value}:search`));
+const pageNoPermissionTitle = computed(() => (canView.value ? "暂无查询权限" : "暂无页面访问权限"));
+const pageNoPermissionDescription = computed(() =>
+  canView.value
+    ? "当前账号可以进入页面，但没有查询该列表的权限，请联系管理员分配查询权限。"
+    : `当前账号没有访问「${pageLabel.value}」页面的权限，请联系管理员分配查看权限。`
+);
 
 const searchForm = ref<{ name?: string; code?: string; status?: number }>({});
 const showSearchBar = ref(true);
@@ -536,6 +553,7 @@ const {
     },
     apiParams: { page_no: 1, page_size: 10 },
     columnsFactory: buildColumns,
+    immediate: false,
   },
 });
 
@@ -758,11 +776,13 @@ async function handleBatchDelete() {
 }
 
 async function handleSearch(params: any) {
+  if (!canSearch.value) return;
   replaceSearchParams({ name: params.name, code: params.code, status: params.status });
   await getData();
 }
 
 async function handleReset() {
+  if (!canSearch.value) return;
   searchForm.value = {};
   await resetSearchParams();
   await getData();
@@ -847,6 +867,7 @@ async function loadOptions() {
 }
 
 onMounted(async () => {
+  if (!canView.value || !canQuery.value) return;
   await Promise.all([loadOptions(), getData()]);
 });
 </script>
