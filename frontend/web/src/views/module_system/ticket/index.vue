@@ -25,12 +25,17 @@
       </template>
 
       <template #header-left>
-        <ElButton type="primary" @click="handleOpenDialog('create')">
+        <ElButton
+          v-hasPerm="['module_system:ticket:create']"
+          type="primary"
+          @click="handleOpenDialog('create')"
+        >
           <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
           提交工单
         </ElButton>
         <ElButton
           v-if="selectedIds.length"
+          v-hasPerm="['module_system:ticket:delete']"
           type="danger"
           :loading="batchDeleting"
           @click="handleBatchDelete"
@@ -59,7 +64,12 @@
             title="暂无工单"
             description="提交一个问题、建议或优化想法，我们会尽快处理"
           >
-            <ElButton type="primary" size="small" @click="handleOpenDialog('create')">
+            <ElButton
+              v-hasPerm="['module_system:ticket:create']"
+              type="primary"
+              size="small"
+              @click="handleOpenDialog('create')"
+            >
               提交工单
             </ElButton>
           </FaEmptyState>
@@ -124,6 +134,7 @@
           <div class="fa-card-actions" @click.stop>
             <ElTooltip v-if="item.status! < 3" content="处理" placement="top">
               <ElButton
+                v-hasPerm="['module_system:ticket:update']"
                 link
                 type="primary"
                 size="small"
@@ -135,6 +146,7 @@
             </ElTooltip>
             <ElTooltip v-if="item.status! < 3" content="关闭" placement="top">
               <ElButton
+                v-hasPerm="['module_system:ticket:update']"
                 link
                 type="warning"
                 size="small"
@@ -146,6 +158,7 @@
             </ElTooltip>
             <ElTooltip content="删除" placement="top">
               <ElButton
+                v-hasPerm="['module_system:ticket:delete']"
                 link
                 type="danger"
                 size="small"
@@ -274,6 +287,7 @@
                 aria-label="输入评论内容..."
               />
               <ElButton
+                v-hasPerm="['module_system:ticket:comment']"
                 type="primary"
                 class="shrink-0 mt-0.5"
                 :loading="commentSubmitting"

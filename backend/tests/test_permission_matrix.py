@@ -66,4 +66,13 @@ def test_ticket_menu_has_page_permissions() -> None:
         return found
 
     permissions = walk(json.loads(MENU_SEED.read_text(encoding="utf-8")))
-    assert {"module_system:ticket:view", "module_system:ticket:query", "module_system:ticket:search"} <= permissions
+    assert {
+        "module_system:ticket:view",
+        "module_system:ticket:query",
+        "module_system:ticket:search",
+        "module_system:ticket:create",
+        "module_system:ticket:update",
+        "module_system:ticket:delete",
+        "module_system:ticket:export",
+        "module_system:ticket:comment",
+    } <= permissions

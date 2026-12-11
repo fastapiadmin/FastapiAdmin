@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, StreamResponse, SuccessResponse
 from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
-from app.core.dependencies import db_getter, get_current_user
+from app.core.dependencies import AuthPermission, db_getter, get_current_user
 from app.core.router_class import OperationLogRoute
 from app.utils.common_util import bytes2file_response
 
@@ -16,7 +16,7 @@ from .service import TicketCommentService, TicketService
 TicketRouter = APIRouter(route_class=OperationLogRoute, prefix="/ticket", tags=["工单管理"])
 
 
-@TicketRouter.get("/stats", summary="工单状态统计", response_model=ResponseSchema[TicketStatsSchema])
+@TicketRouter.get("/stats", summary="工单状态统计", response_model=ResponseSchema[TicketStatsSchema], dependencies=[Security(AuthPermission(["module_system:ticket:query"]))])
 async def ticket_stats_controller(
     auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -25,7 +25,7 @@ async def ticket_stats_controller(
     return SuccessResponse(data=result, msg="查询成功")
 
 
-@TicketRouter.get("/list", summary="工单列表", response_model=ResponseSchema[PageResultSchema[TicketOutSchema]])
+@TicketRouter.get("/list", summary="工单列表", response_model=ResponseSchema[PageResultSchema[TicketOutSchema]], dependencies=[Security(AuthPermission(["module_system:ticket:query"]))])
 async def ticket_list_controller(
     auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -41,7 +41,7 @@ async def ticket_list_controller(
     return SuccessResponse(data=result, msg="查询成功")
 
 
-@TicketRouter.get("/detail/{id}", summary="获取工单详情", response_model=ResponseSchema[TicketOutSchema])
+@TicketRouter.get("/detail/{id}", summary="获取工单详情", response_model=ResponseSchema[TicketOutSchema], dependencies=[Security(AuthPermission(["module_system:ticket:query"]))])
 async def ticket_detail_controller(
     auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -51,7 +51,7 @@ async def ticket_detail_controller(
     return SuccessResponse(data=result, msg="查询成功")
 
 
-@TicketRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建工单", response_model=ResponseSchema[TicketOutSchema])
+@TicketRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建工单", response_model=ResponseSchema[TicketOutSchema], dependencies=[Security(AuthPermission(["module_system:ticket:create"]))])
 async def ticket_create_controller(
     auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -61,7 +61,7 @@ async def ticket_create_controller(
     return SuccessResponse(data=result, msg="创建成功")
 
 
-@TicketRouter.put("/update/{id}", summary="更新工单", response_model=ResponseSchema[TicketOutSchema])
+@TicketRouter.put("/update/{id}", summary="更新工单", response_model=ResponseSchema[TicketOutSchema], dependencies=[Security(AuthPermission(["module_system:ticket:update"]))])
 async def ticket_update_controller(
     auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -72,7 +72,7 @@ async def ticket_update_controller(
     return SuccessResponse(data=result, msg="更新成功")
 
 
-@TicketRouter.put("/batch", summary="批量更新工单", response_model=ResponseSchema)
+@TicketRouter.put("/batch", summary="批量更新工单", response_model=ResponseSchema, dependencies=[Security(AuthPermission(["module_system:ticket:update"]))])
 async def ticket_batch_update_controller(
     auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -82,7 +82,7 @@ async def ticket_batch_update_controller(
     return SuccessResponse(msg="批量操作成功")
 
 
-@TicketRouter.delete("/delete", summary="删除工单", response_model=ResponseSchema[None])
+@TicketRouter.delete("/delete", summary="删除工单", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_system:ticket:delete"]))])
 async def ticket_delete_controller(
     auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -92,7 +92,7 @@ async def ticket_delete_controller(
     return SuccessResponse(msg="删除成功")
 
 
-@TicketRouter.post("/export", summary="导出工单")
+@TicketRouter.post("/export", summary="导出工单", dependencies=[Security(AuthPermission(["module_system:ticket:export"]))])
 async def ticket_export_controller(
     auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -108,7 +108,7 @@ async def ticket_export_controller(
     )
 
 
-@TicketRouter.get("/{ticket_id}/comments", summary="工单评论列表", response_model=ResponseSchema[PageResultSchema[TicketCommentOutSchema]])
+@TicketRouter.get("/{ticket_id}/comments", summary="工单评论列表", response_model=ResponseSchema[PageResultSchema[TicketCommentOutSchema]], dependencies=[Security(AuthPermission(["module_system:ticket:query"]))])
 async def ticket_comment_list_controller(
     auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -119,7 +119,7 @@ async def ticket_comment_list_controller(
     return SuccessResponse(data=result, msg="查询成功")
 
 
-@TicketRouter.post("/{ticket_id}/comments", status_code=status.HTTP_201_CREATED, summary="创建评论", response_model=ResponseSchema[TicketCommentOutSchema])
+@TicketRouter.post("/{ticket_id}/comments", status_code=status.HTTP_201_CREATED, summary="创建评论", response_model=ResponseSchema[TicketCommentOutSchema], dependencies=[Security(AuthPermission(["module_system:ticket:comment"]))])
 async def ticket_comment_create_controller(
     auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
