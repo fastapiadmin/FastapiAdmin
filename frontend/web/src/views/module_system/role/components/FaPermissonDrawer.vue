@@ -74,11 +74,22 @@
             </div>
           </div>
           <div class="mt-3 flex-1 min-h-0">
+            <ElAlert
+              v-if="pageAccessWarnings.length"
+              type="warning"
+              :closable="false"
+              show-icon
+              class="role-permission-warning"
+              :title="`${pageAccessWarnings.length} 个菜单未勾选页面访问权限`"
+            >
+              {{ pageAccessWarnings.join("、") }}
+            </ElAlert>
             <FaMenuTreeTable
               ref="menuTreeTableRef"
               :menu-tree="rawMenuTree"
               :checked-ids="menuCheckedIds"
               :loading="loading"
+              @change="handleMenuCheckedChange"
             />
           </div>
         </ElMain>
@@ -101,7 +112,7 @@ import MenuAPI, { MenuTable } from "@/api/module_system/menu";
 import DeptAPI, { type DeptTable } from "@/api/module_system/dept";
 import { DeviceEnum } from "@/enums/settings/device.enum";
 import { useUserStore, useAppStore } from "@stores";
-import { ElMessage, ElTree } from "element-plus";
+import { ElMessage, ElMessageBox, ElTree } from "element-plus";
 import type FaMenuTreeTable from "@/components/navigation/fa-menu-tree-table/index.vue";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
@@ -131,6 +142,7 @@ const drawerVisible = computed({
 const loading = ref(false);
 const rawMenuTree = ref<MenuTable[]>([]);
 const menuCheckedIds = ref<number[]>([]);
+const selectedMenuIds = ref<number[]>([]);
 const deptTree = ref<DeptTable[]>([]);
 const deptTreeRef = ref<InstanceType<typeof ElTree>>();
 const menuTreeTableRef = ref<InstanceType<typeof FaMenuTreeTable>>();
@@ -162,6 +174,7 @@ const init = async () => {
     };
 
     menuCheckedIds.value = savedMenuIds;
+    selectedMenuIds.value = savedMenuIds;
     await nextTick();
     deptTreeRef.value?.setCheckedKeys(permissionState.value.dept_ids || []);
   } catch {
@@ -170,6 +183,37 @@ const init = async () => {
     loading.value = false;
   }
 };
+
+function missingPageAccess(ids: number[]): string[] {
+  const checked = new Set(ids);
+  const warnings: string[] = [];
+  const walk = (nodes: MenuTable[]) => {
+    for (const node of nodes) {
+      if (node.type === 2) {
+        const access = node.access_permission;
+        if (access) {
+          const viewButton = (node.children || []).find(
+            (child) => child.type === 3 && child.permission === access
+          );
+          if (!viewButton) {
+            warnings.push(`${node.name || "未命名菜单"}（缺少查看按钮）`);
+          } else if (checked.has(node.id!) && !checked.has(viewButton.id!)) {
+            warnings.push(node.name || "未命名菜单");
+          }
+        }
+      }
+      walk(node.children || []);
+    }
+  };
+  walk(rawMenuTree.value);
+  return warnings;
+}
+
+const pageAccessWarnings = computed(() => missingPageAccess(selectedMenuIds.value));
+
+function handleMenuCheckedChange(ids: number[]) {
+  selectedMenuIds.value = ids;
+}
 
 function handleCancel() {
   drawerVisible.value = false;
@@ -181,9 +225,25 @@ async function handleDrawerSave() {
       ElMessage.warning("系统默认角色，不可操作");
       return;
     }
-    loading.value = true;
-
     const checkedIds = menuTreeTableRef.value?.getCheckedIds() ?? [];
+    const warnings = missingPageAccess(checkedIds);
+    if (warnings.length) {
+      try {
+        await ElMessageBox.confirm(
+          `以下菜单没有勾选页面访问权限，保存后这些页面会被隐藏：${warnings.join("、")}`,
+          "页面权限提示",
+          {
+            type: "warning",
+            confirmButtonText: "仍然保存",
+            cancelButtonText: "返回检查",
+          }
+        );
+      } catch {
+        return;
+      }
+    }
+
+    loading.value = true;
     const menu_ids = expandMenuIdsWithAncestors(checkedIds, rawMenuTree.value);
 
     const submitData: permissionDataType = {

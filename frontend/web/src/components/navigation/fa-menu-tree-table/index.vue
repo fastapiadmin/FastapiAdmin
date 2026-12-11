@@ -21,6 +21,7 @@
     <ElScrollbar class="flex-1" :native="false">
       <ElTree
         ref="treeRef"
+        @check="emitChange"
         node-key="id"
         :data="menuTree"
         show-checkbox
@@ -81,6 +82,8 @@ const props = withDefaults(defineProps<Props>(), {
   checkedIds: () => [],
   loading: false,
 });
+
+const emit = defineEmits<{ change: [ids: number[]] }>();
 
 const isLeaf = (t?: number) => t === 3 || t === 4;
 
@@ -183,7 +186,12 @@ function initFromProps() {
     }
 
     for (const p of affected) recomputeNode(p);
+    emitChange();
   });
+}
+
+function emitChange() {
+  emit("change", getCheckedIds());
 }
 
 function getCheckedIds(): number[] {
