@@ -76,3 +76,29 @@ def test_ticket_menu_has_page_permissions() -> None:
         "module_system:ticket:export",
         "module_system:ticket:comment",
     } <= permissions
+
+
+def test_all_page_menu_seeds_have_access_permission() -> None:
+    """所有 type=2 页面菜单必须有 access_permission，且有对应 view 按钮。"""
+    def walk(items: list[dict]) -> list[str]:
+        problems: list[str] = []
+        for item in items:
+            if item.get("type") == 2:
+                access = item.get("access_permission")
+                if not access:
+                    problems.append(f"{item.get('name')} 缺少 access_permission")
+                    continue
+                buttons = {
+                    child.get("permission")
+                    for child in item.get("children") or []
+                    if child.get("type") == 3
+                }
+                if access not in buttons:
+                    problems.append(f"{item.get('name')} 缺少 view 按钮 {access}")
+                if item.get("permission"):
+                    problems.append(f"{item.get('name')} 菜单仍绑定 permission")
+            problems.extend(walk(item.get("children") or []))
+        return problems
+
+    problems = walk(json.loads(MENU_SEED.read_text(encoding="utf-8")))
+    assert not problems, problems
