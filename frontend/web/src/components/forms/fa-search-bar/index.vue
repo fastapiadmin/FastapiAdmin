@@ -9,7 +9,7 @@
         ref="formRef"
         :model="modelValue"
         :label-position="labelPosition"
-        @keyup.enter="!disabledSearch && emit('search', modelValue)"
+        @keyup.enter="!effectiveDisabledSearch && emit('search', modelValue)"
         v-bind="{ ...$attrs }"
       >
         <ElRow :gutter="gutter">
@@ -128,7 +128,7 @@
         <div class="action-buttons-wrapper" :style="actionButtonsStyle">
           <div class="form-buttons">
             <ElTooltip
-              v-if="showReset"
+              v-if="effectiveShowReset"
               :content="t('table.searchBar.resetTooltip')"
               placement="top"
             >
@@ -140,7 +140,7 @@
               </ElButton>
             </ElTooltip>
             <ElTooltip
-              v-if="showSearch"
+              v-if="effectiveShowSearch"
               :content="t('table.searchBar.searchTooltip')"
               placement="top"
             >
@@ -149,7 +149,7 @@
                 class="search-button"
                 @click="handleSearch"
                 v-ripple
-                :disabled="disabledSearch"
+                :disabled="effectiveDisabledSearch"
               >
                 <template #icon>
                   <FaSvgIcon icon="ri:search-line" />
@@ -186,6 +186,7 @@ import { useWindowSize, onKeyStroke } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { translateFormLabels } from "@utils/table/columnLabelI18n";
 import { useRoute } from "vue-router";
+import { checkPerm } from "@/utils/checkPerm";
 import { safeGet, safeRemove, safeSet } from "@/utils/storage/safe";
 import { type Component } from "vue";
 import FaDatePicker from "@/components/forms/fa-search-bar/FaDatePicker.vue";
@@ -392,6 +393,14 @@ const getSlots = getSlotsShared;
  * 是否展开状态：按路由记忆用户选择，刷新/切回后保持
  */
 const route = useRoute();
+const routeSearchPermission = computed(() => route.meta.searchPermission as string | undefined);
+const canRouteSearch = computed(
+  () => !routeSearchPermission.value || checkPerm(routeSearchPermission.value)
+);
+const effectiveShowSearch = computed(() => props.showSearch && canRouteSearch.value);
+const effectiveShowReset = computed(() => props.showReset && canRouteSearch.value);
+const effectiveDisabledSearch = computed(() => props.disabledSearch || !canRouteSearch.value);
+
 const expandedStorageKey = computed(
   () => `fa:v1:search-expanded:${String(route.name || route.path)}`
 );

@@ -27,7 +27,12 @@
             不要加 `:max`：缓存集合已由 include/exclude 精确表达，再叠一层 LRU 会在标签
             仍打开时悄悄挤掉最早的页面，切回时无谓重挂载，请求次数变得不可预测。
           -->
-          <KeepAlive :include="keepAliveInclude" :exclude="keepAliveExclude">
+          <FaNoPermission
+            v-if="!canQueryRoute"
+            title="暂无查询权限"
+            :description="`当前账号没有访问该页面数据的权限，请联系管理员分配查询权限。`"
+          />
+          <KeepAlive v-else :include="keepAliveInclude" :exclude="keepAliveExclude">
             <component
               class="fa-page-view min-h-0 min-w-0 w-full flex-1"
               :is="Component"
@@ -63,6 +68,8 @@ import type { CSSProperties } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useRoute, useRouter, type RouteLocationNormalizedLoaded } from "vue-router";
 import { useSettingsStore, useWorktabStore } from "@stores";
+import FaNoPermission from "@/components/feedback/fa-no-permission/index.vue";
+import { checkPerm } from "@/utils/checkPerm";
 
 defineOptions({ name: "FaPageContent" });
 
@@ -167,6 +174,11 @@ const keepAliveExclude = computed(() => {
     if (name) names.add(name);
   }
   return names.size ? Array.from(names) : undefined;
+});
+
+const canQueryRoute = computed(() => {
+  const permission = route.meta.queryPermission;
+  return !permission || checkPerm(String(permission));
 });
 
 const isRefresh = shallowRef(true);

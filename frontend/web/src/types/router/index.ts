@@ -14,6 +14,8 @@ export interface RouteMeta extends Record<string | number | symbol, unknown> {
   keepAlive?: boolean;
   authList?: Array<{ title: string; authMark: string }>;
   accessPermission?: string | null;
+  queryPermission?: string | null;
+  searchPermission?: string | null;
   isFirstLevel?: boolean;
   roles?: string[];
   fixedTab?: boolean;

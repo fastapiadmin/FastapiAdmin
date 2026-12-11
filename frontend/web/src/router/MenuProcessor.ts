@@ -78,6 +78,17 @@ function mapMenuNode(item: MenuTable, depth = 0, parentAbsolutePath = ""): AppRo
     showTextBadge: item.show_text_badge || undefined,
     scope: item.scope,
     accessPermission: item.access_permission || undefined,
+    queryPermission: item.access_permission
+      ? (item.permission?.endsWith(":query") ? item.permission : undefined) ||
+        item.children?.find(
+          (child) => child.type === MenuTypeEnum.BUTTON && child.permission?.endsWith(":query")
+        )?.permission
+      : undefined,
+    searchPermission: item.access_permission
+      ? item.children?.find(
+          (child) => child.type === MenuTypeEnum.BUTTON && child.permission?.endsWith(":search")
+        )?.permission
+      : undefined,
   };
 
   return {
