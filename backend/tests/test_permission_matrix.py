@@ -54,15 +54,16 @@ def test_frontend_permissions_exist_in_menu_seed() -> None:
     assert not missing, f"前端按钮权限在菜单种子中不存在: {sorted(missing)}"
 
 
-def test_ticket_menu_has_no_role_permission_gate() -> None:
-    """工单已对所有登录用户开放，菜单不应再按 ticket 权限隐藏。"""
-    def walk(items: list[dict]) -> list[str]:
-        found: list[str] = []
+def test_ticket_menu_has_page_permissions() -> None:
+    """工单已改为严格页面权限：菜单必须提供 view/query/search。"""
+    def walk(items: list[dict]) -> set[str]:
+        found: set[str] = set()
         for item in items:
             permission = item.get("permission") or ""
             if permission.startswith("module_system:ticket:"):
-                found.append(permission)
-            found.extend(walk(item.get("children") or []))
+                found.add(permission)
+            found.update(walk(item.get("children") or []))
         return found
 
-    assert not walk(json.loads(MENU_SEED.read_text(encoding="utf-8")))
+    permissions = walk(json.loads(MENU_SEED.read_text(encoding="utf-8")))
+    assert {"module_system:ticket:view", "module_system:ticket:query", "module_system:ticket:search"} <= permissions
