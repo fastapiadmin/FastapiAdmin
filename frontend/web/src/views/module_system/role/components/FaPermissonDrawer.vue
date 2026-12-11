@@ -39,8 +39,8 @@
       </div>
 
       <div class="role-permission-body">
-        <FaRolePermissionMatrix
-          ref="matrixRef"
+        <FaMenuTreeTable
+          ref="menuTreeTableRef"
           :menu-tree="rawMenuTree"
           :checked-ids="menuCheckedIds"
           :loading="loading"
@@ -63,7 +63,7 @@ import DeptAPI, { type DeptTable } from "@/api/module_system/dept";
 import { DeviceEnum } from "@/enums/settings/device.enum";
 import { useUserStore, useAppStore } from "@stores";
 import { ElMessage, ElTree } from "element-plus";
-import type FaRolePermissionMatrix from "./FaRolePermissionMatrix.vue";
+import type FaMenuTreeTable from "@/components/navigation/fa-menu-tree-table/index.vue";
 
 const props = defineProps<{
   roleName: string;
@@ -95,7 +95,7 @@ const rawMenuTree = ref<MenuTable[]>([]);
 const menuCheckedIds = ref<number[]>([]);
 const deptTree = ref<DeptTable[]>([]);
 const deptTreeRef = ref<InstanceType<typeof ElTree>>();
-const matrixRef = ref<InstanceType<typeof FaRolePermissionMatrix>>();
+const menuTreeTableRef = ref<InstanceType<typeof FaMenuTreeTable>>();
 
 const permissionState = ref<permissionDataType>({
   role_ids: [],
@@ -145,7 +145,7 @@ async function handleDrawerSave() {
     }
     loading.value = true;
 
-    const checkedIds = matrixRef.value?.getCheckedIds() ?? [];
+    const checkedIds = menuTreeTableRef.value?.getCheckedIds() ?? [];
     const menu_ids = expandMenuIdsWithAncestors(checkedIds, rawMenuTree.value);
 
     const submitData: permissionDataType = {
