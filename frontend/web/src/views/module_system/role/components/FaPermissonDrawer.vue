@@ -1,4 +1,4 @@
-<!-- 角色授权 -->
+<!-- 角色授权：宽屏矩阵布局；数据范围仍按角色统一设置 -->
 <template>
   <FaDrawer
     v-model="drawerVisible"
@@ -8,102 +8,62 @@
     destroy-on-close
     @close="handleCancel"
   >
-    <div class="drawer-perm-content flex flex-col flex-1 overflow-hidden">
-      <ElContainer class="h-full min-h-0 flex-1">
-        <!-- 数据权限 -->
-        <ElAside>
-          <div
-            class="border-r border-r-(--el-border-color-lighter) b-r-solid h-full p-5 box-border"
-          >
-            <div class="flex items-center">
-              <div class="flex gap-2.5">
-                <div class="w-2.5 bg-(--el-color-primary)"></div>
-                <div>
-                  <span class="text-[16px]">数据授权</span>
-                  <ElTooltip placement="right">
-                    <template #content>
-                      <span>授权用户可操作的数据范围</span>
-                    </template>
-                    <ElIcon class="ml-1 inline-block cursor-pointer">
-                      <QuestionFilled />
-                    </ElIcon>
-                  </ElTooltip>
-                </div>
-              </div>
-            </div>
-            <div class="mt-3">
-              <ElForm ref="dataFormRef" :model="permissionState">
-                <ElFormItem prop="data_scope">
-                  <ElSelect v-model="permissionState.data_scope">
-                    <ElOption :key="1" label="仅本人数据权限" :value="1" />
-                    <ElOption :key="2" label="本部门及以下数据权限" :value="2" />
-                    <ElOption :key="3" label="全部数据权限" :value="3" />
-                    <ElOption :key="4" label="自定义部门及子部门" :value="4" />
-                  </ElSelect>
-                </ElFormItem>
-                <ElFormItem v-if="permissionState.data_scope === 4" label="选择部门">
-                  <ElTree
-                    ref="deptTreeRef"
-                    class="role-dept-tree"
-                    :data="deptTree"
-                    node-key="id"
-                    show-checkbox
-                    default-expand-all
-                    :props="{ label: 'name', children: 'children' }"
-                  />
-                </ElFormItem>
-              </ElForm>
-            </div>
-          </div>
-        </ElAside>
+    <div class="role-permission-panel">
+      <div class="role-permission-head">
+        <div class="role-permission-current">
+          <span class="role-permission-current__label">当前角色</span>
+          <ElTag type="primary" effect="plain">{{ props.roleName }}</ElTag>
+        </div>
+        <ElButton type="primary" :loading="loading" @click="handleDrawerSave"> 保存配置 </ElButton>
+      </div>
 
-        <!-- 菜单权限 -->
-        <ElMain>
-          <div class="flex gap-2.5">
-            <div class="w-2.5 bg-(--el-color-primary)"></div>
-            <div>
-              <span class="text-[16px]">菜单授权</span>
-              <ElTooltip placement="right">
-                <template #content>
-                  <span>勾选菜单和对应的功能按钮权限</span>
-                </template>
-                <ElIcon class="ml-1 inline-block cursor-pointer">
-                  <QuestionFilled />
-                </ElIcon>
-              </ElTooltip>
-            </div>
-          </div>
-          <div class="mt-3 flex-1 min-h-0">
-            <FaMenuTreeTable
-              ref="menuTreeTableRef"
-              :menu-tree="rawMenuTree"
-              :checked-ids="menuCheckedIds"
-              :loading="loading"
-            />
-          </div>
-        </ElMain>
-      </ElContainer>
+      <div class="role-permission-scope">
+        <div class="role-permission-scope__title">数据范围</div>
+        <ElSelect v-model="permissionState.data_scope" class="role-permission-scope__select">
+          <ElOption :key="1" label="仅本人数据权限" :value="1" />
+          <ElOption :key="2" label="本部门及以下数据权限" :value="2" />
+          <ElOption :key="3" label="全部数据权限" :value="3" />
+          <ElOption :key="4" label="自定义部门及子部门" :value="4" />
+        </ElSelect>
+        <span class="role-permission-scope__hint">统一应用于该角色，不按菜单单独设置</span>
+        <ElTree
+          v-if="permissionState.data_scope === 4"
+          ref="deptTreeRef"
+          class="role-dept-tree"
+          :data="deptTree"
+          node-key="id"
+          show-checkbox
+          default-expand-all
+          :props="{ label: 'name', children: 'children' }"
+        />
+      </div>
+
+      <div class="role-permission-body">
+        <FaRolePermissionMatrix
+          ref="matrixRef"
+          :menu-tree="rawMenuTree"
+          :checked-ids="menuCheckedIds"
+          :loading="loading"
+        />
+      </div>
     </div>
 
     <template #footer>
       <div class="dialog-footer">
         <ElButton @click="handleCancel">取 消</ElButton>
-        <ElButton type="primary" :loading="loading" @click.stop="handleDrawerSave">确 定</ElButton>
       </div>
     </template>
   </FaDrawer>
 </template>
 
 <script setup lang="ts">
-import { QuestionFilled } from "@element-plus/icons-vue";
 import RoleAPI, { permissionDataType } from "@/api/module_system/role";
 import MenuAPI, { MenuTable } from "@/api/module_system/menu";
 import DeptAPI, { type DeptTable } from "@/api/module_system/dept";
 import { DeviceEnum } from "@/enums/settings/device.enum";
 import { useUserStore, useAppStore } from "@stores";
 import { ElMessage, ElTree } from "element-plus";
-import type FaMenuTreeTable from "@/components/navigation/fa-menu-tree-table/index.vue";
-import FaDrawer from "@/components/modal/fa-drawer/index.vue";
+import type FaRolePermissionMatrix from "./FaRolePermissionMatrix.vue";
 
 const props = defineProps<{
   roleName: string;
@@ -119,7 +79,9 @@ interface Emits {
 const emit = defineEmits<Emits>();
 
 const appStore = useAppStore();
-const drawerSize = computed(() => (appStore.device === DeviceEnum.DESKTOP ? "740px" : "90%"));
+const drawerSize = computed(() =>
+  appStore.device === DeviceEnum.DESKTOP ? "min(1440px, 96vw)" : "94%"
+);
 
 const drawerVisible = computed({
   get: () => props.modelValue,
@@ -133,7 +95,7 @@ const rawMenuTree = ref<MenuTable[]>([]);
 const menuCheckedIds = ref<number[]>([]);
 const deptTree = ref<DeptTable[]>([]);
 const deptTreeRef = ref<InstanceType<typeof ElTree>>();
-const menuTreeTableRef = ref<InstanceType<typeof FaMenuTreeTable>>();
+const matrixRef = ref<InstanceType<typeof FaRolePermissionMatrix>>();
 
 const permissionState = ref<permissionDataType>({
   role_ids: [],
@@ -183,7 +145,7 @@ async function handleDrawerSave() {
     }
     loading.value = true;
 
-    const checkedIds = menuTreeTableRef.value?.getCheckedIds() ?? [];
+    const checkedIds = matrixRef.value?.getCheckedIds() ?? [];
     const menu_ids = expandMenuIdsWithAncestors(checkedIds, rawMenuTree.value);
 
     const submitData: permissionDataType = {
@@ -236,3 +198,73 @@ onMounted(async () => {
   await init();
 });
 </script>
+
+<style lang="scss" scoped>
+.role-permission-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.role-permission-head {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.role-permission-current {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.role-permission-current__label {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.role-permission-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.role-permission-scope__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.role-permission-scope__select {
+  width: 220px;
+}
+
+.role-permission-scope__hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.role-permission-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding-top: 12px;
+}
+
+.role-dept-tree {
+  width: 100%;
+  max-height: 150px;
+  overflow: auto;
+  padding: 8px;
+  margin-top: 4px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+</style>
