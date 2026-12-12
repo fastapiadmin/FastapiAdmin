@@ -120,6 +120,14 @@ const ManagementAPI = {
   deleteWorkflow(ids: number[]) {
     return request<ApiResponse>({ url: `${API_PATH}/workflows`, method: "delete", data: ids });
   },
+  runWorkflow(id: number, body: { message: string; session_id?: string }) {
+    return request<ApiResponse<{ content: string; session_id: string; steps?: any[] }>>({
+      url: `${API_PATH}/workflows/${id}/run`,
+      method: "post",
+      data: body,
+      timeout: 180000,
+    });
+  },
   listTeams(params: Record<string, any> = {}) {
     return request<ApiResponse<PageResult<AiTeam>>>({
       url: `${API_PATH}/teams`,

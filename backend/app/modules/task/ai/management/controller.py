@@ -315,3 +315,15 @@ async def delete_workflows(
 ) -> JSONResponse:
     await AiWorkflowService(auth, db).delete(ids)
     return SuccessResponse(msg="删除 AI Workflow 成功")
+
+
+@AiManagementRouter.post("/workflows/{id}/run", summary="试运行 AI Workflow", response_model=ResponseSchema[dict])
+async def run_workflow(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:run"]))],
+    db: DB,
+    redis: Annotated[object, Depends(redis_getter)],
+    id: Annotated[int, Path(ge=1)],
+    data: Annotated[AiTeamRunSchema, Body()],
+) -> JSONResponse:
+    result = await AiWorkflowService(auth, db).run(id, data.message, data.session_id, redis)
+    return SuccessResponse(data=result, msg="AI Workflow 运行完成")

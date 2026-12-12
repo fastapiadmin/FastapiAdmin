@@ -121,7 +121,9 @@
           v-model="runDialog.message"
           type="textarea"
           :rows="3"
-          placeholder="输入给智能团队的任务"
+          :placeholder="
+            props.mode === 'workflow' ? '输入给 Workflow 的初始任务' : '输入给智能团队的任务'
+          "
         />
         <pre v-if="runDialog.result" class="ai-run-result">{{ runDialog.result }}</pre>
         <template #footer>
@@ -170,6 +172,7 @@ import ManagementAPI, {
   type AiMcpStats,
   type AiTeam,
   type AiToolOption,
+  type AiWorkflow,
 } from "@/api/module_task/ai/management";
 import type { ColumnOption } from "@/types/component";
 import FaNoPermission from "@/components/feedback/fa-no-permission/index.vue";
@@ -239,7 +242,7 @@ const options = reactive({
 });
 const runDialog = reactive<{
   visible: boolean;
-  team: AiTeam | null;
+  team: AiTeam | AiWorkflow | null;
   message: string;
   result: string;
   loading: boolean;
@@ -594,6 +597,14 @@ function operationCell(row: any) {
       perm: `${permPrefix.value}:run`,
       run: () => opCtx.onRun(row),
     });
+  if (props.mode === "workflow")
+    actions.splice(1, 0, {
+      key: "run",
+      label: "试运行",
+      artType: "view",
+      perm: `${permPrefix.value}:run`,
+      run: () => opCtx.onRun(row),
+    });
   if (props.mode === "mcp")
     actions.splice(1, 0, {
       key: "test",
@@ -810,7 +821,7 @@ async function handleReset() {
   await getData();
 }
 
-function openRun(row: AiTeam) {
+function openRun(row: AiTeam | AiWorkflow) {
   runDialog.team = row;
   runDialog.message = "";
   runDialog.result = "";
@@ -821,9 +832,11 @@ async function runTeam() {
   if (!runDialog.team?.id || !runDialog.message.trim()) return;
   runDialog.loading = true;
   try {
-    const res = await ManagementAPI.runTeam(runDialog.team.id, {
-      message: runDialog.message.trim(),
-    });
+    const payload = { message: runDialog.message.trim() };
+    const res =
+      props.mode === "workflow"
+        ? await ManagementAPI.runWorkflow(runDialog.team.id, payload)
+        : await ManagementAPI.runTeam(runDialog.team.id, payload);
     runDialog.result = res.data.data?.content || "";
   } catch {
     runDialog.result = "运行失败，请检查团队配置、模型或工具权限。";

@@ -567,6 +567,10 @@ class AiWorkflowService(_BaseService):
     async def delete(self, ids: list[int]) -> None:
         await self._delete(AiWorkflowCRUD(self.auth, self.db), ids)
 
+    async def run(self, id: int, message: str, session_id: str | None = None, redis: Any = None) -> dict[str, Any]:
+        workflow = await AiWorkflowCRUD(self.auth, self.db).get_or_404(id=id)
+        return await self.run_by_code(workflow.code, message, session_id, redis)
+
     async def run_by_code(self, code: str, message: str, session_id: str | None = None, redis: Any = None) -> dict[str, Any]:
         workflow = (
             await self.db.execute(

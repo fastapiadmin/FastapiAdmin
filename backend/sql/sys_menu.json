@@ -5828,6 +5828,33 @@
             "show_badge": false,
             "show_text_badge": null,
             "children": []
+          },
+          {
+            "name": "试运行",
+            "type": 3,
+            "icon": null,
+            "order": 906,
+            "permission": "module_task:ai:workflow:run",
+            "access_permission": null,
+            "route_name": null,
+            "route_path": null,
+            "component_path": null,
+            "status": 0,
+            "keep_alive": true,
+            "hidden": false,
+            "always_show": false,
+            "title": "试运行",
+            "params": null,
+            "affix": false,
+            "redirect": null,
+            "description": "试运行",
+            "link": null,
+            "is_iframe": false,
+            "is_hide_tab": false,
+            "active_path": null,
+            "show_badge": false,
+            "show_text_badge": null,
+            "children": []
           }
         ]
       }
