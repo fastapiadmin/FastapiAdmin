@@ -8,6 +8,7 @@ import uuid
 from typing import Any
 
 from agno.workflow import Workflow
+from agno.workflow.condition import Condition
 from agno.workflow.step import Step
 from agno.workflow.types import HumanReview, StepInput, StepOutput, StepRequirement
 from sqlalchemy import select
@@ -647,7 +648,7 @@ class AiWorkflowService(_BaseService):
         steps = workflow.steps or []
         outputs: list[dict[str, Any]] = []
         state: dict[str, Any] = {"last_success": message}
-        native_steps: list[Step] = []
+        native_steps: list[Any] = []
         has_human_review = False
 
         for index, step in enumerate(steps):
@@ -679,9 +680,6 @@ class AiWorkflowService(_BaseService):
                     or str(getattr(step_input, "previous_step_content", None) or "")
                     or message
                 )
-                if not self._should_run_step(_step, base):
-                    _record.update(status="skipped", attempts=0)
-                    return StepOutput(content=base)
                 step_message = str(_step.get("message") or "").strip() or base
                 _record["attempts"] = int(_record.get("attempts") or 0) + 1
                 _record["status"] = "running"
@@ -709,15 +707,47 @@ class AiWorkflowService(_BaseService):
                     output_review_message=review.get("output_review_message"),
                     timeout=review.get("timeout"),
                 )
-            native_steps.append(
-                Step(
-                    name=f"step_{index + 1}",
-                    executor=execute,
-                    max_retries=retry,
-                    skip_on_failure=bool(step.get("continue_on_error")),
-                    human_review=human_review,
-                )
+            native_step = Step(
+                name=f"step_{index + 1}",
+                executor=execute,
+                max_retries=retry,
+                skip_on_failure=bool(step.get("continue_on_error")),
+                human_review=human_review,
             )
+            if isinstance(step.get("condition"), dict) and step.get("condition"):
+                async def skip_execute(
+                    step_input: StepInput,
+                    _record=record,
+                ) -> StepOutput:
+                    base = (
+                        state["last_success"]
+                        or str(getattr(step_input, "previous_step_content", None) or "")
+                        or message
+                    )
+                    _record.update(status="skipped", attempts=0)
+                    return StepOutput(content=base)
+
+                def condition_evaluator(
+                    step_input: StepInput,
+                    _step=step,
+                ) -> bool:
+                    base = (
+                        state["last_success"]
+                        or str(getattr(step_input, "previous_step_content", None) or "")
+                        or message
+                    )
+                    return self._should_run_step(_step, base)
+
+                native_steps.append(
+                    Condition(
+                        name=f"step_{index + 1}_condition",
+                        steps=[native_step],
+                        else_steps=[Step(name=f"step_{index + 1}_skipped", executor=skip_execute)],
+                        evaluator=condition_evaluator,
+                    )
+                )
+            else:
+                native_steps.append(native_step)
 
         if not outputs:
             raise CustomException(msg="AI Workflow 没有可执行步骤")
