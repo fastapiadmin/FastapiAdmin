@@ -8,8 +8,14 @@
         @click="openPending"
       >
         待确认
-        <ElTag v-if="pending.length" size="small" type="danger" effect="dark" class="ml-1">
-          {{ pending.length }}
+        <ElTag
+          v-if="pending.length + pendingTools.length"
+          size="small"
+          type="danger"
+          effect="dark"
+          class="ml-1"
+        >
+          {{ pending.length + pendingTools.length }}
         </ElTag>
       </ElButton>
     </template>
@@ -58,24 +64,47 @@
             title="暂无待确认操作"
             compact
           />
-          <div v-for="item in pending" :key="item.run_id" class="pending-item">
-            <div class="pending-item__head">
-              <strong>{{ item.summary }}</strong>
-              <ElTag size="small" type="warning">{{ item.risk }}</ElTag>
+          <template v-if="pending.length">
+            <ElDivider content-position="left">HITL 跟进</ElDivider>
+            <div v-for="item in pending" :key="item.run_id" class="pending-item">
+              <div class="pending-item__head">
+                <strong>{{ item.summary }}</strong>
+                <ElTag size="small" type="warning">{{ item.risk }}</ElTag>
+              </div>
+              <div v-if="item.anomalies?.length" class="pending-item__list">
+                异常：{{ item.anomalies.join("；") }}
+              </div>
+              <div v-if="item.actions?.length" class="pending-item__list">
+                建议：{{ item.actions.join("；") }}
+              </div>
+              <div class="pending-item__foot">
+                <span>{{ item.confirmation_message || "是否继续执行？" }}</span>
+                <ElButton type="primary" size="small" @click="confirmPending(item.run_id)">
+                  确认执行
+                </ElButton>
+              </div>
             </div>
-            <div v-if="item.anomalies?.length" class="pending-item__list">
-              异常：{{ item.anomalies.join("；") }}
+          </template>
+          <template v-if="pendingTools.length">
+            <ElDivider content-position="left">AI 写操作</ElDivider>
+            <div v-for="item in pendingTools" :key="item.confirmation_id" class="pending-item">
+              <div class="pending-item__head">
+                <strong>{{ item.summary || item.tool_name }}</strong>
+                <ElTag size="small" type="info">写操作</ElTag>
+              </div>
+              <div class="pending-item__list">{{ item.tool_name }}</div>
+              <div class="pending-item__foot">
+                <span>确认后才会真正执行</span>
+                <ElButton
+                  type="primary"
+                  size="small"
+                  @click="confirmToolPending(item.confirmation_id)"
+                >
+                  确认执行
+                </ElButton>
+              </div>
             </div>
-            <div v-if="item.actions?.length" class="pending-item__list">
-              建议：{{ item.actions.join("；") }}
-            </div>
-            <div class="pending-item__foot">
-              <span>{{ item.confirmation_message || "是否继续执行？" }}</span>
-              <ElButton type="primary" size="small" @click="confirmPending(item.run_id)">
-                确认执行
-              </ElButton>
-            </div>
-          </div>
+          </template>
         </div>
         <template #footer>
           <ElButton @click="pendingVisible = false">关闭</ElButton>
@@ -117,6 +146,7 @@ import { ElMessage } from "element-plus";
 import AiChatAPI, {
   type AiOpsFollowupPending,
   type AiSpan,
+  type AiToolPending,
   type AiTrace,
 } from "@/api/module_task/ai/chat";
 import type { ColumnOption } from "@/types/component";
@@ -131,6 +161,7 @@ const detailVisible = ref(false);
 const items = ref<AiTrace[]>([]);
 const detail = ref<{ trace: AiTrace; spans: AiSpan[] } | null>(null);
 const pending = ref<AiOpsFollowupPending[]>([]);
+const pendingTools = ref<AiToolPending[]>([]);
 const pendingVisible = ref(false);
 const pendingLoading = ref(false);
 const searchForm = ref<{ session_id?: string }>({});
@@ -180,10 +211,12 @@ const columns: ColumnOption[] = [
 async function loadPending() {
   pendingLoading.value = true;
   try {
-    const res = await AiChatAPI.getPendingFollowups();
-    pending.value = res.data.data || [];
-  } catch {
-    pending.value = [];
+    const [followups, tools] = await Promise.all([
+      AiChatAPI.getPendingFollowups().catch(() => null),
+      AiChatAPI.getPendingTools().catch(() => null),
+    ]);
+    pending.value = followups?.data.data || [];
+    pendingTools.value = tools?.data.data || [];
   } finally {
     pendingLoading.value = false;
   }
@@ -198,6 +231,17 @@ async function confirmPending(runId: string) {
   try {
     await AiChatAPI.confirmOpsFollowup(runId);
     ElMessage.success("已确认执行");
+    await loadPending();
+    await load();
+  } catch {
+    ElMessage.error("确认失败，可能已过期或不属于当前用户");
+  }
+}
+
+async function confirmToolPending(confirmationId: string) {
+  try {
+    await AiChatAPI.confirmTool(confirmationId);
+    ElMessage.success("写操作已执行");
     await loadPending();
     await load();
   } catch {
