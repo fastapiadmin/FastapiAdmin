@@ -293,7 +293,7 @@ async def memory_list_controller(
     response_model=ResponseSchema[dict],
 )
 async def memory_delete_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:delete"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:memory:delete"]))],
     data: Annotated[AiMemoryDeleteSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.crud import _get_agno_db
