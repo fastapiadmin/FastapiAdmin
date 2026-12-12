@@ -104,3 +104,33 @@ def audit_tool(
         return result
 
     return wrapped
+
+
+async def write_approval_audit(
+    auth: AuthSchema,
+    action: str,
+    tool_name: str,
+    arguments: dict[str, Any],
+    run_id: str,
+    error: str | None = None,
+) -> None:
+    """记录审批生命周期：requested / approved / rejected / expired。"""
+    from app.modules.system.log.model import OperationLogModel
+
+    try:
+        async with async_db_session() as session, session.begin():
+            session.add(
+                OperationLogModel(
+                    username=str(getattr(getattr(auth, "user", None), "username", None) or "unknown"),
+                    request_path=f"/ai/approval/{action}",
+                    request_method="AI",
+                    request_payload=json.dumps(_redact(arguments), ensure_ascii=False)[:2000],
+                    response_code=500 if error else 200,
+                    response_json=json.dumps({"run_id": run_id, "error": error}, ensure_ascii=False),
+                    process_time="0s",
+                    description=f"AI 工具审批 {action}: {tool_name} | run={run_id}"[:255],
+                    request_ip="ai",
+                )
+            )
+    except Exception:
+        logger.exception("AI 审批审计写入失败: action={} tool={}", action, tool_name)

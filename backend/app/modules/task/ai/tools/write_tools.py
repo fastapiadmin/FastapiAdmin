@@ -152,21 +152,35 @@ async def save_paused_approval(
     session_id: str | None,
     requirements: list[Any],
 ) -> bool:
-    """保存 Agno 原生暂停 run 的产品索引，不保存执行状态。"""
-    if not run_id or not requirements or not hasattr(redis, "set"):
+    """持久化 Agno 暂停 run 的产品索引；Agno 仍是状态源。"""
+    if not run_id or not requirements:
         return False
+    from datetime import UTC, datetime, timedelta
+
+    from app.core.database import async_db_session
+    from app.modules.task.ai.chat.approval_model import AiToolApprovalModel
+    from app.modules.task.ai.tools.audit import write_approval_audit
+
     first = requirements[0]
     tool = getattr(first, "tool_execution", None)
-    payload = {
-        "native": True,
-        "user_id": str(auth.user.id) if auth.user else "",
-        "run_id": run_id,
-        "session_id": session_id,
-        "requirements": [item.to_dict() for item in requirements],
-        "tool_name": getattr(tool, "tool_name", "tool"),
-        "arguments": getattr(tool, "tool_args", {}) or {},
-    }
-    await redis.set(f"{_CONFIRM_KEY}{run_id}", json.dumps(payload, ensure_ascii=False), ex=_CONFIRM_TTL)
+    tool_name = str(getattr(tool, "tool_name", "tool") or "tool")
+    arguments = getattr(tool, "tool_args", {}) or {}
+    payload = json.loads(json.dumps([item.to_dict() for item in requirements], ensure_ascii=False, default=str))
+    async with async_db_session() as db, db.begin():
+        db.add(
+            AiToolApprovalModel(
+                user_id=int(auth.user.id),
+                agno_run_id=run_id,
+                session_id=session_id,
+                tool_name=tool_name,
+                arguments=arguments,
+                requirements=payload,
+                summary=f"Agno 待确认：{tool_name}",
+                status="pending",
+                expires_at=datetime.now(UTC) + timedelta(seconds=_CONFIRM_TTL),
+            )
+        )
+    await write_approval_audit(auth, "requested", tool_name, arguments, run_id)
     return True
 
 
@@ -203,16 +217,61 @@ async def _confirm_native(auth: AuthSchema, redis: Any, confirmation_id: str, pa
 
 
 async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> dict[str, Any]:
-    key = f"{_CONFIRM_KEY}{confirmation_id}"
-    raw = await redis.get(key)
-    if not raw:
-        raise ValueError("确认已过期，请重新发起")
-    payload = json.loads(raw)
-    if payload.get("user_id") != str(auth.user.id):
-        raise PermissionError("确认不属于当前用户")
-    if payload.get("native"):
-        return await _confirm_native(auth, redis, confirmation_id, payload)
-    raise ValueError("旧确认已失效，请重新发起")
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.core.database import async_db_session
+    from app.modules.task.ai.chat.approval_model import AiToolApprovalModel
+    from app.modules.task.ai.tools.audit import write_approval_audit
+
+    async with async_db_session() as db, db.begin():
+        row = (
+            await db.execute(
+                select(AiToolApprovalModel).where(
+                    AiToolApprovalModel.agno_run_id == confirmation_id,
+                    AiToolApprovalModel.user_id == auth.user.id,
+                    AiToolApprovalModel.is_deleted.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise ValueError("确认已过期或不属于当前用户")
+        if row.status != "pending" or row.expires_at <= datetime.now(UTC):
+            row.status = "expired"
+            row.resolved_at = datetime.now(UTC)
+            await write_approval_audit(auth, "expired", row.tool_name, row.arguments or {}, confirmation_id)
+            raise ValueError("确认已过期，请重新发起")
+        spec = WRITE_TOOLS.get(row.tool_name)
+        if spec is None or not _check_permission(auth, spec.permission):
+            row.status = "rejected"
+            row.resolved_at = datetime.now(UTC)
+            await write_approval_audit(
+                auth, "rejected", row.tool_name, row.arguments or {}, confirmation_id, "permission denied"
+            )
+            raise PermissionError("没有执行该工具的权限")
+        payload = {
+            "native": True,
+            "user_id": str(auth.user.id),
+            "run_id": row.agno_run_id,
+            "session_id": row.session_id,
+            "requirements": row.requirements or [],
+            "tool_name": row.tool_name,
+            "arguments": row.arguments or {},
+        }
+        try:
+            result = await _confirm_native(auth, redis, confirmation_id, payload)
+        except Exception as exc:
+            row.status = "rejected"
+            row.resolved_at = datetime.now(UTC)
+            await write_approval_audit(
+                auth, "rejected", row.tool_name, row.arguments or {}, confirmation_id, str(exc)[:300]
+            )
+            raise
+        row.status = "approved"
+        row.resolved_at = datetime.now(UTC)
+        await write_approval_audit(auth, "approved", row.tool_name, row.arguments or {}, confirmation_id)
+        return result
 
 
 def build_native_tools(auth: AuthSchema, session_id: str | None = None) -> list[Any]:
@@ -263,27 +322,35 @@ def build_native_tools(auth: AuthSchema, session_id: str | None = None) -> list[
     return tools
 
 
-async def list_pending_tools(auth: AuthSchema, redis: Any) -> list[dict[str, Any]]:
-    """列出当前用户待确认的写操作（不清除令牌）。"""
-    if not hasattr(redis, "scan_iter"):
-        return []
-    user_id = str(auth.user.id) if auth.user else ""
-    pending: list[dict[str, Any]] = []
-    async for key in redis.scan_iter(match=f"{_CONFIRM_KEY}*", count=50):
-        raw = await redis.get(key)
-        if not raw:
-            continue
-        try:
-            payload = json.loads(raw)
-        except (TypeError, ValueError):
-            continue
-        if str(payload.get("user_id")) != user_id:
-            continue
-        if payload.get("native"):
-            pending.append({
-                "confirmation_id": str(key).split(":")[-1],
-                "tool_name": payload.get("tool_name"),
-                "summary": f"Agno 待确认：{payload.get('tool_name')}",
-                "arguments": payload.get("arguments") or {},
-            })
-    return pending
+async def list_pending_tools(auth: AuthSchema, redis: Any = None) -> list[dict[str, Any]]:
+    """列出当前用户未过期的 Agno 暂停审批。"""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.core.database import async_db_session
+    from app.modules.task.ai.chat.approval_model import AiToolApprovalModel
+
+    async with async_db_session() as db:
+        rows = (
+            await db.execute(
+                select(AiToolApprovalModel)
+                .where(
+                    AiToolApprovalModel.user_id == auth.user.id,
+                    AiToolApprovalModel.status == "pending",
+                    AiToolApprovalModel.expires_at > datetime.now(UTC),
+                    AiToolApprovalModel.is_deleted.is_(False),
+                )
+                .order_by(AiToolApprovalModel.created_time.desc())
+                .limit(50)
+            )
+        ).scalars().all()
+    return [
+        {
+            "confirmation_id": row.agno_run_id,
+            "tool_name": row.tool_name,
+            "summary": row.summary or f"Agno 待确认：{row.tool_name}",
+            "arguments": row.arguments or {},
+        }
+        for row in rows
+    ]
