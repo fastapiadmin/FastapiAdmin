@@ -382,7 +382,7 @@ const detailFormData = ref<Partial<ChatSessionDetail>>({});
 const memoryDetailItems: import("@/components/display/fa-descriptions/index.vue").DescriptionsItem[] =
   [
     { label: "会话ID", prop: "session_id", span: 2 },
-    { label: "标题", prop: "title", span: 2 },
+    { label: "标题", prop: "title", span: 1 },
     { label: "用户ID", prop: "user_id", span: 1 },
     { label: "团队ID", prop: "team_id", span: 1 },
     { label: "部门名称", prop: "team_name", span: 1 },
