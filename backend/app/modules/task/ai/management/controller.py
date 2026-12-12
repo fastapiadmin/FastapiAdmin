@@ -34,6 +34,7 @@ from .schema import (
     AiWorkflowCreateSchema,
     AiWorkflowOutSchema,
     AiWorkflowQueryParam,
+    AiWorkflowResumeSchema,
     AiWorkflowRunOutSchema,
     AiWorkflowRunQueryParam,
     AiWorkflowUpdateSchema,
@@ -340,3 +341,17 @@ async def list_workflow_runs(
 ) -> JSONResponse:
     data = await AiWorkflowService(auth, db).page_runs(page.page_no, page.page_size, search, page.order_by)
     return SuccessResponse(data=data, msg="查询 AI Workflow 运行记录成功")
+
+
+@AiManagementRouter.post("/workflows/{id}/resume", summary="确认并恢复 AI Workflow", response_model=ResponseSchema[dict])
+async def resume_workflow(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:run"]))],
+    db: DB,
+    redis: Annotated[object, Depends(redis_getter)],
+    id: Annotated[int, Path(ge=1)],
+    data: Annotated[AiWorkflowResumeSchema, Body()],
+) -> JSONResponse:
+    result = await AiWorkflowService(auth, db).resume(
+        id, data.run_id, data.session_id, data.step_id, data.confirmed, redis
+    )
+    return SuccessResponse(data=result, msg="AI Workflow 已恢复")

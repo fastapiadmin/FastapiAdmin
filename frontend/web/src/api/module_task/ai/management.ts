@@ -141,6 +141,17 @@ const ManagementAPI = {
       params,
     });
   },
+  resumeWorkflow(
+    id: number,
+    body: { run_id: string; session_id: string; step_id: string; confirmed?: boolean }
+  ) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/workflows/${id}/resume`,
+      method: "post",
+      data: body,
+      timeout: 180000,
+    });
+  },
   runWorkflow(id: number, body: { message: string; session_id?: string }) {
     return request<ApiResponse<{ content: string; session_id: string; steps?: any[] }>>({
       url: `${API_PATH}/workflows/${id}/run`,
