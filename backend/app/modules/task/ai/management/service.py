@@ -9,7 +9,7 @@ from typing import Any
 
 from agno.workflow import Workflow
 from agno.workflow.step import Step
-from agno.workflow.types import StepInput, StepOutput
+from agno.workflow.types import HumanReview, StepInput, StepOutput, StepRequirement
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -626,28 +626,29 @@ class AiWorkflowService(_BaseService):
             return False
         return not (equals is not None and text != str(equals))
 
-    async def run_by_code(self, code: str, message: str, session_id: str | None = None, redis: Any = None) -> dict[str, Any]:
-        workflow = (
-            await self.db.execute(
-                select(AiWorkflowModel).where(
-                    AiWorkflowModel.code == code,
-                    AiWorkflowModel.is_deleted.is_(False),
-                )
-            )
-        ).scalar_one_or_none()
-        if workflow is None:
-            raise CustomException(msg=f"AI Workflow 不存在: {code}")
-        if workflow.status != 0:
-            raise CustomException(msg="AI Workflow 已停用")
-        steps = workflow.steps or []
-        if not steps:
-            raise CustomException(msg="AI Workflow 没有步骤")
+    @staticmethod
+    def _requirement_dict(requirement: Any) -> dict[str, Any]:
+        return {
+            "step_id": getattr(requirement, "step_id", None),
+            "step_name": getattr(requirement, "step_name", None),
+            "confirmation_message": getattr(requirement, "confirmation_message", None),
+            "requires_confirmation": bool(getattr(requirement, "requires_confirmation", False)),
+            "requires_user_input": bool(getattr(requirement, "requires_user_input", False)),
+            "requires_output_review": bool(getattr(requirement, "requires_output_review", False)),
+        }
 
-        workflow_session = session_id or f"ai-workflow-{uuid.uuid4().hex}"
-        started = time.perf_counter()
+    async def _build_engine(
+        self,
+        workflow: AiWorkflowModel,
+        workflow_session: str,
+        message: str,
+        redis: Any,
+    ) -> tuple[Workflow, list[dict[str, Any]], dict[str, Any]]:
+        steps = workflow.steps or []
         outputs: list[dict[str, Any]] = []
-        last_success = message
+        state: dict[str, Any] = {"last_success": message}
         native_steps: list[Step] = []
+        has_human_review = False
 
         for index, step in enumerate(steps):
             if not isinstance(step, dict):
@@ -673,11 +674,15 @@ class AiWorkflowService(_BaseService):
                 _team_code=team_code,
                 _record=record,
             ) -> StepOutput:
-                nonlocal last_success
-                if not self._should_run_step(_step, last_success):
+                base = (
+                    state["last_success"]
+                    or str(getattr(step_input, "previous_step_content", None) or "")
+                    or message
+                )
+                if not self._should_run_step(_step, base):
                     _record.update(status="skipped", attempts=0)
-                    return StepOutput(content=last_success)
-                step_message = str(_step.get("message") or "").strip() or last_success or message
+                    return StepOutput(content=base)
+                step_message = str(_step.get("message") or "").strip() or base
                 _record["attempts"] = int(_record.get("attempts") or 0) + 1
                 _record["status"] = "running"
                 try:
@@ -688,45 +693,143 @@ class AiWorkflowService(_BaseService):
                     _record.update(status="failed", error=str(exc))
                     raise
                 content = str(result.get("content") or "")
-                last_success = content
+                state["last_success"] = content
                 _record.pop("error", None)
                 _record.update(status="success", content=content)
                 return StepOutput(content=content)
 
+            review = step.get("human_review")
+            human_review = None
+            if isinstance(review, dict) and review.get("requires_confirmation"):
+                has_human_review = True
+                human_review = HumanReview(
+                    requires_confirmation=True,
+                    confirmation_message=str(review.get("confirmation_message") or "是否继续执行？"),
+                    requires_output_review=bool(review.get("requires_output_review")),
+                    output_review_message=review.get("output_review_message"),
+                    timeout=review.get("timeout"),
+                )
             native_steps.append(
                 Step(
                     name=f"step_{index + 1}",
                     executor=execute,
                     max_retries=retry,
                     skip_on_failure=bool(step.get("continue_on_error")),
+                    human_review=human_review,
                 )
             )
 
         if not outputs:
             raise CustomException(msg="AI Workflow 没有可执行步骤")
 
-        workflow_engine = Workflow(
-            id=f"ai-workflow-{code}",
-            name=getattr(workflow, "name", None) or code,
+        db = None
+        if has_human_review:
+            from app.modules.task.ai.chat.crud import _get_agno_db
+
+            db = _get_agno_db()
+        engine = Workflow(
+            id=f"ai-workflow-{workflow.code}",
+            name=getattr(workflow, "name", None) or workflow.code,
             description=getattr(workflow, "description", None) or "",
             steps=native_steps,
             session_id=workflow_session,
             user_id=getattr(getattr(self.auth, "user", None), "username", None) or "user",
+            db=db,
             stream=False,
         )
+        return engine, outputs, state
+
+    async def run_by_code(self, code: str, message: str, session_id: str | None = None, redis: Any = None) -> dict[str, Any]:
+        workflow = (
+            await self.db.execute(
+                select(AiWorkflowModel).where(
+                    AiWorkflowModel.code == code,
+                    AiWorkflowModel.is_deleted.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if workflow is None:
+            raise CustomException(msg=f"AI Workflow 不存在: {code}")
+        if workflow.status != 0:
+            raise CustomException(msg="AI Workflow 已停用")
+        if not workflow.steps:
+            raise CustomException(msg="AI Workflow 没有步骤")
+
+        workflow_session = session_id or f"ai-workflow-{uuid.uuid4().hex}"
+        started = time.perf_counter()
+        engine, outputs, state = await self._build_engine(workflow, workflow_session, message, redis)
         try:
-            await workflow_engine.arun(input=message, session_id=workflow_session)
+            result = await engine.arun(input=message, session_id=workflow_session)
         except Exception as exc:
             await self._save_run(workflow, workflow_session, message, "failed", None, outputs, str(exc), started)
             raise
 
+        requirements = list(getattr(result, "step_requirements", None) or [])
+        if getattr(result, "is_paused", False):
+            await self._save_run(workflow, workflow_session, message, "paused", state["last_success"], outputs, None, started)
+            return {
+                "workflow_code": code,
+                "session_id": workflow_session,
+                "status": "paused",
+                "content": state["last_success"],
+                "steps": outputs,
+                "run_id": getattr(result, "run_id", None),
+                "requirements": [self._requirement_dict(item) for item in requirements],
+            }
+
         failed = any(item.get("status") == "failed" for item in outputs)
         status = "partial" if failed else "success"
-        await self._save_run(workflow, workflow_session, message, status, last_success, outputs, None, started)
+        await self._save_run(workflow, workflow_session, message, status, state["last_success"], outputs, None, started)
         return {
             "workflow_code": code,
             "session_id": workflow_session,
             "status": status,
-            "content": last_success,
+            "content": state["last_success"],
+            "steps": outputs,
+        }
+
+    async def resume(
+        self,
+        id: int,
+        run_id: str,
+        session_id: str,
+        step_id: str,
+        confirmed: bool = True,
+        redis: Any = None,
+    ) -> dict[str, Any]:
+        workflow = await AiWorkflowCRUD(self.auth, self.db).get_or_404(id=id)
+        started = time.perf_counter()
+        engine, outputs, state = await self._build_engine(workflow, session_id, "", redis)
+        try:
+            result = await engine.acontinue_run(
+                run_id=run_id,
+                session_id=session_id,
+                step_requirements=[StepRequirement(step_id=step_id, confirmed=confirmed)],
+            )
+        except Exception as exc:
+            await self._save_run(workflow, session_id, "", "failed", None, outputs, str(exc), started)
+            raise
+
+        requirements = list(getattr(result, "step_requirements", None) or [])
+        if getattr(result, "is_paused", False):
+            await self._save_run(workflow, session_id, "", "paused", state["last_success"], outputs, None, started)
+            return {
+                "workflow_code": workflow.code,
+                "session_id": session_id,
+                "status": "paused",
+                "content": state["last_success"],
+                "steps": outputs,
+                "run_id": getattr(result, "run_id", run_id),
+                "requirements": [self._requirement_dict(item) for item in requirements],
+            }
+
+        failed = any(item.get("status") == "failed" for item in outputs)
+        status = "partial" if failed else "success"
+        await self._save_run(workflow, session_id, "", status, state["last_success"], outputs, None, started)
+        return {
+            "workflow_code": workflow.code,
+            "session_id": session_id,
+            "status": status,
+            "content": state["last_success"],
             "steps": outputs,
         }

@@ -138,9 +138,27 @@
             <pre v-if="step.content" class="ai-run-result">{{ step.content }}</pre>
           </ElCollapseItem>
         </ElCollapse>
+        <ElAlert
+          v-if="runDialog.paused"
+          type="warning"
+          :closable="false"
+          show-icon
+          title="Workflow 已暂停，等待人工确认"
+          class="mt-3"
+        />
         <template #footer>
           <ElButton @click="runDialog.visible = false">关闭</ElButton>
-          <ElButton type="primary" :loading="runDialog.loading" @click="runTeam">运行</ElButton>
+          <ElButton
+            v-if="runDialog.paused"
+            type="primary"
+            :loading="runDialog.loading"
+            @click="resumeRun"
+          >
+            确认并继续
+          </ElButton>
+          <ElButton v-else type="primary" :loading="runDialog.loading" @click="runTeam">
+            运行
+          </ElButton>
         </template>
       </FaDialog>
 
@@ -258,8 +276,23 @@ const runDialog = reactive<{
   message: string;
   result: string;
   steps: any[];
+  paused: boolean;
+  runId: string;
+  sessionId: string;
+  stepId: string;
   loading: boolean;
-}>({ visible: false, team: null, message: "", result: "", steps: [], loading: false });
+}>({
+  visible: false,
+  team: null,
+  message: "",
+  result: "",
+  steps: [],
+  paused: false,
+  runId: "",
+  sessionId: "",
+  stepId: "",
+  loading: false,
+});
 const mcpStatsVisible = ref(false);
 const mcpStatsDays = ref(7);
 const mcpStats = ref<AiMcpStats | null>(null);
@@ -839,6 +872,10 @@ function openRun(row: AiTeam | AiWorkflow) {
   runDialog.message = "";
   runDialog.result = "";
   runDialog.steps = [];
+  runDialog.paused = false;
+  runDialog.runId = "";
+  runDialog.sessionId = "";
+  runDialog.stepId = "";
   runDialog.visible = true;
 }
 
@@ -851,10 +888,41 @@ async function runTeam() {
       props.mode === "workflow"
         ? await ManagementAPI.runWorkflow(runDialog.team.id, payload)
         : await ManagementAPI.runTeam(runDialog.team.id, payload);
-    runDialog.result = res.data.data?.content || "";
-    runDialog.steps = (res.data.data as any)?.steps || [];
+    const data = res.data.data as any;
+    runDialog.result = data?.content || "";
+    runDialog.steps = data?.steps || [];
+    runDialog.paused = data?.status === "paused";
+    runDialog.runId = data?.run_id || "";
+    runDialog.sessionId = data?.session_id || "";
+    runDialog.stepId = data?.requirements?.[0]?.step_id || "";
+    if (runDialog.paused) {
+      runDialog.result = data?.requirements?.[0]?.confirmation_message || "等待人工确认";
+    }
   } catch {
     runDialog.result = "运行失败，请检查团队配置、模型或工具权限。";
+  } finally {
+    runDialog.loading = false;
+  }
+}
+
+async function resumeRun() {
+  if (!runDialog.team?.id || !runDialog.runId || !runDialog.sessionId || !runDialog.stepId) return;
+  runDialog.loading = true;
+  try {
+    const res = await ManagementAPI.resumeWorkflow(runDialog.team.id, {
+      run_id: runDialog.runId,
+      session_id: runDialog.sessionId,
+      step_id: runDialog.stepId,
+      confirmed: true,
+    });
+    const data = res.data.data as any;
+    runDialog.result = data?.content || "";
+    runDialog.steps = data?.steps || [];
+    runDialog.paused = data?.status === "paused";
+    runDialog.runId = data?.run_id || runDialog.runId;
+    runDialog.stepId = data?.requirements?.[0]?.step_id || "";
+  } catch {
+    runDialog.result = "恢复失败，可能已过期或状态不匹配。";
   } finally {
     runDialog.loading = false;
   }

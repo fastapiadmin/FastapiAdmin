@@ -201,6 +201,13 @@ class AiWorkflowOutSchema(AiWorkflowCreateSchema, BaseSchema):
     model_config = ConfigDict(from_attributes=True)
 
 
+class AiWorkflowResumeSchema(BaseModel):
+    run_id: str = Field(..., min_length=8, max_length=100)
+    session_id: str = Field(..., min_length=1, max_length=100)
+    step_id: str = Field(..., min_length=1, max_length=100)
+    confirmed: bool = True
+
+
 class AiWorkflowQueryParam(BaseQueryParam):
     name: str | None = Field(None, json_schema_extra={"q": "like"})
     code: str | None = Field(None, json_schema_extra={"q": "eq"})
