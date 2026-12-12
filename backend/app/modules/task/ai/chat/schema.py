@@ -284,6 +284,7 @@ class AiEvalSuiteCaseSchema(BaseModel):
 
 class AiEvalSuiteSchema(BaseModel):
     name: str = Field(default="Agent 评测", min_length=1, max_length=200)
+    team_code: str = Field(default="", max_length=64)
     cases: list[AiEvalSuiteCaseSchema] = Field(..., min_length=1, max_length=20)
 
 

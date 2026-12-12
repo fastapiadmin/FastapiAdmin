@@ -1047,6 +1047,7 @@ async def run_eval_suite_controller(
             redis,
             data.name,
             [item.model_dump() for item in data.cases],
+            data.team_code,
         )
     except RuntimeError as exc:
         raise CustomException(msg=str(exc)) from exc
