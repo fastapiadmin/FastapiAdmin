@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema
+from app.core.column_permission import apply_column_mask, load_allowed_columns
 from app.core.exceptions import CustomException
 from app.modules.system.user.model import UserModel, UserPositionsModel
 from app.utils.common_util import format_bound_names, search_to_dict
@@ -16,6 +17,17 @@ from .schema import (
     PositionQueryParam,
     PositionUpdateSchema,
 )
+
+_POSITION_COLUMN_FIELDS: dict[str, tuple[str, ...]] = {
+    "name": ("name",),
+    "status": ("status",),
+    "order": ("order",),
+    "description": ("description",),
+    "created_time": ("created_time",),
+    "updated_time": ("updated_time",),
+    "created_id": ("created_id",),
+    "updated_id": ("updated_id",),
+}
 
 
 class PositionService:
@@ -30,7 +42,9 @@ class PositionService:
 
     async def detail(self, id: int) -> PositionOutSchema:
         obj = await PositionCRUD(self.auth, self.db).get_or_404(id=id)
-        return PositionOutSchema.model_validate(obj)
+        result = PositionOutSchema.model_validate(obj)
+        apply_column_mask(result, await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/position"), _POSITION_COLUMN_FIELDS)
+        return result
 
     async def get_options(self) -> list[dict[str, Any]]:
         """获取岗位下拉选项，委托给 PositionCRUD"""
@@ -42,7 +56,11 @@ class PositionService:
         order_by: list[dict] | None = None,
     ) -> list[PositionOutSchema]:
         position_list = await PositionCRUD(self.auth, self.db).get_list(search=search_to_dict(search), order_by=order_by)
-        return [PositionOutSchema.model_validate(position) for position in position_list]
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/position")
+        result = [PositionOutSchema.model_validate(position) for position in position_list]
+        for item in result:
+            apply_column_mask(item, allowed, _POSITION_COLUMN_FIELDS)
+        return result
 
     async def page(
         self,
@@ -52,13 +70,19 @@ class PositionService:
         order_by: list[dict[str, str]] | None = None,
     ) -> PageResultSchema[PositionOutSchema]:
         offset = (page_no - 1) * page_size
-        return await PositionCRUD(self.auth, self.db).page(
+        page_result = await PositionCRUD(self.auth, self.db).page(
             offset=offset,
             limit=page_size,
             order_by=order_by or [{"id": "asc"}],
             search=search_to_dict(search),
             out_schema=PositionOutSchema,
         )
+        if not hasattr(page_result, "items"):
+            return page_result
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/position")
+        for item in page_result.items:
+            apply_column_mask(item, allowed, _POSITION_COLUMN_FIELDS)
+        return page_result
 
     async def create(self, data: PositionCreateSchema) -> PositionOutSchema:
         crud = PositionCRUD(self.auth, self.db)

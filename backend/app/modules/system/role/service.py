@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema
+from app.core.column_permission import apply_column_mask, load_allowed_columns
 from app.core.exceptions import CustomException
 from app.core.permission_cache import clear_permission_cache
 from app.modules.system.menu.crud import MenuCRUD
@@ -23,6 +24,16 @@ from .schema import (
 )
 
 _ROLE_PRELOAD = ["menus"]
+
+_ROLE_COLUMN_FIELDS: dict[str, tuple[str, ...]] = {
+    "name": ("name",),
+    "code": ("code",),
+    "data_scope": ("data_scope",),
+    "order": ("order",),
+    "status": ("status",),
+    "description": ("description",),
+    "created_time": ("created_time",),
+}
 
 
 class RoleService:
@@ -45,7 +56,9 @@ class RoleService:
         - RoleOutSchema: 角色详情响应模型
         """
         obj = await RoleCRUD(self.auth, self.db).get_or_404(id=id, preload=_ROLE_PRELOAD)
-        return RoleOutSchema.model_validate(obj)
+        result = RoleOutSchema.model_validate(obj)
+        apply_column_mask(result, await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/role"), _ROLE_COLUMN_FIELDS)
+        return result
 
     async def get_options(self) -> list[dict[str, Any]]:
         """获取角色下拉选项，委托给 RoleCRUD"""
@@ -66,7 +79,11 @@ class RoleService:
         - list[RoleOutSchema]: 角色响应模型列表
         """
         role_list = await RoleCRUD(self.auth, self.db).get_list(search=search_to_dict(search), order_by=order_by, preload=_ROLE_PRELOAD)
-        return [RoleOutSchema.model_validate(role) for role in role_list]
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/role")
+        result = [RoleOutSchema.model_validate(role) for role in role_list]
+        for item in result:
+            apply_column_mask(item, allowed, _ROLE_COLUMN_FIELDS)
+        return result
 
     async def page(
         self,
@@ -87,7 +104,7 @@ class RoleService:
         - dict: 分页结果（结构由 ``CRUD.page`` 返回约定）
         """
         offset = (page_no - 1) * page_size
-        return await RoleCRUD(self.auth, self.db).page(
+        page_result = await RoleCRUD(self.auth, self.db).page(
             offset=offset,
             limit=page_size,
             order_by=order_by or [{"id": "asc"}],
@@ -95,6 +112,12 @@ class RoleService:
             out_schema=RoleOutSchema,
             preload=_ROLE_PRELOAD,
         )
+        if not hasattr(page_result, "items"):
+            return page_result
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/role")
+        for item in page_result.items:
+            apply_column_mask(item, allowed, _ROLE_COLUMN_FIELDS)
+        return page_result
 
     async def create(self, data: RoleCreateSchema) -> RoleOutSchema:
         """
