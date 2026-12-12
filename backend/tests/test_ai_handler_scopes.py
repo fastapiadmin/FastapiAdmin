@@ -15,4 +15,6 @@ def test_ai_handlers_are_scoped() -> None:
     assert "ai_team_scheduled.run" in cron_keys
     assert "ai_team.run" not in cron_keys
     assert "ai_team.run" in orchestration_keys
+    assert "ai.workflow.run" in orchestration_keys
+    assert "ai.workflow.run" not in cron_keys
     assert "ai_team_scheduled.run" not in orchestration_keys

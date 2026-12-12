@@ -124,6 +124,8 @@ class SchedulerUtil:
     BUILTIN_HANDLERS_MODULE = "app.modules.task.cronjob.node.handlers"
     # 名称白名单：仅允许「模块名」或「模块名.函数名」，禁止点号穿越 / 括号 / 特殊字符
     _BUILTIN_NAME_RE = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$")
+    # 产品名可用点号表达 W表面模块；解析前映射到实际 handler 模块
+    _BUILTIN_ALIASES = {"ai.workflow.run": "ai_workflow.run"}
     _builtin_handlers: dict[str, Callable[..., Any]] = {}
 
     # 多 worker 选主状态：_redis 为空视为单机直跑；_leader_token 非空表示本进程持有调度锁
@@ -740,6 +742,7 @@ class SchedulerUtil:
         if not raw.startswith(cls.BUILTIN_PREFIX):
             return None
         name = raw[len(cls.BUILTIN_PREFIX) :].strip()
+        name = cls._BUILTIN_ALIASES.get(name, name)
         if not cls._BUILTIN_NAME_RE.match(name):
             raise ValueError(f"内置处理器名称非法（仅允许 模块名[.函数名]，实际 {raw!r}）")
 
