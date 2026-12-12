@@ -270,7 +270,14 @@ const columns: ColumnOption[] = [
   { prop: "duration_ms", label: "耗时", width: 110, formatter: (row) => `${row.duration_ms}ms` },
   { prop: "total_spans", label: "Span 数", width: 100 },
   { prop: "start_time", label: "开始时间", minWidth: 180 },
-  { label: "操作", width: 120, useSlot: true, slotName: "actions", fixed: "right" },
+  {
+    prop: "actions",
+    label: "操作",
+    width: 120,
+    useSlot: true,
+    slotName: "actions",
+    fixed: "right",
+  },
 ];
 
 async function loadPending() {
