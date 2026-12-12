@@ -588,12 +588,18 @@ class AiWorkflowService(_BaseService):
         steps: list[dict[str, Any]],
         error: str | None,
         started: float,
+        agno_run_id: str | None = None,
+        requirements: list[dict[str, Any]] | None = None,
     ) -> None:
         if not hasattr(self.db, "add"):
             return
         row = AiWorkflowRunModel(
+            workflow_id=getattr(workflow, "id", None),
+            created_id=getattr(getattr(self.auth, "user", None), "id", None),
             workflow_code=workflow.code,
             workflow_name=workflow.name,
+            agno_run_id=agno_run_id,
+            requirements=requirements,
             session_id=session_id,
             status=status,
             input_message=message[:50000],
@@ -796,7 +802,18 @@ class AiWorkflowService(_BaseService):
 
         requirements = list(getattr(result, "step_requirements", None) or [])
         if getattr(result, "is_paused", False):
-            await self._save_run(workflow, workflow_session, message, "paused", state["last_success"], outputs, None, started)
+            await self._save_run(
+                workflow,
+                workflow_session,
+                message,
+                "paused",
+                state["last_success"],
+                outputs,
+                None,
+                started,
+                agno_run_id=getattr(result, "run_id", None),
+                requirements=[self._requirement_dict(item) for item in requirements],
+            )
             return {
                 "workflow_code": code,
                 "session_id": workflow_session,
@@ -809,7 +826,17 @@ class AiWorkflowService(_BaseService):
 
         failed = any(item.get("status") == "failed" for item in outputs)
         status = "partial" if failed else "success"
-        await self._save_run(workflow, workflow_session, message, status, state["last_success"], outputs, None, started)
+        await self._save_run(
+            workflow,
+            workflow_session,
+            message,
+            status,
+            state["last_success"],
+            outputs,
+            None,
+            started,
+            agno_run_id=getattr(result, "run_id", None),
+        )
         return {
             "workflow_code": code,
             "session_id": workflow_session,
@@ -842,7 +869,18 @@ class AiWorkflowService(_BaseService):
 
         requirements = list(getattr(result, "step_requirements", None) or [])
         if getattr(result, "is_paused", False):
-            await self._save_run(workflow, session_id, "", "paused", state["last_success"], outputs, None, started)
+            await self._save_run(
+                workflow,
+                session_id,
+                "",
+                "paused",
+                state["last_success"],
+                outputs,
+                None,
+                started,
+                agno_run_id=getattr(result, "run_id", run_id),
+                requirements=[self._requirement_dict(item) for item in requirements],
+            )
             return {
                 "workflow_code": workflow.code,
                 "session_id": session_id,
@@ -855,7 +893,17 @@ class AiWorkflowService(_BaseService):
 
         failed = any(item.get("status") == "failed" for item in outputs)
         status = "partial" if failed else "success"
-        await self._save_run(workflow, session_id, "", status, state["last_success"], outputs, None, started)
+        await self._save_run(
+            workflow,
+            session_id,
+            "",
+            status,
+            state["last_success"],
+            outputs,
+            None,
+            started,
+            agno_run_id=getattr(result, "run_id", run_id),
+        )
         return {
             "workflow_code": workflow.code,
             "session_id": session_id,

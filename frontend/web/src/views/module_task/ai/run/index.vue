@@ -16,13 +16,13 @@
       >
         待确认
         <ElTag
-          v-if="pending.length + pendingTools.length"
+          v-if="pending.length + pendingTools.length + pendingWorkflows.length"
           size="small"
           type="danger"
           effect="dark"
           class="ml-1"
         >
-          {{ pending.length + pendingTools.length }}
+          {{ pending.length + pendingTools.length + pendingWorkflows.length }}
         </ElTag>
       </ElButton>
     </template>
@@ -87,6 +87,26 @@
               <div class="pending-item__foot">
                 <span>{{ item.confirmation_message || "是否继续执行？" }}</span>
                 <ElButton type="primary" size="small" @click="confirmPending(item.run_id)">
+                  确认执行
+                </ElButton>
+              </div>
+            </div>
+          </template>
+          <template v-if="pendingWorkflows.length">
+            <ElDivider content-position="left">Workflow 暂停</ElDivider>
+            <div
+              v-for="item in pendingWorkflows"
+              :key="item.run_id || item.workflow_code"
+              class="pending-item"
+            >
+              <div class="pending-item__head">
+                <strong>{{ item.workflow_name }}</strong>
+                <ElTag size="small" type="warning">暂停</ElTag>
+              </div>
+              <div class="pending-item__list">{{ item.workflow_code }}</div>
+              <div class="pending-item__foot">
+                <span>{{ item.requirements?.[0]?.confirmation_message || "是否继续执行？" }}</span>
+                <ElButton type="primary" size="small" @click="confirmWorkflowPending(item)">
                   确认执行
                 </ElButton>
               </div>
@@ -187,6 +207,7 @@ import AiChatAPI, {
   type AiSpan,
   type AiToolPending,
   type AiTrace,
+  type AiWorkflowPending,
 } from "@/api/module_task/ai/chat";
 import ManagementAPI, { type AiWorkflowRun } from "@/api/module_task/ai/management";
 import type { ColumnOption } from "@/types/component";
@@ -202,6 +223,7 @@ const items = ref<AiTrace[]>([]);
 const detail = ref<{ trace: AiTrace; spans: AiSpan[] } | null>(null);
 const pending = ref<AiOpsFollowupPending[]>([]);
 const pendingTools = ref<AiToolPending[]>([]);
+const pendingWorkflows = ref<AiWorkflowPending[]>([]);
 const pendingVisible = ref(false);
 const pendingLoading = ref(false);
 const workflowRuns = ref<AiWorkflowRun[]>([]);
@@ -257,9 +279,11 @@ async function loadPending() {
     const res = await AiChatAPI.getPendingApprovals();
     pending.value = res.data.data?.hitl || [];
     pendingTools.value = res.data.data?.tools || [];
+    pendingWorkflows.value = res.data.data?.workflows || [];
   } catch {
     pending.value = [];
     pendingTools.value = [];
+    pendingWorkflows.value = [];
   } finally {
     pendingLoading.value = false;
   }
@@ -301,6 +325,27 @@ async function confirmPending(runId: string) {
     await load();
   } catch {
     ElMessage.error("确认失败，可能已过期或不属于当前用户");
+  }
+}
+
+async function confirmWorkflowPending(item: AiWorkflowPending) {
+  const stepId = item.requirements?.[0]?.step_id;
+  if (!item.workflow_id || !item.run_id || !item.session_id || !stepId) {
+    ElMessage.error("暂停状态不完整，无法恢复");
+    return;
+  }
+  try {
+    await ManagementAPI.resumeWorkflow(item.workflow_id, {
+      run_id: item.run_id,
+      session_id: item.session_id,
+      step_id: stepId,
+      confirmed: true,
+    });
+    ElMessage.success("Workflow 已恢复");
+    await loadPending();
+    await load();
+  } catch {
+    ElMessage.error("恢复失败，可能已过期");
   }
 }
 

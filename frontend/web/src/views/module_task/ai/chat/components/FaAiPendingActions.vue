@@ -1,8 +1,8 @@
 <template>
   <div class="ai-pending">
     <ElBadge
-      :value="pendingTools.length + pendingHitl.length"
-      :hidden="!pendingTools.length && !pendingHitl.length"
+      :value="pendingTools.length + pendingHitl.length + pendingWorkflows.length"
+      :hidden="!pendingTools.length && !pendingHitl.length && !pendingWorkflows.length"
       :max="9"
     >
       <ElButton text :icon="List" @click="openDrawer"> AI 操作 </ElButton>
@@ -15,7 +15,7 @@
         <ElButton text type="primary" @click="loadPending">重试</ElButton>
       </div>
       <FaEmptyState
-        v-else-if="!pendingTools.length && !pendingHitl.length"
+        v-else-if="!pendingTools.length && !pendingHitl.length && !pendingWorkflows.length"
         icon="ri:robot-2-line"
         title="暂无待确认操作"
         description="AI 发起写操作或 HITL 暂停后会显示在这里"
@@ -35,6 +35,22 @@
               :loading="confirmingHitl === item.run_id"
               @click="confirmHitl(item)"
             >
+              确认执行
+            </ElButton>
+          </div>
+        </template>
+        <template v-if="pendingWorkflows.length">
+          <ElDivider content-position="left">Workflow 暂停</ElDivider>
+          <div
+            v-for="item in pendingWorkflows"
+            :key="item.run_id || item.workflow_code"
+            class="ai-pending__item"
+          >
+            <div class="ai-pending__content">
+              <strong>{{ item.workflow_name }}</strong>
+              <span>{{ item.requirements?.[0]?.confirmation_message || "等待确认" }}</span>
+            </div>
+            <ElButton type="primary" size="small" @click="confirmWorkflow(item)">
               确认执行
             </ElButton>
           </div>
@@ -112,7 +128,9 @@ import AiChatAPI, {
   type AiOpsFollowupPending,
   type AiToolAudit,
   type AiToolPending,
+  type AiWorkflowPending,
 } from "@/api/module_task/ai/chat";
+import ManagementAPI from "@/api/module_task/ai/management";
 import { formatToDate } from "@utils";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
@@ -120,6 +138,7 @@ defineOptions({ name: "FaAiPendingActions" });
 
 const pendingTools = ref<AiToolPending[]>([]);
 const pendingHitl = ref<AiOpsFollowupPending[]>([]);
+const pendingWorkflows = ref<AiWorkflowPending[]>([]);
 const loading = ref(false);
 const loadError = ref(false);
 const drawerVisible = ref(false);
@@ -139,9 +158,11 @@ async function loadPending() {
     const res = await AiChatAPI.getPendingApprovals();
     pendingTools.value = res.data.data?.tools || [];
     pendingHitl.value = res.data.data?.hitl || [];
+    pendingWorkflows.value = res.data.data?.workflows || [];
   } catch {
     pendingTools.value = [];
     pendingHitl.value = [];
+    pendingWorkflows.value = [];
     loadError.value = true;
   } finally {
     loading.value = false;
@@ -174,6 +195,26 @@ async function loadAudits() {
     auditError.value = true;
   } finally {
     auditLoading.value = false;
+  }
+}
+
+async function confirmWorkflow(item: AiWorkflowPending) {
+  const stepId = item.requirements?.[0]?.step_id;
+  if (!item.workflow_id || !item.run_id || !item.session_id || !stepId) {
+    ElMessage.error("暂停状态不完整，无法恢复");
+    return;
+  }
+  try {
+    await ManagementAPI.resumeWorkflow(item.workflow_id, {
+      run_id: item.run_id,
+      session_id: item.session_id,
+      step_id: stepId,
+      confirmed: true,
+    });
+    ElMessage.success("Workflow 已恢复");
+    await loadPending();
+  } catch {
+    await loadPending();
   }
 }
 

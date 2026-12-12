@@ -216,7 +216,10 @@ class AiWorkflowQueryParam(BaseQueryParam):
 
 class AiWorkflowRunOutSchema(BaseSchema):
     model_config = ConfigDict(from_attributes=True)
+    workflow_id: int | None = None
     workflow_code: str
+    agno_run_id: str | None = None
+    requirements: list[dict] = Field(default_factory=list)
     workflow_name: str
     session_id: str | None = None
     status: str
