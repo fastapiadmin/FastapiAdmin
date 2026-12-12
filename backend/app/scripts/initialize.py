@@ -208,7 +208,10 @@ class InitializeData:
             return
         result = await db.execute(
             update(MenuModel)
-            .where(MenuModel.permission.like("module_system:ticket:%"))
+            .where(
+                MenuModel.type == 2,
+                MenuModel.permission.like("module_system:ticket:%"),
+            )
             .values(permission=None)
         )
         if result.rowcount:
