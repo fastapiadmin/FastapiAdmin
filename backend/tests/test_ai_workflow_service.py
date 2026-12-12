@@ -97,3 +97,18 @@ async def test_workflow_skips_condition(monkeypatch: pytest.MonkeyPatch) -> None
     result = await service.run_by_code("demo", "go")
     assert result["steps"][0]["status"] == "skipped"
     assert _Team.calls == []
+
+
+@pytest.mark.asyncio
+async def test_workflow_native_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.task.ai.management.service as mod
+
+    _Team.calls = []
+    _Team.failures = {}
+    monkeypatch.setattr(mod, "AiTeamService", _Team)
+    service = AiWorkflowService(SimpleNamespace(), _DB(_workflow([
+        {"type": "loop", "team_code": "a", "max_iterations": 3},
+    ])))
+    result = await service.run_by_code("demo", "go")
+    assert result["steps"][0]["status"] == "success"
+    assert len(_Team.calls) == 3

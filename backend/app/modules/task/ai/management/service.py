@@ -9,6 +9,7 @@ from typing import Any
 
 from agno.workflow import Workflow
 from agno.workflow.condition import Condition
+from agno.workflow.loop import Loop
 from agno.workflow.step import Step
 from agno.workflow.types import HumanReview, StepInput, StepOutput, StepRequirement
 from sqlalchemy import select
@@ -638,14 +639,11 @@ class AiWorkflowService(_BaseService):
         return await self.run_by_code(workflow.code, message, session_id, redis)
 
     @staticmethod
-    def _should_run_step(step: dict[str, Any], previous: str) -> bool:
-        """结构化条件：contains / not_contains / equals，全部满足才执行。"""
-        raw = step.get("condition")
+    def _condition_matches(raw: Any, text: str) -> bool:
         if not raw:
             return True
         if not isinstance(raw, dict):
             return True
-        text = previous or ""
         contains = str(raw.get("contains") or "").strip()
         not_contains = str(raw.get("not_contains") or "").strip()
         equals = raw.get("equals")
@@ -654,6 +652,11 @@ class AiWorkflowService(_BaseService):
         if not_contains and not_contains in text:
             return False
         return not (equals is not None and text != str(equals))
+
+    @classmethod
+    def _should_run_step(cls, step: dict[str, Any], previous: str) -> bool:
+        """结构化条件：contains / not_contains / equals，全部满足才执行。"""
+        return cls._condition_matches(step.get("condition"), previous or "")
 
     @staticmethod
     def _requirement_dict(requirement: Any) -> dict[str, Any]:
@@ -723,6 +726,59 @@ class AiWorkflowService(_BaseService):
                 _record.pop("error", None)
                 _record.update(status="success", content=content)
                 return StepOutput(content=content)
+
+            if step.get("type") == "loop":
+                async def loop_execute(
+                    step_input: StepInput,
+                    _step=step,
+                    _team_code=team_code,
+                    _record=record,
+                ) -> StepOutput:
+                    base = (
+                        state["last_success"]
+                        or str(getattr(step_input, "previous_step_content", None) or "")
+                        or message
+                    )
+                    step_message = str(_step.get("message") or "").strip() or base
+                    _record["attempts"] = int(_record.get("attempts") or 0) + 1
+                    _record["status"] = "running"
+                    try:
+                        result = await AiTeamService(self.auth, self.db).run_by_code(
+                            _team_code, step_message, workflow_session, redis
+                        )
+                    except Exception as exc:
+                        _record.update(status="failed", error=str(exc))
+                        raise
+                    content = str(result.get("content") or "")
+                    state["last_success"] = content
+                    _record.pop("error", None)
+                    _record.update(status="success", content=content)
+                    return StepOutput(content=content)
+
+                end_condition = None
+                if isinstance(step.get("end_condition"), dict):
+                    def end_condition(
+                        outputs: list[StepOutput],
+                        _step=step,
+                    ) -> bool:
+                        last = outputs[-1] if outputs else None
+                        return self._condition_matches(
+                            _step.get("end_condition"), str(getattr(last, "content", "") or "")
+                        )
+
+                try:
+                    loop_limit = max(1, min(int(step.get("max_iterations") or 3), 20))
+                except (TypeError, ValueError):
+                    loop_limit = 3
+                native_steps.append(
+                    Loop(
+                        name=f"step_{index + 1}_loop",
+                        steps=[Step(name=f"step_{index + 1}_iteration", executor=loop_execute)],
+                        max_iterations=loop_limit,
+                        end_condition=end_condition,
+                    )
+                )
+                continue
 
             review = step.get("human_review")
             human_review = None
