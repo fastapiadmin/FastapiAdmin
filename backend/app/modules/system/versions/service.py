@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_schema import AuthSchema, PageResultSchema
+from app.core.column_permission import apply_column_mask, load_allowed_columns
 from app.core.exceptions import CustomException
 from app.modules.system.notice.model import NoticeModel
 from app.utils.common_util import search_to_dict
@@ -16,6 +17,17 @@ from .schema import (
     VersionUpdateSchema,
 )
 
+_VERSION_COLUMN_FIELDS: dict[str, tuple[str, ...]] = {
+    "version": ("version",),
+    "title": ("title",),
+    "status": ("status",),
+    "date": ("date",),
+    "sort": ("sort",),
+    "description": ("description",),
+    "created_time": ("created_time",),
+    "updated_time": ("updated_time",),
+}
+
 
 class VersionService:
     """版本管理模块服务层"""
@@ -28,7 +40,9 @@ class VersionService:
         obj = await VersionCRUD(self.auth, self.db).get(id=id)
         if not obj:
             raise CustomException(msg="该数据不存在")
-        return VersionOutSchema.model_validate(obj)
+        result = VersionOutSchema.model_validate(obj)
+        apply_column_mask(result, await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/version/list"), _VERSION_COLUMN_FIELDS)
+        return result
 
     async def page(
         self,
@@ -38,13 +52,19 @@ class VersionService:
         order_by: list[dict[str, str]] | None = None,
     ) -> PageResultSchema[VersionOutSchema]:
         offset = (page_no - 1) * page_size
-        return await VersionCRUD(self.auth, self.db).page(
+        page_result = await VersionCRUD(self.auth, self.db).page(
             offset=offset,
             limit=page_size,
             order_by=order_by or [{"sort": "asc"}, {"id": "desc"}],
             search=search_to_dict(search, {}),
             out_schema=VersionOutSchema,
         )
+        if not hasattr(page_result, "items"):
+            return page_result
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/version/list")
+        for item in page_result.items:
+            apply_column_mask(item, allowed, _VERSION_COLUMN_FIELDS)
+        return page_result
 
     async def _sync_release_notice(self, version: VersionModel) -> None:
         """Publish one release notice for a published version; keep it idempotent."""

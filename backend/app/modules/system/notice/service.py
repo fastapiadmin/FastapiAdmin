@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema
+from app.core.column_permission import apply_column_mask, load_allowed_columns
 from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.utils.common_util import search_to_dict
@@ -27,6 +28,18 @@ async def _broadcast_notice_update() -> None:
         logger.warning("公告变更广播失败（不影响业务）: {}", e)
 
 
+_NOTICE_COLUMN_FIELDS: dict[str, tuple[str, ...]] = {
+    "notice_title": ("notice_title",),
+    "status": ("status",),
+    "notice_type": ("notice_type",),
+    "description": ("description",),
+    "created_time": ("created_time",),
+    "updated_time": ("updated_time",),
+    "created_id": ("created_id",),
+    "updated_id": ("updated_id",),
+}
+
+
 class NoticeService:
     """公告管理服务
 
@@ -47,7 +60,9 @@ class NoticeService:
         - NoticeOutSchema: 公告响应模型
         """
         obj = await NoticeCRUD(self.auth, self.db).get_or_404(id=id)
-        return NoticeOutSchema.model_validate(obj)
+        result = NoticeOutSchema.model_validate(obj)
+        apply_column_mask(result, await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/notice"), _NOTICE_COLUMN_FIELDS)
+        return result
 
     async def get_list(
         self,
@@ -64,7 +79,11 @@ class NoticeService:
         - list[NoticeOutSchema]: 公告列表
         """
         notice_obj_list = await NoticeCRUD(self.auth, self.db).get_list(search=search_to_dict(search), order_by=order_by)
-        return [NoticeOutSchema.model_validate(notice_obj) for notice_obj in notice_obj_list]
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/notice")
+        result = [NoticeOutSchema.model_validate(notice_obj) for notice_obj in notice_obj_list]
+        for item in result:
+            apply_column_mask(item, allowed, _NOTICE_COLUMN_FIELDS)
+        return result
 
     async def page(
         self,
@@ -85,13 +104,19 @@ class NoticeService:
         - PageResultSchema[NoticeOutSchema]: 分页结果
         """
         offset = (page_no - 1) * page_size
-        return await NoticeCRUD(self.auth, self.db).page(
+        page_result = await NoticeCRUD(self.auth, self.db).page(
             offset=offset,
             limit=page_size,
             order_by=order_by or [{"id": "asc"}],
             search=search_to_dict(search),
             out_schema=NoticeOutSchema,
         )
+        if not hasattr(page_result, "items"):
+            return page_result
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/notice")
+        for item in page_result.items:
+            apply_column_mask(item, allowed, _NOTICE_COLUMN_FIELDS)
+        return page_result
 
     async def available_page(self) -> PageResultSchema[NoticeOutSchema]:
         """获取已启用的公告（首页展示用，最多 10 条）

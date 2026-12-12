@@ -22,7 +22,7 @@ async def load_allowed_columns(
     if getattr(user, "is_superuser", False):
         return None
     user_id = getattr(user, "id", None)
-    if not user_id:
+    if not user_id or not hasattr(db, "execute"):
         return None
     rows = (
         await db.execute(

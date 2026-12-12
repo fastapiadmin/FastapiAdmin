@@ -6,6 +6,7 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_schema import AuthSchema, PageResultSchema
+from app.core.column_permission import apply_column_mask, load_allowed_columns
 from app.core.database import async_db_session
 from app.core.exceptions import CustomException
 from app.core.logger import logger
@@ -23,6 +24,28 @@ from .schema import (
     OperationLogQueryParam,
 )
 
+_LOG_PATH = "/system/log"
+_LOGIN_LOG_COLUMN_FIELDS: dict[str, tuple[str, ...]] = {
+    "username": ("username",),
+    "login_ip": ("login_ip",),
+    "login_location": ("login_location",),
+    "request_os": ("request_os",),
+    "request_browser": ("request_browser",),
+    "msg": ("msg",),
+    "created_time": ("created_time",),
+    "updated_time": ("updated_time",),
+}
+_OPERATION_LOG_COLUMN_FIELDS: dict[str, tuple[str, ...]] = {
+    "request_path": ("request_path",),
+    "request_method": ("request_method",),
+    "response_code": ("response_code",),
+    "request_ip": ("request_ip",),
+    "process_time": ("process_time",),
+    "description": ("description",),
+    "username": ("username",),
+    "created_time": ("created_time",),
+}
+
 
 class LoginLogService:
     """登录日志管理服务"""
@@ -33,7 +56,9 @@ class LoginLogService:
 
     async def detail(self, id: int) -> LoginLogDetailOutSchema:
         obj = await LoginLogCRUD(self.auth, self.db).get_or_404(id=id)
-        return LoginLogDetailOutSchema.model_validate(obj)
+        result = LoginLogDetailOutSchema.model_validate(obj)
+        apply_column_mask(result, await load_allowed_columns(self.db, getattr(self.auth, "user", None), _LOG_PATH), _LOGIN_LOG_COLUMN_FIELDS)
+        return result
 
     async def page(
         self,
@@ -42,13 +67,19 @@ class LoginLogService:
         search: LoginLogQueryParam | None = None,
         order_by: list[dict[str, str]] | None = None,
     ) -> PageResultSchema[LoginLogOutSchema]:
-        return await LoginLogCRUD(self.auth, self.db).page(
+        page_result = await LoginLogCRUD(self.auth, self.db).page(
             offset=(page_no - 1) * page_size,
             limit=page_size,
             order_by=order_by or [{"updated_time": "desc"}],
             search=search_to_dict(search),
             out_schema=LoginLogOutSchema,
         )
+        if not hasattr(page_result, "items"):
+            return page_result
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), _LOG_PATH)
+        for item in page_result.items:
+            apply_column_mask(item, allowed, _LOGIN_LOG_COLUMN_FIELDS)
+        return page_result
 
     async def delete(self, ids: list[int]) -> None:
         if not ids:
@@ -78,18 +109,26 @@ class OperationLogService:
         order_by: list[dict[str, str]] | None = None,
     ) -> PageResultSchema[OperationLogOutSchema]:
         crud = OperationLogCRUD(self.auth, self.db)
-        return await crud.page(
+        page_result = await crud.page(
             offset=(page_no - 1) * page_size,
             limit=page_size,
             order_by=order_by or [{"id": "desc"}],
             search=search_to_dict(search),
             out_schema=OperationLogOutSchema,
         )
+        if not hasattr(page_result, "items"):
+            return page_result
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), _LOG_PATH)
+        for item in page_result.items:
+            apply_column_mask(item, allowed, _OPERATION_LOG_COLUMN_FIELDS)
+        return page_result
 
     async def detail(self, id: int) -> OperationLogDetailOutSchema:
         crud = OperationLogCRUD(self.auth, self.db)
         obj = await crud.get_or_404(id=id)
-        return OperationLogDetailOutSchema.model_validate(obj)
+        result = OperationLogDetailOutSchema.model_validate(obj)
+        apply_column_mask(result, await load_allowed_columns(self.db, getattr(self.auth, "user", None), _LOG_PATH), _OPERATION_LOG_COLUMN_FIELDS)
+        return result
 
     async def delete(self, ids: list[int]) -> None:
         if not ids:
@@ -112,7 +151,11 @@ class OperationLogService:
             search=search_to_dict(search),
             order_by=order_by or [{"id": "desc"}],
         )
-        return [OperationLogOutSchema.model_validate(obj) for obj in obj_list]
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), _LOG_PATH)
+        result = [OperationLogOutSchema.model_validate(obj) for obj in obj_list]
+        for item in result:
+            apply_column_mask(item, allowed, _OPERATION_LOG_COLUMN_FIELDS)
+        return result
 
     @staticmethod
     async def export_list(operation_log_list: list[dict[str, Any]]) -> bytes:

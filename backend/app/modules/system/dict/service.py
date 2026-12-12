@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import RedisInitKeyConfig
 from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema
+from app.core.column_permission import apply_column_mask, load_allowed_columns
 from app.core.database import async_db_session
 from app.core.exceptions import CustomException
 from app.core.logger import logger
@@ -23,6 +24,12 @@ from .schema import (
     DictTypeQueryParam,
     DictTypeUpdateSchema,
 )
+
+_DICT_TYPE_COLUMN_FIELDS: dict[str, tuple[str, ...]] = {
+    "dict_name": ("dict_name",),
+    "dict_type": ("dict_type",),
+    "status": ("status",),
+}
 
 
 class DictTypeService:
@@ -47,7 +54,9 @@ class DictTypeService:
         - DictTypeOutSchema: 字典类型响应模型
         """
         obj = await DictTypeCRUD(self.auth, self.db).get_or_404(id=id)
-        return DictTypeOutSchema.model_validate(obj)
+        result = DictTypeOutSchema.model_validate(obj)
+        apply_column_mask(result, await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/dict"), _DICT_TYPE_COLUMN_FIELDS)
+        return result
 
     async def get_list(
         self,
@@ -64,7 +73,11 @@ class DictTypeService:
         - list[DictTypeOutSchema]: 字典类型响应模型列表
         """
         obj_list = await DictTypeCRUD(self.auth, self.db).get_list(search=search_to_dict(search), order_by=order_by)
-        return [DictTypeOutSchema.model_validate(obj) for obj in obj_list]
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/dict")
+        result = [DictTypeOutSchema.model_validate(obj) for obj in obj_list]
+        for item in result:
+            apply_column_mask(item, allowed, _DICT_TYPE_COLUMN_FIELDS)
+        return result
 
     async def page(
         self,
@@ -85,13 +98,19 @@ class DictTypeService:
         - PageResultSchema[DictTypeOutSchema]: 分页结果
         """
         offset = (page_no - 1) * page_size
-        return await DictTypeCRUD(self.auth, self.db).page(
+        page_result = await DictTypeCRUD(self.auth, self.db).page(
             offset=offset,
             limit=page_size,
             order_by=order_by or [{"id": "asc"}],
             search=search_to_dict(search),
             out_schema=DictTypeOutSchema,
         )
+        if not hasattr(page_result, "items"):
+            return page_result
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/system/dict")
+        for item in page_result.items:
+            apply_column_mask(item, allowed, _DICT_TYPE_COLUMN_FIELDS)
+        return page_result
 
     async def create(self, redis: Redis, data: DictTypeCreateSchema) -> DictTypeOutSchema:
         """创建数据字典类型
