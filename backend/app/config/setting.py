@@ -270,6 +270,11 @@ class Settings(BaseSettings):
         ".xlsx",
     ]
     MAX_FILE_SIZE: int = 10 * 1024 * 1024  # 最大文件大小(10MB)
+    MAX_REQUEST_BODY_SIZE: int = 25 * 1024 * 1024  # FastAPI 请求体上限（含 multipart）
+    MAX_FORM_FIELDS: int = 200  # 表单非文件字段上限
+    MAX_FORM_FILES: int = 20  # 表单文件数量上限
+    MAX_FORM_PART_SIZE: int = 5 * 1024 * 1024  # 单个非文件表单字段上限
+    AI_CHAT_MAX_CONCURRENCY: int = 4  # 同时执行的 AI 对话非流式请求上限
 
     # ================================================= #
     # ***************** Swagger配置 ***************** #
@@ -462,6 +467,12 @@ class Settings(BaseSettings):
             "summary": self.SUMMARY,
             "docs_url": None,
             "redoc_url": None,
+            "max_body_size": self.MAX_REQUEST_BODY_SIZE,
+            "form_limits": {
+                "max_fields": self.MAX_FORM_FIELDS,
+                "max_files": self.MAX_FORM_FILES,
+                "max_part_size": self.MAX_FORM_PART_SIZE,
+            },
             "responses": {
                 200: {"description": "成功"},
                 400: {"description": "请求参数错误"},
