@@ -18,6 +18,7 @@ class AiToolApprovalModel(ModelMixin):
     tool_name: Mapped[str] = mapped_column(String(64), nullable=False)
     arguments: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     requirements: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    model_config: Mapped[dict | None] = mapped_column(JSONType, nullable=True, comment="暂停时模型配置")
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
