@@ -43,15 +43,15 @@
             <ElTag :type="nodeMeta(data)!.type" size="small" effect="plain" round>
               {{ nodeMeta(data)!.label }}
             </ElTag>
-            <ElButton
+            <ElTooltip
               v-if="getColumnDefinitions(data.route_path).length"
-              link
-              type="primary"
-              size="small"
-              @click.stop="emit('column', data)"
+              :content="isColumnEnforced(data.route_path) ? '接口字段脱敏' : '仅前端隐藏列'"
+              placement="top"
             >
-              列权限
-            </ElButton>
+              <ElButton link type="primary" size="small" @click.stop="emit('column', data)">
+                列权限
+              </ElButton>
+            </ElTooltip>
           </div>
         </template>
       </ElTree>
@@ -63,7 +63,7 @@
 import { ref, watch, nextTick, shallowRef } from "vue";
 import { Search } from "@element-plus/icons-vue";
 import FaMenuRouteIcon from "@/components/navigation/fa-menu-route-icon/index.vue";
-import { getColumnDefinitions } from "@/views/module_system/role/columnRegistry";
+import { getColumnDefinitions, isColumnEnforced } from "@/views/module_system/role/columnRegistry";
 
 defineOptions({ name: "FaMenuTreeTable" });
 

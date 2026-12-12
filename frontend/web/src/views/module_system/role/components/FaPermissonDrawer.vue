@@ -123,6 +123,24 @@
       width="min(520px, 92vw)"
       append-to-body
     >
+      <ElAlert
+        v-if="columnEnforced"
+        type="success"
+        :closable="false"
+        show-icon
+        title="接口层已脱敏"
+        description="未勾选字段会在后端响应中置空，不只是前端隐藏。"
+        class="mb-3"
+      />
+      <ElAlert
+        v-else
+        type="warning"
+        :closable="false"
+        show-icon
+        title="仅前端隐藏"
+        description="该页面接口仍会返回完整字段；不要把列权限当作接口安全边界。"
+        class="mb-3"
+      />
       <div class="role-column-help">勾选该角色在表格中可见的列；全部取消表示隐藏所有数据列。</div>
       <ElCheckboxGroup v-model="columnSelection" class="role-column-list">
         <ElCheckbox v-for="option in columnOptions" :key="option.key" :value="option.key">
@@ -156,6 +174,7 @@ import type FaMenuTreeTable from "@/components/navigation/fa-menu-tree-table/ind
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 import {
   getColumnDefinitions,
+  isColumnEnforced,
   normalizeColumnPath,
   type ColumnDefinition,
 } from "../columnRegistry";
@@ -195,6 +214,9 @@ const columnMenu = ref<MenuTable | null>(null);
 const columnOptions = ref<ColumnDefinition[]>([]);
 const columnSelection = ref<string[]>([]);
 const columnPermissions = ref<Record<string, string[]>>({});
+const columnEnforced = computed(() =>
+  isColumnEnforced(normalizeColumnPath(columnMenu.value?.route_path))
+);
 
 const permissionState = ref<permissionDataType>({
   role_ids: [],
