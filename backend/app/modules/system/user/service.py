@@ -63,7 +63,10 @@ class UserService:
 
     async def _allowed_user_columns(self) -> set[str] | None:
         """读取当前用户角色在 /system/user 的列权限；None 表示不限制。"""
-        if self.auth.user.is_superuser:
+        user = getattr(self.auth, "user", None)
+        if getattr(user, "is_superuser", False):
+            return None
+        if not hasattr(self.db, "execute") or not getattr(user, "id", None):
             return None
         rows = (
             await self.db.execute(
@@ -72,7 +75,7 @@ class UserService:
                     "JOIN sys_user_roles ur ON ur.role_id = r.id "
                     "WHERE ur.user_id = :uid AND r.status = 0 AND r.is_deleted = 0"
                 ),
-                {"uid": self.auth.user.id},
+                {"uid": user.id},
             )
         ).all()
         allowed: set[str] = set()
