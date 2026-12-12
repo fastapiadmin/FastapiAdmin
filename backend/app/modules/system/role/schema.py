@@ -89,6 +89,12 @@ class RoleOutSchema(RoleCreateSchema, BaseSchema, UserBySchema):
     )
     data_scope_depts: list[int] = Field(default_factory=list, description="自定义数据权限部门ID列表")
 
+    @field_validator("column_permissions", mode="before")
+    @classmethod
+    def default_column_permissions(cls, value):
+        """数据库历史行可能为 NULL，统一成空字典。"""
+        return value or {}
+
     @field_validator("data_scope_depts", mode="before")
     @classmethod
     def default_data_scope_depts(cls, value):
