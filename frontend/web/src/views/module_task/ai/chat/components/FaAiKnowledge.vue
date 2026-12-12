@@ -89,6 +89,11 @@
       <ElDivider class="knowledge-divider">Agent 评测套件</ElDivider>
       <div class="knowledge-eval knowledge-eval--stack">
         <ElInput
+          v-model="suiteTeamCode"
+          size="small"
+          placeholder="团队编码（留空使用默认 Agent）"
+        />
+        <ElInput
           v-model="suiteCasesText"
           type="textarea"
           :rows="3"
@@ -227,6 +232,7 @@ const retrievalQuery = ref("");
 const retrievalExpected = ref("");
 const retrievalLoading = ref(false);
 const retrievalResult = ref<AiRetrievalEval | null>(null);
+const suiteTeamCode = ref("");
 const suiteCasesText = ref("[]");
 const suiteLoading = ref(false);
 const suiteResult = ref<Record<string, any> | null>(null);
@@ -256,7 +262,11 @@ async function runSuite() {
   suiteLoading.value = true;
   suiteResult.value = null;
   try {
-    const res = await AiChatAPI.runEvalSuite({ name: "Agent 评测", cases });
+    const res = await AiChatAPI.runEvalSuite({
+      name: "Agent 评测",
+      team_code: suiteTeamCode.value.trim(),
+      cases,
+    });
     suiteResult.value = res.data.data || null;
     ElMessage.success("评测完成");
   } catch {

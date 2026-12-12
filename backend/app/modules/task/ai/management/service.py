@@ -126,9 +126,9 @@ class AiTeamService(_BaseService):
             raise CustomException(msg=f"智能团队不存在: {code}")
         return await self._run_row(team_row, message, session_id, redis)
 
-    async def _run_row(
-        self, team_row: AiTeamModel, message: str, session_id: str | None, redis: Any = None
-    ) -> dict[str, Any]:
+    async def _build_team(
+        self, team_row: AiTeamModel, session_id: str | None, redis: Any = None
+    ) -> tuple[Any, list[Any], Any, str]:
         if team_row.status != 0:
             raise CustomException(msg="智能团队已停用")
         agent_rows = await self._load_agents(team_row)
@@ -256,6 +256,28 @@ class AiTeamService(_BaseService):
             add_datetime_to_context=True,
             db=__import__("app.modules.task.ai.chat.crud", fromlist=["_get_agno_db"])._get_agno_db(),
         )
+        return team, mcp_toolkits, model, sid
+
+    async def build_by_code(
+        self, code: str, session_id: str | None = None, redis: Any = None
+    ) -> tuple[Any, list[Any], Any, str]:
+        """构建 Team 供 Eval Suite 等场景复用，不执行主对话。"""
+        team_row = (
+            await self.db.execute(
+                select(AiTeamModel).where(
+                    AiTeamModel.code == code,
+                    AiTeamModel.is_deleted.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if team_row is None:
+            raise CustomException(msg=f"智能团队不存在: {code}")
+        return await self._build_team(team_row, session_id, redis)
+
+    async def _run_row(
+        self, team_row: AiTeamModel, message: str, session_id: str | None, redis: Any = None
+    ) -> dict[str, Any]:
+        team, mcp_toolkits, model, sid = await self._build_team(team_row, session_id, redis)
         result = await team.arun(input=message)
         content = str(getattr(result, "content", "") or "")
         reflections = 0

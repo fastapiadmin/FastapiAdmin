@@ -191,6 +191,7 @@ async def run_native_suite(
     redis: Any,
     name: str,
     cases: list[dict[str, Any]],
+    team_code: str = "",
 ) -> dict[str, Any]:
     """用 Agno Eval Suite 原生运行一组 Agent/Team 用例。"""
     from agno.eval.suite import Case, arun_cases
@@ -198,14 +199,54 @@ async def run_native_suite(
     model_config = await get_user_model_config(redis, auth.user.id) if redis is not None else None
     factory = AgnoFactory()
     judge_model = factory.build_model(model_config)
+    session_id = f"eval-suite-{__import__('uuid').uuid4().hex}"
+    toolkits: list[Any] = []
+    team = None
+    db_ctx = None
+    if team_code:
+        from app.core.database import async_db_session
+        from app.modules.task.ai.management.service import AiTeamService
+
+        db_ctx = async_db_session()
+        db = await db_ctx.__aenter__()
+        try:
+            team, toolkits, _, _ = await AiTeamService(auth, db).build_by_code(
+                team_code, session_id, redis
+            )
+            return await _run_suite_cases(
+                auth, name, cases, team, judge_model, arun_cases, Case, toolkits
+            )
+        finally:
+            for toolkit in toolkits:
+                try:
+                    await toolkit.close()
+                except Exception:
+                    pass
+            await db_ctx.__aexit__(None, None, None)
+
     team = factory.create_agent(
         user_id=str(auth.user.id),
         team_id=f"eval-{auth.user.id}",
-        session_id=f"eval-suite-{__import__('uuid').uuid4().hex}",
+        session_id=session_id,
         tools=[],
     )
+    return await _run_suite_cases(
+        auth, name, cases, team, judge_model, arun_cases, Case, toolkits
+    )
+
+
+async def _run_suite_cases(
+    auth: Any,
+    name: str,
+    cases: list[dict[str, Any]],
+    team: Any,
+    judge_model: Any,
+    arun_cases: Any,
+    case_cls: Any,
+    toolkits: list[Any],
+) -> dict[str, Any]:
     native_cases = [
-        Case(
+        case_cls(
             name=f"case-{index + 1}",
             input=str(item.get("input") or ""),
             team=team,
