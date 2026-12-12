@@ -289,6 +289,9 @@ class Settings(BaseSettings):
     AI_ENABLE_USER_MEMORY: bool = True  # 跨会话用户记忆：自动提取、注入上下文
     AI_ENABLE_SESSION_SUMMARY: bool = True  # 长会话摘要：压缩历史、注入上下文
     AI_ENABLE_TOOL_COMPRESSION: bool = True  # 工具结果压缩：控制长工具输出占用上下文
+    AI_ENABLE_COMPACTION: bool = True  # 上下文压缩：长会话超过阈值后折叠历史
+    AI_COMPACTION_AT_TOKENS: int = 150000  # 触发压缩的 token 阈值
+    AI_COMPACTION_TOKEN_BUDGET: int = 60000  # 压缩后保留的 token 预算
     AI_ENABLE_REASONING: bool = False  # 深度推理：更慢更贵，默认关闭（需配置 AI_REASONING_MODEL）
     AI_REASONING_MODEL: str = ""  # Agno 3 推理模型；留空则关闭推理
     AI_ENABLE_TRACING: bool = True  # Agno OpenTelemetry 轨迹落库

@@ -7,6 +7,7 @@ import time
 import uuid
 from typing import Any
 
+from agno.compaction.compaction import Compaction
 from agno.workflow import Workflow
 from agno.workflow.condition import Condition
 from agno.workflow.loop import Loop
@@ -17,6 +18,7 @@ from agno.workflow.types import HumanReview, StepInput, StepOutput, StepRequirem
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config.setting import settings
 from app.core.base_schema import AuthSchema
 from app.core.column_permission import apply_column_mask, load_allowed_columns
 from app.core.exceptions import CustomException
@@ -281,6 +283,15 @@ class AiTeamService(_BaseService):
             add_history_to_context=True,
             add_datetime_to_context=True,
             db=__import__("app.modules.task.ai.chat.crud", fromlist=["_get_agno_db"])._get_agno_db(),
+            compaction=(
+                Compaction(
+                    model=model,
+                    compact_at_tokens=settings.AI_COMPACTION_AT_TOKENS,
+                    compacted_token_budget=settings.AI_COMPACTION_TOKEN_BUDGET,
+                )
+                if settings.AI_ENABLE_COMPACTION
+                else None
+            ),
         )
         return team, mcp_toolkits, model, sid
 
