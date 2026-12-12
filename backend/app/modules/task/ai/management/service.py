@@ -809,6 +809,21 @@ class AiWorkflowService(_BaseService):
                 native_steps.append(
                     Parallel(*branch_steps, name=f"step_{index + 1}_parallel")
                 )
+
+                async def aggregate_parallel(
+                    _step_input: StepInput, _records=branch_records
+                ) -> StepOutput:
+                    content = "\n\n".join(
+                        str(branch.get("content") or "").strip()
+                        for branch in _records
+                        if branch.get("content")
+                    )
+                    state["last_success"] = content
+                    return StepOutput(content=content)
+
+                native_steps.append(
+                    Step(name=f"step_{index + 1}_aggregate", executor=aggregate_parallel)
+                )
                 continue
 
             if step.get("type") == "router":

@@ -152,3 +152,20 @@ async def test_workflow_native_parallel(monkeypatch: pytest.MonkeyPatch) -> None
     branches = result["steps"][0]["branches"]
     assert {branch["team_code"] for branch in branches} == {"a", "b"}
     assert all(branch["status"] == "success" for branch in branches)
+
+
+@pytest.mark.asyncio
+async def test_workflow_parallel_aggregates_for_next_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.task.ai.management.service as mod
+
+    _Team.calls = []
+    _Team.failures = {}
+    monkeypatch.setattr(mod, "AiTeamService", _Team)
+    service = AiWorkflowService(SimpleNamespace(), _DB(_workflow([
+        {"type": "parallel", "team_codes": ["a", "b"], "message": "巡检"},
+        {"team_code": "after"},
+    ])))
+    result = await service.run_by_code("demo", "go")
+    assert sorted(_Team.calls) == ["a", "after", "b"]
+    assert "a:巡检" in result["steps"][1]["content"]
+    assert "b:巡检" in result["steps"][1]["content"]
