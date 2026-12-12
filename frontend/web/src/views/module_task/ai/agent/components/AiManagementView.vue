@@ -225,7 +225,7 @@ const pageLabels = {
   team: "智能团队",
   skill: "技能",
   mcp: "MCP 服务",
-  workflow: "AI Workflow",
+  workflow: "AI工作流",
 } as const;
 const pageIcons = {
   agent: "ri:robot-2-line",

@@ -5570,7 +5570,7 @@
         ]
       },
       {
-        "name": "AI Workflow",
+        "name": "AI工作流",
         "type": 2,
         "icon": "ri:flow-chart",
         "order": 38,
@@ -5583,11 +5583,11 @@
         "keep_alive": true,
         "hidden": false,
         "always_show": false,
-        "title": "AI Workflow",
+        "title": "AI工作流",
         "params": null,
         "affix": false,
         "redirect": null,
-        "description": "AI Workflow",
+        "description": "AI工作流",
         "link": null,
         "is_iframe": false,
         "is_hide_tab": false,
@@ -5596,7 +5596,7 @@
         "show_text_badge": null,
         "children": [
           {
-            "name": "查看AI Workflow页面",
+            "name": "查看AI工作流页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -5623,7 +5623,7 @@
             "children": []
           },
           {
-            "name": "查询AI Workflow",
+            "name": "查询AI工作流",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -5650,7 +5650,7 @@
             "children": []
           },
           {
-            "name": "筛选AI Workflow",
+            "name": "筛选AI工作流",
             "type": 3,
             "icon": null,
             "order": 902,
@@ -5677,7 +5677,7 @@
             "children": []
           },
           {
-            "name": "新增AI Workflow",
+            "name": "新增AI工作流",
             "type": 3,
             "icon": null,
             "order": 903,
@@ -5704,7 +5704,7 @@
             "children": []
           },
           {
-            "name": "编辑AI Workflow",
+            "name": "编辑AI工作流",
             "type": 3,
             "icon": null,
             "order": 904,
@@ -5731,7 +5731,7 @@
             "children": []
           },
           {
-            "name": "删除AI Workflow",
+            "name": "删除AI工作流",
             "type": 3,
             "icon": null,
             "order": 905,
