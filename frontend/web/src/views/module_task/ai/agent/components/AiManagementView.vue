@@ -126,6 +126,18 @@
           "
         />
         <pre v-if="runDialog.result" class="ai-run-result">{{ runDialog.result }}</pre>
+        <ElCollapse v-if="runDialog.steps.length" class="mt-3">
+          <ElCollapseItem
+            v-for="step in runDialog.steps"
+            :key="step.step"
+            :name="String(step.step)"
+            :title="`步骤 ${step.step} · ${step.team_code} · ${step.status}`"
+          >
+            <div class="text-xs text-g-500">尝试 {{ step.attempts }} 次</div>
+            <div v-if="step.error" class="text-xs text-(--el-color-danger)">{{ step.error }}</div>
+            <pre v-if="step.content" class="ai-run-result">{{ step.content }}</pre>
+          </ElCollapseItem>
+        </ElCollapse>
         <template #footer>
           <ElButton @click="runDialog.visible = false">关闭</ElButton>
           <ElButton type="primary" :loading="runDialog.loading" @click="runTeam">运行</ElButton>
@@ -245,8 +257,9 @@ const runDialog = reactive<{
   team: AiTeam | AiWorkflow | null;
   message: string;
   result: string;
+  steps: any[];
   loading: boolean;
-}>({ visible: false, team: null, message: "", result: "", loading: false });
+}>({ visible: false, team: null, message: "", result: "", steps: [], loading: false });
 const mcpStatsVisible = ref(false);
 const mcpStatsDays = ref(7);
 const mcpStats = ref<AiMcpStats | null>(null);
@@ -825,6 +838,7 @@ function openRun(row: AiTeam | AiWorkflow) {
   runDialog.team = row;
   runDialog.message = "";
   runDialog.result = "";
+  runDialog.steps = [];
   runDialog.visible = true;
 }
 
@@ -838,6 +852,7 @@ async function runTeam() {
         ? await ManagementAPI.runWorkflow(runDialog.team.id, payload)
         : await ManagementAPI.runTeam(runDialog.team.id, payload);
     runDialog.result = res.data.data?.content || "";
+    runDialog.steps = (res.data.data as any)?.steps || [];
   } catch {
     runDialog.result = "运行失败，请检查团队配置、模型或工具权限。";
   } finally {

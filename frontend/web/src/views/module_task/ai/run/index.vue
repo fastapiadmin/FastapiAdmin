@@ -2,6 +2,13 @@
   <FaTablePage v-model:show-search-bar="showSearchBar" :loading="loading" @refresh="load">
     <template #header-left>
       <ElButton
+        v-hasPerm="['module_task:ai:workflow:query']"
+        :loading="workflowRunsLoading"
+        @click="openWorkflowRuns"
+      >
+        Workflow 运行
+      </ElButton>
+      <ElButton
         v-hasPerm="['module_task:ai:chat:create']"
         type="primary"
         :loading="pendingLoading"
@@ -111,6 +118,38 @@
         </template>
       </FaDialog>
 
+      <FaDialog v-model="workflowRunVisible" title="Workflow 运行记录" size="xl">
+        <ElTable v-loading="workflowRunsLoading" :data="workflowRuns" size="small" stripe>
+          <ElTableColumn type="expand">
+            <template #default="{ row }">
+              <div class="workflow-steps">
+                <div v-for="step in row.steps || []" :key="step.step" class="workflow-step">
+                  <ElTag size="small" effect="plain">{{ step.status }}</ElTag>
+                  <strong>步骤 {{ step.step }} · {{ step.team_code }}</strong>
+                  <span>尝试 {{ step.attempts }} 次</span>
+                  <div v-if="step.error" class="text-(--el-color-danger)">{{ step.error }}</div>
+                  <pre v-if="step.content">{{ step.content }}</pre>
+                </div>
+              </div>
+            </template>
+          </ElTableColumn>
+          <ElTableColumn prop="workflow_name" label="Workflow" min-width="150" />
+          <ElTableColumn prop="workflow_code" label="编码" min-width="130" />
+          <ElTableColumn label="状态" width="90">
+            <template #default="{ row }">
+              <ElTag size="small" :type="runStatusType(row.status)">{{ row.status }}</ElTag>
+            </template>
+          </ElTableColumn>
+          <ElTableColumn label="耗时" width="100">
+            <template #default="{ row }">{{ row.duration_ms }}ms</template>
+          </ElTableColumn>
+          <ElTableColumn prop="created_time" label="时间" min-width="170" />
+        </ElTable>
+        <template #footer>
+          <ElButton @click="workflowRunVisible = false">关闭</ElButton>
+        </template>
+      </FaDialog>
+
       <FaDialog v-model="detailVisible" title="AI 运行轨迹" size="xl">
         <div v-loading="detailLoading">
           <FaDescriptions
@@ -149,6 +188,7 @@ import AiChatAPI, {
   type AiToolPending,
   type AiTrace,
 } from "@/api/module_task/ai/chat";
+import ManagementAPI, { type AiWorkflowRun } from "@/api/module_task/ai/management";
 import type { ColumnOption } from "@/types/component";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
 
@@ -164,6 +204,9 @@ const pending = ref<AiOpsFollowupPending[]>([]);
 const pendingTools = ref<AiToolPending[]>([]);
 const pendingVisible = ref(false);
 const pendingLoading = ref(false);
+const workflowRuns = ref<AiWorkflowRun[]>([]);
+const workflowRunsLoading = ref(false);
+const workflowRunVisible = ref(false);
 const searchForm = ref<{ session_id?: string }>({});
 const pageNo = ref(1);
 const pageSize = ref(20);
@@ -220,6 +263,29 @@ async function loadPending() {
   } finally {
     pendingLoading.value = false;
   }
+}
+
+async function openWorkflowRuns() {
+  workflowRunVisible.value = true;
+  workflowRunsLoading.value = true;
+  try {
+    const res = await ManagementAPI.listWorkflowRuns({ page_no: 1, page_size: 20 });
+    workflowRuns.value = res.data.data?.items || [];
+  } catch {
+    workflowRuns.value = [];
+  } finally {
+    workflowRunsLoading.value = false;
+  }
+}
+
+function runStatusType(status: string) {
+  return status === "success"
+    ? "success"
+    : status === "partial"
+      ? "warning"
+      : status === "failed"
+        ? "danger"
+        : "info";
 }
 
 function openPending() {
@@ -312,6 +378,32 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
+.workflow-steps {
+  padding: 8px 16px;
+}
+
+.workflow-step {
+  padding: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+
+.workflow-step strong {
+  margin: 0 8px;
+}
+
+.workflow-step pre {
+  max-height: 160px;
+  padding: 8px;
+  margin: 6px 0 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: var(--el-fill-color-lighter);
+  border-radius: 4px;
+}
+
 .pending-item {
   padding: 12px;
   margin-bottom: 10px;

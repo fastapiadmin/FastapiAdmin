@@ -74,3 +74,11 @@ async def test_workflow_can_continue_after_failure(monkeypatch: pytest.MonkeyPat
     assert result["steps"][0]["status"] == "failed"
     assert result["steps"][1]["status"] == "success"
     assert _Team.calls == ["a", "b"]
+
+
+def test_workflow_condition_matching() -> None:
+    assert AiWorkflowService._should_run_step({}, "磁盘 90%")
+    assert AiWorkflowService._should_run_step({"condition": {"contains": "磁盘"}}, "磁盘 90%")
+    assert not AiWorkflowService._should_run_step({"condition": {"contains": "内存"}}, "磁盘 90%")
+    assert not AiWorkflowService._should_run_step({"condition": {"not_contains": "磁盘"}}, "磁盘 90%")
+    assert AiWorkflowService._should_run_step({"condition": {"equals": "磁盘 90%"}}, "磁盘 90%")

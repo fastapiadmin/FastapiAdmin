@@ -34,6 +34,8 @@ from .schema import (
     AiWorkflowCreateSchema,
     AiWorkflowOutSchema,
     AiWorkflowQueryParam,
+    AiWorkflowRunOutSchema,
+    AiWorkflowRunQueryParam,
     AiWorkflowUpdateSchema,
 )
 from .service import AiAgentService, AiMcpService, AiSkillService, AiTeamService, AiWorkflowService
@@ -327,3 +329,14 @@ async def run_workflow(
 ) -> JSONResponse:
     result = await AiWorkflowService(auth, db).run(id, data.message, data.session_id, redis)
     return SuccessResponse(data=result, msg="AI Workflow 运行完成")
+
+
+@AiManagementRouter.get("/workflow-runs", summary="查询 AI Workflow 运行记录", response_model=ResponseSchema[PageResultSchema[AiWorkflowRunOutSchema]])
+async def list_workflow_runs(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:query"]))],
+    db: DB,
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[AiWorkflowRunQueryParam, Query()],
+) -> JSONResponse:
+    data = await AiWorkflowService(auth, db).page_runs(page.page_no, page.page_size, search, page.order_by)
+    return SuccessResponse(data=data, msg="查询 AI Workflow 运行记录成功")

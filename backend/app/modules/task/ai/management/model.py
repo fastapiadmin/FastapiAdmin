@@ -88,3 +88,20 @@ class AiWorkflowModel(ModelMixin, UserMixin):
     description: Mapped[str | None] = mapped_column(Text, nullable=True, comment="说明")
     steps: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="步骤：team_code/message")
     status: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="状态(0:启用 1:停用)")
+
+
+class AiWorkflowRunModel(ModelMixin, UserMixin):
+    """AI Workflow 单次运行记录。"""
+
+    __tablename__: str = "ai_workflow_run"
+    __table_args__: dict[str, str] = {"comment": "AI Workflow运行记录表"}
+
+    workflow_code: Mapped[str] = mapped_column(String(64), nullable=False, index=True, comment="Workflow编码")
+    workflow_name: Mapped[str] = mapped_column(String(64), nullable=False, comment="Workflow名称")
+    session_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True, comment="会话ID")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="running", comment="success/partial/failed")
+    input_message: Mapped[str | None] = mapped_column(Text, nullable=True, comment="初始任务")
+    content: Mapped[str | None] = mapped_column(Text, nullable=True, comment="最终输出")
+    steps: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="步骤结果")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True, comment="错误")
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="耗时毫秒")

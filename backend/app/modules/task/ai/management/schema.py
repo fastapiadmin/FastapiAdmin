@@ -205,3 +205,21 @@ class AiWorkflowQueryParam(BaseQueryParam):
     name: str | None = Field(None, json_schema_extra={"q": "like"})
     code: str | None = Field(None, json_schema_extra={"q": "eq"})
     status: int | None = Field(None, json_schema_extra={"q": "eq"})
+
+
+class AiWorkflowRunOutSchema(BaseSchema):
+    model_config = ConfigDict(from_attributes=True)
+    workflow_code: str
+    workflow_name: str
+    session_id: str | None = None
+    status: str
+    input_message: str | None = None
+    content: str | None = None
+    steps: list[dict] = Field(default_factory=list)
+    error: str | None = None
+    duration_ms: int = 0
+
+
+class AiWorkflowRunQueryParam(BaseQueryParam):
+    workflow_code: str | None = Field(None, json_schema_extra={"q": "eq"})
+    status: str | None = Field(None, json_schema_extra={"q": "eq"})

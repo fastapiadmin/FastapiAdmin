@@ -15,8 +15,8 @@ from app.core.exceptions import CustomException
 from app.utils.ai_factory import AgnoFactory
 from app.utils.common_util import search_to_dict
 
-from .crud import AiAgentCRUD, AiMcpCRUD, AiSkillCRUD, AiTeamCRUD, AiWorkflowCRUD
-from .model import AiAgentModel, AiMcpServerModel, AiSkillModel, AiTeamModel, AiWorkflowModel
+from .crud import AiAgentCRUD, AiMcpCRUD, AiSkillCRUD, AiTeamCRUD, AiWorkflowCRUD, AiWorkflowRunCRUD
+from .model import AiAgentModel, AiMcpServerModel, AiSkillModel, AiTeamModel, AiWorkflowModel, AiWorkflowRunModel
 from .schema import (
     AiAgentCreateSchema,
     AiAgentOutSchema,
@@ -37,6 +37,8 @@ from .schema import (
     AiWorkflowCreateSchema,
     AiWorkflowOutSchema,
     AiWorkflowQueryParam,
+    AiWorkflowRunOutSchema,
+    AiWorkflowRunQueryParam,
     AiWorkflowUpdateSchema,
 )
 
@@ -567,9 +569,59 @@ class AiWorkflowService(_BaseService):
     async def delete(self, ids: list[int]) -> None:
         await self._delete(AiWorkflowCRUD(self.auth, self.db), ids)
 
+    async def page_runs(self, page_no: int, page_size: int, search: AiWorkflowRunQueryParam | None = None, order_by=None):
+        return await self._page(
+            AiWorkflowRunCRUD(self.auth, self.db), AiWorkflowRunOutSchema, page_no, page_size, search, order_by
+        )
+
+    async def _save_run(
+        self,
+        workflow: AiWorkflowModel,
+        session_id: str,
+        message: str,
+        status: str,
+        content: str | None,
+        steps: list[dict[str, Any]],
+        error: str | None,
+        started: float,
+    ) -> None:
+        if not hasattr(self.db, "add"):
+            return
+        row = AiWorkflowRunModel(
+            workflow_code=workflow.code,
+            workflow_name=workflow.name,
+            session_id=session_id,
+            status=status,
+            input_message=message[:50000],
+            content=(content or "")[:100000],
+            steps=steps,
+            error=(error or "")[:5000] or None,
+            duration_ms=int((time.perf_counter() - started) * 1000),
+        )
+        self.db.add(row)
+        await self.db.flush()
+
     async def run(self, id: int, message: str, session_id: str | None = None, redis: Any = None) -> dict[str, Any]:
         workflow = await AiWorkflowCRUD(self.auth, self.db).get_or_404(id=id)
         return await self.run_by_code(workflow.code, message, session_id, redis)
+
+    @staticmethod
+    def _should_run_step(step: dict[str, Any], previous: str) -> bool:
+        """结构化条件：contains / not_contains / equals，全部满足才执行。"""
+        raw = step.get("condition")
+        if not raw:
+            return True
+        if not isinstance(raw, dict):
+            return True
+        text = previous or ""
+        contains = str(raw.get("contains") or "").strip()
+        not_contains = str(raw.get("not_contains") or "").strip()
+        equals = raw.get("equals")
+        if contains and contains not in text:
+            return False
+        if not_contains and not_contains in text:
+            return False
+        return not (equals is not None and text != str(equals))
 
     async def run_by_code(self, code: str, message: str, session_id: str | None = None, redis: Any = None) -> dict[str, Any]:
         workflow = (
@@ -590,64 +642,81 @@ class AiWorkflowService(_BaseService):
         outputs: list[dict[str, Any]] = []
         previous = message
         workflow_session = session_id or f"ai-workflow-{uuid.uuid4().hex}"
+        started = time.perf_counter()
         failed = False
-        for index, step in enumerate(steps):
-            if not isinstance(step, dict):
-                continue
-            team_code = str(step.get("team_code") or "").strip()
-            if not team_code:
-                continue
-            step_message = str(step.get("message") or "").strip() or previous or message
-            try:
-                retry = max(0, min(int(step.get("retry") or 0), 3))
-            except (TypeError, ValueError):
-                retry = 0
-            continue_on_error = bool(step.get("continue_on_error"))
-            result: dict[str, Any] | None = None
-            last_error: Exception | None = None
-            attempts = 0
-            for attempt in range(retry + 1):
-                attempts = attempt + 1
-                try:
-                    result = await AiTeamService(self.auth, self.db).run_by_code(
-                        team_code, step_message, workflow_session, redis
+        try:
+            for index, step in enumerate(steps):
+                if not isinstance(step, dict):
+                    continue
+                team_code = str(step.get("team_code") or "").strip()
+                if not team_code:
+                    continue
+                if not self._should_run_step(step, previous):
+                    outputs.append(
+                        {
+                            "step": index + 1,
+                            "team_code": team_code,
+                            "status": "skipped",
+                            "attempts": 0,
+                        }
                     )
-                    break
-                except Exception as exc:
-                    last_error = exc
-                    if attempt < retry:
-                        continue
-                    if continue_on_error:
+                    continue
+                step_message = str(step.get("message") or "").strip() or previous or message
+                try:
+                    retry = max(0, min(int(step.get("retry") or 0), 3))
+                except (TypeError, ValueError):
+                    retry = 0
+                continue_on_error = bool(step.get("continue_on_error"))
+                result: dict[str, Any] | None = None
+                last_error: Exception | None = None
+                attempts = 0
+                for attempt in range(retry + 1):
+                    attempts = attempt + 1
+                    try:
+                        result = await AiTeamService(self.auth, self.db).run_by_code(
+                            team_code, step_message, workflow_session, redis
+                        )
                         break
-                    raise
-            if result is None:
-                failed = True
+                    except Exception as exc:
+                        last_error = exc
+                        if attempt < retry:
+                            continue
+                        if continue_on_error:
+                            break
+                        raise
+                if result is None:
+                    failed = True
+                    outputs.append(
+                        {
+                            "step": index + 1,
+                            "team_code": team_code,
+                            "status": "failed",
+                            "attempts": attempts,
+                            "error": str(last_error or "未知错误"),
+                        }
+                    )
+                    continue
+                previous = str(result.get("content") or "")
                 outputs.append(
                     {
                         "step": index + 1,
                         "team_code": team_code,
-                        "status": "failed",
+                        "status": "success",
                         "attempts": attempts,
-                        "error": str(last_error or "未知错误"),
+                        "content": previous,
                     }
                 )
-                continue
-            previous = str(result.get("content") or "")
-            outputs.append(
-                {
-                    "step": index + 1,
-                    "team_code": team_code,
-                    "status": "success",
-                    "attempts": attempts,
-                    "content": previous,
-                }
-            )
+        except Exception as exc:
+            await self._save_run(workflow, workflow_session, message, "failed", None, outputs, str(exc), started)
+            raise
         if not outputs:
             raise CustomException(msg="AI Workflow 没有可执行步骤")
+        status = "partial" if failed else "success"
+        await self._save_run(workflow, workflow_session, message, status, previous, outputs, None, started)
         return {
             "workflow_code": code,
             "session_id": workflow_session,
-            "status": "partial" if failed else "success",
+            "status": status,
             "content": previous,
             "steps": outputs,
         }

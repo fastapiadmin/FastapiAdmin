@@ -18,6 +18,20 @@ export interface AiAgent {
   created_time?: string;
 }
 
+export interface AiWorkflowRun {
+  id: number;
+  workflow_code: string;
+  workflow_name: string;
+  session_id?: string | null;
+  status: string;
+  input_message?: string | null;
+  content?: string | null;
+  steps: Array<Record<string, any>>;
+  error?: string | null;
+  duration_ms: number;
+  created_time?: string | null;
+}
+
 export interface AiWorkflow {
   id?: number;
   name: string;
@@ -119,6 +133,13 @@ const ManagementAPI = {
   },
   deleteWorkflow(ids: number[]) {
     return request<ApiResponse>({ url: `${API_PATH}/workflows`, method: "delete", data: ids });
+  },
+  listWorkflowRuns(params: Record<string, any> = {}) {
+    return request<ApiResponse<PageResult<AiWorkflowRun>>>({
+      url: `${API_PATH}/workflow-runs`,
+      method: "get",
+      params,
+    });
   },
   runWorkflow(id: number, body: { message: string; session_id?: string }) {
     return request<ApiResponse<{ content: string; session_id: string; steps?: any[] }>>({
