@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
 from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
+from app.core.concurrency import AI_CHAT_CONCURRENCY
 from app.core.dependencies import AuthPermission, db_getter, redis_getter
 from app.core.router_class import OperationLogRoute
 
@@ -131,6 +132,7 @@ async def delete_teams(
 @AiManagementRouter.post("/teams/{id}/run", summary="运行智能团队", response_model=ResponseSchema[dict])
 async def run_team(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:run"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     db: DB,
     redis: Annotated[object, Depends(redis_getter)],
     id: Annotated[int, Path(ge=1)],
@@ -323,6 +325,7 @@ async def delete_workflows(
 @AiManagementRouter.post("/workflows/{id}/run", summary="试运行 AI Workflow", response_model=ResponseSchema[dict])
 async def run_workflow(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:run"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     db: DB,
     redis: Annotated[object, Depends(redis_getter)],
     id: Annotated[int, Path(ge=1)],
@@ -346,6 +349,7 @@ async def list_workflow_runs(
 @AiManagementRouter.post("/workflows/{id}/resume", summary="确认并恢复 AI Workflow", response_model=ResponseSchema[dict])
 async def resume_workflow(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:run"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     db: DB,
     redis: Annotated[object, Depends(redis_getter)],
     id: Annotated[int, Path(ge=1)],

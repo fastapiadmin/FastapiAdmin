@@ -11,7 +11,7 @@ bleach==6.4.0                          # HTML 过滤
 click==8.1.7                           # 命令行参数解析（typer 依赖）
 cryptography==50.0.0                    # Fernet 加密（AI 密钥等静态敏感数据）
 croniter==6.2.4                        # cron 表达式校验
-fastapi==0.138.2                       # Web 框架
+fastapi==0.168.0                       # Web 框架
 fastembed==0.9.1                      # 本地 embedding（知识库）
 numpy==2.5.5                          # FastEmbed 向量计算
 pgvector==0.4.2                       # PostgreSQL 向量类型
@@ -19,6 +19,7 @@ pypdf==6.1.1                          # PDF 知识库解析
 python-docx==1.2.0                    # Word 知识库解析
 opentelemetry-api==1.45.3             # Agno 3 要求 <1.46
 opentelemetry-sdk==1.45.3             # Agno 3 要求 <1.46
+opentelemetry-exporter-otlp-proto-http==1.45.3  # FastAPI 原生 OTel OTLP 导出
 openinference-instrumentation-agno==1.2.8  # Agno 3 Tracing 自动埋点
 mcp==1.30.0                           # MCP 客户端（Agno MCPTools 兼容版本）
 psycopg[binary]==3.3.2                # 独立 PostgreSQL 向量库驱动

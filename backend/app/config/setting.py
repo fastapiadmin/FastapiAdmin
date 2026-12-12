@@ -270,6 +270,19 @@ class Settings(BaseSettings):
         ".xlsx",
     ]
     MAX_FILE_SIZE: int = 10 * 1024 * 1024  # 最大文件大小(10MB)
+    MAX_REQUEST_BODY_SIZE: int = 25 * 1024 * 1024  # FastAPI 请求体上限（含 multipart）
+    MAX_FORM_FIELDS: int = 200  # 表单非文件字段上限
+    MAX_FORM_FILES: int = 20  # 表单文件数量上限
+    MAX_FORM_PART_SIZE: int = 5 * 1024 * 1024  # 单个非文件表单字段上限
+    AI_CHAT_MAX_CONCURRENCY: int = 4  # 同时执行的 AI 对话非流式请求上限
+    FASTAPI_OTEL_ENABLED: bool = False  # FastAPI 原生 OpenTelemetry
+    FASTAPI_OTEL_CONSOLE_EXPORTER: bool = False  # 本地体验：控制台输出 Span
+    FASTAPI_OTEL_SERVICE_NAME: str = "fastapiadmin"  # OTel service.name
+    FASTAPI_OTEL_METRICS: bool = False  # 记录 HTTP 请求指标
+    FASTAPI_OTEL_LOGS: bool = False  # 记录校验失败/未处理异常日志
+    FASTAPI_OTEL_OPERATION_SPANS: bool = True  # 依赖、端点、序列化、后台任务 Span
+    FASTAPI_OTEL_AUTO_CONFIGURE: bool = False  # 从 OTEL_* 环境变量自动加 OTLP exporter
+    FASTAPI_OTEL_EXCLUDE_PATHS: str = "/monitor/health/check,/docs,/redoc,/openapi.json"
 
     # ================================================= #
     # ***************** Swagger配置 ***************** #
@@ -462,7 +475,12 @@ class Settings(BaseSettings):
             "summary": self.SUMMARY,
             "docs_url": None,
             "redoc_url": None,
-            "root_path": self.ROOT_PATH,
+            "max_body_size": self.MAX_REQUEST_BODY_SIZE,
+            "form_limits": {
+                "max_fields": self.MAX_FORM_FIELDS,
+                "max_files": self.MAX_FORM_FILES,
+                "max_part_size": self.MAX_FORM_PART_SIZE,
+            },
             "responses": {
                 200: {"description": "成功"},
                 400: {"description": "请求参数错误"},

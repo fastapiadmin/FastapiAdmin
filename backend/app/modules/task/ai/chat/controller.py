@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
 from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
+from app.core.concurrency import AI_CHAT_CONCURRENCY
 from app.core.dependencies import AuthPermission, db_getter, redis_getter, websocket_authenticate
 from app.core.exceptions import CustomException
 from app.core.logger import logger
@@ -399,6 +400,7 @@ async def delete_session_controller(
 @ChatRouter.post("/ai-chat", summary="AI 对话（非流式）", response_model=ResponseSchema[AiChatResponseSchema])
 async def ai_chat_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiChatRequestSchema, Body(description="对话请求")],
 ) -> JSONResponse:
@@ -625,6 +627,7 @@ async def upload_knowledge_controller(
 )
 async def ask_knowledge_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiKnowledgeAskSchema, Body()],
 ) -> JSONResponse:
@@ -731,6 +734,7 @@ async def search_knowledge_controller(
 )
 async def run_ops_digest_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
     from app.modules.task.ai.ops.workflow import run_ops_digest
@@ -1044,6 +1048,7 @@ async def websocket_chat_controller(websocket: WebSocket) -> None:
 )
 async def run_eval_suite_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiEvalSuiteSchema, Body()],
 ) -> JSONResponse:

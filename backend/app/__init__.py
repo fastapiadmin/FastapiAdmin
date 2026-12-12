@@ -14,6 +14,7 @@ from .config import path_conf
 from .config.setting import settings
 from .core.exceptions import handle_exception
 from .core.logger import logger
+from .core.telemetry import build_fastapi_telemetry
 from .utils.common_util import import_module
 from .utils.console import console_end, console_start
 
@@ -108,7 +109,7 @@ def register_static(app: FastAPI) -> None:
 def register_docs(app: FastAPI) -> None:
     """注册文档路由。"""
     swagger_ui_redirect_url = str(app.swagger_ui_oauth2_redirect_url)
-    root_openapi_url = str(app.root_path) + str(app.openapi_url)
+    root_openapi_url = str(settings.ROOT_PATH) + str(app.openapi_url)
 
     @app.get(swagger_ui_redirect_url, include_in_schema=False)
     async def swagger_ui_redirect():
@@ -139,7 +140,7 @@ def register_frontend(app: FastAPI) -> None:
     """注册前端静态文件路由。"""
     if path_conf.FRONTEND_DIST_DIR.exists():
         # 如果你的前端文件是稍后创建的（例如在创建应用对象之后通过单独的构建步骤生成），请设置 check_dir=False
-        app.frontend("/", directory=str(path_conf.FRONTEND_DIST_DIR), check_dir=False)
+        app.frontend("/", directory=str(path_conf.FRONTEND_DIST_DIR), check_dir="auto")
 
 
 def create_app() -> FastAPI:
@@ -150,7 +151,11 @@ def create_app() -> FastAPI:
     """
 
     # 创建FastAPI应用
-    app = FastAPI(**settings.FASTAPI_CONFIG, lifespan=lifespan)
+    app = FastAPI(
+        **settings.FASTAPI_CONFIG,
+        lifespan=lifespan,
+        telemetry=build_fastapi_telemetry(),
+    )
     # 注册异常处理器
     register_exceptions(app)
     # 注册中间件
