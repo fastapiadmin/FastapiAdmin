@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_schema import AuthSchema
+from app.core.column_permission import apply_column_mask, load_allowed_columns
 from app.core.exceptions import CustomException
 from app.utils.ai_factory import AgnoFactory
 from app.utils.common_util import search_to_dict
@@ -63,19 +64,40 @@ class _BaseService:
             out_schema=out_schema,
         )
 
+    async def _mask_page(self, result: Any, path: str, fields: dict[str, tuple[str, ...]]) -> Any:
+        if not hasattr(result, "items"):
+            return result
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), path)
+        for item in result.items:
+            apply_column_mask(item, allowed, fields)
+        return result
+
+    async def _mask_detail(self, result: Any, path: str, fields: dict[str, tuple[str, ...]]) -> Any:
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), path)
+        apply_column_mask(result, allowed, fields)
+        return result
+
     async def _delete(self, crud: Any, ids: list[int]) -> None:
         if not ids:
             raise CustomException(msg="请选择要删除的数据")
         await crud.delete(ids=ids)
 
 
+_AI_AGENT_COLUMNS = {"name": ("name",), "code": ("code",), "dept_id": ("dept_id",), "status": ("status",), "created_time": ("created_time",)}
+_AI_TEAM_COLUMNS = {"name": ("name",), "code": ("code",), "dept_id": ("dept_id",), "status": ("status",), "created_time": ("created_time",)}
+_AI_SKILL_COLUMNS = {"name": ("name",), "code": ("code",), "status": ("status",), "created_time": ("created_time",)}
+_AI_MCP_COLUMNS = {"name": ("name",), "code": ("code",), "status": ("status",), "created_time": ("created_time",)}
+_AI_WORKFLOW_COLUMNS = {"name": ("name",), "code": ("code",), "status": ("status",), "created_time": ("created_time",)}
+
+
 class AiAgentService(_BaseService):
     async def page(self, page_no: int, page_size: int, search: AiAgentQueryParam | None = None, order_by=None):
-        return await self._page(AiAgentCRUD(self.auth, self.db), AiAgentOutSchema, page_no, page_size, search, order_by)
+        result = await self._page(AiAgentCRUD(self.auth, self.db), AiAgentOutSchema, page_no, page_size, search, order_by)
+        return await self._mask_page(result, "/ai/agent", _AI_AGENT_COLUMNS)
 
     async def detail(self, id: int) -> AiAgentOutSchema:
         obj = await AiAgentCRUD(self.auth, self.db).get_or_404(id=id)
-        return AiAgentOutSchema.model_validate(obj)
+        return await self._mask_detail(AiAgentOutSchema.model_validate(obj), "/ai/agent", _AI_AGENT_COLUMNS)
 
     async def create(self, data: AiAgentCreateSchema) -> AiAgentOutSchema:
         obj = await AiAgentCRUD(self.auth, self.db).create(data=data)
@@ -91,11 +113,12 @@ class AiAgentService(_BaseService):
 
 class AiTeamService(_BaseService):
     async def page(self, page_no: int, page_size: int, search: AiTeamQueryParam | None = None, order_by=None):
-        return await self._page(AiTeamCRUD(self.auth, self.db), AiTeamOutSchema, page_no, page_size, search, order_by)
+        result = await self._page(AiTeamCRUD(self.auth, self.db), AiTeamOutSchema, page_no, page_size, search, order_by)
+        return await self._mask_page(result, "/ai/team", _AI_TEAM_COLUMNS)
 
     async def detail(self, id: int) -> AiTeamOutSchema:
         obj = await AiTeamCRUD(self.auth, self.db).get_or_404(id=id)
-        return AiTeamOutSchema.model_validate(obj)
+        return await self._mask_detail(AiTeamOutSchema.model_validate(obj), "/ai/team", _AI_TEAM_COLUMNS)
 
     async def create(self, data: AiTeamCreateSchema) -> AiTeamOutSchema:
         obj = await AiTeamCRUD(self.auth, self.db).create(data=data)
@@ -440,11 +463,12 @@ class AiTeamService(_BaseService):
 
 class AiMcpService(_BaseService):
     async def page(self, page_no: int, page_size: int, search: AiMcpQueryParam | None = None, order_by=None):
-        return await self._page(AiMcpCRUD(self.auth, self.db), AiMcpOutSchema, page_no, page_size, search, order_by)
+        result = await self._page(AiMcpCRUD(self.auth, self.db), AiMcpOutSchema, page_no, page_size, search, order_by)
+        return await self._mask_page(result, "/ai/mcp", _AI_MCP_COLUMNS)
 
     async def detail(self, id: int) -> AiMcpOutSchema:
         obj = await AiMcpCRUD(self.auth, self.db).get_or_404(id=id)
-        return AiMcpOutSchema.model_validate(obj)
+        return await self._mask_detail(AiMcpOutSchema.model_validate(obj), "/ai/mcp", _AI_MCP_COLUMNS)
 
     async def create(self, data: AiMcpCreateSchema) -> AiMcpOutSchema:
         obj = await AiMcpCRUD(self.auth, self.db).create(data=data)
@@ -558,11 +582,12 @@ class AiMcpService(_BaseService):
 
 class AiSkillService(_BaseService):
     async def page(self, page_no: int, page_size: int, search: AiSkillQueryParam | None = None, order_by=None):
-        return await self._page(AiSkillCRUD(self.auth, self.db), AiSkillOutSchema, page_no, page_size, search, order_by)
+        result = await self._page(AiSkillCRUD(self.auth, self.db), AiSkillOutSchema, page_no, page_size, search, order_by)
+        return await self._mask_page(result, "/ai/skill", _AI_SKILL_COLUMNS)
 
     async def detail(self, id: int) -> AiSkillOutSchema:
         obj = await AiSkillCRUD(self.auth, self.db).get_or_404(id=id)
-        return AiSkillOutSchema.model_validate(obj)
+        return await self._mask_detail(AiSkillOutSchema.model_validate(obj), "/ai/skill", _AI_SKILL_COLUMNS)
 
     async def create(self, data: AiSkillCreateSchema) -> AiSkillOutSchema:
         obj = await AiSkillCRUD(self.auth, self.db).create(data=data)
@@ -580,11 +605,12 @@ class AiWorkflowService(_BaseService):
     """AI Workflow 定义 CRUD 与顺序执行。"""
 
     async def page(self, page_no: int, page_size: int, search: AiWorkflowQueryParam | None = None, order_by=None):
-        return await self._page(AiWorkflowCRUD(self.auth, self.db), AiWorkflowOutSchema, page_no, page_size, search, order_by)
+        result = await self._page(AiWorkflowCRUD(self.auth, self.db), AiWorkflowOutSchema, page_no, page_size, search, order_by)
+        return await self._mask_page(result, "/ai/workflow", _AI_WORKFLOW_COLUMNS)
 
     async def detail(self, id: int) -> AiWorkflowOutSchema:
         obj = await AiWorkflowCRUD(self.auth, self.db).get_or_404(id=id)
-        return AiWorkflowOutSchema.model_validate(obj)
+        return await self._mask_detail(AiWorkflowOutSchema.model_validate(obj), "/ai/workflow", _AI_WORKFLOW_COLUMNS)
 
     async def create(self, data: AiWorkflowCreateSchema) -> AiWorkflowOutSchema:
         obj = await AiWorkflowCRUD(self.auth, self.db).create(data=data)
