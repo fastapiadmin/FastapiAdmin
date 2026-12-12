@@ -82,3 +82,18 @@ def test_workflow_condition_matching() -> None:
     assert not AiWorkflowService._should_run_step({"condition": {"contains": "内存"}}, "磁盘 90%")
     assert not AiWorkflowService._should_run_step({"condition": {"not_contains": "磁盘"}}, "磁盘 90%")
     assert AiWorkflowService._should_run_step({"condition": {"equals": "磁盘 90%"}}, "磁盘 90%")
+
+
+@pytest.mark.asyncio
+async def test_workflow_skips_condition(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.task.ai.management.service as mod
+
+    _Team.calls = []
+    _Team.failures = {}
+    monkeypatch.setattr(mod, "AiTeamService", _Team)
+    service = AiWorkflowService(SimpleNamespace(), _DB(_workflow([
+        {"team_code": "a", "condition": {"contains": "不会命中"}},
+    ])))
+    result = await service.run_by_code("demo", "go")
+    assert result["steps"][0]["status"] == "skipped"
+    assert _Team.calls == []
