@@ -276,6 +276,17 @@ class AiEvalDeleteSchema(BaseModel):
     record_id: int = Field(..., ge=1)
 
 
+class AiEvalSuiteCaseSchema(BaseModel):
+    input: str = Field(..., min_length=1, max_length=4000)
+    criteria: str = Field(default="", max_length=2000)
+    expected_tool_calls: list[str] = Field(default_factory=list, max_length=20)
+
+
+class AiEvalSuiteSchema(BaseModel):
+    name: str = Field(default="Agent 评测", min_length=1, max_length=200)
+    cases: list[AiEvalSuiteCaseSchema] = Field(..., min_length=1, max_length=20)
+
+
 class AiAnswerEvalSchema(BaseModel):
     """AI 回答质量评测"""
 
