@@ -1025,6 +1025,7 @@ async def run_eval_suite_controller(
             data.name,
             [item.model_dump() for item in data.cases],
             data.team_code,
+            data.min_pass_rate,
         )
     except RuntimeError as exc:
         raise CustomException(msg=str(exc)) from exc
