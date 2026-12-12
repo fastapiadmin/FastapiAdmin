@@ -10,6 +10,7 @@ from typing import Any
 from agno.workflow import Workflow
 from agno.workflow.condition import Condition
 from agno.workflow.loop import Loop
+from agno.workflow.parallel import Parallel
 from agno.workflow.router import Router
 from agno.workflow.step import Step
 from agno.workflow.types import HumanReview, StepInput, StepOutput, StepRequirement
@@ -713,7 +714,7 @@ class AiWorkflowService(_BaseService):
             if not isinstance(step, dict):
                 continue
             team_code = str(step.get("team_code") or "").strip()
-            if not team_code and step.get("type") != "router":
+            if not team_code and step.get("type") not in {"router", "parallel"}:
                 continue
             try:
                 retry = max(0, min(int(step.get("retry") or 0), 3))
@@ -753,6 +754,51 @@ class AiWorkflowService(_BaseService):
                 _record.pop("error", None)
                 _record.update(status="success", content=content)
                 return StepOutput(content=content)
+
+            if step.get("type") == "parallel":
+                codes = [str(item).strip() for item in (step.get("team_codes") or []) if str(item).strip()]
+                if not codes:
+                    continue
+                branch_records = []
+                branch_steps = []
+                for branch_index, branch_code in enumerate(codes):
+                    branch_record = {"team_code": branch_code, "status": "pending", "attempts": 0}
+                    branch_records.append(branch_record)
+
+                    async def parallel_execute(
+                        _step_input: StepInput,
+                        _code=branch_code,
+                        _record=branch_record,
+                        _message=step.get("message"),
+                    ) -> StepOutput:
+                        _record["attempts"] = int(_record.get("attempts") or 0) + 1
+                        _record["status"] = "running"
+                        try:
+                            if isinstance(self.db, AsyncSession):
+                                from app.core.database import async_db_session
+
+                                async with async_db_session() as branch_db:
+                                    result = await AiTeamService(self.auth, branch_db).run_by_code(
+                                        _code, str(_message or message), workflow_session, redis
+                                    )
+                            else:
+                                result = await AiTeamService(self.auth, self.db).run_by_code(
+                                    _code, str(_message or message), workflow_session, redis
+                                )
+                        except Exception as exc:
+                            _record.update(status="failed", error=str(exc))
+                            raise
+                        content = str(result.get("content") or "")
+                        _record.pop("error", None)
+                        _record.update(status="success", content=content)
+                        return StepOutput(content=content)
+
+                    branch_steps.append(Step(name=f"step_{index + 1}_branch_{branch_index + 1}", executor=parallel_execute))
+                record.update(type="parallel", team_codes=codes, branches=branch_records)
+                native_steps.append(
+                    Parallel(*branch_steps, name=f"step_{index + 1}_parallel")
+                )
+                continue
 
             if step.get("type") == "router":
                 def make_router_executor(
@@ -1032,6 +1078,13 @@ class AiWorkflowService(_BaseService):
                 "requirements": [self._requirement_dict(item) for item in requirements],
             }
 
+        for item in outputs:
+            if item.get("type") == "parallel":
+                branches = item.get("branches") or []
+                if any(branch.get("status") == "failed" for branch in branches):
+                    item["status"] = "failed"
+                elif branches and all(branch.get("status") == "success" for branch in branches):
+                    item["status"] = "success"
         failed = any(item.get("status") == "failed" for item in outputs)
         status = "partial" if failed else "success"
         await self._save_run(
