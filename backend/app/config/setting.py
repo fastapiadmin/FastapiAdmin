@@ -278,6 +278,11 @@ class Settings(BaseSettings):
     FASTAPI_OTEL_ENABLED: bool = False  # FastAPI 原生 OpenTelemetry
     FASTAPI_OTEL_CONSOLE_EXPORTER: bool = False  # 本地体验：控制台输出 Span
     FASTAPI_OTEL_SERVICE_NAME: str = "fastapiadmin"  # OTel service.name
+    FASTAPI_OTEL_METRICS: bool = False  # 记录 HTTP 请求指标
+    FASTAPI_OTEL_LOGS: bool = False  # 记录校验失败/未处理异常日志
+    FASTAPI_OTEL_OPERATION_SPANS: bool = True  # 依赖、端点、序列化、后台任务 Span
+    FASTAPI_OTEL_AUTO_CONFIGURE: bool = False  # 从 OTEL_* 环境变量自动加 OTLP exporter
+    FASTAPI_OTEL_EXCLUDE_PATHS: str = "/monitor/health/check,/docs,/redoc,/openapi.json"
 
     # ================================================= #
     # ***************** Swagger配置 ***************** #

@@ -8,12 +8,18 @@ from typing import Any
 from app.config.setting import settings
 
 
-def build_fastapi_telemetry() -> dict[str, Any]:
-    """按环境变量生成 FastAPI telemetry 配置。
+def _excluded(scope: dict[str, Any]) -> bool:
+    """健康检查、文档等非业务请求不进入追踪。"""
+    path = str(scope.get("path") or "")
+    paths = [item.strip() for item in settings.FASTAPI_OTEL_EXCLUDE_PATHS.split(",") if item.strip()]
+    return any(path == item or path.endswith(item) for item in paths)
 
-    - 默认关闭，避免没有 collector 时产生无效上报
-    - 开启控制台 exporter 时直接输出 Span，适合本地体验
-    - 配置 OTEL_EXPORTER_OTLP_ENDPOINT 时使用 FastAPI 原生 OTLP 自动配置
+
+def build_fastapi_telemetry() -> dict[str, Any]:
+    """按配置生成 FastAPI telemetry 字典。
+
+    默认关闭；开启后按官方字段选择 traces/metrics/logs/operation spans，
+    支持控制台 exporter 与 OTLP auto_configure。
     """
     if not settings.FASTAPI_OTEL_ENABLED:
         return {"tracing": False, "metrics": False, "logs": False}
@@ -21,17 +27,19 @@ def build_fastapi_telemetry() -> dict[str, Any]:
     os.environ.setdefault("OTEL_SERVICE_NAME", settings.FASTAPI_OTEL_SERVICE_NAME)
     telemetry: dict[str, Any] = {
         "tracing": True,
-        "metrics": False,
-        "logs": False,
-        "auto_configure": bool(os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT")),
+        "metrics": settings.FASTAPI_OTEL_METRICS,
+        "logs": settings.FASTAPI_OTEL_LOGS,
+        "operation_spans": settings.FASTAPI_OTEL_OPERATION_SPANS,
+        "exclude": _excluded,
+        "auto_configure": settings.FASTAPI_OTEL_AUTO_CONFIGURE,
     }
 
     if settings.FASTAPI_OTEL_CONSOLE_EXPORTER:
         from opentelemetry.sdk.trace import TracerProvider
-        from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
 
         provider = TracerProvider()
-        provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+        provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))
         telemetry["tracer_provider"] = provider
         telemetry["auto_configure"] = False
 
