@@ -807,7 +807,7 @@ class SchedulerUtil:
                     continue
                 if inspect.iscoroutinefunction(handler) and not include_async:
                     continue
-                if spec.key == "ai_team_scheduled.run" and not include_scheduled:
+                if spec.key in {"ai_team_scheduled.run", "ai_workflow_scheduled.run"} and not include_scheduled:
                     continue
                 items.append(
                     {
