@@ -192,6 +192,7 @@ async def run_native_suite(
     name: str,
     cases: list[dict[str, Any]],
     team_code: str = "",
+    min_pass_rate: float = 0.8,
 ) -> dict[str, Any]:
     """用 Agno Eval Suite 原生运行一组 Agent/Team 用例。"""
     from agno.eval.suite import Case, arun_cases
@@ -214,7 +215,7 @@ async def run_native_suite(
                 team_code, session_id, redis
             )
             return await _run_suite_cases(
-                auth, name, cases, team, judge_model, arun_cases, Case, toolkits
+                auth, name, cases, team, judge_model, arun_cases, Case, toolkits, min_pass_rate
             )
         finally:
             for toolkit in toolkits:
@@ -231,7 +232,7 @@ async def run_native_suite(
         tools=[],
     )
     return await _run_suite_cases(
-        auth, name, cases, team, judge_model, arun_cases, Case, toolkits
+        auth, name, cases, team, judge_model, arun_cases, Case, toolkits, min_pass_rate
     )
 
 
@@ -244,6 +245,7 @@ async def _run_suite_cases(
     arun_cases: Any,
     case_cls: Any,
     toolkits: list[Any],
+    min_pass_rate: float = 0.8,
 ) -> dict[str, Any]:
     native_cases = [
         case_cls(
@@ -264,5 +266,11 @@ async def _run_suite_cases(
         default_timeout=120,
     )
     payload = result.to_dict()
+    total = int(payload.get("total") or 0)
+    passed = int(payload.get("passed") or 0)
+    pass_rate = passed / total if total else 0.0
+    payload["pass_rate"] = round(pass_rate, 4)
+    payload["gate_passed"] = pass_rate >= min_pass_rate
+    payload["min_pass_rate"] = min_pass_rate
     eval_id = await save_eval_record(auth, "suite", name, cases, payload)
     return {**payload, "eval_id": eval_id}

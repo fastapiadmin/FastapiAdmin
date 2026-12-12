@@ -103,10 +103,13 @@
         <ElButton size="small" :loading="suiteLoading" @click="runSuite">运行套件</ElButton>
       </div>
       <div v-if="suiteResult" class="knowledge-eval__result">
-        <ElTag :type="suiteResult.failed ? 'danger' : 'success'" size="small">
+        <ElTag :type="suiteResult.gate_passed ? 'success' : 'danger'" size="small">
           {{ suiteResult.passed }} / {{ suiteResult.total }} 通过
         </ElTag>
-        <span>{{ suiteResult.status }}</span>
+        <span>
+          门禁 {{ suiteResult.gate_passed ? "通过" : "未通过" }} · 阈值
+          {{ Math.round((suiteResult.min_pass_rate || 0) * 100) }}%
+        </span>
       </div>
 
       <ElDivider class="knowledge-divider">检索评测</ElDivider>
@@ -233,6 +236,7 @@ const retrievalExpected = ref("");
 const retrievalLoading = ref(false);
 const retrievalResult = ref<AiRetrievalEval | null>(null);
 const suiteTeamCode = ref("");
+const suiteMinPassRate = ref(0.8);
 const suiteCasesText = ref("[]");
 const suiteLoading = ref(false);
 const suiteResult = ref<Record<string, any> | null>(null);
@@ -265,6 +269,7 @@ async function runSuite() {
     const res = await AiChatAPI.runEvalSuite({
       name: "Agent 评测",
       team_code: suiteTeamCode.value.trim(),
+      min_pass_rate: suiteMinPassRate.value,
       cases,
     });
     suiteResult.value = res.data.data || null;

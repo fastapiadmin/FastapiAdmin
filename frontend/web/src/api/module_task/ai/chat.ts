@@ -194,6 +194,7 @@ export const AiChatAPI = {
   runEvalSuite(body: {
     name?: string;
     team_code?: string;
+    min_pass_rate?: number;
     cases: Array<{ input: string; criteria?: string; expected_tool_calls?: string[] }>;
   }) {
     return request<ApiResponse<Record<string, any>>>({

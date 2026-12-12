@@ -226,10 +226,12 @@ async def evaluate_answer_controller(
 )
 async def trace_list_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
     session_id: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> JSONResponse:
+    from app.core.column_permission import apply_column_mask, load_allowed_columns
     from app.modules.task.ai.chat.crud import _get_agno_db
 
     traces, total = await _get_agno_db().get_traces(
@@ -238,10 +240,21 @@ async def trace_list_controller(
         limit=page_size,
         page=page,
     )
-    return SuccessResponse(
-        data={"total": total, "items": [item.to_dict() for item in traces]},
-        msg="查询运行轨迹成功",
-    )
+    items = [item.to_dict() for item in traces]
+    allowed = await load_allowed_columns(db, auth.user, "/ai/run")
+    for item in items:
+        apply_column_mask(
+            item,
+            allowed,
+            {
+                "name": ("name",),
+                "status": ("status",),
+                "duration_ms": ("duration_ms",),
+                "total_spans": ("total_spans",),
+                "start_time": ("start_time",),
+            },
+        )
+    return SuccessResponse(data={"total": total, "items": items}, msg="查询运行轨迹成功")
 
 
 @ChatRouter.get(
@@ -321,9 +334,12 @@ async def get_session_detail_controller(
 @ChatRouter.get("/list", summary="查询会话列表", response_model=ResponseSchema[PageResultSchema[ChatSessionOutSchema]])
 async def get_session_list_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[ChatSessionQueryParam, Query()],
 ) -> JSONResponse:
+    from app.core.column_permission import apply_column_mask, load_allowed_columns
+
     service = ChatService(auth)
     result_dict = await service.page(
         page_no=page.page_no,
@@ -331,6 +347,21 @@ async def get_session_list_controller(
         search=search,
         order_by=page.order_by,
     )
+    allowed = await load_allowed_columns(db, auth.user, "/ai/memory")
+    for item in result_dict.items:
+        apply_column_mask(
+            item,
+            allowed,
+            {
+                "session_id": ("session_id",),
+                "title": ("title",),
+                "team_name": ("team_name",),
+                "user_id": ("user_id",),
+                "summary": ("summary",),
+                "created_at": ("created_at", "created_time"),
+                "updated_at": ("updated_at", "updated_time"),
+            },
+        )
     return SuccessResponse(data=result_dict, msg="查询会话列表成功")
 
 
@@ -1025,6 +1056,7 @@ async def run_eval_suite_controller(
             data.name,
             [item.model_dump() for item in data.cases],
             data.team_code,
+            data.min_pass_rate,
         )
     except RuntimeError as exc:
         raise CustomException(msg=str(exc)) from exc

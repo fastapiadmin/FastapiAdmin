@@ -63,5 +63,8 @@ def apply_column_mask(
         if key in allowed:
             continue
         for field in fields:
-            if hasattr(item, field):
+            if isinstance(item, dict):
+                if field in item:
+                    item[field] = None
+            elif hasattr(item, field):
                 setattr(item, field, None)
