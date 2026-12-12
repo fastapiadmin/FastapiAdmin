@@ -5,7 +5,7 @@ description = "fastapiadmin后端工程"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "agno==2.5.8",
+    "agno[opentelemetry]==3.3.3",
     "aiofiles==24.1.0",                         # 文件操作
     "alembic==1.18.4",                          # 数据库迁移
     "apscheduler==3.11.0",                      # 定时任务
