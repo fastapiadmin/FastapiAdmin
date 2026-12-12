@@ -50,6 +50,7 @@ from .schema import (
     AiModelTestSchema,
     AiOpsDigestSchema,
     AiOpsFollowupConfirmSchema,
+    AiOpsFollowupPendingSchema,
     AiOpsFollowupStartSchema,
     AiRetrievalEvalSchema,
     AiToolConfirmSchema,
@@ -724,6 +725,21 @@ async def start_ops_followup_controller(
     except ValueError as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="已暂停，等待确认")
+
+
+@ChatRouter.get(
+    "/ops/followup/pending",
+    summary="列出当前用户待确认的 HITL 跟进",
+    response_model=ResponseSchema[list[AiOpsFollowupPendingSchema]],
+)
+async def list_ops_followup_pending_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+) -> JSONResponse:
+    from app.modules.task.ai.ops.followup import list_pending_followups
+
+    result = await list_pending_followups(auth, redis)
+    return SuccessResponse(data=result, msg="查询待确认跟进成功")
 
 
 @ChatRouter.post(

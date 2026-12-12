@@ -325,6 +325,18 @@ class AiOpsFollowupStartSchema(BaseModel):
     digest: dict[str, Any] = Field(default_factory=dict)
 
 
+class AiOpsFollowupPendingSchema(BaseModel):
+    """待确认的 HITL 跟进流程"""
+
+    run_id: str
+    session_id: str | None = None
+    summary: str = ""
+    anomalies: list[str] = Field(default_factory=list)
+    actions: list[str] = Field(default_factory=list)
+    risk: str = "unknown"
+    confirmation_message: str | None = None
+
+
 class AiOpsFollowupConfirmSchema(BaseModel):
     """确认原生 HITL 跟进流程"""
 

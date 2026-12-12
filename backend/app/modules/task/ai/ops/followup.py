@@ -134,6 +134,37 @@ async def start_followup(auth: AuthSchema, redis: Any) -> dict[str, Any]:
     }
 
 
+async def list_pending_followups(auth: AuthSchema, redis: Any) -> list[dict[str, Any]]:
+    """列出当前用户待确认的 HITL 跟进流程。"""
+    if not hasattr(redis, "scan_iter"):
+        return []
+    user_id = str(auth.user.id) if auth.user else ""
+    pending: list[dict[str, Any]] = []
+    async for key in redis.scan_iter(match=f"{_CONFIRM_PREFIX}*", count=50):
+        raw = await redis.get(key)
+        if not raw:
+            continue
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if str(payload.get("user_id")) != user_id:
+            continue
+        digest = payload.get("digest") or {}
+        pending.append(
+            {
+                "run_id": payload.get("run_id") or str(key).rsplit(":", 1)[-1],
+                "session_id": payload.get("session_id"),
+                "summary": digest.get("summary") or "AI 运维值班待确认",
+                "anomalies": digest.get("anomalies") or [],
+                "actions": digest.get("actions") or [],
+                "risk": digest.get("risk") or "unknown",
+                "confirmation_message": "是否根据本次运维摘要创建跟进工单？",
+            }
+        )
+    return pending
+
+
 async def confirm_followup(auth: AuthSchema, redis: Any, run_id: str) -> dict[str, Any]:
     key = f"{_CONFIRM_PREFIX}{run_id}"
     raw = await redis.get(key)

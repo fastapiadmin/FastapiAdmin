@@ -262,6 +262,13 @@ export const AiChatAPI = {
     });
   },
 
+  getPendingFollowups() {
+    return request<ApiResponse<AiOpsFollowupPending[]>>({
+      url: `${API_PATH}/ops/followup/pending`,
+      method: "get",
+    });
+  },
+
   confirmOpsFollowup(runId: string) {
     return request<ApiResponse<AiOpsFollowupResult>>({
       url: `${API_PATH}/ops/followup/confirm`,
@@ -517,6 +524,16 @@ export interface AiOpsFollowupStart {
   session_id: string;
   confirmation_message: string | null;
   digest: Record<string, any>;
+}
+
+export interface AiOpsFollowupPending {
+  run_id: string;
+  session_id?: string | null;
+  summary: string;
+  anomalies: string[];
+  actions: string[];
+  risk: string;
+  confirmation_message?: string | null;
 }
 
 export interface AiOpsFollowupResult {

@@ -1,5 +1,19 @@
 <template>
   <FaTablePage v-model:show-search-bar="showSearchBar" :loading="loading" @refresh="load">
+    <template #header-left>
+      <ElButton
+        v-hasPerm="['module_task:ai:chat:create']"
+        type="primary"
+        :loading="pendingLoading"
+        @click="openPending"
+      >
+        待确认
+        <ElTag v-if="pending.length" size="small" type="danger" effect="dark" class="ml-1">
+          {{ pending.length }}
+        </ElTag>
+      </ElButton>
+    </template>
+
     <template #search>
       <FaSearchBar
         v-show="showSearchBar"
@@ -36,6 +50,38 @@
     </FaTable>
 
     <template #dialogs>
+      <FaDialog v-model="pendingVisible" title="AI 待确认操作" size="lg">
+        <div v-loading="pendingLoading">
+          <FaEmptyState
+            v-if="!pending.length"
+            icon="ri:checkbox-circle-line"
+            title="暂无待确认操作"
+            compact
+          />
+          <div v-for="item in pending" :key="item.run_id" class="pending-item">
+            <div class="pending-item__head">
+              <strong>{{ item.summary }}</strong>
+              <ElTag size="small" type="warning">{{ item.risk }}</ElTag>
+            </div>
+            <div v-if="item.anomalies?.length" class="pending-item__list">
+              异常：{{ item.anomalies.join("；") }}
+            </div>
+            <div v-if="item.actions?.length" class="pending-item__list">
+              建议：{{ item.actions.join("；") }}
+            </div>
+            <div class="pending-item__foot">
+              <span>{{ item.confirmation_message || "是否继续执行？" }}</span>
+              <ElButton type="primary" size="small" @click="confirmPending(item.run_id)">
+                确认执行
+              </ElButton>
+            </div>
+          </div>
+        </div>
+        <template #footer>
+          <ElButton @click="pendingVisible = false">关闭</ElButton>
+        </template>
+      </FaDialog>
+
       <FaDialog v-model="detailVisible" title="AI 运行轨迹" size="xl">
         <div v-loading="detailLoading">
           <FaDescriptions
@@ -67,7 +113,12 @@
 </template>
 
 <script setup lang="ts">
-import AiChatAPI, { type AiSpan, type AiTrace } from "@/api/module_task/ai/chat";
+import { ElMessage } from "element-plus";
+import AiChatAPI, {
+  type AiOpsFollowupPending,
+  type AiSpan,
+  type AiTrace,
+} from "@/api/module_task/ai/chat";
 import type { ColumnOption } from "@/types/component";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
 
@@ -79,6 +130,9 @@ const detailLoading = ref(false);
 const detailVisible = ref(false);
 const items = ref<AiTrace[]>([]);
 const detail = ref<{ trace: AiTrace; spans: AiSpan[] } | null>(null);
+const pending = ref<AiOpsFollowupPending[]>([]);
+const pendingVisible = ref(false);
+const pendingLoading = ref(false);
 const searchForm = ref<{ session_id?: string }>({});
 const pageNo = ref(1);
 const pageSize = ref(20);
@@ -122,6 +176,34 @@ const columns: ColumnOption[] = [
   { prop: "start_time", label: "开始时间", minWidth: 180 },
   { label: "操作", width: 120, useSlot: true, slotName: "actions", fixed: "right" },
 ];
+
+async function loadPending() {
+  pendingLoading.value = true;
+  try {
+    const res = await AiChatAPI.getPendingFollowups();
+    pending.value = res.data.data || [];
+  } catch {
+    pending.value = [];
+  } finally {
+    pendingLoading.value = false;
+  }
+}
+
+function openPending() {
+  pendingVisible.value = true;
+  void loadPending();
+}
+
+async function confirmPending(runId: string) {
+  try {
+    await AiChatAPI.confirmOpsFollowup(runId);
+    ElMessage.success("已确认执行");
+    await loadPending();
+    await load();
+  } catch {
+    ElMessage.error("确认失败，可能已过期或不属于当前用户");
+  }
+}
 
 async function load() {
   loading.value = true;
@@ -179,10 +261,48 @@ function shortValue(value: unknown) {
   return String(value || "").slice(0, 2000);
 }
 
-onMounted(load);
+onMounted(() => {
+  void load();
+  void loadPending();
+});
 </script>
 
 <style lang="scss" scoped>
+.pending-item {
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+}
+
+.pending-item__head,
+.pending-item__foot {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pending-item__head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pending-item__list {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+
+.pending-item__foot {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
 .run-span {
   padding: 9px 12px;
   margin-bottom: 8px;
