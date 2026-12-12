@@ -183,6 +183,9 @@ const SERVER_ENFORCED_PATHS = new Set([
   "/ai/skill",
   "/ai/mcp",
   "/ai/workflow",
+  "/ai/memory",
+  "/ai/run",
+  "/gencode",
 ]);
 
 export function isColumnEnforced(path?: string | null): boolean {

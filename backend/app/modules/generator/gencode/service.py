@@ -26,6 +26,7 @@ from app.common.enums import QueueEnum
 from app.config.path_conf import BASE_DIR
 from app.config.setting import settings
 from app.core.base_schema import AuthSchema, PageResultSchema
+from app.core.column_permission import apply_column_mask, load_allowed_columns
 from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.modules.system.menu.crud import MenuCRUD
@@ -238,6 +239,18 @@ class GenTableService:
         - dict: 包含业务表详细信息的字典。
         """
         gen_table = await self.get_gen_table_by_id(table_id)
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/gencode")
+        apply_column_mask(
+            gen_table,
+            allowed,
+            {
+                "table_name": ("table_name",),
+                "table_comment": ("table_comment",),
+                "class_name": ("class_name",),
+                "created_time": ("created_time",),
+                "updated_time": ("updated_time",),
+            },
+        )
         return gen_table
 
     @handle_service_exception
@@ -262,7 +275,7 @@ class GenTableService:
         """
         offset = (page_no - 1) * page_size
         order = order_by or [{"created_time": "desc"}]
-        return await GenTableCRUD(self.auth, self.db).page(
+        result = await GenTableCRUD(self.auth, self.db).page(
             offset=offset,
             limit=page_size,
             order_by=order,
@@ -270,6 +283,22 @@ class GenTableService:
             out_schema=GenTableOutSchema,
             preload=["columns"],
         )
+        if not hasattr(result, "items"):
+            return result
+        allowed = await load_allowed_columns(self.db, getattr(self.auth, "user", None), "/gencode")
+        for item in result.items:
+            apply_column_mask(
+                item,
+                allowed,
+                {
+                    "table_name": ("table_name",),
+                    "table_comment": ("table_comment",),
+                    "class_name": ("class_name",),
+                    "created_time": ("created_time",),
+                    "updated_time": ("updated_time",),
+                },
+            )
+        return result
 
     @handle_service_exception
     async def get_gen_db_table_page(
