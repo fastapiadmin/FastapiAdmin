@@ -12,6 +12,7 @@
 #   ./deploy.sh web                 # Web 管理后台（nginx /web）
 #   ./deploy.sh app                 # 移动端 H5（nginx /app）
 #   ./deploy.sh backend             # 构建并部署 MySQL 版后端镜像（切换线上）
+#   ./deploy.sh backend-build       # 只构建/传输 MySQL 镜像，不切换线上
 #   ./deploy.sh backend-pg          # 只构建并自检 PostgreSQL 版镜像，不切换线上
 #   ./deploy.sh all                 # 三样全发（后端默认 MySQL 版）
 #   ./deploy.sh verify              # 公网四端验证
@@ -425,6 +426,7 @@ case "${1:-}" in
   web)                 deploy_web;             verify; prune ;;
   app)                 deploy_app;             verify; prune ;;
   backend)             deploy_backend mysql 1;    verify; prune ;;
+  backend-build)       deploy_backend mysql 0 ;;   # 只构建+自检，绝不自动切换生产
   backend-pg)          deploy_backend postgres 0 ;;   # 只构建+自检，绝不自动切换生产
   all)                 deploy_web; deploy_app; deploy_backend mysql 1; verify; prune ;;
   verify)              verify ;;

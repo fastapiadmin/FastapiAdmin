@@ -36,6 +36,7 @@ dependencies = [
     "openai==2.46.0",
     "pgvector==0.4.2",                          # 知识库：Agno PgVector 依赖
     "fastembed==0.9.1",                         # 知识库：本地 embedding 模型
+    "openinference-instrumentation-agno==1.2.8",  # Agno 3 Tracing 自动埋点
     "pydantic[email]>=2.12.5",
     "cryptography==50.0.0",                  # Fernet 加密（AI 密钥等静态敏感数据）
 ]
