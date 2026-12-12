@@ -184,3 +184,44 @@ async def delete_case_set(auth: Any, record_id: int) -> bool:
         )
         await db.commit()
         return bool(result.rowcount)
+
+
+async def run_native_suite(
+    auth: Any,
+    redis: Any,
+    name: str,
+    cases: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """用 Agno Eval Suite 原生运行一组 Agent/Team 用例。"""
+    from agno.eval.suite import Case, arun_cases
+
+    model_config = await get_user_model_config(redis, auth.user.id) if redis is not None else None
+    factory = AgnoFactory()
+    judge_model = factory.build_model(model_config)
+    team = factory.create_agent(
+        user_id=str(auth.user.id),
+        team_id=f"eval-{auth.user.id}",
+        session_id=f"eval-suite-{__import__('uuid').uuid4().hex}",
+        tools=[],
+    )
+    native_cases = [
+        Case(
+            name=f"case-{index + 1}",
+            input=str(item.get("input") or ""),
+            team=team,
+            criteria=str(item.get("criteria") or "").strip() or None,
+            expected_tool_calls=tuple(item.get("expected_tool_calls") or []),
+            allow_additional_tool_calls=True,
+            judge_model=judge_model,
+        )
+        for index, item in enumerate(cases)
+    ]
+    result = await arun_cases(
+        native_cases,
+        name=name,
+        judge_model=judge_model,
+        default_timeout=120,
+    )
+    payload = result.to_dict()
+    eval_id = await save_eval_record(auth, "suite", name, cases, payload)
+    return {**payload, "eval_id": eval_id}

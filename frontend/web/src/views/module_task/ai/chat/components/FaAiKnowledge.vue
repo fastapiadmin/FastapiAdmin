@@ -86,6 +86,24 @@
         </div>
       </div>
 
+      <ElDivider class="knowledge-divider">Agent 评测套件</ElDivider>
+      <div class="knowledge-eval knowledge-eval--stack">
+        <ElInput
+          v-model="suiteCasesText"
+          type="textarea"
+          :rows="3"
+          size="small"
+          placeholder='[{"input":"介绍系统能力","criteria":"回答应准确","expected_tool_calls":[]}]'
+        />
+        <ElButton size="small" :loading="suiteLoading" @click="runSuite">运行套件</ElButton>
+      </div>
+      <div v-if="suiteResult" class="knowledge-eval__result">
+        <ElTag :type="suiteResult.failed ? 'danger' : 'success'" size="small">
+          {{ suiteResult.passed }} / {{ suiteResult.total }} 通过
+        </ElTag>
+        <span>{{ suiteResult.status }}</span>
+      </div>
+
       <ElDivider class="knowledge-divider">检索评测</ElDivider>
       <div class="knowledge-eval">
         <ElInput v-model="retrievalQuery" size="small" placeholder="问题" />
@@ -209,6 +227,9 @@ const retrievalQuery = ref("");
 const retrievalExpected = ref("");
 const retrievalLoading = ref(false);
 const retrievalResult = ref<AiRetrievalEval | null>(null);
+const suiteCasesText = ref("[]");
+const suiteLoading = ref(false);
+const suiteResult = ref<Record<string, any> | null>(null);
 const evalRecords = ref<AiEvalRecord[]>([]);
 const caseSetName = ref("");
 const caseSets = ref<AiEvalCaseSet[]>([]);
@@ -222,6 +243,28 @@ const form = reactive({
 const roleOptions = ref<Array<{ label: string; value: number }>>([]);
 const editName = ref("");
 const editing = computed(() => Boolean(editName.value));
+
+async function runSuite() {
+  let cases: Array<{ input: string; criteria?: string; expected_tool_calls?: string[] }>;
+  try {
+    cases = JSON.parse(suiteCasesText.value || "[]");
+    if (!Array.isArray(cases) || !cases.length) throw new Error("empty");
+  } catch {
+    ElMessage.error("评测用例必须是 JSON 数组");
+    return;
+  }
+  suiteLoading.value = true;
+  suiteResult.value = null;
+  try {
+    const res = await AiChatAPI.runEvalSuite({ name: "Agent 评测", cases });
+    suiteResult.value = res.data.data || null;
+    ElMessage.success("评测完成");
+  } catch {
+    ElMessage.error("评测失败，请检查模型和用例");
+  } finally {
+    suiteLoading.value = false;
+  }
+}
 
 async function load() {
   loading.value = true;

@@ -35,6 +35,7 @@ from .schema import (
     AiEvalCaseSetDeleteSchema,
     AiEvalCaseSetSchema,
     AiEvalDeleteSchema,
+    AiEvalSuiteSchema,
     AiKnowledgeAskSchema,
     AiKnowledgeDeleteSchema,
     AiKnowledgeIngestSchema,
@@ -1026,3 +1027,27 @@ async def websocket_chat_controller(websocket: WebSocket) -> None:
         # 未知异常
         logger.exception("WebSocket未知异常: {}", e)
         await _send_error_and_close(websocket, "服务器内部错误")
+
+
+@ChatRouter.post(
+    "/knowledge/eval/suite/run",
+    summary="使用 Agno Eval Suite 运行 Agent 评测",
+    response_model=ResponseSchema[dict],
+)
+async def run_eval_suite_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    data: Annotated[AiEvalSuiteSchema, Body()],
+) -> JSONResponse:
+    from app.modules.task.ai.chat.evaluation import run_native_suite
+
+    try:
+        result = await run_native_suite(
+            auth,
+            redis,
+            data.name,
+            [item.model_dump() for item in data.cases],
+        )
+    except RuntimeError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="Agent 评测完成")

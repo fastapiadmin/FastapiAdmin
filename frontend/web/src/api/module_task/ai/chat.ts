@@ -191,6 +191,18 @@ export const AiChatAPI = {
     });
   },
 
+  runEvalSuite(body: {
+    name?: string;
+    cases: Array<{ input: string; criteria?: string; expected_tool_calls?: string[] }>;
+  }) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/knowledge/eval/suite/run`,
+      method: "post",
+      data: body,
+      timeout: 180000,
+    });
+  },
+
   evaluateAnswer(body: {
     query: string;
     answer: string;
