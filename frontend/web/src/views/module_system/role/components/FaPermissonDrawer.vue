@@ -9,9 +9,28 @@
     @close="handleCancel"
   >
     <div class="drawer-perm-content flex flex-col flex-1 overflow-hidden">
+      <div class="role-perm-summary">
+        <div class="role-perm-summary__item">
+          <strong>{{ selectedPageCount }}</strong>
+          <span>已选页面</span>
+        </div>
+        <div class="role-perm-summary__item">
+          <strong>{{ selectedButtonCount }}</strong>
+          <span>功能按钮</span>
+        </div>
+        <div class="role-perm-summary__item">
+          <strong>{{ dataScopeLabel }}</strong>
+          <span>数据范围</span>
+        </div>
+        <div class="role-perm-summary__item">
+          <strong>{{ columnPageCount }}</strong>
+          <span>列权限页面</span>
+        </div>
+      </div>
+
       <ElContainer class="h-full min-h-0 flex-1">
         <!-- 数据权限 -->
-        <ElAside>
+        <ElAside width="250px">
           <div
             class="border-r border-r-(--el-border-color-lighter) b-r-solid h-full p-5 box-border"
           >
@@ -41,6 +60,7 @@
                     <ElOption :key="4" label="自定义部门及子部门" :value="4" />
                   </ElSelect>
                 </ElFormItem>
+                <div class="role-data-scope-hint">{{ dataScopeHint }}</div>
                 <ElFormItem v-if="permissionState.data_scope === 4" label="选择部门">
                   <ElTree
                     ref="deptTreeRef"
@@ -154,7 +174,7 @@ interface Emits {
 const emit = defineEmits<Emits>();
 
 const appStore = useAppStore();
-const drawerSize = computed(() => (appStore.device === DeviceEnum.DESKTOP ? "740px" : "90%"));
+const drawerSize = computed(() => (appStore.device === DeviceEnum.DESKTOP ? "980px" : "96%"));
 
 const drawerVisible = computed({
   get: () => props.modelValue,
@@ -240,6 +260,40 @@ function missingPageAccess(ids: number[]): string[] {
 }
 
 const pageAccessWarnings = computed(() => missingPageAccess(selectedMenuIds.value));
+const selectedPageCount = computed(() => countCheckedByType(2));
+const selectedButtonCount = computed(() => countCheckedByType(3));
+const columnPageCount = computed(() => Object.keys(columnPermissions.value).length);
+const dataScopeLabel = computed(
+  () =>
+    ({
+      1: "仅本人",
+      2: "本部门及以下",
+      3: "全部数据",
+      4: "自定义部门",
+    })[permissionState.value.data_scope] || "未设置"
+);
+const dataScopeHint = computed(
+  () =>
+    ({
+      1: "只能访问本人创建的数据",
+      2: "可访问本部门及下级部门数据",
+      3: "可访问系统内全部业务数据",
+      4: "按勾选部门范围访问数据",
+    })[permissionState.value.data_scope] || ""
+);
+
+function countCheckedByType(type: number): number {
+  const checked = new Set(selectedMenuIds.value);
+  let count = 0;
+  const walk = (nodes: MenuTable[]) => {
+    for (const node of nodes) {
+      if (node.type === type && node.id != null && checked.has(node.id)) count++;
+      walk(node.children || []);
+    }
+  };
+  walk(rawMenuTree.value);
+  return count;
+}
 
 function handleMenuCheckedChange(ids: number[]) {
   selectedMenuIds.value = ids;
@@ -346,3 +400,47 @@ onMounted(async () => {
   await init();
 });
 </script>
+
+<style scoped>
+.role-perm-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 20px 16px;
+}
+
+.role-perm-summary__item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+}
+
+.role-perm-summary__item strong {
+  font-size: 17px;
+  line-height: 1.2;
+  color: var(--el-text-color-primary);
+}
+
+.role-perm-summary__item span {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+
+.role-data-scope-hint {
+  margin: -8px 0 10px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+
+@media (max-width: 720px) {
+  .role-perm-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 12px;
+  }
+}
+</style>

@@ -3,7 +3,7 @@
     <div class="mb-3 flex items-center gap-3 shrink-0">
       <ElInput
         v-model="filterText"
-        placeholder="搜索菜单名称"
+        placeholder="搜索菜单/按钮/权限标识"
         clearable
         class="menu-tree-search-input"
         :prefix-icon="Search"
@@ -36,6 +36,9 @@
             <FaMenuRouteIcon v-if="data.icon" :icon="data.icon" />
             <span class="node-name" :class="{ 'is-dir': data.type === 1 }">
               {{ data.name }}
+            </span>
+            <span v-if="data.type === 3 && data.permission" class="node-perm">
+              {{ data.permission }}
             </span>
             <ElTag :type="nodeMeta(data)!.type" size="small" effect="plain" round>
               {{ nodeMeta(data)!.label }}
@@ -71,6 +74,7 @@ interface MenuNode {
   icon?: string;
   parent_id?: number;
   route_path?: string;
+  permission?: string;
   children?: MenuNode[];
 }
 
@@ -118,9 +122,12 @@ const expandedKeys = shallowRef<Set<number>>(new Set());
 
 const getNodesMap = () => treeRef.value?.store?.nodesMap as Record<number, TreeNode> | undefined;
 
-function filterNode(value: string, data: any) {
+function filterNode(value: string, data: MenuNode) {
   if (!value) return true;
-  return (data.name ?? "").toLowerCase().includes(value.toLowerCase());
+  const keyword = value.toLowerCase();
+  return [data.name, data.permission, data.route_path]
+    .filter(Boolean)
+    .some((item) => String(item).toLowerCase().includes(keyword));
 }
 
 function setAllExpanded(expanded: boolean) {
@@ -242,6 +249,20 @@ watch(filterText, (val) => {
 </script>
 
 <style scoped>
+.node-perm {
+  max-width: 220px;
+  padding: 1px 5px;
+  overflow: hidden;
+  font-family: var(--el-font-family-mono, monospace);
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--el-fill-color-lighter);
+  border-radius: 4px;
+}
+
 /* 例外：ElTree 无展开图标尺寸/叶子颜色公开属性 */
 :deep(.el-tree-node__expand-icon) {
   font-size: 16px;
