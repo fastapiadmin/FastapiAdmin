@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import time
-import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -146,21 +145,6 @@ def _check_permission(auth: AuthSchema, permission: str) -> bool:
     return permission in (getattr(auth, "permissions", None) or [])
 
 
-def _summary(spec: WriteToolSpec, arguments: dict[str, Any]) -> str:
-    if spec.name in {"pause_scheduled_job", "resume_scheduled_job"}:
-        action = "暂停" if spec.name.startswith("pause") else "恢复"
-        return f"将{action}定时任务 {arguments.get('job_id')}"
-    if spec.name == "add_ticket_comment":
-        content = str(arguments.get("content") or "")
-        preview = content[:30] + ("…" if len(content) > 30 else "")
-        return f"将给工单 #{arguments.get('ticket_id')} 添加评论「{preview}」"
-    if spec.name == "update_ticket_status":
-        labels = {0: "待处理", 1: "处理中", 2: "已完成", 3: "已关闭"}
-        return f"将工单 #{arguments.get('ticket_id')} 状态改为「{labels.get(arguments.get('status'), '未知')}」"
-    title = arguments.get("title") or "未命名工单"
-    return f"将创建工单「{title}」"
-
-
 async def save_paused_approval(
     redis: Any,
     auth: AuthSchema,
@@ -218,39 +202,6 @@ async def _confirm_native(auth: AuthSchema, redis: Any, confirmation_id: str, pa
     }
 
 
-async def propose_tool(
-    auth: AuthSchema,
-    redis: Any,
-    tool_name: str,
-    arguments: dict[str, Any],
-    session_id: str | None = None,
-) -> dict[str, Any]:
-    spec = WRITE_TOOLS.get(tool_name)
-    if not spec:
-        raise ValueError("不支持的工具")
-    if not _check_permission(auth, spec.permission):
-        raise PermissionError("没有执行该工具的权限")
-    data = spec.input_schema(**arguments).model_dump(mode="json")
-    user_id = str(auth.user.id) if auth.user else ""
-    confirmation_id = uuid.uuid4().hex
-    payload = {
-        "user_id": user_id,
-        "tool_name": tool_name,
-        "arguments": data,
-        "session_id": session_id,
-        "created_at": time.time(),
-    }
-    await redis.set(f"{_CONFIRM_KEY}{confirmation_id}", json.dumps(payload, ensure_ascii=False), ex=_CONFIRM_TTL)
-    return {
-        "confirmation_id": confirmation_id,
-        "tool_name": tool_name,
-        "risk": spec.risk,
-        "requires_confirmation": True,
-        "summary": _summary(spec, data),
-        "expires_in": _CONFIRM_TTL,
-    }
-
-
 async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> dict[str, Any]:
     key = f"{_CONFIRM_KEY}{confirmation_id}"
     raw = await redis.get(key)
@@ -261,35 +212,7 @@ async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> di
         raise PermissionError("确认不属于当前用户")
     if payload.get("native"):
         return await _confirm_native(auth, redis, confirmation_id, payload)
-    spec = WRITE_TOOLS.get(payload.get("tool_name"))
-    if not spec:
-        raise ValueError("工具已不可用")
-    await redis.delete(key)
-    started = time.perf_counter()
-    try:
-        result = await spec.handler(auth, payload.get("arguments") or {})
-    except Exception as exc:
-        await write_tool_audit(
-            auth,
-            tool_name=spec.name,
-            arguments=payload.get("arguments") or {},
-            result=None,
-            elapsed=time.perf_counter() - started,
-            error=f"{type(exc).__name__}: {exc}"[:300],
-            confirmed=True,
-            session_id=payload.get("session_id"),
-        )
-        raise
-    await write_tool_audit(
-        auth,
-        tool_name=spec.name,
-        arguments=payload.get("arguments") or {},
-        result=result,
-        elapsed=time.perf_counter() - started,
-        confirmed=True,
-        session_id=payload.get("session_id"),
-    )
-    return {"tool_name": spec.name, "status": "success", "result": result}
+    raise ValueError("旧确认已失效，请重新发起")
 
 
 def build_native_tools(auth: AuthSchema, session_id: str | None = None) -> list[Any]:
@@ -340,129 +263,6 @@ def build_native_tools(auth: AuthSchema, session_id: str | None = None) -> list[
     return tools
 
 
-def build_proposal_tools(
-    auth: AuthSchema, redis: Any, session_id: str | None = None
-) -> list[Any]:
-    """向模型暴露“发起确认”工具，不暴露真正执行函数。"""
-    from .registry import ReadonlyToolSpec
-
-    if not _check_permission(auth, "module_task:ai:chat:create"):
-        return []
-
-    async def propose_create_ticket(
-        title: str,
-        ticket_type: str = "suggestion",
-        summary: str | None = None,
-    ) -> dict[str, Any]:
-        """发起创建工单的确认请求，不直接创建工单。"""
-        try:
-            return await propose_tool(
-                auth,
-                redis,
-                "create_ticket",
-                {"title": title, "ticket_type": ticket_type, "summary": summary},
-                session_id=session_id,
-            )
-        except Exception as exc:
-            return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
-
-    async def propose_pause_scheduled_job(job_id: str) -> dict[str, Any]:
-        """发起暂停定时任务的确认请求，不直接暂停。"""
-        try:
-            return await propose_tool(
-                auth, redis, "pause_scheduled_job", {"job_id": job_id}, session_id=session_id
-            )
-        except Exception as exc:
-            return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
-
-    async def propose_resume_scheduled_job(job_id: str) -> dict[str, Any]:
-        """发起恢复定时任务的确认请求，不直接恢复。"""
-        try:
-            return await propose_tool(
-                auth, redis, "resume_scheduled_job", {"job_id": job_id}, session_id=session_id
-            )
-        except Exception as exc:
-            return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
-
-    async def propose_add_ticket_comment(ticket_id: int, content: str) -> dict[str, Any]:
-        """发起添加工单评论的确认请求，不直接写入评论。"""
-        try:
-            return await propose_tool(
-                auth,
-                redis,
-                "add_ticket_comment",
-                {"ticket_id": ticket_id, "content": content},
-                session_id=session_id,
-            )
-        except Exception as exc:
-            return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
-
-    async def propose_update_ticket_status(ticket_id: int, status: int) -> dict[str, Any]:
-        """发起更新工单状态的确认请求，不直接修改工单。"""
-        try:
-            return await propose_tool(
-                auth,
-                redis,
-                "update_ticket_status",
-                {"ticket_id": ticket_id, "status": status},
-                session_id=session_id,
-            )
-        except Exception as exc:
-            return {"error": f"发起确认失败: {type(exc).__name__}: {exc}"[:300]}
-
-    proposals: list[Any] = []
-    if _check_permission(auth, WRITE_TOOLS["pause_scheduled_job"].permission):
-        proposals.extend(
-            [
-                ReadonlyToolSpec(
-                    "propose_pause_scheduled_job",
-                    "发起暂停定时任务的确认请求；用户确认后才会真正暂停",
-                    propose_pause_scheduled_job,
-                    permission="module_task:cronjob:job:task",
-                    risk="dangerous",
-                    requires_confirmation=True,
-                ),
-                ReadonlyToolSpec(
-                    "propose_resume_scheduled_job",
-                    "发起恢复定时任务的确认请求；用户确认后才会真正恢复",
-                    propose_resume_scheduled_job,
-                    permission="module_task:cronjob:job:task",
-                    risk="dangerous",
-                    requires_confirmation=True,
-                ),
-            ]
-        )
-    proposals.extend(
-        [
-            ReadonlyToolSpec(
-                "propose_add_ticket_comment",
-                "发起给工单添加评论的确认请求；用户确认后才会真正写入",
-                propose_add_ticket_comment,
-                permission="module_task:ai:chat:create",
-                risk="write",
-                requires_confirmation=True,
-            ),
-            ReadonlyToolSpec(
-                "propose_update_ticket_status",
-                "发起更新工单状态的确认请求；用户确认后才会真正修改",
-                propose_update_ticket_status,
-                permission="module_task:ai:chat:create",
-                risk="write",
-                requires_confirmation=True,
-            ),
-            ReadonlyToolSpec(
-                "propose_create_ticket",
-                "发起创建工单的确认请求；用户确认后才会真正创建",
-                propose_create_ticket,
-                permission="module_task:ai:chat:create",
-                risk="write",
-                requires_confirmation=True,
-            ),
-        ]
-    )
-    return proposals
-
-
 async def list_pending_tools(auth: AuthSchema, redis: Any) -> list[dict[str, Any]]:
     """列出当前用户待确认的写操作（不清除令牌）。"""
     if not hasattr(redis, "scan_iter"):
@@ -486,12 +286,4 @@ async def list_pending_tools(auth: AuthSchema, redis: Any) -> list[dict[str, Any
                 "summary": f"Agno 待确认：{payload.get('tool_name')}",
                 "arguments": payload.get("arguments") or {},
             })
-            continue
-        spec = WRITE_TOOLS.get(payload.get("tool_name"))
-        pending.append({
-            "confirmation_id": str(key).split(":")[-1],
-            "tool_name": payload.get("tool_name"),
-            "summary": _summary(spec, payload.get("arguments") or {}) if spec else "",
-            "arguments": payload.get("arguments") or {},
-        })
     return pending

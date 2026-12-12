@@ -56,8 +56,6 @@ from .schema import (
     AiRetrievalEvalSchema,
     AiToolConfirmSchema,
     AiToolPendingSchema,
-    AiToolProposeOutSchema,
-    AiToolProposeSchema,
     AiToolSchema,
     ChatQuerySchema,
     ChatSessionCreateSchema,
@@ -857,27 +855,6 @@ async def list_pending_ai_tools_controller(
 
     result = await list_pending_tools(auth, redis)
     return SuccessResponse(data=result, msg="查询待确认操作成功")
-
-
-@ChatRouter.post(
-    "/tools/propose",
-    summary="发起 AI 写工具确认",
-    response_model=ResponseSchema[AiToolProposeOutSchema],
-)
-async def propose_ai_tool_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
-    redis: Annotated[Redis, Depends(redis_getter)],
-    data: Annotated[AiToolProposeSchema, Body(description="写工具与参数")],
-) -> JSONResponse:
-    from app.modules.task.ai.tools.write_tools import propose_tool
-
-    try:
-        result = await propose_tool(auth, redis, data.tool_name, data.arguments)
-    except PermissionError as exc:
-        raise CustomException(msg=str(exc)) from exc
-    except ValueError as exc:
-        raise CustomException(msg=str(exc)) from exc
-    return SuccessResponse(data=result, msg="已生成确认请求")
 
 
 @ChatRouter.post(

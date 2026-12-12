@@ -171,15 +171,8 @@ class AiModelConfigListResponse(BaseModel):
     active_id: str | None = Field(None, description="当前激活的配置项 ID；为空表示使用系统默认")
 
 
-class AiToolProposeSchema(BaseModel):
-    """AI 写工具确认发起请求"""
-
-    tool_name: str = Field(..., min_length=1, max_length=64, description="写工具名")
-    arguments: dict[str, Any] = Field(default_factory=dict, description="工具参数")
-
-
 class AiToolConfirmSchema(BaseModel):
-    """AI 写工具确认执行请求"""
+    """确认 Agno 暂停的写工具"""
 
     confirmation_id: str = Field(..., min_length=8, max_length=64, description="确认令牌")
 
@@ -191,17 +184,6 @@ class AiToolPendingSchema(BaseModel):
     tool_name: str
     summary: str
     arguments: dict[str, Any] = Field(default_factory=dict)
-
-
-class AiToolProposeOutSchema(BaseModel):
-    """AI 写工具确认预览"""
-
-    confirmation_id: str
-    tool_name: str
-    risk: str
-    requires_confirmation: bool
-    summary: str
-    expires_in: int
 
 
 class AiKnowledgeIngestSchema(BaseModel):
