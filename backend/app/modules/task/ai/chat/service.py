@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 from agno.exceptions import InputCheckError
-from agno.run.team import TeamRunOutput
+from agno.run.team import RunPausedEvent, TeamRunOutput
 from agno.session.team import TeamSession
 from redis.asyncio import Redis
 
@@ -249,6 +249,19 @@ class ChatService:
                         logger.info("用户主动停止生成: session_id={}", session_id)
                         return
                     event = str(getattr(chunk, "event", "") or "")
+                    if isinstance(chunk, RunPausedEvent) or event in {"TeamRunPaused", "RunPaused"}:
+                        from app.modules.task.ai.tools.write_tools import save_paused_approval
+
+                        saved = await save_paused_approval(
+                            self.redis,
+                            self.auth,
+                            run_id=getattr(chunk, "run_id", None),
+                            session_id=getattr(chunk, "session_id", None) or session_id,
+                            requirements=list(getattr(chunk, "requirements", None) or []),
+                        )
+                        if saved:
+                            yield "\n\n操作已暂停，等待确认。"
+                        return
                     if event in {"TeamToolCallStarted", "ToolCallStarted"}:
                         tool = getattr(chunk, "tool", None)
                         name = getattr(tool, "tool_name", None) or "工具"
@@ -304,13 +317,13 @@ class ChatService:
             return []
         from app.modules.task.ai.tools.audit import audit_tool
         from app.modules.task.ai.tools.registry import build_readonly_tools
-        from app.modules.task.ai.tools.write_tools import build_proposal_tools
+        from app.modules.task.ai.tools.write_tools import build_native_tools
 
-        specs = [
-            *build_readonly_tools(self.auth, self.redis),
-            *build_proposal_tools(self.auth, self.redis, session_id=session_id),
+        readonly = [
+            audit_tool(spec, self.auth, session_id=session_id)
+            for spec in build_readonly_tools(self.auth, self.redis)
         ]
-        return [audit_tool(spec, self.auth, session_id=session_id) for spec in specs]
+        return [*readonly, *build_native_tools(self.auth, session_id=session_id)]
 
     async def chat_non_stream(
         self,
@@ -347,6 +360,23 @@ class ChatService:
             logger.error(f"非流式对话失败: {e}", exc_info=True)
             return {
                 "response": "抱歉，AI 服务暂时不可用，请稍后重试",
+                "session_id": sid,
+                "function_calls": None,
+                "action": None,
+            }
+
+        if getattr(response, "is_paused", False):
+            from app.modules.task.ai.tools.write_tools import save_paused_approval
+
+            await save_paused_approval(
+                self.redis,
+                self.auth,
+                run_id=getattr(response, "run_id", None),
+                session_id=getattr(response, "session_id", None) or sid,
+                requirements=list(getattr(response, "requirements", None) or []),
+            )
+            return {
+                "response": "操作已暂停，等待确认。",
                 "session_id": sid,
                 "function_calls": None,
                 "action": None,

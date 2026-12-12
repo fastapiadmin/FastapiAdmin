@@ -29,7 +29,7 @@ def test_chat_tools_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(reg, "build_readonly_tools", lambda auth, redis: [Spec("fn")])
     tools = svc._chat_tools(True)
     assert len(tools) == 6
-    assert all(callable(tool) for tool in tools)
+    assert all(callable(tool) or hasattr(tool, "requires_confirmation") for tool in tools)
 
 
 def test_chat_tools_without_permissions_returns_empty() -> None:
@@ -50,7 +50,7 @@ def test_chat_tools_normal_user_gets_only_own_proposal() -> None:
     svc.redis = None
     tools = svc._chat_tools(True)
     assert len(tools) == 3
-    assert all(callable(tool) for tool in tools)
+    assert all(callable(tool) or hasattr(tool, "requires_confirmation") for tool in tools)
 
 
 async def test_model_config_service(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -418,4 +418,4 @@ async def test_ensure_session_and_tools(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(reg,"build_readonly_tools",lambda auth,redis: [SimpleNamespace(func="f")])
     tools = s._chat_tools(True)
     assert len(tools) == 6
-    assert all(callable(tool) for tool in tools)
+    assert all(callable(tool) or hasattr(tool, "requires_confirmation") for tool in tools)

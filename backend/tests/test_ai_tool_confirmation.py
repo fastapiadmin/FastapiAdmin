@@ -189,3 +189,13 @@ async def test_proposal_stores_session_id() -> None:
     raw = next(iter(redis.data.values()))
     payload = json.loads(raw)
     assert payload["session_id"] == "session-42"
+
+
+def test_native_write_tools_require_confirmation() -> None:
+    from app.modules.task.ai.tools.write_tools import build_native_tools
+
+    tools = build_native_tools(_auth())
+    names = {tool.name for tool in tools}
+    assert "create_ticket" in names
+    assert all(tool.requires_confirmation is True for tool in tools)
+    assert "pause_scheduled_job" not in names

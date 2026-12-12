@@ -211,7 +211,7 @@ def test_chat_service_tools_switch_off_keeps_behavior() -> None:
     assert service._chat_tools(False) == []
     enabled = service._chat_tools(True)
     assert len(enabled) == 19
-    assert all(callable(item) for item in enabled)
+    assert all(callable(item) or hasattr(item, "requires_confirmation") for item in enabled)
 
 
 def test_ai_tools_router_exposes_tools_listing() -> None:

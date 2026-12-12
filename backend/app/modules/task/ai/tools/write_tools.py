@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+from agno.tools.function import Function
 from pydantic import BaseModel, Field
 
 from app.core.base_schema import AuthSchema
@@ -160,6 +161,63 @@ def _summary(spec: WriteToolSpec, arguments: dict[str, Any]) -> str:
     return f"将创建工单「{title}」"
 
 
+async def save_paused_approval(
+    redis: Any,
+    auth: AuthSchema,
+    run_id: str | None,
+    session_id: str | None,
+    requirements: list[Any],
+) -> bool:
+    """保存 Agno 原生暂停 run 的产品索引，不保存执行状态。"""
+    if not run_id or not requirements or not hasattr(redis, "set"):
+        return False
+    first = requirements[0]
+    tool = getattr(first, "tool_execution", None)
+    payload = {
+        "native": True,
+        "user_id": str(auth.user.id) if auth.user else "",
+        "run_id": run_id,
+        "session_id": session_id,
+        "requirements": [item.to_dict() for item in requirements],
+        "tool_name": getattr(tool, "tool_name", "tool"),
+        "arguments": getattr(tool, "tool_args", {}) or {},
+    }
+    await redis.set(f"{_CONFIRM_KEY}{run_id}", json.dumps(payload, ensure_ascii=False), ex=_CONFIRM_TTL)
+    return True
+
+
+async def _confirm_native(auth: AuthSchema, redis: Any, confirmation_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    from agno.run.requirement import RunRequirement
+
+    from app.modules.task.ai.chat.crud import TEAM_ID, ChatSessionCRUD
+    from app.modules.task.ai.chat.service import AgnoFactory
+
+    session_id = str(payload.get("session_id") or "")
+    run_id = str(payload.get("run_id") or "")
+    requirements = [RunRequirement.from_dict(item) for item in payload.get("requirements") or []]
+    for requirement in requirements:
+        requirement.confirm()
+    crud = ChatSessionCRUD(auth)
+    team = AgnoFactory().create_agent(
+        user_id=auth.user.username or "user",
+        team_id=TEAM_ID,
+        session_id=session_id,
+        db=crud.db,
+        tools=build_native_tools(auth, session_id=session_id),
+    )
+    result = await team.acontinue_run(
+        run_id=run_id,
+        session_id=session_id,
+        requirements=requirements,
+    )
+    await redis.delete(f"{_CONFIRM_KEY}{confirmation_id}")
+    return {
+        "tool_name": payload.get("tool_name"),
+        "status": "success",
+        "result": str(getattr(result, "content", "") or ""),
+    }
+
+
 async def propose_tool(
     auth: AuthSchema,
     redis: Any,
@@ -201,6 +259,8 @@ async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> di
     payload = json.loads(raw)
     if payload.get("user_id") != str(auth.user.id):
         raise PermissionError("确认不属于当前用户")
+    if payload.get("native"):
+        return await _confirm_native(auth, redis, confirmation_id, payload)
     spec = WRITE_TOOLS.get(payload.get("tool_name"))
     if not spec:
         raise ValueError("工具已不可用")
@@ -230,6 +290,54 @@ async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> di
         session_id=payload.get("session_id"),
     )
     return {"tool_name": spec.name, "status": "success", "result": result}
+
+
+def build_native_tools(auth: AuthSchema, session_id: str | None = None) -> list[Any]:
+    """把真实写工具暴露给 Agno，由 Function.requires_confirmation 暂停。"""
+    tools: list[Function] = []
+    for spec in WRITE_TOOLS.values():
+        if not _check_permission(auth, spec.permission):
+            continue
+
+        async def entrypoint(_spec=spec, **kwargs: Any) -> Any:
+            data = _spec.input_schema(**kwargs).model_dump(mode="json")
+            started = time.perf_counter()
+            try:
+                result = await _spec.handler(auth, data)
+            except Exception as exc:
+                await write_tool_audit(
+                    auth,
+                    tool_name=_spec.name,
+                    arguments=data,
+                    result=None,
+                    elapsed=time.perf_counter() - started,
+                    error=f"{type(exc).__name__}: {exc}"[:300],
+                    confirmed=True,
+                    session_id=session_id,
+                )
+                raise
+            await write_tool_audit(
+                auth,
+                tool_name=_spec.name,
+                arguments=data,
+                result=result,
+                elapsed=time.perf_counter() - started,
+                confirmed=True,
+                session_id=session_id,
+            )
+            return result
+
+        tools.append(
+            Function(
+                name=spec.name,
+                description=spec.description,
+                parameters=spec.input_schema.model_json_schema(),
+                entrypoint=entrypoint,
+                requires_confirmation=True,
+                stop_after_tool_call=False,
+            )
+        )
+    return tools
 
 
 def build_proposal_tools(
@@ -370,6 +478,14 @@ async def list_pending_tools(auth: AuthSchema, redis: Any) -> list[dict[str, Any
         except (TypeError, ValueError):
             continue
         if str(payload.get("user_id")) != user_id:
+            continue
+        if payload.get("native"):
+            pending.append({
+                "confirmation_id": str(key).split(":")[-1],
+                "tool_name": payload.get("tool_name"),
+                "summary": f"Agno 待确认：{payload.get('tool_name')}",
+                "arguments": payload.get("arguments") or {},
+            })
             continue
         spec = WRITE_TOOLS.get(payload.get("tool_name"))
         pending.append({
