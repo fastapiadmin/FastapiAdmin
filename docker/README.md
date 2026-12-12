@@ -352,3 +352,33 @@ docker compose up -d --force-recreate backend
 ```
 
 未配置时任务会明确报错“未配置 OPENAI_API_KEY/OPENAI_MODEL”，不影响其他定时任务。
+
+## OpenTelemetry / Jaeger（可选）
+
+默认不启动，不影响现有部署。需要体验链路追踪时：
+
+```bash
+# 启动 Jaeger（仅本机端口）
+docker compose --profile observability up -d jaeger
+
+# 开启 FastAPI 原生 OTel，并指向 Jaeger
+# 在 docker/.env 增加：
+FASTAPI_OTEL_ENABLED=true
+FASTAPI_OTEL_AUTO_CONFIGURE=true
+OTEL_SERVICE_NAME=fastapiadmin
+OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
+
+docker compose up -d backend
+```
+
+本机查看：
+
+```text
+http://127.0.0.1:16686
+```
+
+服务端只绑定本机，不直接暴露公网；远程查看请用 SSH 隧道：
+
+```bash
+ssh -L 16686:127.0.0.1:16686 root@<server>
+```

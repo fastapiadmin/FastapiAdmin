@@ -110,6 +110,36 @@ services:
     networks:
       - app_network
 
+  # ==================== 可选：OpenTelemetry 可视化（Jaeger） ====================
+  # 默认不启动；需要时：
+  #   docker compose --profile observability up -d jaeger
+  # 后端设置 OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 后即可在 Jaeger UI 查看链路
+  jaeger:
+    container_name: jaeger
+    image: jaegertracing/all-in-one:1.62
+    restart: unless-stopped
+    platform: linux/amd64
+    profiles: ["observability"]
+    environment:
+      TZ: "Asia/Shanghai"
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:${JAEGER_UI_PORT:-16686}:16686"
+      - "127.0.0.1:${JAEGER_OTLP_PORT:-4318}:4318"
+    networks:
+      - app_network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+        reservations:
+          memory: 128m
+
   # ==================== 后端服务 ====================
   backend:
     container_name: backend
@@ -136,6 +166,15 @@ services:
       REDIS_DB_NAME: "1"
       # 日志级别
       LOGGER_LEVEL: "${LOGGER_LEVEL:-INFO}"
+      # FastAPI 原生 OpenTelemetry（默认关闭；需要时在服务器 .env 开启）
+      FASTAPI_OTEL_ENABLED: "${FASTAPI_OTEL_ENABLED:-false}"
+      FASTAPI_OTEL_CONSOLE_EXPORTER: "${FASTAPI_OTEL_CONSOLE_EXPORTER:-false}"
+      FASTAPI_OTEL_SERVICE_NAME: "${FASTAPI_OTEL_SERVICE_NAME:-fastapiadmin}"
+      FASTAPI_OTEL_METRICS: "${FASTAPI_OTEL_METRICS:-false}"
+      FASTAPI_OTEL_LOGS: "${FASTAPI_OTEL_LOGS:-false}"
+      FASTAPI_OTEL_OPERATION_SPANS: "${FASTAPI_OTEL_OPERATION_SPANS:-true}"
+      FASTAPI_OTEL_AUTO_CONFIGURE: "${FASTAPI_OTEL_AUTO_CONFIGURE:-false}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
       # 定时 AI 任务使用；只从服务器 .env 运行时注入，不打进镜像
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       OPENAI_BASE_URL: "${OPENAI_BASE_URL:-}"
