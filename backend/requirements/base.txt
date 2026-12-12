@@ -19,7 +19,6 @@ pypdf==6.1.1                          # PDF 知识库解析
 python-docx==1.2.0                    # Word 知识库解析
 opentelemetry-api==1.45.3             # Agno 3 要求 <1.46
 opentelemetry-sdk==1.45.3             # Agno 3 要求 <1.46
-openinference-instrumentation-agno==1.2.8  # Agno OpenTelemetry 自动埋点
 mcp==1.30.0                           # MCP 客户端（Agno MCPTools 兼容版本）
 psycopg[binary]==3.3.2                # 独立 PostgreSQL 向量库驱动
 greenlet==3.5.2                        # SQLAlchemy 异步必需
