@@ -42,6 +42,7 @@ def run(
         port=settings.SERVER_PORT,
         reload=settings.DEBUG,
         workers=settings.WORKERS,
+        root_path=settings.ROOT_PATH,
         log_config=None,
         timeout_graceful_shutdown=5,
     )

@@ -108,7 +108,7 @@ def register_static(app: FastAPI) -> None:
 def register_docs(app: FastAPI) -> None:
     """注册文档路由。"""
     swagger_ui_redirect_url = str(app.swagger_ui_oauth2_redirect_url)
-    root_openapi_url = str(app.root_path) + str(app.openapi_url)
+    root_openapi_url = str(settings.ROOT_PATH) + str(app.openapi_url)
 
     @app.get(swagger_ui_redirect_url, include_in_schema=False)
     async def swagger_ui_redirect():

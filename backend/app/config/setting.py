@@ -462,7 +462,6 @@ class Settings(BaseSettings):
             "summary": self.SUMMARY,
             "docs_url": None,
             "redoc_url": None,
-            "root_path": self.ROOT_PATH,
             "responses": {
                 200: {"description": "成功"},
                 400: {"description": "请求参数错误"},
