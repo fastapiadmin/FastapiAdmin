@@ -175,6 +175,7 @@
           <FaDescriptions
             v-if="detail?.trace"
             :column="2"
+            :span="1"
             :data="detail.trace"
             :items="traceItems"
           />
