@@ -1,8 +1,9 @@
+import json
 from collections.abc import Sequence
 from typing import Any
 
 from fastapi import UploadFile
-from sqlalchemy import update
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.setting import settings
@@ -41,6 +42,17 @@ _USER_PRELOAD = ["dept", "roles", "positions"]
 # 当前用户信息预加载：需完整嵌套关联
 _USER_CURRENT_PRELOAD = ["dept", "positions", "roles.menus", "roles.depts"]
 
+# 列权限 key -> 响应字段；未授权时置空，避免只靠前端隐藏
+_USER_COLUMN_FIELDS: dict[str, tuple[str, ...]] = {
+    "avatar": ("avatar",),
+    "username": ("username",),
+    "name": ("name",),
+    "status": ("status",),
+    "dept": ("dept_id", "dept_name"),
+    "gender": ("gender",),
+    "created_time": ("created_time",),
+}
+
 
 class UserService:
     """用户管理服务"""
@@ -49,6 +61,47 @@ class UserService:
         self.auth = auth
         self.db = db
 
+    async def _allowed_user_columns(self) -> set[str] | None:
+        """读取当前用户角色在 /system/user 的列权限；None 表示不限制。"""
+        if self.auth.user.is_superuser:
+            return None
+        rows = (
+            await self.db.execute(
+                text(
+                    "SELECT r.column_permissions FROM sys_role r "
+                    "JOIN sys_user_roles ur ON ur.role_id = r.id "
+                    "WHERE ur.user_id = :uid AND r.status = 0 AND r.is_deleted = 0"
+                ),
+                {"uid": self.auth.user.id},
+            )
+        ).all()
+        allowed: set[str] = set()
+        configured = False
+        for (value,) in rows:
+            if isinstance(value, str):
+                try:
+                    value = json.loads(value)
+                except (TypeError, ValueError):
+                    continue
+            if not isinstance(value, dict) or "/system/user" not in value:
+                continue
+            configured = True
+            columns = value.get("/system/user") or []
+            if isinstance(columns, list):
+                allowed.update(str(item) for item in columns)
+        return allowed if configured else None
+
+    @staticmethod
+    def _filter_user_columns(item: UserOutSchema, allowed: set[str] | None) -> None:
+        if allowed is None:
+            return
+        for key, fields in _USER_COLUMN_FIELDS.items():
+            if key in allowed:
+                continue
+            for field in fields:
+                if hasattr(item, field):
+                    setattr(item, field, None)
+
     async def detail(self, id: int) -> UserOutSchema:
         user = await UserCRUD(self.auth, self.db).get_or_404(id=id, preload=_USER_PRELOAD)
         result = UserOutSchema.model_validate(user)
@@ -56,6 +109,7 @@ class UserService:
             result.dept_name = user.dept.name
         result.role_ids = [r.id for r in user.roles]
         result.position_ids = [p.id for p in user.positions]
+        self._filter_user_columns(result, await self._allowed_user_columns())
         return result
 
     async def get_list(
@@ -70,6 +124,9 @@ class UserService:
                 item.dept_name = user.dept.name
             item.role_ids = [r.id for r in user.roles]
             item.position_ids = [p.id for p in user.positions]
+        allowed = await self._allowed_user_columns()
+        for item in result:
+            self._filter_user_columns(item, allowed)
         return result
 
     async def page(
@@ -95,6 +152,9 @@ class UserService:
             item.role_ids = [r.id for r in user.roles]
             item.position_ids = [p.id for p in user.positions]
             items.append(item)
+        allowed = await self._allowed_user_columns()
+        for item in items:
+            self._filter_user_columns(item, allowed)
         page_result.items = items
         return page_result  # type: ignore[return-value]
 
