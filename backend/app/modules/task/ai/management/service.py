@@ -10,6 +10,7 @@ from typing import Any
 from agno.workflow import Workflow
 from agno.workflow.condition import Condition
 from agno.workflow.loop import Loop
+from agno.workflow.router import Router
 from agno.workflow.step import Step
 from agno.workflow.types import HumanReview, StepInput, StepOutput, StepRequirement
 from sqlalchemy import select
@@ -686,7 +687,7 @@ class AiWorkflowService(_BaseService):
             if not isinstance(step, dict):
                 continue
             team_code = str(step.get("team_code") or "").strip()
-            if not team_code:
+            if not team_code and step.get("type") != "router":
                 continue
             try:
                 retry = max(0, min(int(step.get("retry") or 0), 3))
@@ -726,6 +727,109 @@ class AiWorkflowService(_BaseService):
                 _record.pop("error", None)
                 _record.update(status="success", content=content)
                 return StepOutput(content=content)
+
+            if step.get("type") == "router":
+                def make_router_executor(
+                    choice_code: str,
+                    choice_cfg: dict[str, Any],
+                    _step=step,
+                    _record=record,
+                ):
+                    async def router_execute(step_input: StepInput) -> StepOutput:
+                        base = (
+                            state["last_success"]
+                            or str(getattr(step_input, "previous_step_content", None) or "")
+                            or message
+                        )
+                        step_message = (
+                            str(choice_cfg.get("message") or "").strip()
+                            or str(_step.get("message") or "").strip()
+                            or base
+                        )
+                        _record["attempts"] = int(_record.get("attempts") or 0) + 1
+                        _record["status"] = "running"
+                        try:
+                            result = await AiTeamService(self.auth, self.db).run_by_code(
+                                choice_code, step_message, workflow_session, redis
+                            )
+                        except Exception as exc:
+                            _record.update(status="failed", error=str(exc))
+                            raise
+                        content = str(result.get("content") or "")
+                        state["last_success"] = content
+                        _record.pop("error", None)
+                        _record.update(status="success", content=content)
+                        return StepOutput(content=content)
+
+                    return router_execute
+
+                choice_defs = [item for item in (step.get("choices") or []) if isinstance(item, dict)]
+                choice_pairs: list[tuple[dict[str, Any], Step]] = []
+                for choice_index, choice in enumerate(choice_defs):
+                    choice_code = str(choice.get("team_code") or "").strip()
+                    if not choice_code:
+                        continue
+                    choice_pairs.append(
+                        (
+                            choice,
+                            Step(
+                                name=f"step_{index + 1}_choice_{choice_index + 1}",
+                                executor=make_router_executor(choice_code, choice),
+                            ),
+                        )
+                    )
+                default_step = None
+                default_def = step.get("default")
+                if isinstance(default_def, dict) and str(default_def.get("team_code") or "").strip():
+                    default_step = Step(
+                        name=f"step_{index + 1}_default",
+                        executor=make_router_executor(
+                            str(default_def.get("team_code")).strip(), default_def
+                        ),
+                    )
+                async def router_skip(
+                    step_input: StepInput,
+                    _record=record,
+                ) -> StepOutput:
+                    base = (
+                        state["last_success"]
+                        or str(getattr(step_input, "previous_step_content", None) or "")
+                        or message
+                    )
+                    _record.update(status="skipped", attempts=0)
+                    return StepOutput(content=base)
+
+                skip_step = Step(name=f"step_{index + 1}_skip", executor=router_skip)
+
+                def selector(
+                    step_input: StepInput,
+                    _pairs=choice_pairs,
+                    _default=default_step,
+                    _skip=skip_step,
+                ) -> list[Step]:
+                    base = (
+                        state["last_success"]
+                        or str(getattr(step_input, "previous_step_content", None) or "")
+                        or message
+                    )
+                    for choice, choice_step in _pairs:
+                        condition = choice.get("when")
+                        if not condition or self._condition_matches(condition, base):
+                            return [choice_step]
+                    return [_default or _skip]
+
+                choices = [item[1] for item in choice_pairs]
+                if default_step:
+                    choices.append(default_step)
+                choices.append(skip_step)
+                native_steps.append(
+                    Router(
+                        name=f"step_{index + 1}_router",
+                        choices=choices,
+                        selector=selector,
+                    )
+                )
+                continue
 
             if step.get("type") == "loop":
                 async def loop_execute(
