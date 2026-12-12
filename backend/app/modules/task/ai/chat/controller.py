@@ -627,6 +627,7 @@ async def upload_knowledge_controller(
 )
 async def ask_knowledge_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiKnowledgeAskSchema, Body()],
 ) -> JSONResponse:
@@ -733,6 +734,7 @@ async def search_knowledge_controller(
 )
 async def run_ops_digest_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
     from app.modules.task.ai.ops.workflow import run_ops_digest
@@ -1046,6 +1048,7 @@ async def websocket_chat_controller(websocket: WebSocket) -> None:
 )
 async def run_eval_suite_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiEvalSuiteSchema, Body()],
 ) -> JSONResponse:
