@@ -225,7 +225,7 @@ const pageLabels = {
   team: "智能团队",
   skill: "技能",
   mcp: "MCP 服务",
-  workflow: "AI Workflow",
+  workflow: "AI工作流",
 } as const;
 const pageIcons = {
   agent: "ri:robot-2-line",
@@ -605,6 +605,7 @@ const {
       if (props.mode === "agent") return ManagementAPI.listAgents(params);
       if (props.mode === "team") return ManagementAPI.listTeams(params);
       if (props.mode === "skill") return ManagementAPI.listSkills(params);
+      if (props.mode === "workflow") return ManagementAPI.listWorkflows(params);
       return ManagementAPI.listMcpServers(params);
     },
     apiParams: { page_no: 1, page_size: 10 },

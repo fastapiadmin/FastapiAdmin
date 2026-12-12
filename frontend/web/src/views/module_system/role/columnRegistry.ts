@@ -103,6 +103,13 @@ const registry: Record<string, ColumnDefinition[]> = {
     { key: "created_at", label: "创建时间" },
     { key: "updated_at", label: "更新时间" },
   ],
+  "/gencode": [
+    { key: "table_name", label: "表名称" },
+    { key: "table_comment", label: "表描述" },
+    { key: "class_name", label: "实体" },
+    { key: "created_time", label: "创建时间" },
+    { key: "updated_time", label: "更新时间" },
+  ],
   "/system/role": [
     { key: "name", label: "角色名称" },
     { key: "code", label: "角色编码" },
@@ -162,6 +169,20 @@ const registry: Record<string, ColumnDefinition[]> = {
     { key: "msg", label: "提示消息" },
   ],
 };
+
+const SERVER_ENFORCED_PATHS = new Set([
+  "/system/user",
+  "/system/role",
+  "/system/position",
+  "/system/dict",
+  "/system/notice",
+  "/system/version/list",
+  "/system/log",
+]);
+
+export function isColumnEnforced(path?: string | null): boolean {
+  return SERVER_ENFORCED_PATHS.has(normalizeColumnPath(path));
+}
 
 export function normalizeColumnPath(path?: string | null): string {
   if (!path) return "";

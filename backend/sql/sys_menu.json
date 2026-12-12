@@ -57,7 +57,7 @@
             "description": "初始化数据",
             "children": [
               {
-                "name": "新增",
+                "name": "新增用户管理",
                 "type": 3,
                 "icon": null,
                 "order": 1,
@@ -79,10 +79,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "编辑",
+                "name": "编辑用户管理",
                 "type": 3,
                 "icon": null,
                 "order": 2,
@@ -104,10 +105,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "删除",
+                "name": "删除用户管理",
                 "type": 3,
                 "icon": null,
                 "order": 3,
@@ -129,10 +131,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "状态变更",
+                "name": "变更用户管理状态",
                 "type": 3,
                 "icon": null,
                 "order": 4,
@@ -154,10 +157,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "导出",
+                "name": "导出用户管理",
                 "type": 3,
                 "icon": null,
                 "order": 5,
@@ -179,10 +183,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "导入",
+                "name": "导入用户管理",
                 "type": 3,
                 "icon": null,
                 "order": 6,
@@ -204,7 +209,8 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
                 "name": "下载导入模板",
@@ -229,10 +235,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "详情",
+                "name": "查看用户管理详情",
                 "type": 3,
                 "icon": null,
                 "order": 8,
@@ -254,10 +261,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查询",
+                "name": "查询用户管理",
                 "type": 3,
                 "icon": null,
                 "order": 9,
@@ -279,10 +287,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查看页面",
+                "name": "查看用户管理页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -309,7 +318,7 @@
                 "children": []
               },
               {
-                "name": "查询筛选",
+                "name": "筛选用户管理",
                 "type": 3,
                 "icon": null,
                 "order": 901,
@@ -365,7 +374,7 @@
             "description": "初始化数据",
             "children": [
               {
-                "name": "新增",
+                "name": "新增角色管理",
                 "type": 3,
                 "icon": null,
                 "order": 1,
@@ -387,10 +396,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "编辑",
+                "name": "编辑角色管理",
                 "type": 3,
                 "icon": null,
                 "order": 2,
@@ -412,10 +422,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "删除",
+                "name": "删除角色管理",
                 "type": 3,
                 "icon": null,
                 "order": 3,
@@ -437,10 +448,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "状态变更",
+                "name": "变更角色管理状态",
                 "type": 3,
                 "icon": null,
                 "order": 4,
@@ -462,10 +474,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "导出",
+                "name": "导出角色管理",
                 "type": 3,
                 "icon": null,
                 "order": 5,
@@ -487,10 +500,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "详情",
+                "name": "查看角色管理详情",
                 "type": 3,
                 "icon": null,
                 "order": 6,
@@ -512,10 +526,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查询",
+                "name": "查询角色管理",
                 "type": 3,
                 "icon": null,
                 "order": 7,
@@ -537,7 +552,8 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
                 "name": "分配权限",
@@ -562,10 +578,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查看页面",
+                "name": "查看角色管理页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -592,7 +609,7 @@
                 "children": []
               },
               {
-                "name": "查询筛选",
+                "name": "筛选角色管理",
                 "type": 3,
                 "icon": null,
                 "order": 901,
@@ -648,7 +665,7 @@
             "description": "初始化数据",
             "children": [
               {
-                "name": "新增",
+                "name": "新增部门管理",
                 "type": 3,
                 "icon": null,
                 "order": 1,
@@ -670,10 +687,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "编辑",
+                "name": "编辑部门管理",
                 "type": 3,
                 "icon": null,
                 "order": 2,
@@ -695,10 +713,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "删除",
+                "name": "删除部门管理",
                 "type": 3,
                 "icon": null,
                 "order": 3,
@@ -720,10 +739,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "状态变更",
+                "name": "变更部门管理状态",
                 "type": 3,
                 "icon": null,
                 "order": 4,
@@ -745,10 +765,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "详情",
+                "name": "查看部门管理详情",
                 "type": 3,
                 "icon": null,
                 "order": 5,
@@ -770,10 +791,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查询",
+                "name": "查询部门管理",
                 "type": 3,
                 "icon": null,
                 "order": 6,
@@ -795,10 +817,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查看页面",
+                "name": "查看部门管理页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -825,7 +848,7 @@
                 "children": []
               },
               {
-                "name": "查询筛选",
+                "name": "筛选部门管理",
                 "type": 3,
                 "icon": null,
                 "order": 901,
@@ -881,7 +904,7 @@
             "description": "初始化数据",
             "children": [
               {
-                "name": "新增",
+                "name": "新增岗位管理",
                 "type": 3,
                 "icon": null,
                 "order": 1,
@@ -903,10 +926,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "编辑",
+                "name": "编辑岗位管理",
                 "type": 3,
                 "icon": null,
                 "order": 2,
@@ -928,10 +952,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "删除",
+                "name": "删除岗位管理",
                 "type": 3,
                 "icon": null,
                 "order": 3,
@@ -953,10 +978,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "状态变更",
+                "name": "变更岗位管理状态",
                 "type": 3,
                 "icon": null,
                 "order": 4,
@@ -978,10 +1004,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "导出",
+                "name": "导出岗位管理",
                 "type": 3,
                 "icon": null,
                 "order": 5,
@@ -1003,10 +1030,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "详情",
+                "name": "查看岗位管理详情",
                 "type": 3,
                 "icon": null,
                 "order": 6,
@@ -1028,10 +1056,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查询",
+                "name": "查询岗位管理",
                 "type": 3,
                 "icon": null,
                 "order": 7,
@@ -1053,10 +1082,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查看页面",
+                "name": "查看岗位管理页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -1083,7 +1113,7 @@
                 "children": []
               },
               {
-                "name": "查询筛选",
+                "name": "筛选岗位管理",
                 "type": 3,
                 "icon": null,
                 "order": 901,
@@ -1139,7 +1169,7 @@
             "description": "初始化数据",
             "children": [
               {
-                "name": "新增",
+                "name": "新增菜单管理",
                 "type": 3,
                 "icon": null,
                 "order": 1,
@@ -1161,10 +1191,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "编辑",
+                "name": "编辑菜单管理",
                 "type": 3,
                 "icon": null,
                 "order": 2,
@@ -1186,10 +1217,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "删除",
+                "name": "删除菜单管理",
                 "type": 3,
                 "icon": null,
                 "order": 3,
@@ -1211,10 +1243,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "状态变更",
+                "name": "变更菜单管理状态",
                 "type": 3,
                 "icon": null,
                 "order": 4,
@@ -1236,10 +1269,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "详情",
+                "name": "查看菜单管理详情",
                 "type": 3,
                 "icon": null,
                 "order": 5,
@@ -1261,10 +1295,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查询",
+                "name": "查询菜单管理",
                 "type": 3,
                 "icon": null,
                 "order": 6,
@@ -1286,10 +1321,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查看页面",
+                "name": "查看菜单管理页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -1316,7 +1352,7 @@
                 "children": []
               },
               {
-                "name": "查询筛选",
+                "name": "筛选菜单管理",
                 "type": 3,
                 "icon": null,
                 "order": 901,
@@ -1400,7 +1436,7 @@
             "description": "初始化数据",
             "children": [
               {
-                "name": "新增",
+                "name": "新增字典类型",
                 "type": 3,
                 "icon": null,
                 "order": 1,
@@ -1422,10 +1458,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "编辑",
+                "name": "编辑字典类型",
                 "type": 3,
                 "icon": null,
                 "order": 2,
@@ -1447,10 +1484,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "删除",
+                "name": "删除字典类型",
                 "type": 3,
                 "icon": null,
                 "order": 3,
@@ -1472,10 +1510,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "状态变更",
+                "name": "变更字典类型状态",
                 "type": 3,
                 "icon": null,
                 "order": 5,
@@ -1497,10 +1536,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查询",
+                "name": "查询字典数据",
                 "type": 3,
                 "icon": null,
                 "order": 6,
@@ -1522,10 +1562,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "新增",
+                "name": "新增字典数据",
                 "type": 3,
                 "icon": null,
                 "order": 7,
@@ -1547,10 +1588,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "编辑",
+                "name": "编辑字典数据",
                 "type": 3,
                 "icon": null,
                 "order": 8,
@@ -1572,10 +1614,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "删除",
+                "name": "删除字典数据",
                 "type": 3,
                 "icon": null,
                 "order": 9,
@@ -1597,10 +1640,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "状态变更",
+                "name": "变更字典数据状态",
                 "type": 3,
                 "icon": null,
                 "order": 11,
@@ -1622,10 +1666,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "详情",
+                "name": "查看字典类型详情",
                 "type": 3,
                 "icon": null,
                 "order": 12,
@@ -1647,10 +1692,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查询",
+                "name": "查询字典类型",
                 "type": 3,
                 "icon": null,
                 "order": 13,
@@ -1672,10 +1718,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "详情",
+                "name": "查看字典数据详情",
                 "type": 3,
                 "icon": null,
                 "order": 14,
@@ -1697,10 +1744,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查看页面",
+                "name": "查看字典类型页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -1727,7 +1775,7 @@
                 "children": []
               },
               {
-                "name": "查询筛选",
+                "name": "筛选字典类型",
                 "type": 3,
                 "icon": null,
                 "order": 901,
@@ -1783,7 +1831,7 @@
             "description": "初始化数据",
             "children": [
               {
-                "name": "编辑",
+                "name": "编辑参数管理",
                 "type": 3,
                 "icon": null,
                 "order": 1,
@@ -1805,10 +1853,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查看页面",
+                "name": "查看参数管理页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -1864,7 +1913,7 @@
             "description": "初始化数据",
             "children": [
               {
-                "name": "查询",
+                "name": "查询版本管理",
                 "type": 3,
                 "icon": null,
                 "order": 1,
@@ -1886,10 +1935,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "新增",
+                "name": "新增版本管理",
                 "type": 3,
                 "icon": null,
                 "order": 2,
@@ -1911,10 +1961,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "编辑",
+                "name": "编辑版本管理",
                 "type": 3,
                 "icon": null,
                 "order": 3,
@@ -1936,10 +1987,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "删除",
+                "name": "删除版本管理",
                 "type": 3,
                 "icon": null,
                 "order": 4,
@@ -1961,10 +2013,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "详情",
+                "name": "查看版本管理详情",
                 "type": 3,
                 "icon": null,
                 "order": 5,
@@ -1986,10 +2039,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查看页面",
+                "name": "查看版本管理页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -2016,7 +2070,7 @@
                 "children": []
               },
               {
-                "name": "查询筛选",
+                "name": "筛选版本管理",
                 "type": 3,
                 "icon": null,
                 "order": 901,
@@ -2100,7 +2154,7 @@
             "description": "发布系统通知与公告",
             "children": [
               {
-                "name": "新增",
+                "name": "新增公告管理",
                 "type": 3,
                 "icon": null,
                 "order": 1,
@@ -2122,10 +2176,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "编辑",
+                "name": "编辑公告管理",
                 "type": 3,
                 "icon": null,
                 "order": 2,
@@ -2147,10 +2202,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "删除",
+                "name": "删除公告管理",
                 "type": 3,
                 "icon": null,
                 "order": 3,
@@ -2172,10 +2228,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "状态变更",
+                "name": "变更公告管理状态",
                 "type": 3,
                 "icon": null,
                 "order": 5,
@@ -2197,10 +2254,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "详情",
+                "name": "查看公告管理详情",
                 "type": 3,
                 "icon": null,
                 "order": 6,
@@ -2222,10 +2280,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查询",
+                "name": "查询公告管理",
                 "type": 3,
                 "icon": null,
                 "order": 5,
@@ -2247,10 +2306,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查看页面",
+                "name": "查看公告管理页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -2277,7 +2337,7 @@
                 "children": []
               },
               {
-                "name": "查询筛选",
+                "name": "筛选公告管理",
                 "type": 3,
                 "icon": null,
                 "order": 901,
@@ -2333,157 +2393,7 @@
             "description": "问题反馈与处理",
             "children": [
               {
-                "name": "查询",
-                "type": 3,
-                "icon": null,
-                "order": 1,
-                "permission": null,
-                "route_name": null,
-                "route_path": null,
-                "component_path": null,
-                "status": 0,
-                "keep_alive": true,
-                "hidden": false,
-                "always_show": false,
-                "title": "查询",
-                "params": null,
-                "affix": false,
-                "redirect": null,
-                "description": "初始化数据",
-                "link": null,
-                "is_iframe": false,
-                "is_hide_tab": false,
-                "active_path": null,
-                "show_badge": false,
-                "show_text_badge": null
-              },
-              {
-                "name": "新增",
-                "type": 3,
-                "icon": null,
-                "order": 2,
-                "permission": null,
-                "route_name": null,
-                "route_path": null,
-                "component_path": null,
-                "status": 0,
-                "keep_alive": true,
-                "hidden": false,
-                "always_show": false,
-                "title": "新增",
-                "params": null,
-                "affix": false,
-                "redirect": null,
-                "description": "初始化数据",
-                "link": null,
-                "is_iframe": false,
-                "is_hide_tab": false,
-                "active_path": null,
-                "show_badge": false,
-                "show_text_badge": null
-              },
-              {
-                "name": "编辑",
-                "type": 3,
-                "icon": null,
-                "order": 3,
-                "permission": null,
-                "route_name": null,
-                "route_path": null,
-                "component_path": null,
-                "status": 0,
-                "keep_alive": true,
-                "hidden": false,
-                "always_show": false,
-                "title": "编辑",
-                "params": null,
-                "affix": false,
-                "redirect": null,
-                "description": "初始化数据",
-                "link": null,
-                "is_iframe": false,
-                "is_hide_tab": false,
-                "active_path": null,
-                "show_badge": false,
-                "show_text_badge": null
-              },
-              {
-                "name": "删除",
-                "type": 3,
-                "icon": null,
-                "order": 4,
-                "permission": null,
-                "route_name": null,
-                "route_path": null,
-                "component_path": null,
-                "status": 0,
-                "keep_alive": true,
-                "hidden": false,
-                "always_show": false,
-                "title": "删除",
-                "params": null,
-                "affix": false,
-                "redirect": null,
-                "description": "初始化数据",
-                "link": null,
-                "is_iframe": false,
-                "is_hide_tab": false,
-                "active_path": null,
-                "show_badge": false,
-                "show_text_badge": null
-              },
-              {
-                "name": "详情",
-                "type": 3,
-                "icon": null,
-                "order": 5,
-                "permission": null,
-                "route_name": null,
-                "route_path": null,
-                "component_path": null,
-                "status": 0,
-                "keep_alive": true,
-                "hidden": false,
-                "always_show": false,
-                "title": "详情",
-                "params": null,
-                "affix": false,
-                "redirect": null,
-                "description": "初始化数据",
-                "link": null,
-                "is_iframe": false,
-                "is_hide_tab": false,
-                "active_path": null,
-                "show_badge": false,
-                "show_text_badge": null
-              },
-              {
-                "name": "导出",
-                "type": 3,
-                "icon": null,
-                "order": 6,
-                "permission": null,
-                "route_name": null,
-                "route_path": null,
-                "component_path": null,
-                "status": 0,
-                "keep_alive": true,
-                "hidden": false,
-                "always_show": false,
-                "title": "导出",
-                "params": null,
-                "affix": false,
-                "redirect": null,
-                "description": "初始化数据",
-                "link": null,
-                "is_iframe": false,
-                "is_hide_tab": false,
-                "active_path": null,
-                "show_badge": false,
-                "show_text_badge": null
-              },
-              {
-                "name": "查看页面",
+                "name": "查看工单管理页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -2510,7 +2420,7 @@
                 "children": []
               },
               {
-                "name": "查询",
+                "name": "查询工单管理",
                 "type": 3,
                 "icon": null,
                 "order": 901,
@@ -2537,7 +2447,7 @@
                 "children": []
               },
               {
-                "name": "查询筛选",
+                "name": "筛选工单管理",
                 "type": 3,
                 "icon": null,
                 "order": 902,
@@ -2728,7 +2638,7 @@
             "description": "初始化数据",
             "children": [
               {
-                "name": "删除",
+                "name": "删除日志管理",
                 "type": 3,
                 "icon": null,
                 "order": 1,
@@ -2750,10 +2660,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "导出",
+                "name": "导出日志管理",
                 "type": 3,
                 "icon": null,
                 "order": 2,
@@ -2775,10 +2686,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "详情",
+                "name": "查看日志管理详情",
                 "type": 3,
                 "icon": null,
                 "order": 3,
@@ -2800,10 +2712,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "查询",
+                "name": "查询操作日志",
                 "type": 3,
                 "icon": null,
                 "order": 4,
@@ -2825,7 +2738,8 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
                 "name": "登录日志删除",
@@ -2850,10 +2764,11 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
-                "name": "登录日志查询",
+                "name": "查询登录日志",
                 "type": 3,
                 "icon": null,
                 "order": 6,
@@ -2875,7 +2790,8 @@
                 "is_hide_tab": false,
                 "active_path": null,
                 "show_badge": false,
-                "show_text_badge": null
+                "show_text_badge": null,
+                "children": []
               },
               {
                 "name": "文件上传",
@@ -2900,7 +2816,8 @@
                 "active_path": null,
                 "show_badge": false,
                 "show_text_badge": null,
-                "description": "公共文件上传权限：头像 / 物品图片 / 凭证等共享上传接口"
+                "description": "公共文件上传权限：头像 / 物品图片 / 凭证等共享上传接口",
+                "children": []
               },
               {
                 "name": "文件下载",
@@ -2925,10 +2842,11 @@
                 "active_path": null,
                 "show_badge": false,
                 "show_text_badge": null,
-                "description": "公共文件下载权限：物品图片 / 凭证 / 导出附件等共享下载接口"
+                "description": "公共文件下载权限：物品图片 / 凭证 / 导出附件等共享下载接口",
+                "children": []
               },
               {
-                "name": "查看页面",
+                "name": "查看日志管理页面",
                 "type": 3,
                 "icon": null,
                 "order": 900,
@@ -2955,7 +2873,7 @@
                 "children": []
               },
               {
-                "name": "查询筛选",
+                "name": "筛选日志管理",
                 "type": 3,
                 "icon": null,
                 "order": 901,
@@ -3069,10 +2987,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "查看页面",
+            "name": "查看在线用户页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -3099,7 +3018,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选在线用户",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -3126,7 +3045,7 @@
             "children": []
           },
           {
-            "name": "查询",
+            "name": "查询在线用户",
             "type": 3,
             "icon": null,
             "order": 902,
@@ -3187,7 +3106,7 @@
         "show_text_badge": null,
         "children": [
           {
-            "name": "查看页面",
+            "name": "查看服务器监控页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -3214,7 +3133,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选服务器监控",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -3241,7 +3160,7 @@
             "children": []
           },
           {
-            "name": "查询",
+            "name": "查询服务器监控",
             "type": 3,
             "icon": null,
             "order": 902,
@@ -3312,10 +3231,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "详情",
+            "name": "查看缓存监控详情",
             "type": 3,
             "icon": null,
             "order": 2,
@@ -3337,10 +3257,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "查看页面",
+            "name": "查看缓存监控页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -3367,7 +3288,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选缓存监控",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -3394,7 +3315,7 @@
             "children": []
           },
           {
-            "name": "查询",
+            "name": "查询缓存监控",
             "type": 3,
             "icon": null,
             "order": 902,
@@ -3503,7 +3424,7 @@
         "description": "代码生成",
         "children": [
           {
-            "name": "查询",
+            "name": "查询代码生成",
             "type": 3,
             "icon": null,
             "order": 1,
@@ -3525,10 +3446,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "新增",
+            "name": "新增代码生成",
             "type": 3,
             "icon": null,
             "order": 2,
@@ -3550,10 +3472,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "编辑",
+            "name": "编辑代码生成",
             "type": 3,
             "icon": null,
             "order": 3,
@@ -3575,10 +3498,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "删除",
+            "name": "删除代码生成",
             "type": 3,
             "icon": null,
             "order": 4,
@@ -3600,10 +3524,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "导入",
+            "name": "导入代码生成",
             "type": 3,
             "icon": null,
             "order": 5,
@@ -3625,7 +3550,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "批量生成代码",
@@ -3650,7 +3576,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "生成代码到指定路径",
@@ -3675,10 +3602,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "查询",
+            "name": "查询数据库表",
             "type": 3,
             "icon": null,
             "order": 8,
@@ -3700,7 +3628,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "同步数据库",
@@ -3725,10 +3654,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "查看页面",
+            "name": "查看代码生成页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -3755,7 +3685,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选代码生成",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -3859,7 +3789,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "调度器-控制调度器",
@@ -3884,7 +3815,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "调度器-执行",
@@ -3909,7 +3841,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "调度器-删除",
@@ -3934,7 +3867,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "调度器-详情",
@@ -3959,7 +3893,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "节点-新增",
@@ -3984,7 +3919,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "节点-调试节点",
@@ -4009,7 +3945,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "节点-编辑",
@@ -4034,7 +3971,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "节点-删除节点",
@@ -4059,7 +3997,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "节点-详情",
@@ -4084,7 +4023,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "节点-查询",
@@ -4109,10 +4049,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "查看页面",
+            "name": "查看定时任务页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -4139,7 +4080,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选定时任务",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -4200,7 +4141,7 @@
         "show_text_badge": null,
         "children": [
           {
-            "name": "查询",
+            "name": "查询流程编排",
             "type": 3,
             "icon": null,
             "order": 1,
@@ -4222,10 +4163,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "新增",
+            "name": "新增流程编排",
             "type": 3,
             "icon": null,
             "order": 2,
@@ -4247,10 +4189,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "修改",
+            "name": "编辑流程编排",
             "type": 3,
             "icon": null,
             "order": 3,
@@ -4272,10 +4215,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "删除",
+            "name": "删除流程编排",
             "type": 3,
             "icon": null,
             "order": 4,
@@ -4297,7 +4241,8 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
             "name": "发起",
@@ -4322,10 +4267,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "查看页面",
+            "name": "查看流程编排页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -4352,7 +4298,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选流程编排",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -4401,7 +4347,7 @@
         "description": "AI智能助手",
         "children": [
           {
-            "name": "查询",
+            "name": "查询AI智能助手",
             "type": 3,
             "icon": null,
             "order": 2,
@@ -4423,10 +4369,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "详情",
+            "name": "查看AI智能助手详情",
             "type": 3,
             "icon": null,
             "order": 3,
@@ -4448,10 +4395,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "新增",
+            "name": "新增AI智能助手",
             "type": 3,
             "icon": null,
             "order": 4,
@@ -4473,10 +4421,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "编辑",
+            "name": "编辑AI智能助手",
             "type": 3,
             "icon": null,
             "order": 5,
@@ -4498,10 +4447,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "删除",
+            "name": "删除AI智能助手",
             "type": 3,
             "icon": null,
             "order": 6,
@@ -4523,10 +4473,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "查看页面",
+            "name": "查看AI智能助手页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -4553,7 +4504,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选AI智能助手",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -4608,11 +4559,11 @@
         "description": "AI 会话记录管理",
         "children": [
           {
-            "name": "查询",
+            "name": "查询AI 会话记录",
             "type": 3,
             "icon": null,
             "order": 1,
-            "permission": "module_task:ai:chat:query",
+            "permission": "module_task:ai:memory:query",
             "route_name": null,
             "route_path": null,
             "component_path": null,
@@ -4630,39 +4581,15 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "详情",
-            "type": 3,
-            "icon": null,
-            "order": 2,
-            "permission": "module_task:ai:chat:detail",
-            "route_name": null,
-            "route_path": null,
-            "component_path": null,
-            "status": 0,
-            "keep_alive": true,
-            "hidden": false,
-            "always_show": false,
-            "title": "详情",
-            "params": null,
-            "affix": false,
-            "redirect": null,
-            "description": "会话记忆详情",
-            "link": null,
-            "is_iframe": false,
-            "is_hide_tab": false,
-            "active_path": null,
-            "show_badge": false,
-            "show_text_badge": null
-          },
-          {
-            "name": "删除",
+            "name": "删除AI 会话记录",
             "type": 3,
             "icon": null,
             "order": 3,
-            "permission": "module_task:ai:chat:delete",
+            "permission": "module_task:ai:memory:delete",
             "route_name": null,
             "route_path": null,
             "component_path": null,
@@ -4680,10 +4607,11 @@
             "is_hide_tab": false,
             "active_path": null,
             "show_badge": false,
-            "show_text_badge": null
+            "show_text_badge": null,
+            "children": []
           },
           {
-            "name": "查看页面",
+            "name": "查看AI 会话记录页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -4710,7 +4638,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选AI 会话记录",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -4772,7 +4700,7 @@
         "show_text_badge": null,
         "children": [
           {
-            "name": "查看页面",
+            "name": "查看智能体页面",
             "type": 3,
             "icon": null,
             "order": 1,
@@ -4799,7 +4727,7 @@
             "children": []
           },
           {
-            "name": "查询",
+            "name": "查询智能体",
             "type": 3,
             "icon": null,
             "order": 2,
@@ -4826,7 +4754,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选智能体",
             "type": 3,
             "icon": null,
             "order": 3,
@@ -4853,7 +4781,7 @@
             "children": []
           },
           {
-            "name": "新增",
+            "name": "新增智能体",
             "type": 3,
             "icon": null,
             "order": 4,
@@ -4880,7 +4808,7 @@
             "children": []
           },
           {
-            "name": "编辑",
+            "name": "编辑智能体",
             "type": 3,
             "icon": null,
             "order": 5,
@@ -4907,7 +4835,7 @@
             "children": []
           },
           {
-            "name": "删除",
+            "name": "删除智能体",
             "type": 3,
             "icon": null,
             "order": 6,
@@ -4962,7 +4890,7 @@
         "show_text_badge": null,
         "children": [
           {
-            "name": "查看页面",
+            "name": "查看智能团队页面",
             "type": 3,
             "icon": null,
             "order": 1,
@@ -4989,7 +4917,7 @@
             "children": []
           },
           {
-            "name": "查询",
+            "name": "查询团队",
             "type": 3,
             "icon": null,
             "order": 2,
@@ -5016,7 +4944,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选智能团队",
             "type": 3,
             "icon": null,
             "order": 3,
@@ -5043,7 +4971,7 @@
             "children": []
           },
           {
-            "name": "新增",
+            "name": "新增团队",
             "type": 3,
             "icon": null,
             "order": 4,
@@ -5070,7 +4998,7 @@
             "children": []
           },
           {
-            "name": "编辑",
+            "name": "编辑团队",
             "type": 3,
             "icon": null,
             "order": 5,
@@ -5097,7 +5025,7 @@
             "children": []
           },
           {
-            "name": "删除",
+            "name": "删除团队",
             "type": 3,
             "icon": null,
             "order": 6,
@@ -5124,7 +5052,7 @@
             "children": []
           },
           {
-            "name": "运行",
+            "name": "运行团队",
             "type": 3,
             "icon": null,
             "order": 7,
@@ -5179,7 +5107,7 @@
         "show_text_badge": null,
         "children": [
           {
-            "name": "查看页面",
+            "name": "查看技能页面",
             "type": 3,
             "icon": null,
             "order": 1,
@@ -5206,7 +5134,7 @@
             "children": []
           },
           {
-            "name": "查询",
+            "name": "查询技能",
             "type": 3,
             "icon": null,
             "order": 2,
@@ -5233,7 +5161,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选技能",
             "type": 3,
             "icon": null,
             "order": 3,
@@ -5260,7 +5188,7 @@
             "children": []
           },
           {
-            "name": "新增",
+            "name": "新增技能",
             "type": 3,
             "icon": null,
             "order": 4,
@@ -5287,7 +5215,7 @@
             "children": []
           },
           {
-            "name": "编辑",
+            "name": "编辑技能",
             "type": 3,
             "icon": null,
             "order": 5,
@@ -5314,7 +5242,7 @@
             "children": []
           },
           {
-            "name": "删除",
+            "name": "删除技能",
             "type": 3,
             "icon": null,
             "order": 6,
@@ -5369,7 +5297,7 @@
         "show_text_badge": null,
         "children": [
           {
-            "name": "查看页面",
+            "name": "查看MCP 服务页面",
             "type": 3,
             "icon": null,
             "order": 1,
@@ -5396,7 +5324,7 @@
             "children": []
           },
           {
-            "name": "查询",
+            "name": "查询 MCP",
             "type": 3,
             "icon": null,
             "order": 2,
@@ -5423,7 +5351,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选MCP 服务",
             "type": 3,
             "icon": null,
             "order": 3,
@@ -5450,7 +5378,7 @@
             "children": []
           },
           {
-            "name": "新增",
+            "name": "新增 MCP",
             "type": 3,
             "icon": null,
             "order": 4,
@@ -5477,7 +5405,7 @@
             "children": []
           },
           {
-            "name": "编辑",
+            "name": "编辑 MCP",
             "type": 3,
             "icon": null,
             "order": 5,
@@ -5504,7 +5432,7 @@
             "children": []
           },
           {
-            "name": "删除",
+            "name": "删除 MCP",
             "type": 3,
             "icon": null,
             "order": 6,
@@ -5559,7 +5487,7 @@
         "show_text_badge": null,
         "children": [
           {
-            "name": "查看页面",
+            "name": "查看AI 运行记录页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -5586,7 +5514,7 @@
             "children": []
           },
           {
-            "name": "查询",
+            "name": "查询AI 运行记录",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -5613,7 +5541,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选AI 运行记录",
             "type": 3,
             "icon": null,
             "order": 902,
@@ -5642,7 +5570,7 @@
         ]
       },
       {
-        "name": "AI Workflow",
+        "name": "AI工作流",
         "type": 2,
         "icon": "ri:flow-chart",
         "order": 38,
@@ -5655,11 +5583,11 @@
         "keep_alive": true,
         "hidden": false,
         "always_show": false,
-        "title": "AI Workflow",
+        "title": "AI工作流",
         "params": null,
         "affix": false,
         "redirect": null,
-        "description": "AI Workflow",
+        "description": "AI工作流",
         "link": null,
         "is_iframe": false,
         "is_hide_tab": false,
@@ -5668,7 +5596,7 @@
         "show_text_badge": null,
         "children": [
           {
-            "name": "查看页面",
+            "name": "查看AI工作流页面",
             "type": 3,
             "icon": null,
             "order": 900,
@@ -5695,7 +5623,7 @@
             "children": []
           },
           {
-            "name": "查询",
+            "name": "查询AI工作流",
             "type": 3,
             "icon": null,
             "order": 901,
@@ -5722,7 +5650,7 @@
             "children": []
           },
           {
-            "name": "查询筛选",
+            "name": "筛选AI工作流",
             "type": 3,
             "icon": null,
             "order": 902,
@@ -5749,7 +5677,7 @@
             "children": []
           },
           {
-            "name": "新增",
+            "name": "新增AI工作流",
             "type": 3,
             "icon": null,
             "order": 903,
@@ -5776,7 +5704,7 @@
             "children": []
           },
           {
-            "name": "编辑",
+            "name": "编辑AI工作流",
             "type": 3,
             "icon": null,
             "order": 904,
@@ -5803,7 +5731,7 @@
             "children": []
           },
           {
-            "name": "删除",
+            "name": "删除AI工作流",
             "type": 3,
             "icon": null,
             "order": 905,

@@ -151,6 +151,7 @@ async def save_paused_approval(
     run_id: str | None,
     session_id: str | None,
     requirements: list[Any],
+    model_config: dict[str, Any] | None = None,
 ) -> bool:
     """持久化 Agno 暂停 run 的产品索引；Agno 仍是状态源。"""
     if not run_id or not requirements:
@@ -175,6 +176,7 @@ async def save_paused_approval(
                 tool_name=tool_name,
                 arguments=arguments,
                 requirements=payload,
+                model_config=model_config,
                 summary=f"Agno 待确认：{tool_name}",
                 status="pending",
                 expires_at=datetime.now(UTC) + timedelta(seconds=_CONFIRM_TTL),
@@ -201,6 +203,7 @@ async def _confirm_native(auth: AuthSchema, redis: Any, confirmation_id: str, pa
         team_id=TEAM_ID,
         session_id=session_id,
         db=crud.db,
+        model_config=payload.get("model_config"),
         tools=build_native_tools(auth, session_id=session_id),
     )
     result = await team.acontinue_run(
@@ -256,6 +259,7 @@ async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> di
             "run_id": row.agno_run_id,
             "session_id": row.session_id,
             "requirements": row.requirements or [],
+            "model_config": row.model_config,
             "tool_name": row.tool_name,
             "arguments": row.arguments or {},
         }

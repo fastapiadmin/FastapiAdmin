@@ -81,10 +81,16 @@
         @close="handleCloseDialog"
         @confirm="handleSubmit()"
         size="xl"
+        width="min(1180px, 96vw)"
       >
         <template v-if="dialogVisible.type === 'detail'">
           <div class="session-detail-body">
-            <FaDescriptions :column="4" :data="detailFormData" :items="memoryDetailItems">
+            <FaDescriptions
+              :column="2"
+              label-width="92px"
+              :data="detailFormData"
+              :items="memoryDetailItems"
+            >
               <template #metadata="{ row }">
                 <ElScrollbar v-if="row?.metadata" max-height="min(140px, 18vh)">
                   <pre class="m-0">{{ JSON.stringify(row?.metadata, null, 2) }}</pre>
@@ -375,8 +381,8 @@ const detailFormData = ref<Partial<ChatSessionDetail>>({});
 
 const memoryDetailItems: import("@/components/display/fa-descriptions/index.vue").DescriptionsItem[] =
   [
-    { label: "会话ID", prop: "session_id" },
-    { label: "标题", prop: "title", span: 4 },
+    { label: "会话ID", prop: "session_id", span: 2 },
+    { label: "标题", prop: "title", span: 1 },
     { label: "用户ID", prop: "user_id", span: 1 },
     { label: "团队ID", prop: "team_id", span: 1 },
     { label: "部门名称", prop: "team_name", span: 1 },
@@ -384,8 +390,8 @@ const memoryDetailItems: import("@/components/display/fa-descriptions/index.vue"
     { label: "创建时间", prop: "created_time", span: 1 },
     { label: "更新时间", prop: "updated_time", span: 1 },
     { label: "消息数量", prop: "message_count", span: 1 },
-    { label: "会话摘要", prop: "summary", span: 4 },
-    { label: "元数据", prop: "metadata", slot: "metadata", span: 4 },
+    { label: "会话摘要", prop: "summary", span: 2 },
+    { label: "元数据", prop: "metadata", slot: "metadata", span: 2 },
   ];
 
 const rules = reactive({

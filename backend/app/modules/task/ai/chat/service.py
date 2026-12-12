@@ -258,6 +258,7 @@ class ChatService:
                             run_id=getattr(chunk, "run_id", None),
                             session_id=getattr(chunk, "session_id", None) or session_id,
                             requirements=list(getattr(chunk, "requirements", None) or []),
+                            model_config=model_config,
                         )
                         if saved:
                             yield "\n\n操作已暂停，等待确认。"
@@ -374,6 +375,7 @@ class ChatService:
                 run_id=getattr(response, "run_id", None),
                 session_id=getattr(response, "session_id", None) or sid,
                 requirements=list(getattr(response, "requirements", None) or []),
+                model_config=model_config,
             )
             return {
                 "response": "操作已暂停，等待确认。",
