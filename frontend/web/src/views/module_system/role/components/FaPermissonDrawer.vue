@@ -90,11 +90,30 @@
               :checked-ids="menuCheckedIds"
               :loading="loading"
               @change="handleMenuCheckedChange"
+              @column="openColumnDialog"
             />
           </div>
         </ElMain>
       </ElContainer>
     </div>
+
+    <ElDialog
+      v-model="columnDialogVisible"
+      :title="`列权限：${columnMenu?.name || ''}`"
+      width="min(520px, 92vw)"
+      append-to-body
+    >
+      <div class="role-column-help">勾选该角色在表格中可见的列；全部取消表示隐藏所有数据列。</div>
+      <ElCheckboxGroup v-model="columnSelection" class="role-column-list">
+        <ElCheckbox v-for="option in columnOptions" :key="option.key" :value="option.key">
+          {{ option.label }}
+        </ElCheckbox>
+      </ElCheckboxGroup>
+      <template #footer>
+        <ElButton @click="columnDialogVisible = false">取消</ElButton>
+        <ElButton type="primary" @click="saveColumnDialog">保存</ElButton>
+      </template>
+    </ElDialog>
 
     <template #footer>
       <div class="dialog-footer">
@@ -115,6 +134,11 @@ import { useUserStore, useAppStore } from "@stores";
 import { ElMessage, ElMessageBox, ElTree } from "element-plus";
 import type FaMenuTreeTable from "@/components/navigation/fa-menu-tree-table/index.vue";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
+import {
+  getColumnDefinitions,
+  normalizeColumnPath,
+  type ColumnDefinition,
+} from "../columnRegistry";
 
 const props = defineProps<{
   roleName: string;
@@ -146,6 +170,11 @@ const selectedMenuIds = ref<number[]>([]);
 const deptTree = ref<DeptTable[]>([]);
 const deptTreeRef = ref<InstanceType<typeof ElTree>>();
 const menuTreeTableRef = ref<InstanceType<typeof FaMenuTreeTable>>();
+const columnDialogVisible = ref(false);
+const columnMenu = ref<MenuTable | null>(null);
+const columnOptions = ref<ColumnDefinition[]>([]);
+const columnSelection = ref<string[]>([]);
+const columnPermissions = ref<Record<string, string[]>>({});
 
 const permissionState = ref<permissionDataType>({
   role_ids: [],
@@ -175,6 +204,7 @@ const init = async () => {
 
     menuCheckedIds.value = savedMenuIds;
     selectedMenuIds.value = savedMenuIds;
+    columnPermissions.value = roleResponse.data.data.column_permissions || {};
     await nextTick();
     deptTreeRef.value?.setCheckedKeys(permissionState.value.dept_ids || []);
   } catch {
@@ -213,6 +243,25 @@ const pageAccessWarnings = computed(() => missingPageAccess(selectedMenuIds.valu
 
 function handleMenuCheckedChange(ids: number[]) {
   selectedMenuIds.value = ids;
+}
+
+function openColumnDialog(menu: MenuTable) {
+  const path = normalizeColumnPath(menu.route_path);
+  columnMenu.value = menu;
+  columnOptions.value = getColumnDefinitions(path);
+  const saved = columnPermissions.value[path];
+  columnSelection.value = saved ? [...saved] : columnOptions.value.map((item) => item.key);
+  columnDialogVisible.value = true;
+}
+
+function saveColumnDialog() {
+  if (!columnMenu.value) return;
+  const path = normalizeColumnPath(columnMenu.value.route_path);
+  columnPermissions.value = {
+    ...columnPermissions.value,
+    [path]: [...columnSelection.value],
+  };
+  columnDialogVisible.value = false;
 }
 
 function handleCancel() {
@@ -254,6 +303,7 @@ async function handleDrawerSave() {
         permissionState.value.data_scope === 4
           ? (deptTreeRef.value?.getCheckedKeys(true) as number[]) || []
           : [],
+      column_permissions: columnPermissions.value,
     };
 
     await RoleAPI.setPermission(submitData);

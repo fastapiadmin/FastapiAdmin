@@ -40,6 +40,15 @@
             <ElTag :type="nodeMeta(data)!.type" size="small" effect="plain" round>
               {{ nodeMeta(data)!.label }}
             </ElTag>
+            <ElButton
+              v-if="getColumnDefinitions(data.route_path).length"
+              link
+              type="primary"
+              size="small"
+              @click.stop="emit('column', data)"
+            >
+              列权限
+            </ElButton>
           </div>
         </template>
       </ElTree>
@@ -51,6 +60,7 @@
 import { ref, watch, nextTick, shallowRef } from "vue";
 import { Search } from "@element-plus/icons-vue";
 import FaMenuRouteIcon from "@/components/navigation/fa-menu-route-icon/index.vue";
+import { getColumnDefinitions } from "@/views/module_system/role/columnRegistry";
 
 defineOptions({ name: "FaMenuTreeTable" });
 
@@ -60,6 +70,7 @@ interface MenuNode {
   name?: string;
   icon?: string;
   parent_id?: number;
+  route_path?: string;
   children?: MenuNode[];
 }
 
@@ -83,7 +94,10 @@ const props = withDefaults(defineProps<Props>(), {
   loading: false,
 });
 
-const emit = defineEmits<{ change: [ids: number[]] }>();
+const emit = defineEmits<{
+  change: [ids: number[]];
+  column: [node: MenuNode];
+}>();
 
 const isLeaf = (t?: number) => t === 3 || t === 4;
 

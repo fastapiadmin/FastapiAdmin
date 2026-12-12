@@ -46,6 +46,9 @@ class RoleModel(ModelMixin, UserMixin):
     description: Mapped[str | None] = mapped_column(Text, default=None, nullable=True, comment="备注")
     data_scope: Mapped[int] = mapped_column(Integer, default=1, nullable=False, comment="数据权限范围(1:仅本人 2:本部门及以下 3:全部 4:自定义部门及子部门)")
     data_scope_depts: Mapped[list[int] | None] = mapped_column(JSONType, default=list, nullable=True, comment="自定义数据权限部门ID列表")
+    column_permissions: Mapped[dict[str, list[str]] | None] = mapped_column(
+        JSONType, default=dict, nullable=True, comment="列权限：页面路径 -> 允许的列 key"
+    )
 
     menus: Mapped[list["MenuModel"]] = relationship(secondary="sys_role_menus", back_populates="roles", order_by="MenuModel.order")
     users: Mapped[list["UserModel"]] = relationship(secondary="sys_user_roles", back_populates="roles")

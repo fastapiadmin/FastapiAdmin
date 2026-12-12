@@ -205,6 +205,7 @@ class RoleService:
             ids=data.role_ids,
             data_scope=data.data_scope,
             data_scope_depts=data.dept_ids if data.data_scope == 4 else [],
+            column_permissions=getattr(data, "column_permissions", None) or {},
         )
 
     async def _load_roles(self, role_ids: list[int], preload: list[str]) -> Sequence[RoleModel]:

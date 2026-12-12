@@ -89,6 +89,7 @@ export interface RoleTable extends BaseType {
   code: string;
   data_scope?: number;
   data_scope_depts?: number[];
+  column_permissions?: Record<string, string[]>;
   menus?: permissionMenuType[];
   status?: number;
   description?: string;
@@ -108,6 +109,7 @@ export interface permissionDataType {
   dept_ids?: number[];
   role_ids: RoleTable["id"][];
   menu_ids: permissionMenuType["id"][];
+  column_permissions?: Record<string, string[]>;
 }
 
 export interface permissionMenuType {
@@ -116,6 +118,7 @@ export interface permissionMenuType {
   type: number;
   permission: string;
   parent_id?: number;
+  route_path?: string;
   status: number;
   description?: string;
   children?: permissionMenuType[];

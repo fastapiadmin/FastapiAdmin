@@ -242,7 +242,7 @@ import { useRoute } from "vue-router";
 import { safeGet, safeRemove, safeSet } from "@/utils/storage/safe";
 import { storeToRefs } from "pinia";
 
-import { useTableStore } from "@stores";
+import { useTableStore, useUserStore } from "@stores";
 import { useCommon } from "@/hooks/core/useCommon";
 import { useTableHeight } from "@/hooks/core/useTableHeight";
 import { useWindowSize } from "@vueuse/core";
@@ -349,6 +349,7 @@ const props = withDefaults(defineProps<Props>(), {
 const instance = getCurrentInstance();
 const attrs = useAttrs();
 const route = useRoute();
+const userStore = useUserStore();
 
 // ── 树形表格展开状态记忆 ──
 /** localStorage 存储 key */
@@ -464,7 +465,16 @@ const stripe = computed(() => props.stripe ?? isZebra.value);
 // 表格尺寸
 const size = computed(() => props.size ?? tableSize.value);
 const { t: translate } = useI18n();
-const displayColumns = computed(() => translateColumnLabels(props.columns ?? [], translate));
+const displayColumns = computed(() => {
+  const columns = translateColumnLabels(props.columns ?? [], translate);
+  const allowed = userStore.columnPermissions[route.path];
+  if (!allowed) return columns;
+  return columns.filter((column) => {
+    if (column.type || column.prop === "operation") return true;
+    const key = column.columnKey || column.prop;
+    return !key || allowed.includes(key);
+  });
+});
 const skeletonColumns = computed(() => {
   const columns = displayColumns.value;
   if (!columns.length) return ["48px", "1fr", "1fr", "120px", "1fr", "100px"];

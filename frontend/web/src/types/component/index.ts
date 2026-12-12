@@ -52,6 +52,8 @@ export interface ColumnOption<T = any> {
   status?: StatusColumnConfig;
   useSlot?: boolean;
   slotName?: string;
+  /** 列权限 key；缺省使用 prop */
+  columnKey?: string;
   useHeaderSlot?: boolean;
   headerSlotName?: string;
   [key: string]: any;

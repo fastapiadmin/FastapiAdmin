@@ -210,6 +210,7 @@ export interface roleSelectorType {
   status?: number;
   description?: string;
   menus?: MenuForm[];
+  column_permissions?: Record<string, string[]>;
 }
 
 export interface positionSelectorType {

@@ -58,6 +58,9 @@ class RolePermissionSettingSchema(BaseModel):
     dept_ids: list[int] = Field(default_factory=list, description="自定义数据权限部门ID列表")
     role_ids: list[int] = Field(default_factory=list, description="角色ID列表")
     menu_ids: list[int] = Field(default_factory=list, description="菜单ID列表")
+    column_permissions: dict[str, list[str]] = Field(
+        default_factory=dict, description="列权限：页面路径 -> 允许的列 key"
+    )
 
     @model_validator(mode="after")
     def validate_fields(self):
@@ -81,6 +84,9 @@ class RoleOutSchema(RoleCreateSchema, BaseSchema, UserBySchema):
     model_config = ConfigDict(from_attributes=True)
 
     menus: list[MenuOutSchema] = Field(default_factory=list, description="角色菜单列表")
+    column_permissions: dict[str, list[str]] = Field(
+        default_factory=dict, description="列权限：页面路径 -> 允许的列 key"
+    )
     data_scope_depts: list[int] = Field(default_factory=list, description="自定义数据权限部门ID列表")
 
     @field_validator("data_scope_depts", mode="before")

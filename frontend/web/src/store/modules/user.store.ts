@@ -57,6 +57,21 @@ export const useUserStore = defineStore(
     const hasGetRoute = ref(false);
     // 记住我状态
     const rememberMe = ref(Auth.getRememberMe());
+    /** 列权限：按页面路径聚合所有角色的允许列；空对象表示不做列级限制 */
+    const columnPermissions = computed<Record<string, string[]>>(() => {
+      const result: Record<string, string[]> = {};
+      const roles = (info.value.roles || []) as Array<{
+        column_permissions?: Record<string, string[]>;
+      }>;
+      for (const role of roles) {
+        for (const [path, columns] of Object.entries(role.column_permissions || {})) {
+          if (!Array.isArray(columns)) continue;
+          result[path] = Array.from(new Set([...(result[path] || []), ...columns]));
+        }
+      }
+      return result;
+    });
+
     /** info 扩展类型：兼容 API 返回 `user_id`（非标准 UserInfo 字段） */
     type UserInfoLike = Partial<UserInfo> & { user_id?: number; [key: string]: unknown };
 
@@ -412,6 +427,7 @@ export const useUserStore = defineStore(
       accessToken,
       routeList,
       prems,
+      columnPermissions,
       hasGetRoute,
       rememberMe,
       getUserInfo,
