@@ -590,6 +590,7 @@ class AiWorkflowService(_BaseService):
         outputs: list[dict[str, Any]] = []
         previous = message
         workflow_session = session_id or f"ai-workflow-{uuid.uuid4().hex}"
+        failed = False
         for index, step in enumerate(steps):
             if not isinstance(step, dict):
                 continue
@@ -597,16 +598,56 @@ class AiWorkflowService(_BaseService):
             if not team_code:
                 continue
             step_message = str(step.get("message") or "").strip() or previous or message
-            result = await AiTeamService(self.auth, self.db).run_by_code(
-                team_code, step_message, workflow_session, redis
-            )
+            try:
+                retry = max(0, min(int(step.get("retry") or 0), 3))
+            except (TypeError, ValueError):
+                retry = 0
+            continue_on_error = bool(step.get("continue_on_error"))
+            result: dict[str, Any] | None = None
+            last_error: Exception | None = None
+            attempts = 0
+            for attempt in range(retry + 1):
+                attempts = attempt + 1
+                try:
+                    result = await AiTeamService(self.auth, self.db).run_by_code(
+                        team_code, step_message, workflow_session, redis
+                    )
+                    break
+                except Exception as exc:
+                    last_error = exc
+                    if attempt < retry:
+                        continue
+                    if continue_on_error:
+                        break
+                    raise
+            if result is None:
+                failed = True
+                outputs.append(
+                    {
+                        "step": index + 1,
+                        "team_code": team_code,
+                        "status": "failed",
+                        "attempts": attempts,
+                        "error": str(last_error or "未知错误"),
+                    }
+                )
+                continue
             previous = str(result.get("content") or "")
-            outputs.append({"step": index + 1, "team_code": team_code, "content": previous})
+            outputs.append(
+                {
+                    "step": index + 1,
+                    "team_code": team_code,
+                    "status": "success",
+                    "attempts": attempts,
+                    "content": previous,
+                }
+            )
         if not outputs:
             raise CustomException(msg="AI Workflow 没有可执行步骤")
         return {
             "workflow_code": code,
             "session_id": workflow_session,
+            "status": "partial" if failed else "success",
             "content": previous,
             "steps": outputs,
         }

@@ -1,0 +1,76 @@
+"""AI Workflow 顺序执行的重试与失败继续。"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from app.modules.task.ai.management.service import AiWorkflowService
+
+
+class _DB:
+    def __init__(self, workflow):
+        self.workflow = workflow
+
+    async def execute(self, *args, **kwargs):
+        return SimpleNamespace(scalar_one_or_none=lambda: self.workflow)
+
+
+class _Team:
+    calls: list[str] = []
+    failures: dict[str, int] = {}
+
+    def __init__(self, auth, db):
+        pass
+
+    async def run_by_code(self, code, message, session_id, redis):
+        _Team.calls.append(code)
+        left = _Team.failures.get(code, 0)
+        if left:
+            _Team.failures[code] = left - 1
+            raise RuntimeError("temporary")
+        return {"content": f"{code}:{message}"}
+
+
+def _workflow(steps):
+    return SimpleNamespace(
+        code="demo",
+        status=0,
+        steps=steps,
+        is_deleted=False,
+    )
+
+
+@pytest.mark.asyncio
+async def test_workflow_retries_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.task.ai.management.service as mod
+
+    _Team.calls = []
+    _Team.failures = {"a": 2}
+    monkeypatch.setattr(mod, "AiTeamService", _Team)
+    service = AiWorkflowService(SimpleNamespace(), _DB(_workflow([
+        {"team_code": "a", "retry": 2},
+    ])))
+    result = await service.run_by_code("demo", "go")
+    assert result["steps"][0]["attempts"] == 3
+    assert result["steps"][0]["status"] == "success"
+    assert _Team.calls == ["a", "a", "a"]
+
+
+@pytest.mark.asyncio
+async def test_workflow_can_continue_after_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.task.ai.management.service as mod
+
+    _Team.calls = []
+    _Team.failures = {"a": 1}
+    monkeypatch.setattr(mod, "AiTeamService", _Team)
+    service = AiWorkflowService(SimpleNamespace(), _DB(_workflow([
+        {"team_code": "a", "continue_on_error": True},
+        {"team_code": "b"},
+    ])))
+    result = await service.run_by_code("demo", "go")
+    assert result["status"] == "partial"
+    assert result["steps"][0]["status"] == "failed"
+    assert result["steps"][1]["status"] == "success"
+    assert _Team.calls == ["a", "b"]
