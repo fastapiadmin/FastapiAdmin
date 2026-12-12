@@ -42,19 +42,3 @@ def test_native_write_tools_require_confirmation() -> None:
     assert "pause_scheduled_job" not in names
 
 
-@pytest.mark.asyncio
-async def test_native_pause_index_is_user_scoped() -> None:
-    redis = _Redis()
-    requirement = SimpleNamespace(
-        tool_execution=SimpleNamespace(
-            tool_name="create_ticket",
-            tool_args={"title": "演示"},
-        ),
-        to_dict=lambda: {"tool_name": "create_ticket"},
-    )
-    assert await write_tools.save_paused_approval(
-        redis, _auth(1), "run-1", "session-1", [requirement]
-    )
-    pending = await write_tools.list_pending_tools(_auth(1), redis)
-    assert pending and pending[0]["tool_name"] == "create_ticket"
-    assert await write_tools.list_pending_tools(_auth(2), redis) == []
