@@ -7,6 +7,7 @@ from agno.models.openai.like import OpenAILike
 from agno.team import Team
 
 from app.config.setting import settings
+from app.core.logger import logger
 
 
 class AgnoFactory:
@@ -126,6 +127,17 @@ class AgnoFactory:
             tools=list(tools or []),
         )
 
+        # Agno 3 移除了 reasoning=True；只有显式配置推理模型时才启用。
+        team_kwargs: dict[str, Any] = {}
+        if settings.AI_ENABLE_REASONING:
+            reasoning_model = (settings.AI_REASONING_MODEL or "").strip()
+            if reasoning_model:
+                reasoning_config = dict(model_config or {})
+                reasoning_config["model_id"] = reasoning_model
+                team_kwargs["reasoning_model"] = self.build_model(reasoning_config)
+            else:
+                logger.warning("AI_ENABLE_REASONING=true 但未配置 AI_REASONING_MODEL，已跳过推理")
+
         # 创建 Team
         fastapiadmin_team = Team(
             id=team_id,
@@ -145,8 +157,6 @@ class AgnoFactory:
             enable_session_summaries=use_summary,
             add_session_summary_to_context=use_summary,
             compress_tool_results=use_compression,
-            # 深度推理默认关闭，避免每次对话都多轮思考
-            reasoning=settings.AI_ENABLE_REASONING,
             markdown=True,
             stream_events=True,
             stream_member_events=False,
@@ -156,6 +166,7 @@ class AgnoFactory:
             parse_response=True,
             read_chat_history=True,
             db=db,
+            **team_kwargs,
         )
 
         return fastapiadmin_team

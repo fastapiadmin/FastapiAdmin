@@ -11,7 +11,7 @@ from typing import Any
 
 from agno.workflow import Workflow
 from agno.workflow.step import Step
-from agno.workflow.types import StepInput, StepOutput, StepRequirement
+from agno.workflow.types import HumanReview, StepInput, StepOutput, StepRequirement
 
 from app.core.base_schema import AuthSchema
 from app.core.database import async_db_session
@@ -88,8 +88,10 @@ def _workflow(
                 name="create_followup",
                 description="创建跟进工单",
                 executor=create_followup,
-                requires_confirmation=True,
-                confirmation_message="是否根据本次运维摘要创建跟进工单？",
+                human_review=HumanReview(
+                    requires_confirmation=True,
+                    confirmation_message="是否根据本次运维摘要创建跟进工单？",
+                ),
             ),
         ],
         session_id=session_id,

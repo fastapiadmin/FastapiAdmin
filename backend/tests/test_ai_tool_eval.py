@@ -1,6 +1,7 @@
 """Agno 工具选择质量门禁测试。"""
 
 from agno.models.message import Message
+from agno.models.response import ToolExecution
 from agno.run.team import TeamRunOutput
 
 from app.modules.task.ai.ops.eval import evaluate_tool_selection
@@ -18,7 +19,12 @@ def _response(tool_name: str) -> TeamRunOutput:
             }
         ],
     )
-    return TeamRunOutput(content="ok", messages=[message], member_responses=[])
+    return TeamRunOutput(
+        content="ok",
+        messages=[message],
+        tools=[ToolExecution(tool_name=tool_name, tool_args={}, result="ok")],
+        member_responses=[],
+    )
 
 
 def test_eval_passes_when_expected_tool_is_called() -> None:
