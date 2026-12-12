@@ -81,6 +81,13 @@ const registry: Record<string, ColumnDefinition[]> = {
     { key: "status", label: "状态" },
     { key: "created_time", label: "创建时间" },
   ],
+  "/ai/run": [
+    { key: "name", label: "运行名称" },
+    { key: "status", label: "状态" },
+    { key: "duration_ms", label: "耗时" },
+    { key: "total_spans", label: "Span 数" },
+    { key: "start_time", label: "开始时间" },
+  ],
   "/ai/memory": [
     { key: "session_id", label: "会话ID" },
     { key: "title", label: "标题" },

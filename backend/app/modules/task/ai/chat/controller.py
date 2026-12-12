@@ -92,7 +92,7 @@ def _has_chat_permission(auth: AuthSchema) -> bool:
     response_model=ResponseSchema[dict],
 )
 async def save_case_set_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     data: Annotated[AiEvalCaseSetSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.evaluation import save_case_set
@@ -107,7 +107,7 @@ async def save_case_set_controller(
     response_model=ResponseSchema[list[dict]],
 )
 async def list_case_sets_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.evaluation import list_case_sets
 
@@ -137,7 +137,7 @@ async def delete_case_set_controller(
     response_model=ResponseSchema[list[dict]],
 )
 async def eval_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.evaluation import list_eval_records
 
@@ -164,7 +164,7 @@ async def eval_delete_controller(
     response_model=ResponseSchema[dict],
 )
 async def evaluate_retrieval_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     data: Annotated[AiRetrievalEvalSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import evaluate_retrieval
@@ -186,7 +186,7 @@ async def evaluate_retrieval_controller(
     response_model=ResponseSchema[dict],
 )
 async def evaluate_answer_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiAnswerEvalSchema, Body()],
 ) -> JSONResponse:
@@ -225,7 +225,7 @@ async def evaluate_answer_controller(
     response_model=ResponseSchema[dict],
 )
 async def trace_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     session_id: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=50)] = 20,
@@ -250,7 +250,7 @@ async def trace_list_controller(
     response_model=ResponseSchema[dict],
 )
 async def trace_detail_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     trace_id: Annotated[str, Path(min_length=1, max_length=64)],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.crud import _get_agno_db
@@ -275,7 +275,7 @@ async def trace_detail_controller(
     response_model=ResponseSchema[list[dict]],
 )
 async def memory_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.crud import _get_agno_db
 
@@ -320,7 +320,7 @@ async def get_session_detail_controller(
 
 @ChatRouter.get("/list", summary="查询会话列表", response_model=ResponseSchema[PageResultSchema[ChatSessionOutSchema]])
 async def get_session_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[ChatSessionQueryParam, Query()],
 ) -> JSONResponse:
@@ -367,7 +367,7 @@ async def delete_session_controller(
 
 @ChatRouter.post("/ai-chat", summary="AI 对话（非流式）", response_model=ResponseSchema[AiChatResponseSchema])
 async def ai_chat_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiChatRequestSchema, Body(description="对话请求")],
 ) -> JSONResponse:
@@ -394,7 +394,7 @@ async def ai_chat_controller(
 @ChatRouter.get("/model", summary="获取 AI 模型配置列表", response_model=ResponseSchema[AiModelConfigListResponse])
 async def list_model_config_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
 ) -> JSONResponse:
     service = AiModelConfigService(auth, redis)
     result = await service.list_configs()
@@ -474,7 +474,7 @@ async def test_model_connection_controller(
 
 @ChatRouter.get("/tools", summary="列出可用的只读工具（AI 助手能力清单）", response_model=ResponseSchema[list[AiToolSchema]])
 async def list_ai_tools_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
     from app.modules.task.ai.tools.registry import build_readonly_tools
@@ -521,7 +521,7 @@ async def ingest_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def list_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import list_documents
 
@@ -593,7 +593,7 @@ async def upload_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def ask_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiKnowledgeAskSchema, Body()],
 ) -> JSONResponse:
@@ -612,7 +612,7 @@ async def ask_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def detail_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     name: Annotated[str, Query(min_length=1, max_length=200)],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import get_document
@@ -681,7 +681,7 @@ async def reindex_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def search_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     data: Annotated[AiKnowledgeSearchSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import search_knowledge
@@ -699,7 +699,7 @@ async def search_knowledge_controller(
     response_model=ResponseSchema[AiOpsDigestSchema],
 )
 async def run_ops_digest_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
     from app.modules.task.ai.ops.workflow import run_ops_digest
@@ -753,7 +753,7 @@ async def confirm_ops_followup_controller(
     response_model=ResponseSchema[PageResultSchema[OperationLogOutSchema]],
 )
 async def list_ai_tools_audits_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     tool_name: Annotated[str | None, Query(max_length=64, description="按工具名筛选")] = None,
