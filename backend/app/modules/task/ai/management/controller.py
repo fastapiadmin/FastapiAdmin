@@ -31,8 +31,12 @@ from .schema import (
     AiTeamRunSchema,
     AiTeamUpdateSchema,
     AiToolOptionSchema,
+    AiWorkflowCreateSchema,
+    AiWorkflowOutSchema,
+    AiWorkflowQueryParam,
+    AiWorkflowUpdateSchema,
 )
-from .service import AiAgentService, AiMcpService, AiSkillService, AiTeamService
+from .service import AiAgentService, AiMcpService, AiSkillService, AiTeamService, AiWorkflowService
 
 AiManagementRouter = APIRouter(route_class=OperationLogRoute, prefix="/ai/management", tags=["AI 智能体中心"])
 
@@ -271,3 +275,43 @@ async def list_tools(
 
     tools = [AiToolOptionSchema(name=item.name, description=item.description) for item in build_readonly_tools(auth, redis)]
     return SuccessResponse(data=tools, msg="查询工具成功")
+
+
+# ── AI Workflow ────────────────────────────────────────────────────
+@AiManagementRouter.get("/workflows", summary="查询 AI Workflow", response_model=ResponseSchema[PageResultSchema[AiWorkflowOutSchema]])
+async def list_workflows(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:query"]))],
+    db: DB,
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[AiWorkflowQueryParam, Query()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiWorkflowService(auth, db).page(page.page_no, page.page_size, search, page.order_by), msg="查询 AI Workflow 成功")
+
+
+@AiManagementRouter.post("/workflows", status_code=status.HTTP_201_CREATED, summary="新增 AI Workflow", response_model=ResponseSchema[AiWorkflowOutSchema])
+async def create_workflow(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:create"]))],
+    db: DB,
+    data: Annotated[AiWorkflowCreateSchema, Body()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiWorkflowService(auth, db).create(data), msg="创建 AI Workflow 成功")
+
+
+@AiManagementRouter.put("/workflows/{id}", summary="更新 AI Workflow", response_model=ResponseSchema[AiWorkflowOutSchema])
+async def update_workflow(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:update"]))],
+    db: DB,
+    id: Annotated[int, Path(ge=1)],
+    data: Annotated[AiWorkflowUpdateSchema, Body()],
+) -> JSONResponse:
+    return SuccessResponse(data=await AiWorkflowService(auth, db).update(id, data), msg="更新 AI Workflow 成功")
+
+
+@AiManagementRouter.delete("/workflows", summary="删除 AI Workflow", response_model=ResponseSchema[None])
+async def delete_workflows(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:delete"]))],
+    db: DB,
+    ids: Annotated[list[int], Body()],
+) -> JSONResponse:
+    await AiWorkflowService(auth, db).delete(ids)
+    return SuccessResponse(msg="删除 AI Workflow 成功")

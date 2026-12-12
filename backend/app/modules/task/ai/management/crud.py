@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.base_crud import CRUDBase
 from app.core.base_schema import AuthSchema
 
-from .model import AiAgentModel, AiMcpServerModel, AiSkillModel, AiTeamModel
+from .model import AiAgentModel, AiMcpServerModel, AiSkillModel, AiTeamModel, AiWorkflowModel
 from .schema import (
     AiAgentCreateSchema,
     AiAgentUpdateSchema,
@@ -15,6 +15,8 @@ from .schema import (
     AiSkillUpdateSchema,
     AiTeamCreateSchema,
     AiTeamUpdateSchema,
+    AiWorkflowCreateSchema,
+    AiWorkflowUpdateSchema,
 )
 
 
@@ -36,3 +38,8 @@ class AiSkillCRUD(CRUDBase[AiSkillModel, AiSkillCreateSchema, AiSkillUpdateSchem
 class AiMcpCRUD(CRUDBase[AiMcpServerModel, AiMcpCreateSchema, AiMcpUpdateSchema]):
     def __init__(self, auth: AuthSchema, db: AsyncSession) -> None:
         super().__init__(model=AiMcpServerModel, auth=auth, db=db)
+
+
+class AiWorkflowCRUD(CRUDBase[AiWorkflowModel, AiWorkflowCreateSchema, AiWorkflowUpdateSchema]):
+    def __init__(self, auth: AuthSchema, db: AsyncSession) -> None:
+        super().__init__(model=AiWorkflowModel, auth=auth, db=db)

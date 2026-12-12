@@ -20,14 +20,20 @@ async def run(workflow_code: str = "ops_digest") -> dict[str, Any]:
     code = str(workflow_code or "ops_digest").strip()
     if code not in SUPPORTED_WORKFLOWS:
         raise ValueError(f"不支持的 AI Workflow: {code}")
+    from app.core.database import async_db_session
     from app.modules.task.ai.management.context import get_execution_auth
+    from app.modules.task.ai.management.service import AiWorkflowService
     from app.modules.task.ai.management.worker import get_main_redis
     from app.modules.task.ai.ops.workflow import run_ops_digest
 
     auth = get_execution_auth()
     if auth is None:
         raise RuntimeError("AI Workflow 节点缺少当前用户上下文，只能从流程编排运行")
-    result = await run_ops_digest(auth, get_main_redis())
+    if code == "ops_digest":
+        result = await run_ops_digest(auth, get_main_redis())
+    else:
+        async with async_db_session() as db:
+            result = await AiWorkflowService(auth, db).run_by_code(code, "执行 AI Workflow", None, get_main_redis())
     logger.info(
         "流程编排 AI Workflow 完成: workflow={} user={}",
         code,

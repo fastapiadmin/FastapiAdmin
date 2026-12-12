@@ -18,6 +18,16 @@ export interface AiAgent {
   created_time?: string;
 }
 
+export interface AiWorkflow {
+  id?: number;
+  name: string;
+  code: string;
+  description?: string | null;
+  steps: Array<{ team_code: string; message?: string }>;
+  status?: number;
+  created_time?: string | null;
+}
+
 export interface AiTeam {
   id?: number;
   name: string;
@@ -85,6 +95,30 @@ const ManagementAPI = {
   },
   deleteAgent(ids: number[]) {
     return request<ApiResponse>({ url: `${API_PATH}/agents`, method: "delete", data: ids });
+  },
+  listWorkflows(params: Record<string, any> = {}) {
+    return request<ApiResponse<PageResult<AiWorkflow>>>({
+      url: `${API_PATH}/workflows`,
+      method: "get",
+      params,
+    });
+  },
+  createWorkflow(body: AiWorkflow) {
+    return request<ApiResponse<AiWorkflow>>({
+      url: `${API_PATH}/workflows`,
+      method: "post",
+      data: body,
+    });
+  },
+  updateWorkflow(id: number, body: AiWorkflow) {
+    return request<ApiResponse<AiWorkflow>>({
+      url: `${API_PATH}/workflows/${id}`,
+      method: "put",
+      data: body,
+    });
+  },
+  deleteWorkflow(ids: number[]) {
+    return request<ApiResponse>({ url: `${API_PATH}/workflows`, method: "delete", data: ids });
   },
   listTeams(params: Record<string, any> = {}) {
     return request<ApiResponse<PageResult<AiTeam>>>({

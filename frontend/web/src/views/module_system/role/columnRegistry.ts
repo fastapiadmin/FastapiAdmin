@@ -81,6 +81,12 @@ const registry: Record<string, ColumnDefinition[]> = {
     { key: "status", label: "状态" },
     { key: "created_time", label: "创建时间" },
   ],
+  "/ai/workflow": [
+    { key: "name", label: "名称" },
+    { key: "code", label: "编码" },
+    { key: "status", label: "状态" },
+    { key: "created_time", label: "创建时间" },
+  ],
   "/ai/run": [
     { key: "name", label: "运行名称" },
     { key: "status", label: "状态" },

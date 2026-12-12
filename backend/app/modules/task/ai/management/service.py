@@ -15,8 +15,8 @@ from app.core.exceptions import CustomException
 from app.utils.ai_factory import AgnoFactory
 from app.utils.common_util import search_to_dict
 
-from .crud import AiAgentCRUD, AiMcpCRUD, AiSkillCRUD, AiTeamCRUD
-from .model import AiAgentModel, AiMcpServerModel, AiSkillModel, AiTeamModel
+from .crud import AiAgentCRUD, AiMcpCRUD, AiSkillCRUD, AiTeamCRUD, AiWorkflowCRUD
+from .model import AiAgentModel, AiMcpServerModel, AiSkillModel, AiTeamModel, AiWorkflowModel
 from .schema import (
     AiAgentCreateSchema,
     AiAgentOutSchema,
@@ -34,6 +34,10 @@ from .schema import (
     AiTeamOutSchema,
     AiTeamQueryParam,
     AiTeamUpdateSchema,
+    AiWorkflowCreateSchema,
+    AiWorkflowOutSchema,
+    AiWorkflowQueryParam,
+    AiWorkflowUpdateSchema,
 )
 
 
@@ -540,3 +544,65 @@ class AiSkillService(_BaseService):
 
     async def delete(self, ids: list[int]) -> None:
         await self._delete(AiSkillCRUD(self.auth, self.db), ids)
+
+
+class AiWorkflowService(_BaseService):
+    """AI Workflow 定义 CRUD 与顺序执行。"""
+
+    async def page(self, page_no: int, page_size: int, search: AiWorkflowQueryParam | None = None, order_by=None):
+        return await self._page(AiWorkflowCRUD(self.auth, self.db), AiWorkflowOutSchema, page_no, page_size, search, order_by)
+
+    async def detail(self, id: int) -> AiWorkflowOutSchema:
+        obj = await AiWorkflowCRUD(self.auth, self.db).get_or_404(id=id)
+        return AiWorkflowOutSchema.model_validate(obj)
+
+    async def create(self, data: AiWorkflowCreateSchema) -> AiWorkflowOutSchema:
+        obj = await AiWorkflowCRUD(self.auth, self.db).create(data=data)
+        return AiWorkflowOutSchema.model_validate(obj)
+
+    async def update(self, id: int, data: AiWorkflowUpdateSchema) -> AiWorkflowOutSchema:
+        obj = await AiWorkflowCRUD(self.auth, self.db).update(id=id, data=data)
+        return AiWorkflowOutSchema.model_validate(obj)
+
+    async def delete(self, ids: list[int]) -> None:
+        await self._delete(AiWorkflowCRUD(self.auth, self.db), ids)
+
+    async def run_by_code(self, code: str, message: str, session_id: str | None = None, redis: Any = None) -> dict[str, Any]:
+        workflow = (
+            await self.db.execute(
+                select(AiWorkflowModel).where(
+                    AiWorkflowModel.code == code,
+                    AiWorkflowModel.is_deleted.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if workflow is None:
+            raise CustomException(msg=f"AI Workflow 不存在: {code}")
+        if workflow.status != 0:
+            raise CustomException(msg="AI Workflow 已停用")
+        steps = workflow.steps or []
+        if not steps:
+            raise CustomException(msg="AI Workflow 没有步骤")
+        outputs: list[dict[str, Any]] = []
+        previous = message
+        workflow_session = session_id or f"ai-workflow-{uuid.uuid4().hex}"
+        for index, step in enumerate(steps):
+            if not isinstance(step, dict):
+                continue
+            team_code = str(step.get("team_code") or "").strip()
+            if not team_code:
+                continue
+            step_message = str(step.get("message") or "").strip() or previous or message
+            result = await AiTeamService(self.auth, self.db).run_by_code(
+                team_code, step_message, workflow_session, redis
+            )
+            previous = str(result.get("content") or "")
+            outputs.append({"step": index + 1, "team_code": team_code, "content": previous})
+        if not outputs:
+            raise CustomException(msg="AI Workflow 没有可执行步骤")
+        return {
+            "workflow_code": code,
+            "session_id": workflow_session,
+            "content": previous,
+            "steps": outputs,
+        }

@@ -185,14 +185,21 @@ import {
   type TableOperationAction,
 } from "@utils";
 
-const props = defineProps<{ mode: "agent" | "team" | "skill" | "mcp" }>();
+const props = defineProps<{ mode: "agent" | "team" | "skill" | "mcp" | "workflow" }>();
 
-const pageLabels = { agent: "智能体", team: "智能团队", skill: "技能", mcp: "MCP 服务" } as const;
+const pageLabels = {
+  agent: "智能体",
+  team: "智能团队",
+  skill: "技能",
+  mcp: "MCP 服务",
+  workflow: "AI Workflow",
+} as const;
 const pageIcons = {
   agent: "ri:robot-2-line",
   team: "ri:team-line",
   skill: "ri:magic-line",
   mcp: "ri:plug-line",
+  workflow: "ri:flow-chart",
 } as const;
 const pageLabel = computed(() => pageLabels[props.mode]);
 const pageIcon = computed(() => pageIcons[props.mode]);
@@ -714,6 +721,16 @@ async function submit() {
   submitLoading.value = true;
   try {
     const payload: any = pickPayload(formData.value);
+    if (props.mode === "workflow") {
+      try {
+        payload.steps = JSON.parse(String(payload.steps_text || "[]"));
+        if (!Array.isArray(payload.steps) || !payload.steps.length) throw new Error("empty");
+      } catch {
+        ElMessage.error("Workflow 步骤必须是 JSON 数组");
+        return;
+      }
+      delete payload.steps_text;
+    }
     if (props.mode === "mcp") {
       payload.allowed_tools = String(payload.allowed_tools_text || "")
         .split(",")
@@ -725,13 +742,16 @@ async function submit() {
       if (props.mode === "agent") await ManagementAPI.createAgent(payload);
       else if (props.mode === "team") await ManagementAPI.createTeam(payload);
       else if (props.mode === "skill") await ManagementAPI.createSkill(payload);
-      else await ManagementAPI.createMcpServer(payload);
+      else if (props.mode === "mcp") await ManagementAPI.createMcpServer(payload);
+      else await ManagementAPI.createWorkflow(payload);
       await refreshCreate();
     } else {
       if (props.mode === "agent") await ManagementAPI.updateAgent(formData.value.id, payload);
       else if (props.mode === "team") await ManagementAPI.updateTeam(formData.value.id, payload);
       else if (props.mode === "skill") await ManagementAPI.updateSkill(formData.value.id, payload);
-      else await ManagementAPI.updateMcpServer(formData.value.id, payload);
+      else if (props.mode === "mcp")
+        await ManagementAPI.updateMcpServer(formData.value.id, payload);
+      else await ManagementAPI.updateWorkflow(formData.value.id, payload);
       await refreshUpdate();
     }
     ElMessage.success("保存成功");
@@ -749,7 +769,8 @@ async function deleteRow(row: any) {
     if (props.mode === "agent") await ManagementAPI.deleteAgent([row.id]);
     else if (props.mode === "team") await ManagementAPI.deleteTeam([row.id]);
     else if (props.mode === "skill") await ManagementAPI.deleteSkill([row.id]);
-    else await ManagementAPI.deleteMcpServer([row.id]);
+    else if (props.mode === "mcp") await ManagementAPI.deleteMcpServer([row.id]);
+    else await ManagementAPI.deleteWorkflow([row.id]);
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {
@@ -767,7 +788,8 @@ async function handleBatchDelete() {
     if (props.mode === "agent") await ManagementAPI.deleteAgent(selectedIds.value);
     else if (props.mode === "team") await ManagementAPI.deleteTeam(selectedIds.value);
     else if (props.mode === "skill") await ManagementAPI.deleteSkill(selectedIds.value);
-    else await ManagementAPI.deleteMcpServer(selectedIds.value);
+    else if (props.mode === "mcp") await ManagementAPI.deleteMcpServer(selectedIds.value);
+    else await ManagementAPI.deleteWorkflow(selectedIds.value);
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {

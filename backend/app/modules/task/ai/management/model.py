@@ -75,3 +75,16 @@ class AiMcpServerModel(ModelMixin, UserMixin):
     tool_permissions: Mapped[dict | None] = mapped_column(JSONType, nullable=True, comment="工具->权限映射")
     timeout_seconds: Mapped[int] = mapped_column(Integer, default=10, nullable=False, comment="连接超时")
     status: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="状态(0:启用 1:停用)")
+
+
+class AiWorkflowModel(ModelMixin, UserMixin):
+    """可编排的 AI Workflow 定义。"""
+
+    __tablename__: str = "ai_workflow_definition"
+    __table_args__: dict[str, str] = {"comment": "AI Workflow定义表"}
+
+    name: Mapped[str] = mapped_column(String(64), nullable=False, comment="名称")
+    code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True, comment="编码")
+    description: Mapped[str | None] = mapped_column(Text, nullable=True, comment="说明")
+    steps: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="步骤：team_code/message")
+    status: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="状态(0:启用 1:停用)")

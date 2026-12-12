@@ -175,3 +175,33 @@ class AiToolOptionSchema(BaseModel):
 class AiDeptOptionSchema(BaseModel):
     value: int
     label: str
+
+
+class AiWorkflowCreateSchema(_CodeMixin):
+    name: str = Field(..., min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=2000)
+    steps: list[dict] = Field(default_factory=list)
+    status: int = Field(default=0, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _steps(self):
+        if not self.steps:
+            raise ValueError("至少配置一个 Workflow 步骤")
+        for step in self.steps:
+            if not isinstance(step, dict) or not str(step.get("team_code") or "").strip():
+                raise ValueError("每个 Workflow 步骤必须填写 team_code")
+        return self
+
+
+class AiWorkflowUpdateSchema(AiWorkflowCreateSchema):
+    pass
+
+
+class AiWorkflowOutSchema(AiWorkflowCreateSchema, BaseSchema):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AiWorkflowQueryParam(BaseQueryParam):
+    name: str | None = Field(None, json_schema_extra={"q": "like"})
+    code: str | None = Field(None, json_schema_extra={"q": "eq"})
+    status: int | None = Field(None, json_schema_extra={"q": "eq"})
