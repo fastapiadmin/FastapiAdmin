@@ -254,12 +254,12 @@ const columns: ColumnOption[] = [
 async function loadPending() {
   pendingLoading.value = true;
   try {
-    const [followups, tools] = await Promise.all([
-      AiChatAPI.getPendingFollowups().catch(() => null),
-      AiChatAPI.getPendingTools().catch(() => null),
-    ]);
-    pending.value = followups?.data.data || [];
-    pendingTools.value = tools?.data.data || [];
+    const res = await AiChatAPI.getPendingApprovals();
+    pending.value = res.data.data?.hitl || [];
+    pendingTools.value = res.data.data?.tools || [];
+  } catch {
+    pending.value = [];
+    pendingTools.value = [];
   } finally {
     pendingLoading.value = false;
   }

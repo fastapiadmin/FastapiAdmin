@@ -18,7 +18,7 @@ vi.hoisted(() => {
 });
 
 const api = vi.hoisted(() => ({
-  getPendingTools: vi.fn(),
+  getPendingApprovals: vi.fn(),
   getToolAudits: vi.fn(),
   confirmTool: vi.fn(),
 }));
@@ -59,16 +59,20 @@ function stubs() {
 
 describe("FaAiPendingActions", () => {
   it("加载待确认操作并确认执行", async () => {
-    api.getPendingTools.mockResolvedValue({
+    api.getPendingApprovals.mockResolvedValue({
       data: {
-        data: [
-          {
-            confirmation_id: "conf-1",
-            tool_name: "create_ticket",
-            summary: "将创建工单「测试」",
-            arguments: { title: "测试" },
-          },
-        ],
+        data: {
+          hitl: [],
+          tools: [
+            {
+              confirmation_id: "conf-1",
+              tool_name: "create_ticket",
+              summary: "将创建工单「测试」",
+              arguments: { title: "测试" },
+            },
+          ],
+          total: 1,
+        },
       },
     });
     api.getToolAudits.mockResolvedValue({ data: { data: { items: [], total: 0 } } });
@@ -77,7 +81,7 @@ describe("FaAiPendingActions", () => {
     const wrapper = mount(FaAiPendingActions, { global: { stubs: stubs() } });
     await flushPromises();
 
-    expect(api.getPendingTools).toHaveBeenCalled();
+    expect(api.getPendingApprovals).toHaveBeenCalled();
     expect(wrapper.text()).toContain("将创建工单「测试」");
 
     const confirm = wrapper.findAll("button").find((button) => button.text().includes("确认执行"));
