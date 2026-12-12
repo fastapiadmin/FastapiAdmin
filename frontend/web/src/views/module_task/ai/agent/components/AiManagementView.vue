@@ -605,6 +605,7 @@ const {
       if (props.mode === "agent") return ManagementAPI.listAgents(params);
       if (props.mode === "team") return ManagementAPI.listTeams(params);
       if (props.mode === "skill") return ManagementAPI.listSkills(params);
+      if (props.mode === "workflow") return ManagementAPI.listWorkflows(params);
       return ManagementAPI.listMcpServers(params);
     },
     apiParams: { page_no: 1, page_size: 10 },

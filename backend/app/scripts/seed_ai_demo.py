@@ -14,6 +14,7 @@ from app.modules.system.role.model import RoleModel  # noqa: F401  # 注册关�
 from app.modules.system.user.model import UserModel  # noqa: F401  # 注册关系
 from app.modules.task.ai.management.model import (
     AiAgentModel,
+    AiMcpServerModel,
     AiSkillModel,
     AiTeamModel,
     AiWorkflowModel,
@@ -90,6 +91,22 @@ async def main() -> None:
                 "enable_planning": False,
                 "enable_reflection": False,
                 "max_reflections": 2,
+                "status": 0,
+            },
+        )
+        await _ensure(
+            db,
+            AiMcpServerModel,
+            "demo_mcp",
+            {
+                "name": "演示 MCP 服务",
+                "description": "演示用 MCP 登记，未连接真实服务",
+                "transport": "streamable-http",
+                "command": None,
+                "url": "https://mcp.example.com/mcp",
+                "allowed_tools": [],
+                "tool_permissions": {},
+                "timeout_seconds": 10,
                 "status": 0,
             },
         )
