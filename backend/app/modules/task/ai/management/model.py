@@ -96,8 +96,11 @@ class AiWorkflowRunModel(ModelMixin, UserMixin):
     __tablename__: str = "ai_workflow_run"
     __table_args__: dict[str, str] = {"comment": "AI Workflow运行记录表"}
 
+    workflow_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, comment="Workflow定义ID")
     workflow_code: Mapped[str] = mapped_column(String(64), nullable=False, index=True, comment="Workflow编码")
     workflow_name: Mapped[str] = mapped_column(String(64), nullable=False, comment="Workflow名称")
+    agno_run_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True, comment="Agno运行ID")
+    requirements: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="待确认要求")
     session_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True, comment="会话ID")
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="running", comment="success/partial/failed")
     input_message: Mapped[str | None] = mapped_column(Text, nullable=True, comment="初始任务")

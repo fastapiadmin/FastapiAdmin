@@ -267,6 +267,7 @@ export const AiChatAPI = {
       ApiResponse<{
         hitl: AiOpsFollowupPending[];
         tools: AiToolPending[];
+        workflows: AiWorkflowPending[];
         total: number;
       }>
     >({
@@ -537,6 +538,16 @@ export interface AiOpsFollowupStart {
   session_id: string;
   confirmation_message: string | null;
   digest: Record<string, any>;
+}
+
+export interface AiWorkflowPending {
+  run_id: string | null;
+  workflow_id: number | null;
+  workflow_code: string;
+  workflow_name: string;
+  session_id: string | null;
+  requirements: Array<{ step_id?: string; confirmation_message?: string; step_name?: string }>;
+  created_time?: string | null;
 }
 
 export interface AiOpsFollowupPending {

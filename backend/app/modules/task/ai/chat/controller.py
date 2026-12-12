@@ -797,15 +797,48 @@ async def list_ai_tools_audits_controller(
 )
 async def list_pending_approvals_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
+    from sqlalchemy import select
+
+    from app.modules.task.ai.management.model import AiWorkflowRunModel
     from app.modules.task.ai.ops.followup import list_pending_followups
     from app.modules.task.ai.tools.write_tools import list_pending_tools
 
     hitl = await list_pending_followups(auth, redis)
     tools = await list_pending_tools(auth, redis)
+    rows = (
+        await db.execute(
+            select(AiWorkflowRunModel)
+            .where(
+                AiWorkflowRunModel.status == "paused",
+                AiWorkflowRunModel.created_id == auth.user.id,
+                AiWorkflowRunModel.is_deleted.is_(False),
+            )
+            .order_by(AiWorkflowRunModel.created_time.desc())
+            .limit(20)
+        )
+    ).scalars().all()
+    workflows = [
+        {
+            "run_id": row.agno_run_id,
+            "workflow_id": row.workflow_id,
+            "workflow_code": row.workflow_code,
+            "workflow_name": row.workflow_name,
+            "session_id": row.session_id,
+            "requirements": row.requirements or [],
+            "created_time": row.created_time.isoformat() if row.created_time else None,
+        }
+        for row in rows
+    ]
     return SuccessResponse(
-        data={"hitl": hitl, "tools": tools, "total": len(hitl) + len(tools)},
+        data={
+            "hitl": hitl,
+            "tools": tools,
+            "workflows": workflows,
+            "total": len(hitl) + len(tools) + len(workflows),
+        },
         msg="查询待审批操作成功",
     )
 
