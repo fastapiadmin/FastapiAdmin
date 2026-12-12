@@ -262,6 +262,19 @@ export const AiChatAPI = {
     });
   },
 
+  getPendingApprovals() {
+    return request<
+      ApiResponse<{
+        hitl: AiOpsFollowupPending[];
+        tools: AiToolPending[];
+        total: number;
+      }>
+    >({
+      url: `${API_PATH}/approvals/pending`,
+      method: "get",
+    });
+  },
+
   getPendingFollowups() {
     return request<ApiResponse<AiOpsFollowupPending[]>>({
       url: `${API_PATH}/ops/followup/pending`,

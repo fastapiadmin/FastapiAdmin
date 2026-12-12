@@ -791,6 +791,26 @@ async def list_ai_tools_audits_controller(
 
 
 @ChatRouter.get(
+    "/approvals/pending",
+    summary="聚合当前用户待确认的 HITL 与写操作",
+    response_model=ResponseSchema[dict],
+)
+async def list_pending_approvals_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    redis: Annotated[Redis, Depends(redis_getter)],
+) -> JSONResponse:
+    from app.modules.task.ai.ops.followup import list_pending_followups
+    from app.modules.task.ai.tools.write_tools import list_pending_tools
+
+    hitl = await list_pending_followups(auth, redis)
+    tools = await list_pending_tools(auth, redis)
+    return SuccessResponse(
+        data={"hitl": hitl, "tools": tools, "total": len(hitl) + len(tools)},
+        msg="查询待审批操作成功",
+    )
+
+
+@ChatRouter.get(
     "/tools/pending",
     summary="列出当前用户待确认的 AI 写操作",
     response_model=ResponseSchema[list[AiToolPendingSchema]],

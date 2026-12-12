@@ -1,6 +1,10 @@
 <template>
   <div class="ai-pending">
-    <ElBadge :value="pending.length" :hidden="!pending.length" :max="9">
+    <ElBadge
+      :value="pendingTools.length + pendingHitl.length"
+      :hidden="!pendingTools.length && !pendingHitl.length"
+      :max="9"
+    >
       <ElButton text :icon="List" @click="openDrawer"> AI 操作 </ElButton>
     </ElBadge>
 
@@ -11,27 +15,47 @@
         <ElButton text type="primary" @click="loadPending">重试</ElButton>
       </div>
       <FaEmptyState
-        v-else-if="!pending.length"
+        v-else-if="!pendingTools.length && !pendingHitl.length"
         icon="ri:robot-2-line"
         title="暂无待确认操作"
-        description="AI 发起写操作后会显示在这里"
+        description="AI 发起写操作或 HITL 暂停后会显示在这里"
         compact
       />
       <div v-else class="ai-pending__list">
-        <div v-for="item in pending" :key="item.confirmation_id" class="ai-pending__item">
-          <div class="ai-pending__content">
-            <strong>{{ item.summary || item.tool_name }}</strong>
-            <span>{{ item.tool_name }}</span>
+        <template v-if="pendingHitl.length">
+          <ElDivider content-position="left">HITL 跟进</ElDivider>
+          <div v-for="item in pendingHitl" :key="item.run_id" class="ai-pending__item">
+            <div class="ai-pending__content">
+              <strong>{{ item.summary }}</strong>
+              <span>风险：{{ item.risk }}</span>
+            </div>
+            <ElButton
+              type="primary"
+              size="small"
+              :loading="confirmingHitl === item.run_id"
+              @click="confirmHitl(item)"
+            >
+              确认执行
+            </ElButton>
           </div>
-          <ElButton
-            type="primary"
-            size="small"
-            :loading="confirmingId === item.confirmation_id"
-            @click="confirm(item)"
-          >
-            确认执行
-          </ElButton>
-        </div>
+        </template>
+        <template v-if="pendingTools.length">
+          <ElDivider content-position="left">AI 写操作</ElDivider>
+          <div v-for="item in pendingTools" :key="item.confirmation_id" class="ai-pending__item">
+            <div class="ai-pending__content">
+              <strong>{{ item.summary || item.tool_name }}</strong>
+              <span>{{ item.tool_name }}</span>
+            </div>
+            <ElButton
+              type="primary"
+              size="small"
+              :loading="confirmingId === item.confirmation_id"
+              @click="confirm(item)"
+            >
+              确认执行
+            </ElButton>
+          </div>
+        </template>
       </div>
       <ElDivider class="ai-pending__divider">最近执行记录</ElDivider>
       <div class="ai-pending__filter">
@@ -84,17 +108,23 @@
 <script setup lang="ts">
 import { List } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
-import AiChatAPI, { type AiToolAudit, type AiToolPending } from "@/api/module_task/ai/chat";
+import AiChatAPI, {
+  type AiOpsFollowupPending,
+  type AiToolAudit,
+  type AiToolPending,
+} from "@/api/module_task/ai/chat";
 import { formatToDate } from "@utils";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
 defineOptions({ name: "FaAiPendingActions" });
 
-const pending = ref<AiToolPending[]>([]);
+const pendingTools = ref<AiToolPending[]>([]);
+const pendingHitl = ref<AiOpsFollowupPending[]>([]);
 const loading = ref(false);
 const loadError = ref(false);
 const drawerVisible = ref(false);
 const confirmingId = ref("");
+const confirmingHitl = ref("");
 const audits = ref<AiToolAudit[]>([]);
 const auditLoading = ref(false);
 const auditError = ref(false);
@@ -106,10 +136,12 @@ async function loadPending() {
   loading.value = true;
   loadError.value = false;
   try {
-    const res = await AiChatAPI.getPendingTools();
-    pending.value = res.data.data || [];
+    const res = await AiChatAPI.getPendingApprovals();
+    pendingTools.value = res.data.data?.tools || [];
+    pendingHitl.value = res.data.data?.hitl || [];
   } catch {
-    pending.value = [];
+    pendingTools.value = [];
+    pendingHitl.value = [];
     loadError.value = true;
   } finally {
     loading.value = false;
@@ -142,6 +174,19 @@ async function loadAudits() {
     auditError.value = true;
   } finally {
     auditLoading.value = false;
+  }
+}
+
+async function confirmHitl(item: AiOpsFollowupPending) {
+  confirmingHitl.value = item.run_id;
+  try {
+    await AiChatAPI.confirmOpsFollowup(item.run_id);
+    ElMessage.success("已确认执行");
+    await loadPending();
+  } catch {
+    await loadPending();
+  } finally {
+    confirmingHitl.value = "";
   }
 }
 
