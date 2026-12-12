@@ -14,6 +14,7 @@ from .config import path_conf
 from .config.setting import settings
 from .core.exceptions import handle_exception
 from .core.logger import logger
+from .core.telemetry import build_fastapi_telemetry
 from .utils.common_util import import_module
 from .utils.console import console_end, console_start
 
@@ -150,7 +151,11 @@ def create_app() -> FastAPI:
     """
 
     # 创建FastAPI应用
-    app = FastAPI(**settings.FASTAPI_CONFIG, lifespan=lifespan)
+    app = FastAPI(
+        **settings.FASTAPI_CONFIG,
+        lifespan=lifespan,
+        telemetry=build_fastapi_telemetry(),
+    )
     # 注册异常处理器
     register_exceptions(app)
     # 注册中间件

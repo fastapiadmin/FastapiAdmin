@@ -275,6 +275,9 @@ class Settings(BaseSettings):
     MAX_FORM_FILES: int = 20  # 表单文件数量上限
     MAX_FORM_PART_SIZE: int = 5 * 1024 * 1024  # 单个非文件表单字段上限
     AI_CHAT_MAX_CONCURRENCY: int = 4  # 同时执行的 AI 对话非流式请求上限
+    FASTAPI_OTEL_ENABLED: bool = False  # FastAPI 原生 OpenTelemetry
+    FASTAPI_OTEL_CONSOLE_EXPORTER: bool = False  # 本地体验：控制台输出 Span
+    FASTAPI_OTEL_SERVICE_NAME: str = "fastapiadmin"  # OTel service.name
 
     # ================================================= #
     # ***************** Swagger配置 ***************** #
