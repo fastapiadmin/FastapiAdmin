@@ -45,7 +45,7 @@ def _next_run_time(schedule: str) -> str | None:
 
     try:
         base = datetime.now(ZoneInfo("Asia/Shanghai"))
-        return croniter(schedule.replace("?", "*"), base).get_next(datetime).strftime("%Y-%m-%d %H:%M:%S")
+        return croniter(schedule.replace("?", "*"), base, second_at_beginning=True).get_next(datetime).strftime("%Y-%m-%d %H:%M:%S")
     except (KeyError, TypeError, ValueError):
         return None
 

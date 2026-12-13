@@ -85,7 +85,7 @@ class JobService:
         try:
             base = datetime.now(ZoneInfo("Asia/Shanghai"))
             expr = schedule.replace("?", "*")
-            return croniter(expr, base).get_next(datetime).strftime("%Y-%m-%d %H:%M:%S")
+            return croniter(expr, base, second_at_beginning=True).get_next(datetime).strftime("%Y-%m-%d %H:%M:%S")
         except (KeyError, TypeError, ValueError):
             return None
 
