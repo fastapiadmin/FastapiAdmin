@@ -247,6 +247,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import cronParser from "cron-parser";
+import cronstrue from "cronstrue";
+import "cronstrue/locales/zh_CN";
 import dayjs from "dayjs";
 
 interface FieldState {
@@ -341,48 +343,17 @@ const cron = computed(() => {
 });
 
 const cronDesc = computed(() => {
-  const { second, minute, hour, day, month, week } = fields.value;
-  const W = ["", "周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-
-  // 层级: 年 -> 月 -> 日/周 -> 时 -> 分 -> 秒
-  const parts: string[] = [];
-  parts.push("每年");
-
-  // 月
-  if (month.mode === "specify" && month.specified.length)
-    parts.push(`${month.specified.join("、")}月`);
-  else parts.push("每月");
-
-  // 日/周
-  if (day.mode === "specify") parts.push(`${day.specified.join("、")}号`);
-  else if (day.mode === "last") parts.push("最后一天");
-  else if (day.mode === "lastWeekday") parts.push(`${day.extra}号最近工作日`);
-  else if (week.mode === "specify") parts.push(week.specified.map((v) => W[+v] || v).join("、"));
-  else if (week.mode === "range")
-    parts.push(`${W[+week.rangeStart] || ""}至${W[+week.rangeEnd] || ""}`);
-  else if (week.mode === "lastWeek") parts.push(`最后一个${W[+week.extra] || ""}`);
-  else if (week.mode === "every") parts.push(day.mode === "any" ? "每周" : "每天");
-  else parts.push("每天");
-
-  // 时
-  if (hour.mode === "every") parts.push("每时");
-  else if (hour.mode === "step") parts.push(`每${hour.stepInterval}时`);
-  else if (hour.mode === "specify" && hour.specified.length === 1)
-    parts.push(`${hour.specified[0]}时`);
-
-  // 分
-  if (minute.mode === "every") parts.push("每分");
-  else if (minute.mode === "step") parts.push(`每${minute.stepInterval}分`);
-  else if (minute.mode === "specify" && minute.specified.length === 1)
-    parts.push(`${minute.specified[0]}分`);
-
-  // 秒
-  if (second.mode === "every") parts.push("每秒");
-  else if (second.mode === "step") parts.push(`每${second.stepInterval}秒`);
-  else if (second.mode === "specify" && second.specified.length === 1)
-    parts.push(`${second.specified[0]}秒`);
-
-  return parts.join(" ");
+  const expr = cron.value.trim();
+  if (!expr || expr === "* * * * * *") return "";
+  try {
+    return cronstrue.toString(expr.replace(/\?/g, "*"), {
+      locale: "zh_CN",
+      use24HourTimeFormat: true,
+      throwExceptionOnParseError: false,
+    });
+  } catch {
+    return expr;
+  }
 });
 
 let skipParse = false;
@@ -464,7 +435,7 @@ function calcNextRun(expr: string) {
   }
   try {
     const parser = (cronParser as any).default ?? cronParser;
-    const interval = parser.parse(expr, {
+    const interval = parser.parse(expr.replace(/\?/g, "*"), {
       currentDate: new Date(),
     });
     nextRun.value = dayjs(interval.next().toDate()).format("YYYY-MM-DD HH:mm:ss");
