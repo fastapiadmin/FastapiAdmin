@@ -1,14 +1,14 @@
 import urllib.parse
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, File, Path, Query, Security, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, Path, Query, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from redis.asyncio.client import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, StreamResponse, SuccessResponse
 from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema, PaginationQueryParam
-from app.core.dependencies import AuthPermission, db_getter, get_current_user, redis_getter
+from app.core.dependencies import CurrentUser, auth_permission, db_getter, redis_getter, require_permission
 from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
 from app.utils.common_util import bytes2file_response
@@ -32,7 +32,7 @@ UserRouter = APIRouter(route_class=OperationLogRoute, prefix="/user", tags=["用
 
 @UserRouter.get("/current/info", summary="查询当前用户信息", response_model=ResponseSchema[CurrentUserOutSchema])
 async def get_current_user_info_controller(
-    auth: Annotated[AuthSchema, Security(get_current_user)],
+    auth: CurrentUser,
     db: Annotated[AsyncSession, Depends(db_getter)],
     check_data_scope: Annotated[bool, Query(description="是否加载完整数据（含部门/岗位/角色/OAuth），True-加载全部(默认)，False-仅菜单/权限")] = True,
 ) -> JSONResponse:
@@ -42,7 +42,7 @@ async def get_current_user_info_controller(
 
 @UserRouter.put("/current/info/update", summary="更新当前用户基本信息", response_model=ResponseSchema[UserOutSchema])
 async def update_current_user_info_controller(
-    auth: Annotated[AuthSchema, Security(get_current_user)],
+    auth: CurrentUser,
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[CurrentUserUpdateSchema, Body(description="更新用户基本信息参数")],
 ) -> JSONResponse:
@@ -52,7 +52,7 @@ async def update_current_user_info_controller(
 
 @UserRouter.put("/password/change", summary="修改当前用户密码", response_model=ResponseSchema[UserOutSchema])
 async def change_current_user_password_controller(
-    auth: Annotated[AuthSchema, Security(get_current_user)],
+    auth: CurrentUser,
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[UserChangePasswordSchema, Body(description="修改用户密码参数")],
 ) -> JSONResponse:
@@ -62,7 +62,7 @@ async def change_current_user_password_controller(
 
 @UserRouter.put("/password/reset/{id}", summary="重置用户密码", response_model=ResponseSchema[UserOutSchema])
 async def reset_password_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:user:update"]))],
+    auth: auth_permission("module_system:user:update"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="用户ID", ge=1)],
     data: Annotated[ResetPasswordSchema, Body(description="重置用户密码参数")],
@@ -95,7 +95,7 @@ async def register_controller(
 
 @UserRouter.get("/list", summary="查询用户", response_model=ResponseSchema[PageResultSchema[UserOutSchema]])
 async def get_user_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:user:query"]))],
+    auth: auth_permission("module_system:user:query"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[UserQueryParam, Query()],
@@ -111,7 +111,7 @@ async def get_user_list_controller(
 
 @UserRouter.get("/detail/{id}", summary="查询用户详情", response_model=ResponseSchema[UserOutSchema])
 async def get_user_detail_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:user:detail"]))],
+    auth: auth_permission("module_system:user:detail"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="用户ID", ge=1)],
 ) -> JSONResponse:
@@ -121,7 +121,7 @@ async def get_user_detail_controller(
 
 @UserRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建用户", response_model=ResponseSchema[UserOutSchema])
 async def create_user_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:user:create"]))],
+    auth: auth_permission("module_system:user:create"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[UserCreateSchema, Body(description="创建用户参数")],
 ) -> JSONResponse:
@@ -131,7 +131,7 @@ async def create_user_controller(
 
 @UserRouter.put("/update/{id}", summary="修改用户", response_model=ResponseSchema[UserOutSchema])
 async def update_user_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:user:update"]))],
+    auth: auth_permission("module_system:user:update"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="用户ID", ge=1)],
     data: Annotated[UserUpdateSchema, Body(description="修改用户参数")],
@@ -142,7 +142,7 @@ async def update_user_controller(
 
 @UserRouter.delete("/delete", summary="删除用户", response_model=ResponseSchema[None])
 async def delete_user_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:user:delete"]))],
+    auth: auth_permission("module_system:user:delete"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     redis: Annotated[Redis, Depends(redis_getter)],
     ids: Annotated[list[int], Body(description="ID列表")],
@@ -157,7 +157,7 @@ async def delete_user_controller(
 
 @UserRouter.patch("/status/batch", summary="批量修改用户状态", response_model=ResponseSchema[None])
 async def batch_set_available_user_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:user:patch"]))],
+    auth: auth_permission("module_system:user:patch"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[BatchSetAvailable, Body(description="状态设置")],
 ) -> JSONResponse:
@@ -165,7 +165,7 @@ async def batch_set_available_user_controller(
     return SuccessResponse(msg="批量修改用户状态成功")
 
 
-@UserRouter.get("/import/template", summary="获取用户导入模板", dependencies=[Security(AuthPermission(["module_system:user:download"]))])
+@UserRouter.get("/import/template", summary="获取用户导入模板", dependencies=[require_permission("module_system:user:download")])
 async def export_user_import_template_controller() -> StreamingResponse:
     user_import_template_result = UserService.get_import_template()
 
@@ -181,7 +181,7 @@ async def export_user_import_template_controller() -> StreamingResponse:
 
 @UserRouter.post("/export", summary="导出用户")
 async def export_user_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:user:export"]))],
+    auth: auth_permission("module_system:user:export"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[UserQueryParam, Body()],
@@ -199,7 +199,7 @@ async def export_user_list_controller(
 @UserRouter.post("/import/data", summary="导入用户", response_model=ResponseSchema[None])
 async def import_user_list_controller(
     file: Annotated[UploadFile, File(description="用户导入文件")],
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:user:import"]))],
+    auth: auth_permission("module_system:user:import"),
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
     batch_import_result: str = await UserService(auth, db).batch_import(file=file, update_support=True)

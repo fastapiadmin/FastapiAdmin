@@ -1,12 +1,12 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Path, Query, Security, status
+from fastapi import APIRouter, Body, Depends, Path, Query, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
-from app.core.base_schema import AuthSchema, BatchSetAvailable
-from app.core.dependencies import AuthPermission, db_getter
+from app.core.base_schema import BatchSetAvailable
+from app.core.dependencies import auth_permission, db_getter
 from app.core.router_class import OperationLogRoute
 
 from .schema import DeptCreateSchema, DeptOutSchema, DeptQueryParam, DeptUpdateSchema
@@ -17,7 +17,7 @@ DeptRouter = APIRouter(route_class=OperationLogRoute, prefix="/dept", tags=["部
 
 @DeptRouter.get("/tree", summary="查询部门树", response_model=ResponseSchema[list[DeptOutSchema]])
 async def get_dept_tree_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:dept:query"]))],
+    auth: auth_permission("module_system:dept:query"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     search: Annotated[DeptQueryParam, Query()],
 ) -> JSONResponse:
@@ -28,7 +28,7 @@ async def get_dept_tree_controller(
 
 @DeptRouter.get("/detail/{id}", summary="查询部门详情", response_model=ResponseSchema[DeptOutSchema])
 async def get_obj_detail_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:dept:detail"]))],
+    auth: auth_permission("module_system:dept:detail"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="部门ID", ge=1)],
 ) -> JSONResponse:
@@ -38,7 +38,7 @@ async def get_obj_detail_controller(
 
 @DeptRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建部门", response_model=ResponseSchema[DeptOutSchema])
 async def create_obj_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:dept:create"]))],
+    auth: auth_permission("module_system:dept:create"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[DeptCreateSchema, Body(description="部门创建参数")],
 ) -> JSONResponse:
@@ -48,7 +48,7 @@ async def create_obj_controller(
 
 @DeptRouter.put("/update/{id}", summary="修改部门", response_model=ResponseSchema[DeptOutSchema])
 async def update_obj_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:dept:update"]))],
+    auth: auth_permission("module_system:dept:update"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="部门ID", ge=1)],
     data: Annotated[DeptUpdateSchema, Body(description="部门修改参数")],
@@ -59,7 +59,7 @@ async def update_obj_controller(
 
 @DeptRouter.delete("/delete", summary="删除部门", response_model=ResponseSchema[None])
 async def delete_obj_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:dept:delete"]))],
+    auth: auth_permission("module_system:dept:delete"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     ids: Annotated[list[int], Body(description="ID列表")],
 ) -> JSONResponse:
@@ -69,7 +69,7 @@ async def delete_obj_controller(
 
 @DeptRouter.patch("/status/batch", summary="批量修改部门状态", response_model=ResponseSchema[None])
 async def batch_set_available_obj_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:dept:patch"]))],
+    auth: auth_permission("module_system:dept:patch"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[BatchSetAvailable, Body(description="状态设置")],
 ) -> JSONResponse:

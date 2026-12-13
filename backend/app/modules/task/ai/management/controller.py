@@ -2,14 +2,14 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path, Query, Security, status
+from fastapi import APIRouter, Body, Depends, Path, Query, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
-from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
+from app.core.base_schema import PageResultSchema, PaginationQueryParam
 from app.core.concurrency import AI_CHAT_CONCURRENCY
-from app.core.dependencies import AuthPermission, db_getter, redis_getter
+from app.core.dependencies import auth_permission, db_getter, redis_getter
 from app.core.router_class import OperationLogRoute
 
 from .schema import (
@@ -50,7 +50,7 @@ DB = Annotated[AsyncSession, Depends(db_getter)]
 # ── 智能体 ──────────────────────────────────────────────────────────
 @AiManagementRouter.get("/agents", summary="查询智能体", response_model=ResponseSchema[PageResultSchema[AiAgentOutSchema]])
 async def list_agents(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:query"]))],
+    auth: auth_permission("module_task:ai:agent:query"),
     db: DB,
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[AiAgentQueryParam, Query()],
@@ -61,7 +61,7 @@ async def list_agents(
 
 @AiManagementRouter.post("/agents", status_code=status.HTTP_201_CREATED, summary="新增智能体", response_model=ResponseSchema[AiAgentOutSchema])
 async def create_agent(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:create"]))],
+    auth: auth_permission("module_task:ai:agent:create"),
     db: DB,
     data: Annotated[AiAgentCreateSchema, Body()],
 ) -> JSONResponse:
@@ -70,7 +70,7 @@ async def create_agent(
 
 @AiManagementRouter.put("/agents/{id}", summary="更新智能体", response_model=ResponseSchema[AiAgentOutSchema])
 async def update_agent(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:update"]))],
+    auth: auth_permission("module_task:ai:agent:update"),
     db: DB,
     id: Annotated[int, Path(ge=1)],
     data: Annotated[AiAgentUpdateSchema, Body()],
@@ -80,7 +80,7 @@ async def update_agent(
 
 @AiManagementRouter.delete("/agents", summary="删除智能体", response_model=ResponseSchema[None])
 async def delete_agents(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:delete"]))],
+    auth: auth_permission("module_task:ai:agent:delete"),
     db: DB,
     ids: Annotated[list[int], Body()],
 ) -> JSONResponse:
@@ -91,7 +91,7 @@ async def delete_agents(
 # ── 智能团队 ────────────────────────────────────────────────────────
 @AiManagementRouter.get("/teams", summary="查询智能团队", response_model=ResponseSchema[PageResultSchema[AiTeamOutSchema]])
 async def list_teams(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:query"]))],
+    auth: auth_permission("module_task:ai:team:query"),
     db: DB,
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[AiTeamQueryParam, Query()],
@@ -102,7 +102,7 @@ async def list_teams(
 
 @AiManagementRouter.post("/teams", status_code=status.HTTP_201_CREATED, summary="新增智能团队", response_model=ResponseSchema[AiTeamOutSchema])
 async def create_team(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:create"]))],
+    auth: auth_permission("module_task:ai:team:create"),
     db: DB,
     data: Annotated[AiTeamCreateSchema, Body()],
 ) -> JSONResponse:
@@ -111,7 +111,7 @@ async def create_team(
 
 @AiManagementRouter.put("/teams/{id}", summary="更新智能团队", response_model=ResponseSchema[AiTeamOutSchema])
 async def update_team(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:update"]))],
+    auth: auth_permission("module_task:ai:team:update"),
     db: DB,
     id: Annotated[int, Path(ge=1)],
     data: Annotated[AiTeamUpdateSchema, Body()],
@@ -121,7 +121,7 @@ async def update_team(
 
 @AiManagementRouter.delete("/teams", summary="删除智能团队", response_model=ResponseSchema[None])
 async def delete_teams(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:delete"]))],
+    auth: auth_permission("module_task:ai:team:delete"),
     db: DB,
     ids: Annotated[list[int], Body()],
 ) -> JSONResponse:
@@ -131,7 +131,7 @@ async def delete_teams(
 
 @AiManagementRouter.post("/teams/{id}/run", summary="运行智能团队", response_model=ResponseSchema[dict])
 async def run_team(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:team:run"]))],
+    auth: auth_permission("module_task:ai:team:run"),
     _concurrency: AI_CHAT_CONCURRENCY,
     db: DB,
     redis: Annotated[object, Depends(redis_getter)],
@@ -145,7 +145,7 @@ async def run_team(
 # ── MCP 服务 ─────────────────────────────────────────────────────────
 @AiManagementRouter.get("/mcp", summary="查询 MCP 服务", response_model=ResponseSchema[PageResultSchema[AiMcpOutSchema]])
 async def list_mcp(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:query"]))],
+    auth: auth_permission("module_task:ai:mcp:query"),
     db: DB,
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[AiMcpQueryParam, Query()],
@@ -156,7 +156,7 @@ async def list_mcp(
 
 @AiManagementRouter.post("/mcp", status_code=status.HTTP_201_CREATED, summary="新增 MCP 服务", response_model=ResponseSchema[AiMcpOutSchema])
 async def create_mcp(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:create"]))],
+    auth: auth_permission("module_task:ai:mcp:create"),
     db: DB,
     data: Annotated[AiMcpCreateSchema, Body()],
 ) -> JSONResponse:
@@ -165,7 +165,7 @@ async def create_mcp(
 
 @AiManagementRouter.put("/mcp/{id}", summary="更新 MCP 服务", response_model=ResponseSchema[AiMcpOutSchema])
 async def update_mcp(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:update"]))],
+    auth: auth_permission("module_task:ai:mcp:update"),
     db: DB,
     id: Annotated[int, Path(ge=1)],
     data: Annotated[AiMcpUpdateSchema, Body()],
@@ -175,7 +175,7 @@ async def update_mcp(
 
 @AiManagementRouter.delete("/mcp", summary="删除 MCP 服务", response_model=ResponseSchema[None])
 async def delete_mcp(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:delete"]))],
+    auth: auth_permission("module_task:ai:mcp:delete"),
     db: DB,
     ids: Annotated[list[int], Body()],
 ) -> JSONResponse:
@@ -185,7 +185,7 @@ async def delete_mcp(
 
 @AiManagementRouter.get("/mcp/stats", summary="MCP 调用统计", response_model=ResponseSchema[dict])
 async def mcp_stats(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:query"]))],
+    auth: auth_permission("module_task:ai:mcp:query"),
     db: DB,
     days: Annotated[int, Query(ge=1, le=90)] = 7,
 ) -> JSONResponse:
@@ -194,7 +194,7 @@ async def mcp_stats(
 
 @AiManagementRouter.post("/mcp/{id}/test", summary="测试 MCP 连接", response_model=ResponseSchema[dict])
 async def test_mcp(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:mcp:query"]))],
+    auth: auth_permission("module_task:ai:mcp:query"),
     db: DB,
     id: Annotated[int, Path(ge=1)],
 ) -> JSONResponse:
@@ -204,7 +204,7 @@ async def test_mcp(
 # ── 技能 ────────────────────────────────────────────────────────────
 @AiManagementRouter.get("/skills", summary="查询技能", response_model=ResponseSchema[PageResultSchema[AiSkillOutSchema]])
 async def list_skills(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:skill:query"]))],
+    auth: auth_permission("module_task:ai:skill:query"),
     db: DB,
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[AiSkillQueryParam, Query()],
@@ -215,7 +215,7 @@ async def list_skills(
 
 @AiManagementRouter.post("/skills", status_code=status.HTTP_201_CREATED, summary="新增技能", response_model=ResponseSchema[AiSkillOutSchema])
 async def create_skill(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:skill:create"]))],
+    auth: auth_permission("module_task:ai:skill:create"),
     db: DB,
     data: Annotated[AiSkillCreateSchema, Body()],
 ) -> JSONResponse:
@@ -224,7 +224,7 @@ async def create_skill(
 
 @AiManagementRouter.put("/skills/{id}", summary="更新技能", response_model=ResponseSchema[AiSkillOutSchema])
 async def update_skill(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:skill:update"]))],
+    auth: auth_permission("module_task:ai:skill:update"),
     db: DB,
     id: Annotated[int, Path(ge=1)],
     data: Annotated[AiSkillUpdateSchema, Body()],
@@ -234,7 +234,7 @@ async def update_skill(
 
 @AiManagementRouter.delete("/skills", summary="删除技能", response_model=ResponseSchema[None])
 async def delete_skills(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:skill:delete"]))],
+    auth: auth_permission("module_task:ai:skill:delete"),
     db: DB,
     ids: Annotated[list[int], Body()],
 ) -> JSONResponse:
@@ -244,7 +244,7 @@ async def delete_skills(
 
 @AiManagementRouter.get("/departments", summary="查询部门选项", response_model=ResponseSchema[list[AiDeptOptionSchema]])
 async def list_departments(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:query"]))],
+    auth: auth_permission("module_task:ai:agent:query"),
     db: DB,
 ) -> JSONResponse:
     from sqlalchemy import select
@@ -273,7 +273,7 @@ async def list_departments(
 
 @AiManagementRouter.get("/tools", summary="查询可用只读工具", response_model=ResponseSchema[list[AiToolOptionSchema]])
 async def list_tools(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:agent:query"]))],
+    auth: auth_permission("module_task:ai:agent:query"),
     redis: Annotated[object, Depends(redis_getter)],
 ) -> JSONResponse:
     from app.modules.task.ai.tools.registry import build_readonly_tools
@@ -285,7 +285,7 @@ async def list_tools(
 # ── AI Workflow ────────────────────────────────────────────────────
 @AiManagementRouter.get("/workflows", summary="查询 AI Workflow", response_model=ResponseSchema[PageResultSchema[AiWorkflowOutSchema]])
 async def list_workflows(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:query"]))],
+    auth: auth_permission("module_task:ai:workflow:query"),
     db: DB,
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[AiWorkflowQueryParam, Query()],
@@ -295,7 +295,7 @@ async def list_workflows(
 
 @AiManagementRouter.post("/workflows", status_code=status.HTTP_201_CREATED, summary="新增 AI Workflow", response_model=ResponseSchema[AiWorkflowOutSchema])
 async def create_workflow(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:create"]))],
+    auth: auth_permission("module_task:ai:workflow:create"),
     db: DB,
     data: Annotated[AiWorkflowCreateSchema, Body()],
 ) -> JSONResponse:
@@ -304,7 +304,7 @@ async def create_workflow(
 
 @AiManagementRouter.put("/workflows/{id}", summary="更新 AI Workflow", response_model=ResponseSchema[AiWorkflowOutSchema])
 async def update_workflow(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:update"]))],
+    auth: auth_permission("module_task:ai:workflow:update"),
     db: DB,
     id: Annotated[int, Path(ge=1)],
     data: Annotated[AiWorkflowUpdateSchema, Body()],
@@ -314,7 +314,7 @@ async def update_workflow(
 
 @AiManagementRouter.delete("/workflows", summary="删除 AI Workflow", response_model=ResponseSchema[None])
 async def delete_workflows(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:delete"]))],
+    auth: auth_permission("module_task:ai:workflow:delete"),
     db: DB,
     ids: Annotated[list[int], Body()],
 ) -> JSONResponse:
@@ -324,7 +324,7 @@ async def delete_workflows(
 
 @AiManagementRouter.post("/workflows/{id}/run", summary="试运行 AI Workflow", response_model=ResponseSchema[dict])
 async def run_workflow(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:run"]))],
+    auth: auth_permission("module_task:ai:workflow:run"),
     _concurrency: AI_CHAT_CONCURRENCY,
     db: DB,
     redis: Annotated[object, Depends(redis_getter)],
@@ -337,7 +337,7 @@ async def run_workflow(
 
 @AiManagementRouter.get("/workflow-runs", summary="查询 AI Workflow 运行记录", response_model=ResponseSchema[PageResultSchema[AiWorkflowRunOutSchema]])
 async def list_workflow_runs(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:query"]))],
+    auth: auth_permission("module_task:ai:workflow:query"),
     db: DB,
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[AiWorkflowRunQueryParam, Query()],
@@ -348,7 +348,7 @@ async def list_workflow_runs(
 
 @AiManagementRouter.post("/workflows/{id}/resume", summary="确认并恢复 AI Workflow", response_model=ResponseSchema[dict])
 async def resume_workflow(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:workflow:run"]))],
+    auth: auth_permission("module_task:ai:workflow:run"),
     _concurrency: AI_CHAT_CONCURRENCY,
     db: DB,
     redis: Annotated[object, Depends(redis_getter)],
