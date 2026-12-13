@@ -281,6 +281,15 @@ async function copyCommand() {
   line-height: 1.9;
 }
 
+.quickstart__code code {
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
 .quickstart__prompt {
   color: #63e6be;
   user-select: none;
