@@ -72,6 +72,10 @@ class ParamsService:
                 logger.error(f"同步配置到缓存失败: {out}")
                 logger.error("同步配置到缓存失败")
                 raise RuntimeError("同步配置到缓存失败")
+            # 当前 worker 立即生效；其他 worker 由短 TTL 收敛。
+            from app.core.middlewares import invalidate_runtime_config_cache
+
+            invalidate_runtime_config_cache()
         except Exception as e:
             logger.error(f"更新系统配置失败: {e}")
             raise

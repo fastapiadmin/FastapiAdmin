@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     ALLOW_HEADERS: list[str] = ["*"]  # 允许的请求头
     ALLOW_CREDENTIALS: bool = True  # 是否允许携带cookie
     CORS_EXPOSE_HEADERS: list[str] = ["X-Request-ID"]
+    RUNTIME_CONFIG_CACHE_TTL: float = 1.0  # 演示模式/IP名单的进程内缓存秒数
 
     # ================================================= #
     # ******************* 登录认证配置 ****************** #

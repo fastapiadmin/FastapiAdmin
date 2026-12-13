@@ -117,6 +117,9 @@ class Permission:
 
     async def _load_user_data_scopes(self) -> set[int]:
         """读取当前用户角色的数据权限范围集合（data_scope 值）。"""
+        cached = getattr(self.auth, "_data_scope_cache", None)
+        if cached is not None:
+            return cached
         from sqlalchemy import text
 
         rows = (
@@ -124,14 +127,19 @@ class Permission:
                 text(
                     "SELECT r.data_scope FROM sys_role r "
                     "JOIN sys_user_roles ur ON ur.role_id = r.id "
-                    "WHERE ur.user_id = :uid AND r.status = 0 AND r.is_deleted = 0"
+                    "WHERE ur.user_id = :uid AND r.status = 0 AND r.is_deleted = false"
                 ),
                 {"uid": self.auth.user.id},
             )
         ).all()
-        return {int(row[0]) for row in rows}
+        result = {int(row[0]) for row in rows}
+        setattr(self.auth, "_data_scope_cache", result)
+        return result
 
     async def _get_accessible_dept_ids(self, data_scopes: set) -> set[int]:
+        cached = getattr(self.auth, "_accessible_dept_ids_cache", None)
+        if cached is not None:
+            return cached
         accessible_dept_ids = set()
         user_dept_id = getattr(self.auth.user, "dept_id", None)
 
@@ -151,6 +159,7 @@ class Permission:
                 except Exception as e:
                     logger.warning(f"自定义部门数据权限计算失败，跳过该部门 {dept_id}: {e}")
 
+        setattr(self.auth, "_accessible_dept_ids_cache", accessible_dept_ids)
         return accessible_dept_ids
 
     async def _load_custom_dept_ids(self) -> set[int]:
@@ -163,7 +172,7 @@ class Permission:
                     "SELECT r.data_scope_depts FROM sys_role r "
                     "JOIN sys_user_roles ur ON ur.role_id = r.id "
                     "WHERE ur.user_id = :uid AND r.data_scope = 4 "
-                    "AND r.status = 0 AND r.is_deleted = 0"
+                    "AND r.status = 0 AND r.is_deleted = false"
                 ),
                 {"uid": self.auth.user.id},
             )
@@ -186,16 +195,19 @@ class Permission:
         """按部门树计算某部门的子部门 ID 集合（含自身）。"""
         from sqlalchemy import text
 
-        rows = (
-            await self.db.execute(
-                text("SELECT id, parent_id FROM sys_dept WHERE is_deleted = 0")
-            )
-        ).all()
-        children: dict[int, list[int]] = {}
-        for row in rows:
-            parent = row[1]
-            if parent is not None:
-                children.setdefault(int(parent), []).append(int(row[0]))
+        children = getattr(self.auth, "_dept_adjacency_cache", None)
+        if children is None:
+            rows = (
+                await self.db.execute(
+                    text("SELECT id, parent_id FROM sys_dept WHERE is_deleted = false")
+                )
+            ).all()
+            children = {}
+            for row in rows:
+                parent = row[1]
+                if parent is not None:
+                    children.setdefault(int(parent), []).append(int(row[0]))
+            setattr(self.auth, "_dept_adjacency_cache", children)
         result: set[int] = set()
         stack = [dept_id]
         while stack:

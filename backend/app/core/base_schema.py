@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 from app.core.validator import DateTimeStr
 
@@ -210,3 +210,9 @@ class AuthSchema(BaseModel):
     user: CoreUserSchema = Field(default_factory=CoreUserSchema, description="用户信息", exclude=True)
     permissions: list[str] = Field(default_factory=list, description="用户权限标识列表")
     menu_ids: list[int] = Field(default_factory=list, description="角色授权的菜单ID列表")
+
+    # 请求级缓存：同一个 AuthSchema 在一次请求内被多个 CRUD 复用时，
+    # 避免反复查询角色数据权限和部门树。请求结束对象即丢弃，不会跨请求陈旧。
+    _data_scope_cache: set[int] | None = PrivateAttr(default=None)
+    _accessible_dept_ids_cache: set[int] | None = PrivateAttr(default=None)
+    _dept_adjacency_cache: dict[int, list[int]] | None = PrivateAttr(default=None)
