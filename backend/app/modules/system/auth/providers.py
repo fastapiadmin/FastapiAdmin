@@ -56,6 +56,8 @@ class GithubProvider(OAuthProviderClient):
                 "redirect_uri": callback_url,
                 "scope": "user:email",
                 "state": state,
+                # GitHub 支持该标准参数：即使已授权过，也强制显示账号选择页。
+                "prompt": "select_account",
             }
         )
 
