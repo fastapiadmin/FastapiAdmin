@@ -108,13 +108,31 @@ export async function redirectToLogin(message: string = "请重新登录"): Prom
 
 // ── OAuth 第三方登录 ──
 
-/**
- * 整页跳转至后端 OAuth 入口；回调仅带 oauth=1，前端用 HttpOnly Cookie 恢复会话。
- */
-export function startOAuthLogin(provider: OAuthProvider): void {
+/** 构造后端 OAuth 入口地址；回调只回带 oauth=1，由 HttpOnly Cookie 恢复会话。 */
+export function buildOAuthLoginUrl(provider: OAuthProvider): string {
   const base = (import.meta.env.VITE_APP_BASE_API || "/api/v1").replace(/\/$/, "");
   const basePath = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
   const redirectUri = `${window.location.origin}${basePath}/#/login`;
-  const url = `${base}/system/auth/oauth/${provider}/login?redirect_uri=${encodeURIComponent(redirectUri)}`;
-  window.location.href = url;
+  return `${base}/system/auth/oauth/${provider}/login?redirect_uri=${encodeURIComponent(redirectUri)}`;
+}
+
+/** 整页跳转至后端 OAuth 入口（保留给需要全页跳转的场景）。 */
+export function startOAuthLogin(provider: OAuthProvider): void {
+  window.location.href = buildOAuthLoginUrl(provider);
+}
+
+/**
+ * 以独立弹窗打开 OAuth 授权页。
+ * 返回 null 表示浏览器拦截了弹窗，调用方应提示用户允许弹窗。
+ */
+export function openOAuthLoginPopup(provider: OAuthProvider): Window | null {
+  const width = 520;
+  const height = 680;
+  const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
+  const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
+  return window.open(
+    buildOAuthLoginUrl(provider),
+    "fa-oauth-login",
+    `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+  );
 }

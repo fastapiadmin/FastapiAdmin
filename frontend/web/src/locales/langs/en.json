@@ -629,6 +629,7 @@
     "oauthNoticeTitle": "Notice",
     "oauthLoginSuccess": "Signed in with your social account",
     "oauthLoginFailed": "Social sign-in failed. Try username and password.",
+    "oauthPopupBlocked": "The sign-in popup was blocked. Allow popups and try again.",
     "comingSoon": "Coming soon",
     "accountLoginTab": "Account",
     "quickLoginTab": "Quick login",
