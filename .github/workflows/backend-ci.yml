@@ -26,8 +26,8 @@ jobs:
         with:
           enable-cache: true
 
-      - name: 安装依赖（含 sqlite 与 mysql 驱动；测试用 sqlite + fakeredis）
-        run: uv sync --extra sqlite --extra mysql
+      - name: 安装依赖（含 sqlite/mysql/postgres 驱动）
+        run: uv sync --extra sqlite --extra mysql --extra postgres
 
       - name: 代码检查（ruff，仅应用代码）
         # 测试文件采用紧凑写法，由 pytest 负责行为校验；CI 不自动改写源码。
@@ -38,3 +38,56 @@ jobs:
 
       - name: gencode 集成回归（SQLite）
         run: RUN_INTEGRATION=1 uv run pytest tests/test_integration_gencode_pg.py -q
+
+
+  postgres-integration:
+    name: PostgreSQL 集成测试
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fastapiadmin
+          POSTGRES_PASSWORD: fastapiadmin_test
+          POSTGRES_DB: fastapiadmin_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fastapiadmin -d fastapiadmin_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DB_TYPE: postgres
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_PORT: 5432
+      TEST_DB_USER: fastapiadmin
+      TEST_DB_PASSWORD: fastapiadmin_test
+      TEST_DB_NAME: fastapiadmin_test
+      RUN_INTEGRATION: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: 安装依赖
+        run: uv sync --extra postgres --extra sqlite
+
+      - name: PostgreSQL 关键集成测试
+        run: |
+          uv run pytest -q \
+            tests/test_integration_auth_login_pg.py \
+            tests/test_integration_permission_pg.py \
+            tests/test_integration_gencode_pg.py

@@ -16,6 +16,7 @@ from app.config.setting import settings
 from app.core.exceptions import CustomException
 from app.core.logger import logger, reset_correlation_id, set_correlation_id
 from app.core.redis_crud import RedisCURD
+from app.core.ttl_cache import TTLCache
 from app.modules.system.params.access_list import match_ip, parse_access_list
 from app.utils.ip_local_util import get_client_ip
 
@@ -34,6 +35,30 @@ class CustomCORSMiddleware(CORSMiddleware):
         )
 
 
+# 运行时配置短 TTL 缓存：每请求 3 个 Redis key 的 mget 是固定开销；
+# 配置写操作会主动失效本进程缓存，其他 worker 最多延迟 TTL 生效。
+_runtime_config_cache: TTLCache[dict[str, Any]] = TTLCache(settings.RUNTIME_CONFIG_CACHE_TTL)
+
+
+def invalidate_runtime_config_cache() -> None:
+    """系统参数变更后清理本进程缓存。"""
+    _runtime_config_cache.invalidate()
+
+
+async def load_runtime_config(request: Request) -> dict[str, Any]:
+    """读取运行时配置；Redis 不可用或读取失败时返回安全默认值。"""
+    redis = getattr(request.app.state, "redis", None)
+    if not redis:
+        return await RequestLogMiddleware._load_config(request)
+    cache_key = id(redis)
+    cached = _runtime_config_cache.get(cache_key)
+    if cached is not None:
+        return cached
+    config = await RequestLogMiddleware._load_config(request)
+    _runtime_config_cache.set(cache_key, config)
+    return config
+
+
 class RequestLogMiddleware(BaseHTTPMiddleware):
     """演示模式 & IP黑名单拦截"""
 
@@ -45,7 +70,7 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
 
         try:
             path = request.url.path
-            config = await self._load_config(request)
+            config = await load_runtime_config(request)
             is_blacklisted = match_ip(client_ip, config[SysParamKey.IP_BLACK_LIST])
             in_demo = (
                 (config.get(SysParamKey.DEMO_ENABLE, False) or settings.DEMO_ENABLE)

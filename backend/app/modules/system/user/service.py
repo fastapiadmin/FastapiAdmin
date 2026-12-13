@@ -73,7 +73,7 @@ class UserService:
                 text(
                     "SELECT r.column_permissions FROM sys_role r "
                     "JOIN sys_user_roles ur ON ur.role_id = r.id "
-                    "WHERE ur.user_id = :uid AND r.status = 0 AND r.is_deleted = 0"
+                    "WHERE ur.user_id = :uid AND r.status = 0 AND r.is_deleted = false"
                 ),
                 {"uid": user.id},
             )
