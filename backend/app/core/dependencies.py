@@ -2,9 +2,9 @@ import hashlib
 import json
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import Depends, Request, Security, WebSocket
+from fastapi import Depends, Request, WebSocket
 from redis.asyncio.client import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -291,20 +291,3 @@ class AuthPermission:
             raise CustomException(msg="无权限操作", code=RET.NO_PERMISSION.code)
 
         return auth
-
-# 全局可复用的 Annotated 依赖别名：
-# - 需要依赖返回值时作为参数类型
-# - 只校验不需要返回值时放进 dependencies=[...]
-CurrentUser = Annotated[AuthSchema, Depends(get_current_user)]
-Database = Annotated[AsyncSession, Depends(db_getter)]
-RedisClient = Annotated[Redis, Depends(redis_getter)]
-
-
-def require_permission(*permissions: str) -> Any:
-    """只校验权限、不注入返回值的全局依赖别名。"""
-    return Annotated[None, Security(AuthPermission(list(permissions)))]
-
-
-def auth_permission(*permissions: str) -> Any:
-    """校验权限并注入 AuthSchema 的全局依赖别名。"""
-    return Annotated[AuthSchema, Security(AuthPermission(list(permissions)))]

@@ -1,12 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path, Query
+from fastapi import APIRouter, Body, Depends, Path, Query, Security
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
 from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
-from app.core.dependencies import auth_permission, db_getter
+from app.core.dependencies import AuthPermission, db_getter
 from app.core.router_class import OperationLogRoute
 from app.modules.task.cronjob.node.schema import HandlerListSchema
 
@@ -38,7 +38,7 @@ def _service(auth: AuthSchema, db: AsyncSession) -> OrchestrationService:
     response_model=ResponseSchema[PageResultSchema[OrchestrationListItemSchema]],
 )
 async def get_page_controller(
-    auth: auth_permission(f"{P}:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:query"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[OrchestrationQueryParam, Query()],
@@ -51,7 +51,7 @@ async def get_page_controller(
 
 @OrchestrationRouter.get("/handlers", summary="获取可拖拽的内置任务", response_model=ResponseSchema[HandlerListSchema])
 async def get_handlers_controller(
-    auth: auth_permission(f"{P}:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:query"]))],
 ) -> JSONResponse:
     return SuccessResponse(
         data=HandlerListSchema.model_validate(OrchestrationService.handlers()),
@@ -65,7 +65,7 @@ async def get_handlers_controller(
     response_model=ResponseSchema[OrchestrationDetailSchema],
 )
 async def get_detail_controller(
-    auth: auth_permission(f"{P}:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:query"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(ge=1)],
 ) -> JSONResponse:
@@ -78,7 +78,7 @@ async def get_detail_controller(
     response_model=ResponseSchema[OrchestrationDetailSchema],
 )
 async def create_controller(
-    auth: auth_permission(f"{P}:create"),
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:create"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[OrchestrationCreateSchema, Body()],
 ) -> JSONResponse:
@@ -91,7 +91,7 @@ async def create_controller(
     response_model=ResponseSchema[OrchestrationDetailSchema],
 )
 async def update_controller(
-    auth: auth_permission(f"{P}:update"),
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:update"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(ge=1)],
     data: Annotated[OrchestrationUpdateSchema, Body()],
@@ -101,7 +101,7 @@ async def update_controller(
 
 @OrchestrationRouter.delete("/delete", summary="删除编排", response_model=ResponseSchema[None])
 async def delete_controller(
-    auth: auth_permission(f"{P}:delete"),
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:delete"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     ids: Annotated[list[int], Body()],
 ) -> JSONResponse:
@@ -115,7 +115,7 @@ async def delete_controller(
     response_model=ResponseSchema[OrchestrationRunResultSchema],
 )
 async def run_controller(
-    auth: auth_permission(f"{P}:execute"),
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:execute"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(ge=1)],
 ) -> JSONResponse:
@@ -128,7 +128,7 @@ async def run_controller(
     response_model=ResponseSchema[PageResultSchema[OrchestrationRunRecordSchema]],
 )
 async def runs_controller(
-    auth: auth_permission(f"{P}:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:query"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(ge=1)],
     page: Annotated[PaginationQueryParam, Depends()],
