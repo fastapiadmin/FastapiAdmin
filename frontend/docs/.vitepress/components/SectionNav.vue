@@ -34,22 +34,24 @@ const sections = computed<Section[]>(() => isEn.value
         { id: 'repositories', label: 'Repositories' },
         { id: 'features', label: 'Capabilities' },
         { id: 'why', label: 'Why FastapiAdmin' },
+        { id: 'quickstart', label: 'Quick Start' },
         { id: 'end-to-end-web', label: 'Web Admin' },
         { id: 'end-to-end-gen', label: 'AI Generator' },
         { id: 'end-to-end-api', label: 'FastAPI Backend' },
         { id: 'end-to-end-app', label: 'Mobile' },
-        { id: 'quickstart', label: 'Quick Start' },
+        { id: 'faq', label: 'FAQ' },
         { id: 'community', label: 'Community' },
       ]
     : [
         { id: 'repositories', label: '开源仓库' },
         { id: 'features', label: '产品能力' },
         { id: 'why', label: '为什么选择' },
+        { id: 'quickstart', label: '快速开始' },
         { id: 'end-to-end-web', label: 'Web 管理' },
         { id: 'end-to-end-gen', label: 'AI 生成' },
         { id: 'end-to-end-api', label: 'FastAPI 后端' },
         { id: 'end-to-end-app', label: '移动端' },
-        { id: 'quickstart', label: '快速开始' },
+        { id: 'faq', label: '常见问题' },
         { id: 'community', label: '社区与支持' },
       ]
 )

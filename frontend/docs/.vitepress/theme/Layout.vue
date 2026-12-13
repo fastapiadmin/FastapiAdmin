@@ -5,6 +5,7 @@ import DefaultTheme from 'vitepress/theme'
 import FooterNav from '../components/FooterNav.vue'
 import OpenSourceRepos from '../components/OpenSourceRepos.vue'
 import HeroShowcase from '../components/HeroShowcase.vue'
+import HeroMetrics from '../components/HeroMetrics.vue'
 
 const { lang } = useData()
 const route = useRoute()
@@ -39,6 +40,7 @@ const footerMode = computed<FooterMode | null>(() => {
       <HeroShowcase />
     </template>
     <template #home-hero-after>
+      <HeroMetrics />
       <OpenSourceRepos />
     </template>
     <template #layout-bottom>

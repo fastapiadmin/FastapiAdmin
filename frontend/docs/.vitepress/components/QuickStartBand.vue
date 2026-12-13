@@ -18,7 +18,7 @@
             {{ copy.primary }}
             <span aria-hidden="true">→</span>
           </a>
-          <a class="quickstart__btn quickstart__btn--ghost" :href="isEn ? '/en/guide/deploy' : '/guide/deploy'">
+          <a class="quickstart__btn quickstart__btn--ghost" :href="isEn ? '/en/guide/deployment' : '/guide/deployment'">
             {{ copy.secondary }}
           </a>
         </div>

@@ -8,6 +8,8 @@
       <WhyFastapiAdmin />
     </section>
 
+    <QuickStartBand />
+
     <!-- 分隔线:能力区与端到端展示之间的过渡 -->
     <hr class="section-divider" aria-hidden="true" />
 
@@ -21,7 +23,7 @@
       <EndToEndShowcase />
     </section>
 
-    <QuickStartBand />
+    <FAQSection />
 
     <!-- 社区与支持:交流群二维码 + 自愿赞赏二维码 -->
     <section id="community" class="home-section home-section--community">
@@ -42,6 +44,7 @@ import EndToEndShowcase from './EndToEndShowcase.vue'
 import CommunitySupport from './CommunitySupport.vue'
 import ProductFeatures from './ProductFeatures.vue'
 import QuickStartBand from './QuickStartBand.vue'
+import FAQSection from './FAQSection.vue'
 import WhyFastapiAdmin from './WhyFastapiAdmin.vue'
 import SectionNav from './SectionNav.vue'
 
