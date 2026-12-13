@@ -89,6 +89,13 @@ class Settings(BaseSettings):
     MAX_SESSIONS_PER_USER: int = 0  # 0=允许多点登录；1=新登录踢掉该用户旧会话
     SINGLE_SESSION_BYPASS_DEMO: bool = True  # 演示环境（DEMO_ENABLE=true）不执行单会话踢出
     DEMO_ENABLE: bool = False  # 演示环境开关（compose/env 可覆盖；系统参数 demo_enable 亦有效）
+    # ================================================= #
+    # ******************* DBOS 配置 ******************* #
+    # ================================================= #
+    DBOS_SYSTEM_DATABASE_URL: str | None = None  # DBOS system database；生产必须显式配置
+    DBOS_APPLICATION_NAME: str = "fastapiadmin"  # DBOS 应用名，仅允许小写字母/数字/中划线/下划线
+    DBOS_SYSTEM_SCHEMA: str = "dbos"  # DBOS 系统表 schema；与业务表隔离
+    DBOS_APP_VERSION: str | None = None  # 不填则使用 VERSION
     GENCODE_WRITE_ENABLED: bool = True  # 代码生成「写入本地」总开关；生产环境建议显式关闭
     REFRESH_COOKIE_NAME: str = "fa_refresh_token"  # Web refresh token HttpOnly Cookie 名
     REFRESH_COOKIE_PATH: str = "/api/v1/system/auth"  # Cookie 作用路径（仅认证接口）

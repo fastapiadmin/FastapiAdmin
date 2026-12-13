@@ -1,0 +1,295 @@
+"""DBOS 画布 workflow。
+
+节点级执行放在 DBOS step 中：每个 handler 独立重试/超时，画布遍历本身仍是
+workflow。条件判断只依赖画布输入和已 checkpoint 的 step 输出，满足 DBOS 的
+确定性要求。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import time
+from datetime import UTC, datetime
+from typing import Any
+
+from dbos import DBOS
+from fastapi.encoders import jsonable_encoder
+
+from app.core.base_schema import AuthSchema, CoreUserSchema
+from app.core.handler_registry import list_handlers, resolve_handler
+from app.modules.task.ai.management.context import reset_execution_auth, set_execution_auth
+from app.modules.task.orchestration.graph_validation import (
+    MAX_NODE_SECONDS,
+    GraphValidationError,
+    _condition_matches,
+    _jsonable,
+    _normalize_params,
+    _outgoing,
+    _path_value,
+    validate_graph,
+)
+from app.modules.task.orchestration.schema import GraphSchema
+
+
+def _restore_auth(payload: dict[str, Any] | None):
+    if not payload:
+        return None
+    auth = AuthSchema(
+        user=CoreUserSchema.model_validate(payload.get("user") or {}),
+        permissions=list(payload.get("permissions") or []),
+        menu_ids=list(payload.get("menu_ids") or []),
+    )
+    return set_execution_auth(auth)
+
+
+@DBOS.step(
+    retries_allowed=True,
+    max_attempts=3,
+    interval_seconds=1,
+    backoff_rate=2,
+    timeout_seconds=MAX_NODE_SECONDS,
+)
+async def execute_node(
+    handler_key: str,
+    params: dict[str, Any],
+    auth_payload: dict[str, Any] | None = None,
+) -> Any:
+    """执行一个 handler；失败由 DBOS 按策略重试。"""
+    token = _restore_auth(auth_payload)
+    try:
+        spec = {item["key"]: item for item in list_handlers(include_async=True, include_scheduled=True)["items"]}.get(handler_key)
+        handler = resolve_handler(f"builtin:{handler_key}")
+        if handler is None or spec is None:
+            raise ValueError(f"处理器不可用：{handler_key}")
+        # _normalize_params 只读 node.data.params/默认值，用轻量对象避免把整张图传给 step
+        data = type("NodeData", (), {"params": dict(params)})()
+        node = type("Node", (), {"data": data})()
+        normalized = _normalize_params(node, spec)  # type: ignore[arg-type]
+        if inspect.iscoroutinefunction(handler):
+            output = await asyncio.wait_for(handler(**normalized), timeout=MAX_NODE_SECONDS)
+        else:
+            output = await asyncio.wait_for(
+                asyncio.to_thread(handler, **normalized),
+                timeout=MAX_NODE_SECONDS,
+            )
+        return _jsonable(output)
+    finally:
+        if token is not None:
+            reset_execution_auth(token)
+
+
+@DBOS.workflow()
+async def execute_canvas(
+    graph_data: dict[str, Any],
+    auth_payload: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """按画布遍历并逐个调用 DBOS step。"""
+    graph = GraphSchema.model_validate(graph_data)
+    errors = validate_graph(graph, strict=True)
+    if errors:
+        raise GraphValidationError(errors)
+
+    nodes = {node.id: node for node in graph.nodes}
+    start = next(node for node in graph.nodes if node.type == "start")
+    results: dict[str, dict[str, Any]] = {
+        node.id: {
+            "id": node.id,
+            "label": node.data.label,
+            "type": node.type,
+            "status": "pending",
+            "output": None,
+            "error": None,
+            "duration_ms": 0,
+        }
+        for node in graph.nodes
+    }
+    logs: list[str] = []
+    visited: set[str] = set()
+    started_at = datetime.now(UTC)
+    run_started = time.perf_counter()
+
+    def log_line(message: str) -> None:
+        logs.append(f"{datetime.now(UTC).strftime('%H:%M:%S')}  {message}")
+
+    async def visit(node_id: str, last_output: Any) -> None:
+        if node_id in visited:
+            return
+        visited.add(node_id)
+        node = nodes[node_id]
+        result = results[node_id]
+
+        if node.type == "end":
+            result["status"] = "success"
+            log_line(f"到达结束节点「{node.data.label}」")
+            return
+
+        if node.type == "start":
+            result["status"] = "success"
+            log_line(f"开始运行「{node.data.label}」")
+            for edge in _outgoing(graph.edges, node.id):
+                await visit(edge.target, last_output)
+            return
+
+        result["status"] = "running"
+        log_line(f"执行「{node.data.label}」")
+        node_started = time.perf_counter()
+        try:
+            if node.type == "condition":
+                condition = node.data.condition
+                actual = _path_value(last_output, condition.field) if condition else None
+                matched = bool(condition and _condition_matches(actual, condition.value, condition.operator))
+                result["output"] = {
+                    "field": condition.field if condition else None,
+                    "actual": _jsonable(actual),
+                    "expected": _jsonable(condition.value) if condition else None,
+                    "matched": matched,
+                }
+                result["status"] = "success"
+                log_line(f"条件「{node.data.label}」结果：{'是' if matched else '否'}")
+                branch = "true" if matched else "false"
+                for edge in _outgoing(graph.edges, node.id):
+                    if edge.sourceHandle == branch:
+                        await visit(edge.target, last_output)
+            else:
+                key = (node.data.handler or "").strip()
+                params = dict(node.data.params or {})
+                output = await execute_node(key, params, auth_payload)
+                result["output"] = output
+                result["status"] = "success"
+                log_line(f"「{node.data.label}」执行成功")
+                for edge in _outgoing(graph.edges, node.id):
+                    await visit(edge.target, output)
+        except Exception as exc:  # noqa: BLE001
+            result["status"] = "failed"
+            result["error"] = str(exc)
+            log_line(f"「{node.data.label}」失败：{exc}")
+            raise
+        finally:
+            result["duration_ms"] = round((time.perf_counter() - node_started) * 1000)
+
+    error: str | None = None
+    try:
+        await visit(start.id, None)
+        status = "success"
+    except Exception as exc:  # noqa: BLE001
+        status = "failed"
+        error = str(exc)
+
+    for node_id, result in results.items():
+        if result["status"] == "pending":
+            result["status"] = "skipped"
+            if node_id not in visited:
+                log_line(f"跳过「{result['label']}」")
+
+    ended_at = datetime.now(UTC)
+    return jsonable_encoder(
+        {
+            "status": status,
+            "error": error,
+            "nodes": list(results.values()),
+            "logs": logs,
+            "started_at": started_at,
+            "ended_at": ended_at,
+            "duration_ms": round((time.perf_counter() - run_started) * 1000),
+        }
+    )
+
+
+@DBOS.workflow()
+async def scheduled_canvas(scheduled_time: datetime, context: dict[str, Any]) -> dict[str, Any]:
+    """DBOS 定时入口；签名必须是 (scheduled_time, context)。"""
+    graph = context.get("graph") if isinstance(context, dict) and "graph" in context else context
+    auth_payload = context.get("auth") if isinstance(context, dict) else None
+    return await execute_canvas(graph, auth_payload)
+
+
+def start_canvas_run(graph_data: dict[str, Any], auth_payload: dict[str, Any] | None = None) -> str:
+    """异步启动一次画布，返回 DBOS workflow ID。"""
+    handle = DBOS.start_workflow(execute_canvas, graph_data, auth_payload)
+    return str(handle.workflow_id)
+
+
+def wait_canvas_run(workflow_id: str) -> dict[str, Any]:
+    """等待一次画布完成（同步调用，供脚本/worker 使用）。"""
+    handle = DBOS.retrieve_workflow(workflow_id)
+    return handle.get_result()
+
+
+def create_canvas_schedule(*, schedule_name: str, cron: str, graph_data: dict[str, Any]) -> None:
+    """为画布创建 cron 调度；同一 schedule_name 已存在时会抛错。"""
+    DBOS.create_schedule(
+        schedule_name=schedule_name,
+        workflow_fn=scheduled_canvas,
+        schedule=cron,
+        context={"graph": graph_data},
+    )
+
+
+@DBOS.step(
+    retries_allowed=True,
+    max_attempts=3,
+    interval_seconds=1,
+    backoff_rate=2,
+    timeout_seconds=MAX_NODE_SECONDS,
+)
+async def execute_scheduled_node(
+    func: str,
+    args: list[Any],
+    kwargs: dict[str, Any],
+) -> Any:
+    """执行一个定时任务的 builtin handler。"""
+    key = func.removeprefix("builtin:").strip()
+    handler = resolve_handler(f"builtin:{key}")
+    if handler is None:
+        raise ValueError(f"处理器不可用：{func}")
+    if inspect.iscoroutinefunction(handler):
+        output = await asyncio.wait_for(handler(*args, **kwargs), timeout=MAX_NODE_SECONDS)
+    else:
+        output = await asyncio.wait_for(
+            asyncio.to_thread(handler, *args, **kwargs),
+            timeout=MAX_NODE_SECONDS,
+        )
+    return _jsonable(output)
+
+
+@DBOS.step()
+async def record_scheduled_node_run(
+    node_id: int,
+    status: int,
+    result: Any = None,
+    error: str | None = None,
+) -> None:
+    """把定时任务执行结果写入现有 task_corn_job 表。"""
+    import json
+
+    from app.core.database import async_db_session
+    from app.modules.task.cronjob.job.model import JobModel
+
+    async with async_db_session() as session, session.begin():
+        session.add(
+            JobModel(
+                job_id=str(node_id),
+                job_name=None,
+                trigger_type="cron",
+                status=status,
+                result=json.dumps(result, ensure_ascii=False, default=str) if result is not None else None,
+                error=error,
+            )
+        )
+
+
+@DBOS.workflow()
+async def scheduled_node(scheduled_time: datetime, context: dict[str, Any]) -> Any:
+    """DBOS 定时节点入口。"""
+    node_id = int(context["node_id"])
+    func = str(context["func"])
+    args = list(context.get("args") or [])
+    kwargs = dict(context.get("kwargs") or {})
+    try:
+        output = await execute_scheduled_node(func, args, kwargs)
+        await record_scheduled_node_run(node_id, 2, output, None)
+        return output
+    except Exception as exc:  # noqa: BLE001
+        await record_scheduled_node_run(node_id, 3, None, str(exc))
+        raise

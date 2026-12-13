@@ -37,3 +37,4 @@ class OrchestrationRunModel(ModelMixin):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, comment="开始时间")
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, comment="结束时间")
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True, comment="耗时毫秒")
+    dbos_workflow_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True, comment="DBOS workflow ID")
