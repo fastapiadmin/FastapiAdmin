@@ -88,7 +88,7 @@ export interface NodePageQuery extends PageQuery, UserByQueryParams {
 }
 
 /** 正式排程的触发器类型（空 = 不排程，仅手动执行一次） */
-export type TriggerType = "cron" | "interval" | "date";
+export type TriggerType = "cron";
 
 export interface ExecuteNodeResult {
   job_id: string;
@@ -99,17 +99,11 @@ export interface ExecuteNodeResult {
 export interface NodeTable extends BaseType {
   name: string;
   code: string;
-  jobstore?: string;
-  executor?: string;
   trigger?: TriggerType;
   trigger_args?: string;
   func?: string;
   args?: string;
   kwargs?: string;
-  coalesce?: boolean;
-  max_instances?: number;
-  start_date?: string;
-  end_date?: string;
   status?: number;
   description?: string;
   next_run_time?: string;
@@ -124,17 +118,11 @@ export interface NodeTable extends BaseType {
 export interface NodeForm extends BaseFormType {
   name: string;
   code?: string;
-  jobstore?: string;
-  executor?: string;
   func?: string;
   args?: string;
   kwargs?: string;
-  coalesce?: boolean;
-  max_instances?: number;
   trigger?: TriggerType | "";
   trigger_args?: string;
-  start_date?: string;
-  end_date?: string;
   description?: string;
 }
 

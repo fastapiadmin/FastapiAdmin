@@ -1,6 +1,6 @@
 """内置 handler 注册与解析。
 
-与调度器无关：APScheduler、DBOS、脚本都只通过这里解析 ``builtin:<handler>``。
+与调度器无关：DBOS workflow/step 和脚本都只通过这里解析 ``builtin:<handler>``。
 只接受 handlers 包内显式声明的可调用对象，绝不回退到 exec。
 """
 

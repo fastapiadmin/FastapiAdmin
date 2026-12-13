@@ -84,7 +84,7 @@ def run_migrations_online() -> None:
         def include_name(name, type_, parent_names) -> bool:
             # 只对 MappedBase 中存在的表做 autogenerate 对比（官方推荐范式：
             # 用 schema_qualified_table_name 全名匹配），自动忽略数据库中的
-            # 非模型表（apscheduler_jobs、alembic_version 及未来新增的任何非模型表），
+            # 非模型表（alembic_version 及未来新增的任何非模型表），
             # 避免被误判为多余表而生成 DROP。注意 include_name 仅作用于反射侧对象。
             if type_ == "table":
                 return parent_names["schema_qualified_table_name"] in target_metadata.tables

@@ -86,7 +86,7 @@ class NodeService:
         obj = await NodeCRUD(self.auth, self.db).create_obj_crud(data=data)
         if not obj:
             raise CustomException(msg="创建失败")
-        # 保存即注册：配置了触发方式则注册/刷新 APScheduler 任务
+        # 保存即同步：配置了 cron 则注册/刷新 DBOS schedule
         try:
             register_node_job(obj)
         except (ValueError, CustomException) as e:
@@ -253,8 +253,6 @@ def _ensure_dbos_trigger(trigger: str | None) -> None:
 def _validate_node_plan(
     trigger: str | None,
     trigger_args: str | None,
-    start_date: str | None = None,
-    end_date: str | None = None,
 ) -> None:
     """保存前校验 DBOS cron 表达式。"""
     if not trigger:

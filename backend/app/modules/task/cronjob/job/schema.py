@@ -30,19 +30,6 @@ class SchedulerJobSchema(BaseModel):
     unschedulable_reason: str | None = Field(default=None, description="不可执行原因（含修复建议）")
 
 
-class SchedulerJobModifySchema(BaseModel):
-    """调度器任务属性修改模型（仅允许白名单属性）"""
-
-    name: str | None = Field(default=None, min_length=1, max_length=128, description="任务名称")
-    coalesce: bool | None = Field(default=None, description="是否合并错过的执行")
-    max_instances: int | None = Field(default=None, ge=1, le=100, description="最大并发实例数")
-    misfire_grace_time: int | None = Field(default=None, ge=0, le=86400, description="错过执行的宽限时间(秒)")
-
-    def to_changes(self) -> dict:
-        """转换为调度器属性参数（忽略未传字段）"""
-        return self.model_dump(exclude_none=True)
-
-
 class JobCreateSchema(BaseModel):
     """执行日志创建模型"""
 

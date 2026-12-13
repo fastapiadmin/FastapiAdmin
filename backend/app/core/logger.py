@@ -75,7 +75,7 @@ def setup_logger() -> None:
         std.propagate = False
 
     # 第三方库 DEBUG/INFO 噪音干扰太大，只保留 WARNING 以上：
-    # apscheduler（任务轮询）、alembic（autogenerate 插件注册 setup plugin、模型对比 Detected added 批量输出）、
+    # alembic（autogenerate 插件注册 setup plugin、模型对比 Detected added 批量输出）、
     # 数据库驱动（aiomysql 连接缓存、sqlalchemy 引擎日志，原 alembic.ini [logger_sqlalchemy] 的配置迁移至此）、
     # tzlocal（模块级调试输出 /etc/localtime found、is a symlink to ...，dev reload 下会随应用加载刷屏）
     for name in (
