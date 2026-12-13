@@ -1,6 +1,6 @@
 [project]
 name = "backend"
-version = "3.4.1"
+version = "3.5.0"
 description = "fastapiadmin后端工程"
 readme = "README.md"
 requires-python = ">=3.12"
