@@ -270,6 +270,7 @@ function backToAccountLogin() {
 }
 
 const OAUTH_POPUP_NAME = "fa-oauth-login";
+const OAUTH_RESULT_KEY = "fa-oauth-popup-result";
 let oauthPopup: Window | null = null;
 let oauthPopupTimer: number | null = null;
 const oauthCompleting = ref(false);
@@ -287,8 +288,29 @@ function closeOAuthPopup() {
   oauthPopup = null;
 }
 
+/** opener 可能被第三方平台的 COOP 断开，结果同时写入同源 localStorage。 */
+function consumeOAuthPopupResult(): boolean {
+  const raw = localStorage.getItem(OAUTH_RESULT_KEY);
+  if (!raw) return false;
+  localStorage.removeItem(OAUTH_RESULT_KEY);
+  try {
+    const result = JSON.parse(raw) as { type?: string; message?: string };
+    if (result.type === "fa-oauth-success") {
+      closeOAuthPopup();
+      void finishOAuthFromPopup();
+    } else if (result.type === "fa-oauth-error") {
+      closeOAuthPopup();
+      ElMessage.error(result.message || t("login.oauthLoginFailed"));
+    }
+  } catch {
+    // 非法结果直接忽略
+  }
+  return true;
+}
+
 function handleOAuthLogin(provider: OAuthProvider) {
   closeOAuthPopup();
+  localStorage.removeItem(OAUTH_RESULT_KEY);
   oauthPopup = openOAuthLoginPopup(provider);
   if (!oauthPopup) {
     ElMessage.warning(t("login.oauthPopupBlocked"));
@@ -297,6 +319,7 @@ function handleOAuthLogin(provider: OAuthProvider) {
   oauthPopup.focus();
   // 用户手动关闭弹窗时释放引用；成功消息会由 finishOAuthFromPopup 清理。
   oauthPopupTimer = window.setInterval(() => {
+    if (consumeOAuthPopupResult()) return;
     if (!oauthPopup || oauthPopup.closed) closeOAuthPopup();
   }, 500);
 }
@@ -325,6 +348,10 @@ async function finishOAuthFromPopup() {
     oauthCompleting.value = false;
     loading.value = false;
   }
+}
+
+function handleOAuthStorage(event: StorageEvent) {
+  if (event.key === OAUTH_RESULT_KEY && event.newValue) consumeOAuthPopupResult();
 }
 
 function handleOAuthMessage(event: MessageEvent) {
@@ -365,10 +392,16 @@ async function tryConsumeOAuthCallback() {
   const isOAuthPopup = Boolean(window.opener && window.opener !== window && !window.opener.closed);
   if (isOAuthPopup) {
     const notify = (type: "fa-oauth-success" | "fa-oauth-error", message?: string) => {
+      const payload = { type, message, at: Date.now() };
       try {
-        window.opener?.postMessage({ type, message }, window.location.origin);
+        localStorage.setItem(OAUTH_RESULT_KEY, JSON.stringify(payload));
       } catch {
-        // opener 可能已关闭；忽略即可
+        // localStorage 不可用时仍尝试 postMessage
+      }
+      try {
+        window.opener?.postMessage(payload, window.location.origin);
+      } catch {
+        // opener 可能已关闭或跨域被隔离；忽略即可
       }
     };
     if (oauthError) {
@@ -719,6 +752,7 @@ onMounted(async () => {
   getCaptcha();
   await configPromise;
   window.addEventListener("message", handleOAuthMessage);
+  window.addEventListener("storage", handleOAuthStorage);
   await tryConsumeOAuthCallback();
   if (userStore.isLogin) {
     await router.replace(resolveRedirectTarget(route.query));
@@ -735,6 +769,7 @@ onBeforeUnmount(() => {
   clearCaptchaRetry();
   captchaRequestSeq.value++;
   window.removeEventListener("message", handleOAuthMessage);
+  window.removeEventListener("storage", handleOAuthStorage);
   closeOAuthPopup();
 });
 
