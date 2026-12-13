@@ -129,10 +129,10 @@ export function openOAuthLoginPopup(provider: OAuthProvider): Window | null {
   // 各平台授权页的桌面布局宽度差异很大：Gitee/GitHub 是双栏宽页，
   // 微信扫码/QQ 是窄页。按渠道给尺寸，避免把页面裁成半截。
   const sizes: Record<OAuthProvider, { width: number; height: number }> = {
-    github: { width: 1000, height: 800 },
-    gitee: { width: 1200, height: 900 },
-    wechat: { width: 480, height: 680 },
-    qq: { width: 760, height: 680 },
+    github: { width: 900, height: 720 },
+    gitee: { width: 1000, height: 780 },
+    wechat: { width: 440, height: 620 },
+    qq: { width: 680, height: 620 },
   };
   const preferred = sizes[provider];
   // 小屏幕下留出窗口边缘，避免超出可视区域。
