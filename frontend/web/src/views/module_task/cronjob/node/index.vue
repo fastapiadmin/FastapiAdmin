@@ -79,9 +79,6 @@
         <div class="cronjob-card__plan">
           <span>执行计划</span>
           <strong>{{ formatNodeTriggerCell(item) }}</strong>
-          <small v-if="item.trigger && item.trigger_args" class="cronjob-card__cron">
-            {{ item.trigger_args }}
-          </small>
         </div>
 
         <div class="cronjob-card__grid">
@@ -1090,15 +1087,7 @@ defineExpose({ refreshData });
   min-width: 0;
 }
 
-.cronjob-card__cron {
-  display: block;
-  margin-top: 2px;
-  overflow: hidden;
-  font-size: 10.5px;
-  color: var(--fa-text-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 
 .cronjob-card__identity {
   display: flex;
