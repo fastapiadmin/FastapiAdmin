@@ -187,7 +187,7 @@ import AuthAPI, {
 
 import UserAPI, { type ForgetPasswordForm, type RegisterForm } from "@/api/module_system/user";
 import { useConfigStore, useAppStore, useSettingsStore, useUserStore } from "@stores";
-import { Auth, HttpError, startOAuthLogin } from "@utils";
+import { Auth, HttpError, openOAuthLoginPopup } from "@utils";
 import { ElMessage } from "element-plus";
 import type { FormRules } from "element-plus";
 import type { Account, AccountKey } from "./types";
@@ -269,8 +269,75 @@ function backToAccountLogin() {
   });
 }
 
+const OAUTH_POPUP_NAME = "fa-oauth-login";
+let oauthPopup: Window | null = null;
+let oauthPopupTimer: number | null = null;
+const oauthCompleting = ref(false);
+
+function clearOAuthPopupTimer() {
+  if (oauthPopupTimer !== null) {
+    window.clearInterval(oauthPopupTimer);
+    oauthPopupTimer = null;
+  }
+}
+
+function closeOAuthPopup() {
+  clearOAuthPopupTimer();
+  if (oauthPopup && !oauthPopup.closed) oauthPopup.close();
+  oauthPopup = null;
+}
+
 function handleOAuthLogin(provider: OAuthProvider) {
-  startOAuthLogin(provider);
+  closeOAuthPopup();
+  oauthPopup = openOAuthLoginPopup(provider);
+  if (!oauthPopup) {
+    ElMessage.warning(t("login.oauthPopupBlocked"));
+    return;
+  }
+  oauthPopup.focus();
+  // 用户手动关闭弹窗时释放引用；成功消息会由 finishOAuthFromPopup 清理。
+  oauthPopupTimer = window.setInterval(() => {
+    if (!oauthPopup || oauthPopup.closed) closeOAuthPopup();
+  }, 500);
+}
+
+async function finishOAuthFromPopup() {
+  if (oauthCompleting.value) return;
+  oauthCompleting.value = true;
+  loading.value = true;
+  try {
+    await userStore.refreshTokenFn();
+    await userStore.getUserInfo();
+    await configStore.getConfig(true);
+    userStore.setLoginStatus(true);
+    ElNotification({
+      title: t("login.oauthNoticeTitle"),
+      message: t("login.oauthLoginSuccess"),
+      type: "success",
+    });
+    closeOAuthPopup();
+    await router.replace(resolveRedirectTarget(route.query));
+    if (settingStore.showGuide) appStore.showGuide(true);
+  } catch (error) {
+    console.error("[Login] OAuth popup:", error);
+    ElMessage.error(t("login.oauthLoginFailed"));
+  } finally {
+    oauthCompleting.value = false;
+    loading.value = false;
+  }
+}
+
+function handleOAuthMessage(event: MessageEvent) {
+  if (event.origin !== window.location.origin) return;
+  const data = event.data as { type?: string; message?: string } | null;
+  if (!data || typeof data.type !== "string") return;
+  if (data.type === "fa-oauth-success") {
+    closeOAuthPopup();
+    void finishOAuthFromPopup();
+  } else if (data.type === "fa-oauth-error") {
+    closeOAuthPopup();
+    ElMessage.error(data.message || t("login.oauthLoginFailed"));
+  }
 }
 
 async function handleMobileLoginSuccess() {
@@ -293,6 +360,35 @@ async function tryConsumeOAuthCallback() {
   const oauthSession = q.oauth === "1";
 
   if (!oauthError && !access && !oauthSession) return;
+
+  // 弹窗授权：在弹窗内完成会话恢复，然后通知 opener；不把弹窗导航到后台首页。
+  const isOAuthPopup = Boolean(window.opener && window.opener !== window && !window.opener.closed);
+  if (isOAuthPopup) {
+    const notify = (type: "fa-oauth-success" | "fa-oauth-error", message?: string) => {
+      try {
+        window.opener?.postMessage({ type, message }, window.location.origin);
+      } catch {
+        // opener 可能已关闭；忽略即可
+      }
+    };
+    if (oauthError) {
+      notify("fa-oauth-error", decodeURIComponent(oauthError));
+      window.close();
+      return;
+    }
+    try {
+      await userStore.refreshTokenFn();
+      await userStore.getUserInfo();
+      await configStore.getConfig(true);
+      userStore.setLoginStatus(true);
+      notify("fa-oauth-success");
+    } catch (error) {
+      console.error("[Login] OAuth popup callback:", error);
+      notify("fa-oauth-error", t("login.oauthLoginFailed"));
+    }
+    window.close();
+    return;
+  }
 
   const rest: Record<string, unknown> = { ...q };
   delete rest.oauth_error;
@@ -622,6 +718,7 @@ onMounted(async () => {
   const configPromise = configStore.getConfig(true);
   getCaptcha();
   await configPromise;
+  window.addEventListener("message", handleOAuthMessage);
   await tryConsumeOAuthCallback();
   if (userStore.isLogin) {
     await router.replace(resolveRedirectTarget(route.query));
@@ -637,6 +734,8 @@ onActivated(() => {
 onBeforeUnmount(() => {
   clearCaptchaRetry();
   captchaRequestSeq.value++;
+  window.removeEventListener("message", handleOAuthMessage);
+  closeOAuthPopup();
 });
 
 function retryCaptchaWhenVisible() {

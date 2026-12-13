@@ -629,6 +629,7 @@
     "oauthNoticeTitle": "通知",
     "oauthLoginSuccess": "第三方账号登录成功",
     "oauthLoginFailed": "第三方登录失败，请尝试账号密码登录",
+    "oauthPopupBlocked": "登录弹窗被浏览器拦截，请允许弹窗后重试",
     "comingSoon": "功能开发中，敬请期待",
     "accountLoginTab": "账号登录",
     "quickLoginTab": "快速登录",
