@@ -3,7 +3,7 @@
   <div class="cronjob-page fa-full-height">
     <FaWorkbench :side-width="300" card-surface>
       <template #side>
-        <FaSidePanel title="调度器" class="cronjob-scheduler-side">
+        <FaSidePanel title="DBOS 调度" class="cronjob-scheduler-side">
           <SchedulerBar vertical @refresh="nodePanelRef?.refreshData()" />
         </FaSidePanel>
       </template>

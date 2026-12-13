@@ -10,6 +10,9 @@
           effect="light"
         />
         <span v-if="result">{{ result.duration_ms }} ms</span>
+        <ElTooltip v-if="result?.dbos_workflow_id" :content="result.dbos_workflow_id" placement="top">
+          <span class="orch-run__workflow">DBOS workflow</span>
+        </ElTooltip>
       </div>
       <ElButton link :icon="Close" @click="emit('close')">收起</ElButton>
     </header>
@@ -106,6 +109,10 @@ const emit = defineEmits<{
 .orch-run__head span {
   font-size: 10.5px;
   color: var(--fa-text-3);
+}
+
+.orch-run__workflow {
+  color: var(--el-color-primary);
 }
 
 .orch-run__running {
