@@ -22,7 +22,6 @@ def test_duplicate_paths_and_names(monkeypatch: pytest.MonkeyPatch, tmp_path) ->
     (tmp_path / "model.py").write_text("")
     monkeypatch.setattr(ImportUtil, "find_project_root", classmethod(lambda cls: tmp_path))
     monkeypatch.setattr(ImportUtil, "is_valid_model", classmethod(lambda cls, o, b: True))
-    monkeypatch.setattr(ImportUtil, "_find_apscheduler_model", classmethod(lambda cls, *a: None))
     A = type("A", (), {"__tablename__": "a"})
     C = type("C", (), {"__tablename__": "a"})
     D = type("D", (), {"__tablename__": None})
@@ -41,7 +40,6 @@ def test_import_errors(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     (tmp_path / "model.py").write_text("")
     monkeypatch.setattr(ImportUtil, "find_project_root", classmethod(lambda cls: tmp_path))
     monkeypatch.setattr(ImportUtil, "is_valid_model", classmethod(lambda cls, o, b: True))
-    monkeypatch.setattr(ImportUtil, "_find_apscheduler_model", classmethod(lambda cls, *a: None))
     import importlib as il
     def boom(name): raise ImportError("boom")
     monkeypatch.setattr(il, "import_module", boom)

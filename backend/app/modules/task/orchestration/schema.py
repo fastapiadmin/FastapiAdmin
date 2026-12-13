@@ -119,6 +119,7 @@ class OrchestrationRunResultSchema(BaseModel):
     orchestration_id: int
     status: str
     duration_ms: int
+    dbos_workflow_id: str | None = None
     nodes: list[RunNodeResultSchema]
     logs: list[str]
     error: str | None = None
@@ -134,5 +135,6 @@ class OrchestrationRunRecordSchema(BaseSchema):
     logs: list = Field(default_factory=list)
     error: str | None = None
     duration_ms: int | None = None
+    dbos_workflow_id: str | None = None
     started_at: Any = None
     ended_at: Any = None

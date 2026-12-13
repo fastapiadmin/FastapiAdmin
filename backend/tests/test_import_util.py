@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy import Integer
 from sqlalchemy.orm import mapped_column
+
 from app.core.base_model import MappedBase as Base
 from app.utils.import_util import ImportUtil
 
@@ -33,7 +34,3 @@ def test_find_models_contains_real_models() -> None:
     assert len(models) == len(set(models))
 
 
-def test_find_apscheduler_model(monkeypatch) -> None:
-    models = []; seen_models = set(); seen_tables = set()
-    ImportUtil._find_apscheduler_model(Base, models, seen_models, seen_tables)
-    assert isinstance(models, list)

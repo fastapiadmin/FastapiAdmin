@@ -1,0 +1,59 @@
+"""DBOS 进程内运行时。
+
+DBOS 是库而不是独立服务：workflow/step/队列/调度状态全部落在 PostgreSQL，
+FastAPI 进程启动时调用 ``DBOS.launch()`` 即可，不需要额外的控制面。
+"""
+
+from __future__ import annotations
+
+from app.common.enums import EnvironmentEnum
+from app.config.path_conf import BASE_DIR
+from app.config.setting import settings
+from app.core.logger import logger
+
+_started = False
+
+
+def start_dbos() -> bool:
+    """启动 DBOS；未启用时直接跳过，便于灰度/回滚。"""
+    global _started
+    if _started:
+        return True
+    system_database_url = settings.DBOS_SYSTEM_DATABASE_URL
+    if not system_database_url:
+        if settings.ENVIRONMENT == EnvironmentEnum.PROD:
+            raise RuntimeError("生产环境必须配置 DBOS_SYSTEM_DATABASE_URL")
+        path = BASE_DIR / "logs" / "dbos_system.sqlite"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        system_database_url = f"sqlite:///{path}"
+
+    from dbos import DBOS
+
+    DBOS(
+        config={
+            "name": settings.DBOS_APPLICATION_NAME,
+            "application_version": settings.DBOS_APP_VERSION or settings.VERSION,
+            "system_database_url": system_database_url,
+            "dbos_system_schema": settings.DBOS_SYSTEM_SCHEMA,
+        }
+    )
+
+    # workflow/step 装饰器必须在 launch 前导入并完成注册。
+    from app.modules.task.orchestration import dbos_workflows  # noqa: F401
+
+    DBOS.launch()
+    _started = True
+    logger.info("✅ DBOS 已启动（进程内 workflow/调度）")
+    return True
+
+
+def stop_dbos() -> None:
+    """关闭 DBOS 后台线程；未启动时无操作。"""
+    global _started
+    if not _started:
+        return
+    from dbos import DBOS
+
+    DBOS.destroy()
+    _started = False
+    logger.info("✅ DBOS 已关闭")

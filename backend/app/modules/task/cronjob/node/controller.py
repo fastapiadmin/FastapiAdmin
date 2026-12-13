@@ -5,9 +5,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
-from app.core.ap_scheduler import SchedulerUtil
 from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema, PaginationQueryParam
 from app.core.dependencies import AuthPermission, db_getter
+from app.core.handler_registry import list_handlers
 from app.core.router_class import OperationLogRoute
 
 from .schema import (
@@ -27,7 +27,7 @@ CronJobNodeRouter = APIRouter(route_class=OperationLogRoute, prefix="/cronjob/no
 async def get_node_handlers_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:query"]))],
 ) -> JSONResponse:
-    result = SchedulerUtil.list_builtin_handlers()
+    result = list_handlers()
     return SuccessResponse(data=HandlerListSchema.model_validate(result), msg="获取任务处理器列表成功")
 
 

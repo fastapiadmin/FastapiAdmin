@@ -162,6 +162,10 @@ services:
       DATABASE_USER: "${POSTGRES_USER:-fastapiadmin}"
       DATABASE_PASSWORD: "${VECTOR_DB_PASSWORD:-fastapiadmin_vectors}"
       DATABASE_NAME: "${POSTGRES_DB:-fastapiadmin}"
+      # DBOS：生产必须创建 fastapiadmin_dbos 并配置 system URL。
+      DBOS_SYSTEM_DATABASE_URL: "${DBOS_SYSTEM_DATABASE_URL:-}"
+      DBOS_APPLICATION_NAME: "${DBOS_APPLICATION_NAME:-fastapiadmin}"
+      DBOS_SYSTEM_SCHEMA: "${DBOS_SYSTEM_SCHEMA:-dbos}"
       # Redis 连接配置
       REDIS_HOST: "redis"
       REDIS_PORT: "6379"

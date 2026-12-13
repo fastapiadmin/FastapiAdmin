@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import pytest
 from types import SimpleNamespace
+
+import pytest
 
 import app.modules.task.cronjob.node.service as mod
 from app.core.exceptions import CustomException
@@ -65,6 +66,7 @@ async def test_node_update_delete_execute(monkeypatch: pytest.MonkeyPatch) -> No
     class C:
         def __init__(self,obj=None): self.obj=obj; self.deleted=None; self.cleared=False
         async def get_obj_by_id_crud(self,**kw): return self.obj
+        async def get_obj_list_crud(self,**kw): return []
         async def update_obj_crud(self,**kw): return self.obj
         async def delete_obj_crud(self,ids): self.deleted=ids
         async def clear_obj_crud(self): self.cleared=True
@@ -77,7 +79,6 @@ async def test_node_update_delete_execute(monkeypatch: pytest.MonkeyPatch) -> No
     with pytest.raises(CustomException, match="执行失败"):
         await s.execute(1)
     monkeypatch.setattr(mod,"unregister_node_job",lambda *a, **k: None)
-    monkeypatch.setattr(mod,"SchedulerUtil",SimpleNamespace(clear_jobs=lambda:None))
     await s.clear(); assert c.cleared
     obj=SimpleNamespace(id=1,name="n",func="builtin:x",status=0)
     c.obj=obj

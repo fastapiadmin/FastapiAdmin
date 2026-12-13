@@ -1,22 +1,15 @@
-import json
 import uuid
-from datetime import datetime, timedelta
-from typing import Any
+from datetime import UTC, datetime
 
-from apscheduler.job import Job
-from apscheduler.jobstores.base import ConflictingIdError, JobLookupError
-from apscheduler.triggers.cron import CronTrigger
-from apscheduler.triggers.date import DateTrigger
-from apscheduler.triggers.interval import IntervalTrigger
 from croniter import croniter
+from dbos import DBOS
 from sqlalchemy import false, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.ap_scheduler import SchedulerUtil, scheduler
 from app.core.base_schema import AuthSchema, PageResultSchema
 from app.core.exceptions import CustomException
 from app.core.logger import logger
-from app.core.validator import datetime_validator, to_local_datetime
+from app.core.validator import to_local_datetime
 from app.utils.common_util import search_to_dict
 
 from .crud import NodeCRUD
@@ -29,7 +22,7 @@ from .schema import (
     NodeUpdateSchema,
 )
 
-# APScheduler 正式任务 job id = 节点 id；手动执行用独立临时 id，避免覆盖正式计划
+# DBOS schedule 名 = node-<id>；手动执行也走 DBOS workflow
 _MANUAL_JOB_PREFIX = ":manual:"
 
 
@@ -81,6 +74,7 @@ class NodeService:
         return result
 
     async def create(self, data: NodeCreateSchema) -> NodeOutSchema:
+        _ensure_dbos_trigger(data.trigger)
         exist_obj = await NodeCRUD(self.auth, self.db).get(name=data.name)
         if exist_obj:
             raise CustomException(msg="创建失败，该节点已存在")
@@ -103,6 +97,8 @@ class NodeService:
         return out
 
     async def update(self, id: int, data: NodeUpdateSchema) -> NodeOutSchema:
+        if data.trigger is not None:
+            _ensure_dbos_trigger(data.trigger)
         exist_obj = await NodeCRUD(self.auth, self.db).get_obj_by_id_crud(id=id)
         if not exist_obj:
             raise CustomException(msg="更新失败，该节点不存在")
@@ -134,8 +130,10 @@ class NodeService:
         await NodeCRUD(self.auth, self.db).delete_obj_crud(ids=ids)
 
     async def clear(self) -> None:
-        NodeCRUD(self.auth, self.db)
-        SchedulerUtil.clear_jobs()
+        from .dbos_schedules import delete_node_schedule
+
+        for obj in await NodeCRUD(self.auth, self.db).get_obj_list_crud():
+            delete_node_schedule(int(obj.id))
         await NodeCRUD(self.auth, self.db).clear_obj_crud()
 
     async def execute(self, id: int) -> NodeRunResultSchema:
@@ -177,7 +175,7 @@ class NodeService:
             return
         from ..job.model import JobModel  # 延迟导入：避免模块级相互依赖
 
-        jobs = {job.id: job for job in SchedulerUtil.get_jobs()}
+        jobs = {}
         for item in items:
             node_id = str(item.id) if item.id is not None else ""
             job = jobs.get(node_id)
@@ -187,7 +185,9 @@ class NodeService:
 
             # 可调度状态（t15）：区分「已启用且可执行」与「已启用但当前不会执行」，
             # 并把后者以 WARN 打出（带节点标识），避免升级/开关调整后的静默失效
-            schedulable, reason = SchedulerUtil.describe_schedulability(item.func)
+            from app.core.handler_registry import describe_schedulability
+
+            schedulable, reason = describe_schedulability(item.func)
             item.schedulable = schedulable
             item.unschedulable_reason = None if schedulable else reason
             if not schedulable and item.status == 0:
@@ -244,67 +244,10 @@ def _clear_unschedulable_warning(node_id: str) -> None:
 # ── NodeModel 封装的调度操作（模块级函数，供 service / 启动自愈复用）────
 
 
-def _build_job_trigger(
-    trigger: str | None,
-    trigger_args: str | None,
-    start_date: str | None,
-    end_date: str | None,
-) -> Any:
-    """依据节点持久化计划构造 APScheduler Trigger，非法参数抛 ValueError。"""
-    if trigger == "cron":
-        cron_expr = (trigger_args or "").strip()
-        fields = cron_expr.split()
-        if len(fields) not in (6, 7):
-            raise ValueError("无效的 Cron 表达式，格式: 秒 分 时 日 月 周 [年]")
-        # Quartz 风格的 ? 仅表示"该位无具体值"，croniter 不支持，先统一规范化为 * 再校验
-        parsed = [field if field != "?" else "*" for field in fields]
-        try:
-            croniter(" ".join(parsed))
-        except (KeyError, ValueError):
-            raise ValueError(f"Cron表达式不正确: {cron_expr}")
-        if len(fields) == 6:
-            parsed.append("*")
-        second, minute, hour, day, month, day_of_week, year = parsed
-        if second == "*" and minute == "*" and hour == "*" and day == "*" and month == "*" and day_of_week in ("*", "?"):
-            raise ValueError("Cron表达式不允许每秒执行，请至少指定秒数（如：0 * * * * ? * 表示每分钟执行）")
-        return CronTrigger(
-            second=second,
-            minute=minute,
-            hour=hour,
-            day=day,
-            month=month,
-            day_of_week=day_of_week,
-            year=year,
-            start_date=start_date,
-            end_date=end_date,
-            timezone="Asia/Shanghai",
-        )
-    if trigger == "interval":
-        interval_args = (trigger_args or "").strip()
-        fields = interval_args.split()
-        if len(fields) != 5:
-            raise ValueError("无效的 interval 表达式，格式: 秒 分 时 天 周")
-        second, minute, hour, day, week = tuple(int(field) if field != "*" else 0 for field in fields)
-        return IntervalTrigger(
-            weeks=week,
-            days=day,
-            hours=hour,
-            minutes=minute,
-            seconds=second,
-            start_date=start_date,
-            end_date=end_date,
-            timezone="Asia/Shanghai",
-        )
-    if trigger == "date":
-        date_str = (trigger_args or "").strip()
-        if not date_str:
-            raise ValueError("date触发器缺少执行时间参数")
-        try:
-            datetime_validator(date_str)
-        except Exception:
-            raise ValueError("date触发时间必须为 YYYY-MM-DD HH:MM:SS")
-        return DateTrigger(run_date=date_str, timezone="Asia/Shanghai")
-    raise ValueError(f"不支持的触发方式: {trigger}")
+def _ensure_dbos_trigger(trigger: str | None) -> None:
+    """DBOS 模式下只接受 cron；interval/date 不静默降级。"""
+    if trigger and trigger != "cron":
+        raise CustomException(msg="DBOS 定时调度当前只支持 cron，interval/date 请改用 cron")
 
 
 def _validate_node_plan(
@@ -313,102 +256,36 @@ def _validate_node_plan(
     start_date: str | None = None,
     end_date: str | None = None,
 ) -> None:
-    """保存前预校验计划参数，避免 DB 落库后再注册失败。"""
+    """保存前校验 DBOS cron 表达式。"""
     if not trigger:
         return
-    _build_job_trigger(trigger, trigger_args, start_date, end_date)
-
-
-def _add_job_with_trigger(
-    job_info: NodeModel,
-    trigger,
-    *,
-    job_id_override: str | None = None,
-    name_suffix: str = "",
-) -> Job:
-    """将 NodeModel 封装的任务添加到 APScheduler 调度器。"""
-    code_block = job_info.func
-    if not code_block or not code_block.strip():
-        raise ValueError("任务代码块不能为空")
-    # 可调度性判定（单一事实来源）：builtin: 引用走白名单、不经 exec，因此**开关关闭时也允许注册**；
-    # 只有"原始代码块"才会被 SCHEDULER_ALLOW_CODE_EXEC=False 拦住，并在提示里给出 builtin 替代写法。
-    SchedulerUtil.require_schedulable(code_block)
-
-    jobstore = job_info.jobstore or "default"
-    executor = job_info.executor or "threadpool"
-
-    job_args = []
-    if job_info.args:
-        args_str = str(job_info.args).strip()
-        if args_str:
-            job_args = [arg.strip() for arg in args_str.split(",") if arg.strip()]
-
-    job_kwargs = {}
-    if job_info.kwargs:
-        kwargs_str = str(job_info.kwargs).strip()
-        if kwargs_str:
-            try:
-                job_kwargs = json.loads(kwargs_str)
-            except json.JSONDecodeError:
-                raise ValueError(f"关键字参数JSON格式无效: {kwargs_str}")
-
-    job_id = job_id_override or str(job_info.id)
-
+    _ensure_dbos_trigger(trigger)
+    cron_expr = (trigger_args or "").strip()
+    fields = cron_expr.split()
+    if len(fields) not in (5, 6):
+        raise ValueError("无效的 Cron 表达式，DBOS 使用 5 或 6 段：秒 分 时 日 月 周")
+    parsed = [field if field != "?" else "*" for field in fields]
     try:
-        job = scheduler.add_job(
-            func=SchedulerUtil._task_wrapper,
-            trigger=trigger,
-            args=[str(job_info.id), code_block, *job_args],
-            kwargs=job_kwargs,
-            id=job_id,
-            name=f"{job_info.name}{name_suffix}",
-            coalesce=job_info.coalesce,
-            max_instances=job_info.max_instances or 1,
-            jobstore=jobstore,
-            executor=executor,
-        )
-        logger.info(f"任务 {job_id} 添加到 {jobstore} 存储器成功")
-        return job
-    except ConflictingIdError:
-        try:
-            scheduler.remove_job(job_id=job_id, jobstore=jobstore)
-        except JobLookupError:
-            pass
-        job = scheduler.add_job(
-            func=SchedulerUtil._task_wrapper,
-            trigger=trigger,
-            args=[str(job_info.id), code_block, *job_args],
-            kwargs=job_kwargs,
-            id=job_id,
-            name=f"{job_info.name}{name_suffix}",
-            coalesce=job_info.coalesce,
-            max_instances=job_info.max_instances or 1,
-            jobstore=jobstore,
-            executor=executor,
-        )
-        logger.info(f"任务 {job_id} 已存在，已移除旧任务并重新添加")
-        return job
+        croniter(" ".join(parsed))
+    except (KeyError, ValueError):
+        raise ValueError(f"Cron表达式不正确: {cron_expr}")
+    if len(fields) == 6 and all(field == "*" for field in fields[:5]) and fields[5] == "*":
+        raise ValueError("Cron表达式不允许每秒执行，请指定具体秒数")
 
 
-def register_node_job(node: NodeModel) -> Job | None:
-    """按节点持久化计划注册/刷新正式任务（job id = 节点 id）。
+def register_node_job(node: NodeModel) -> None:
+    """按节点持久化计划同步 DBOS schedule。"""
+    from .dbos_schedules import sync_node_schedule
 
-    - 停用节点 / 未配置触发方式：从调度器移除（若有），返回 None；
-    - 其余：按 trigger/trigger_args 注册，编辑时旧任务会自动被覆盖。
-    """
-    if not node or node.status == 1 or not node.trigger or not (node.func or "").strip():
-        unregister_node_job(node_id=node.id)
-        return None
-    trigger = _build_job_trigger(node.trigger, node.trigger_args, node.start_date, node.end_date)
-    return _add_job_with_trigger(node, trigger)
+    sync_node_schedule(node)
+    return None
 
 
 def unregister_node_job(node_id: int | str) -> None:
-    """将节点从调度器移除（幂等）。"""
-    try:
-        SchedulerUtil.remove_job(job_id=str(node_id))
-    except JobLookupError:
-        pass
+    """删除节点的 DBOS schedule（幂等）。"""
+    from .dbos_schedules import delete_node_schedule
+
+    delete_node_schedule(int(node_id))
 
 
 def run_node_once(node: NodeModel) -> str:
@@ -418,9 +295,9 @@ def run_node_once(node: NodeModel) -> str:
     """
     if not node.func or not node.func.strip():
         raise ValueError("任务代码块不能为空")
-    # 手动执行同样按可调度性判定：builtin 引用可直接执行；原始代码块在开关关闭时给出替代写法
-    SchedulerUtil.require_schedulable(node.func)
-    temp_job_id = f"{node.id}{_MANUAL_JOB_PREFIX}{datetime.now():%Y%m%d%H%M%S}"
-    trigger = DateTrigger(run_date=datetime.now() + timedelta(seconds=0.1), timezone="Asia/Shanghai")
-    _add_job_with_trigger(node, trigger, job_id_override=temp_job_id, name_suffix=" - 手动执行")
-    return temp_job_id
+    from app.modules.task.orchestration.dbos_workflows import scheduled_node
+
+    from .dbos_schedules import _context
+
+    DBOS.start_workflow(scheduled_node, datetime.now(UTC), _context(node))
+    return f"{node.id}{_MANUAL_JOB_PREFIX}{datetime.now():%Y%m%d%H%M%S}"

@@ -79,9 +79,6 @@ def setup_logger() -> None:
     # 数据库驱动（aiomysql 连接缓存、sqlalchemy 引擎日志，原 alembic.ini [logger_sqlalchemy] 的配置迁移至此）、
     # tzlocal（模块级调试输出 /etc/localtime found、is a symlink to ...，dev reload 下会随应用加载刷屏）
     for name in (
-        "apscheduler",
-        "apscheduler.schedulers",
-        "apscheduler.jobstores",
         "alembic.runtime.migration",
         "alembic.autogenerate",
         "alembic.runtime.plugins",

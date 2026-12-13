@@ -21,8 +21,8 @@ from .utils.console import console_end, console_start
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
-    from app.core.ap_scheduler import SchedulerUtil
     from app.core.database import async_engine
+    from app.core.dbos import start_dbos, stop_dbos
     from app.core.permission_cache import bind_permission_cache_redis, clear_permission_cache
     from app.core.redis_crud import redis_connect
     from app.core.security import validate_jwt_configuration
@@ -47,8 +47,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     logger.info("✅ Redis系统参数 初始化完成")
     await DictDataService.init_cache(redis=app.state.redis)
     logger.info("✅ Redis数据字典 初始化完成")
-    await SchedulerUtil.init_scheduler(redis=app.state.redis)
-    logger.info("✅ 定时任务调度器 初始化完成")
+    await asyncio.to_thread(start_dbos)
+    from app.modules.task.cronjob.node.dbos_schedules import sync_all_node_schedules
+
+    synced = await sync_all_node_schedules()
+    logger.info(f"✅ DBOS 定时调度 初始化完成（{synced} 个节点）")
     from app.modules.task.ai.management.worker import set_main_loop, set_main_redis
 
     set_main_loop(asyncio.get_running_loop())
@@ -61,14 +64,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
         database_type=settings.DATABASE_TYPE,
         database_ready=True,
         redis_ready=True,
-        scheduler_ready=SchedulerUtil.is_scheduler_ready(),
+        scheduler_ready=True,
     )
 
     yield
 
     try:
-        await SchedulerUtil.shutdown(wait=True)
-        logger.info("✅ 定时任务调度器已关闭")
+        stop_dbos()
         await redis_connect(app, status=False)
         logger.info("✅ redis 连接已关闭")
         await async_engine.dispose()

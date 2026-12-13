@@ -1,17 +1,17 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import SuccessResponse  # noqa: F401  (保持模块导入习惯)
-from app.core.ap_scheduler import SchedulerUtil
 from app.core.base_schema import AuthSchema, PageResultSchema
 from app.core.exceptions import CustomException
 
+from .graph_validation import GraphValidationError, validate_graph
 from .model import OrchestrationModel, OrchestrationRunModel
-from .runner import GraphValidationError, run_graph, validate_graph
 from .schema import (
     GraphSchema,
     OrchestrationCreateSchema,
@@ -32,6 +32,14 @@ class OrchestrationService:
         self.auth = auth
         self.db = db
         self.uid = int(auth.user.id) if auth.user and auth.user.id else 0
+
+    def _auth_payload(self) -> dict:
+        """只传递执行所需的用户字段，不把完整 AuthSchema 写进 DBOS 输入。"""
+        return {
+            "user": self.auth.user.model_dump() if self.auth.user else {},
+            "permissions": list(self.auth.permissions),
+            "menu_ids": list(self.auth.menu_ids),
+        }
 
     # ── 读取 ────────────────────────────────────────────────────────────
     def _graph(self, row: OrchestrationModel) -> GraphSchema:
@@ -162,16 +170,13 @@ class OrchestrationService:
         errors = validate_graph(graph, strict=True)
         if errors:
             raise CustomException(msg="运行前校验未通过：" + "；".join(errors[:8]))
-        from app.modules.task.ai.management.context import reset_execution_auth, set_execution_auth
-
-        token = set_execution_auth(self.auth)
         try:
-            try:
-                result = await run_graph(graph)
-            except GraphValidationError as exc:
-                raise CustomException(msg="运行前校验未通过：" + "；".join(exc.errors[:8])) from exc
-        finally:
-            reset_execution_auth(token)
+            from .dbos_workflows import start_canvas_run, wait_canvas_run
+
+            workflow_id = start_canvas_run(graph.model_dump(), self._auth_payload())
+            result = await asyncio.to_thread(wait_canvas_run, workflow_id)
+        except GraphValidationError as exc:
+            raise CustomException(msg="运行前校验未通过：" + "；".join(exc.errors[:8])) from exc
         run = OrchestrationRunModel(
             orchestration_id=row.id,
             orchestration_name=row.name,
@@ -182,6 +187,7 @@ class OrchestrationService:
             started_at=result["started_at"],
             ended_at=result["ended_at"],
             duration_ms=result["duration_ms"],
+            dbos_workflow_id=workflow_id,
         )
         self.db.add(run)
         await self.db.flush()
@@ -194,6 +200,7 @@ class OrchestrationService:
             orchestration_id=row.id,
             status=result["status"],
             duration_ms=result["duration_ms"],
+            dbos_workflow_id=workflow_id,
             nodes=[RunNodeResultSchema(**node) for node in result["nodes"]],
             logs=result["logs"],
             error=result["error"],
@@ -225,4 +232,6 @@ class OrchestrationService:
 
     @staticmethod
     def handlers() -> dict:
-        return SchedulerUtil.list_builtin_handlers(include_async=True, include_scheduled=False)
+        from app.core.handler_registry import list_handlers
+
+        return list_handlers(include_async=True, include_scheduled=False)
