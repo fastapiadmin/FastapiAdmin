@@ -9,7 +9,6 @@ from .crud import JobCRUD
 from .schema import (
     JobOutSchema,
     JobQueryParam,
-    SchedulerJobModifySchema,
     SchedulerJobSchema,
     SchedulerStatusSchema,
 )
@@ -148,10 +147,6 @@ class JobService:
         from dbos import DBOS
 
         DBOS.trigger_schedule(job_id)
-
-    @staticmethod
-    def modify_job(job_id: str, data: SchedulerJobModifySchema) -> None:
-        raise CustomException(msg="DBOS schedule 请通过编辑节点配置修改")
 
     @staticmethod
     def remove_job(job_id: str) -> None:

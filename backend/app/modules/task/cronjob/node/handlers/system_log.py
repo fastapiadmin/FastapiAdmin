@@ -3,7 +3,7 @@
 默认的「日志保留清理」节点以前把 async 清理函数包在 ``asyncio.run`` 里，
 但调度器在线程池执行，异步数据库引擎绑定的是主事件循环，会触发
 ``Future attached to a different loop``。这里改用同步 engine，专供
-APScheduler 线程池调用，避免跨事件循环复用 AsyncSession。
+DBOS step 线程池调用，避免跨事件循环复用 AsyncSession。
 """
 
 from datetime import datetime, timedelta

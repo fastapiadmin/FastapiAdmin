@@ -404,151 +404,40 @@
                       @change="handleTriggerChange"
                     >
                       <ElOption label="Cron 表达式" value="cron" />
-                      <ElOption label="时间间隔" value="interval" />
-                      <ElOption label="固定时间" value="date" />
                     </ElSelect>
                   </ElFormItem>
                 </ElCol>
                 <ElCol v-if="formData.trigger" :xs="24" :sm="12">
-                  <ElFormItem :label="planArgsLabel" prop="trigger_args">
-                    <template v-if="formData.trigger === 'cron'">
-                      <ElInput
-                        v-model="formData.trigger_args"
-                        placeholder="点击选择 Cron 表达式"
-                        readonly
-                        @click="openCron = true"
-                        aria-label="Cron 表达式"
-                      />
-                      <FaDialog
-                        v-model="openCron"
-                        title="Cron 表达式"
-                        width="min(700px, calc(100vw - 48px))"
-                        append-to-body
-                      >
-                        <FaCron v-model="cronTempValue" />
-                        <template #footer>
-                          <ElButton @click="openCron = false">取消</ElButton>
-                          <ElButton type="primary" @click="confirmCron">确定</ElButton>
-                        </template>
-                      </FaDialog>
-                    </template>
-                    <div v-else-if="formData.trigger === 'interval'" class="node-form__interval">
-                      <span class="node-form__interval-hint">每</span>
-                      <ElInputNumber
-                        v-model="intervalValue"
-                        :min="1"
-                        :max="9999"
-                        :controls="false"
-                        class="node-form__interval-value"
-                        aria-label="间隔数值"
-                        @change="applyIntervalArgs"
-                      />
-                      <ElSelect
-                        v-model="intervalUnit"
-                        class="node-form__interval-unit"
-                        @change="applyIntervalArgs"
-                      >
-                        <ElOption
-                          v-for="item in intervalUnitOptions"
-                          :key="item.value"
-                          :label="item.label"
-                          :value="item.value"
-                        />
-                      </ElSelect>
-                      <span class="node-form__interval-hint">执行一次</span>
-                    </div>
-                    <ElDatePicker
-                      v-else-if="formData.trigger === 'date'"
+                  <ElFormItem label="Cron 表达式" prop="trigger_args">
+                    <ElInput
                       v-model="formData.trigger_args"
-                      type="datetime"
-                      format="YYYY-MM-DD HH:mm:ss"
-                      value-format="YYYY-MM-DD HH:mm:ss"
-                      placeholder="请选择执行时间"
-                      class="w-full"
+                      placeholder="点击选择 Cron 表达式"
+                      readonly
+                      @click="openCron = true"
+                      aria-label="Cron 表达式"
                     />
+                    <FaDialog
+                      v-model="openCron"
+                      title="Cron 表达式"
+                      width="min(700px, calc(100vw - 48px))"
+                      append-to-body
+                    >
+                      <FaCron v-model="cronTempValue" />
+                      <template #footer>
+                        <ElButton @click="openCron = false">取消</ElButton>
+                        <ElButton type="primary" @click="confirmCron">确定</ElButton>
+                      </template>
+                    </FaDialog>
                   </ElFormItem>
                 </ElCol>
               </ElRow>
-              <ElRow v-if="isRangePlan" :gutter="16">
-                <ElCol :xs="24" :sm="12">
-                  <ElFormItem label="开始时间" prop="start_date">
-                    <ElDatePicker
-                      v-model="formData.start_date"
-                      type="datetime"
-                      format="YYYY-MM-DD HH:mm:ss"
-                      value-format="YYYY-MM-DD HH:mm:ss"
-                      placeholder="留空则立即生效"
-                      class="w-full"
-                    />
-                  </ElFormItem>
-                </ElCol>
-                <ElCol :xs="24" :sm="12">
-                  <ElFormItem label="结束时间" prop="end_date">
-                    <ElDatePicker
-                      v-model="formData.end_date"
-                      type="datetime"
-                      format="YYYY-MM-DD HH:mm:ss"
-                      value-format="YYYY-MM-DD HH:mm:ss"
-                      placeholder="留空则持续执行"
-                      class="w-full"
-                    />
-                  </ElFormItem>
-                </ElCol>
-              </ElRow>
+
               <p v-if="!formData.trigger" class="node-form__hint node-form__hint--block">
                 留空时仅保存任务定义、不注册调度，可在列表中通过“立即执行”手动运行一次。
               </p>
             </section>
 
-            <!-- 运行策略 -->
-            <section class="node-form__section">
-              <h4 class="node-form__section-title">运行策略</h4>
-              <ElRow :gutter="16">
-                <ElCol :xs="24" :sm="12">
-                  <ElFormItem label="存储器">
-                    <ElSelect v-model="formData.jobstore" placeholder="请选择存储器" class="w-full">
-                      <ElOption
-                        v-for="item in jobStoreOptions"
-                        :key="item.value"
-                        :label="item.label"
-                        :value="item.value"
-                      />
-                    </ElSelect>
-                  </ElFormItem>
-                </ElCol>
-                <ElCol :xs="24" :sm="12">
-                  <ElFormItem label="执行器">
-                    <ElSelect v-model="formData.executor" placeholder="请选择执行器" class="w-full">
-                      <ElOption
-                        v-for="item in jobExecutorOptions"
-                        :key="item.value"
-                        :label="item.label"
-                        :value="item.value"
-                      />
-                    </ElSelect>
-                  </ElFormItem>
-                </ElCol>
-                <ElCol :xs="24" :sm="12">
-                  <ElFormItem label="最大实例数" prop="max_instances">
-                    <ElInputNumber
-                      v-model="formData.max_instances"
-                      controls-position="right"
-                      :min="1"
-                      :max="10"
-                      class="w-full"
-                    />
-                  </ElFormItem>
-                </ElCol>
-                <ElCol :xs="24" :sm="12">
-                  <ElFormItem label="合并运行">
-                    <ElRadioGroup v-model="formData.coalesce">
-                      <ElRadio :value="true">是</ElRadio>
-                      <ElRadio :value="false">否</ElRadio>
-                    </ElRadioGroup>
-                  </ElFormItem>
-                </ElCol>
-              </ElRow>
-            </section>
+
           </ElForm>
         </ElScrollbar>
 
@@ -594,23 +483,6 @@ import type { EditorConfiguration } from "codemirror";
 import "codemirror/mode/python/python.js";
 import "codemirror/theme/dracula.css";
 
-/** 可选对象字面量 */
-type OptionItem = { label: string; value: string };
-
-/** 存储器选项（对应 ap_scheduler jobstores 配置，不再依赖字典） */
-const jobStoreOptions: OptionItem[] = [
-  { label: "默认(Redis)", value: "default" },
-  { label: "数据库(Sqlalchemy)", value: "sqlalchemy" },
-  { label: "内存(Memory)", value: "memory" },
-];
-
-/** 执行器选项（对应 ap_scheduler executors 配置：default=AsyncIOExecutor / threadpool / processpool） */
-const jobExecutorOptions: OptionItem[] = [
-  { label: "异步协程(事件循环)", value: "default" },
-  { label: "线程池", value: "threadpool" },
-  { label: "进程池", value: "processpool" },
-];
-
 type NodeSearchForm = {
   name?: string;
   code?: string;
@@ -646,36 +518,10 @@ const showSearchBar = ref(true);
 const searchBarRef = ref<InstanceType<typeof FaSearchBar> | null>(null);
 const searchBarRules: Record<string, unknown> = {};
 
-const nodeTriggerLabelMap: Record<string, string> = {
-  cron: "Cron",
-  interval: "间隔",
-  date: "单次",
-};
-
-function formatIntervalText(args?: string): string {
-  const raw = (args || "").trim();
-  if (!raw) return "间隔未配置";
-  const parts = raw.split(/\s+/).map((part) => (part === "*" ? 0 : Number(part)));
-  if (parts.length !== 5 || parts.some((part) => !Number.isFinite(part))) {
-    return `每 ${raw}`;
-  }
-  const units: Array<[string, number]> = [
-    ["秒", parts[0] ?? 0],
-    ["分钟", parts[1] ?? 0],
-    ["小时", parts[2] ?? 0],
-    ["天", parts[3] ?? 0],
-    ["周", parts[4] ?? 0],
-  ];
-  const text = units
-    .filter(([, value]) => value > 0)
-    .map(([unit, value]) => `${value} ${unit}`)
-    .join(" ");
-  return text ? `每 ${text}` : "间隔未配置";
-}
+const nodeTriggerLabelMap: Record<string, string> = { cron: "Cron" };
 
 function formatNodeTriggerCell(row: NodeTable): string {
   if (!row.trigger) return "仅手动执行";
-  if (row.trigger === "interval") return formatIntervalText(row.trigger_args);
   const label = nodeTriggerLabelMap[row.trigger] ?? row.trigger;
   return row.trigger_args ? `${label} ${row.trigger_args}` : label;
 }
@@ -684,9 +530,6 @@ function nodeStatusMeta(row: NodeTable): { type: "success" | "info" | "warning";
   if (row.status === 1) return { type: "info", label: "已停用" };
   if (!row.trigger) return { type: "info", label: "仅手动" };
   if (row.schedulable === false) return { type: "warning", label: "配置异常" };
-  if (row.trigger === "date" && !row.next_run_time) {
-    return { type: "info", label: row.last_run_time ? "单次已完成" : "单次已过期" };
-  }
   return { type: "success", label: "已启用" };
 }
 
@@ -981,76 +824,15 @@ const formData = ref<NodeForm>({
   id: undefined,
   name: "",
   code: undefined,
-  jobstore: "default",
-  executor: "default",
   func: defaultCodeBlock,
   args: undefined,
   kwargs: undefined,
-  coalesce: false,
-  max_instances: 1,
   trigger: undefined,
   trigger_args: undefined,
-  start_date: undefined,
-  end_date: undefined,
 });
 
 const argsList = ref<string[]>([]);
 const kwargsList = ref<{ key: string; value: string }[]>([]);
-
-/** 间隔调度的单位（后端存储为「秒 分 时 天 周」五段，前端只暴露一个数值 + 单位） */
-type IntervalUnit = "second" | "minute" | "hour" | "day";
-
-const intervalUnitOptions: Array<{ label: string; value: IntervalUnit }> = [
-  { label: "秒", value: "second" },
-  { label: "分钟", value: "minute" },
-  { label: "小时", value: "hour" },
-  { label: "天", value: "day" },
-];
-const intervalUnitField: Record<IntervalUnit, number> = {
-  second: 0,
-  minute: 1,
-  hour: 2,
-  day: 3,
-};
-const intervalValue = ref(30);
-const intervalUnit = ref<IntervalUnit>("minute");
-
-/** 从历史五段参数还原为「数值 + 单位」，用于编辑回填 */
-function parseIntervalArgs(args?: string): { value: number; unit: IntervalUnit } {
-  const raw = (args || "").trim();
-  if (!raw) return { value: 30, unit: "minute" };
-  const parts = raw.split(/\s+/).map((part) => (part === "*" ? 0 : Number(part)));
-  if (parts.length !== 5 || parts.some((part) => !Number.isFinite(part))) {
-    return { value: 30, unit: "minute" };
-  }
-  const candidates: Array<[number, IntervalUnit]> = [
-    [parts[0] ?? 0, "second"],
-    [parts[1] ?? 0, "minute"],
-    [parts[2] ?? 0, "hour"],
-    [parts[3] ?? 0, "day"],
-  ];
-  const hit = candidates.find(([value]) => value > 0);
-  if (hit) return { value: hit[0], unit: hit[1] };
-  if ((parts[4] ?? 0) > 0) return { value: (parts[4] ?? 0) * 7, unit: "day" };
-  return { value: 30, unit: "minute" };
-}
-
-function syncIntervalFromArgs(args?: string) {
-  const parsed = parseIntervalArgs(args);
-  intervalValue.value = parsed.value;
-  intervalUnit.value = parsed.unit;
-}
-
-/** 把「数值 + 单位」写回 trigger_args；只在用户改动时调用，编辑回填不重写原值 */
-function applyIntervalArgs() {
-  if (formData.value.trigger !== "interval") return;
-  const value = Math.min(9999, Math.max(1, Math.round(Number(intervalValue.value) || 1)));
-  intervalValue.value = value;
-  const parts = [0, 0, 0, 0, 0];
-  parts[intervalUnitField[intervalUnit.value]] = value;
-  formData.value.trigger_args = parts.join(" ");
-  dataFormRef.value?.clearValidate("trigger_args");
-}
 
 const dialogVisible = reactive({
   title: "",
@@ -1058,13 +840,6 @@ const dialogVisible = reactive({
   type: "create" as "create" | "update" | "detail",
 });
 
-function validateEndDate(_: unknown, value: string | undefined, callback: (error?: Error) => void) {
-  if (value && formData.value.start_date && value < formData.value.start_date) {
-    callback(new Error("结束时间不能早于开始时间"));
-    return;
-  }
-  callback();
-}
 
 const rules: FormRules = {
   name: [{ required: true, message: "请输入节点名称", trigger: "blur" }],
@@ -1077,43 +852,17 @@ const rules: FormRules = {
     },
   ],
   trigger_args: [{ required: true, message: "请设置执行计划参数", trigger: "change" }],
-  end_date: [{ validator: validateEndDate, trigger: "change" }],
 };
-
-/** 执行计划参数的表单标签随触发方式变化 */
-const planArgsLabel = computed(() => {
-  switch (formData.value.trigger) {
-    case "cron":
-      return "Cron 表达式";
-    case "interval":
-      return "间隔时间";
-    case "date":
-      return "执行时间";
-    default:
-      return "计划参数";
-  }
-});
-
-/** Cron / 间隔计划才支持设置起止时间 */
-const isRangePlan = computed(
-  () => formData.value.trigger === "cron" || formData.value.trigger === "interval"
-);
 
 const initialFormData: Partial<NodeForm> = {
   id: undefined,
   name: "",
   code: undefined,
-  jobstore: "default",
-  executor: "default",
   func: "",
   args: undefined,
   kwargs: undefined,
-  coalesce: false,
-  max_instances: 5,
   trigger: undefined,
   trigger_args: undefined,
-  start_date: undefined,
-  end_date: undefined,
 };
 
 async function resetForm() {
@@ -1125,8 +874,6 @@ async function resetForm() {
   handlerMode.value = "builtin";
   selectedHandlerKey.value = "";
   handlerParams.value = {};
-  intervalValue.value = 30;
-  intervalUnit.value = "minute";
   openCron.value = false;
 }
 
@@ -1153,7 +900,6 @@ async function handleOpenDialog(type: "create" | "update", id?: number) {
     dialogVisible.title = "修改节点";
     const data = response.data.data;
     Object.assign(formData.value, data);
-    if (data.trigger === "interval") syncIntervalFromArgs(data.trigger_args);
     argsList.value = data.args ? data.args.split(",").map((v: string) => v.trim()) : [];
     kwargsList.value = data.kwargs
       ? Object.entries(JSON.parse(data.kwargs)).map(([key, value]) => ({
@@ -1211,11 +957,7 @@ async function handleSubmit() {
         const submitData = {
           name: formData.value.name,
           code: formData.value.code || undefined,
-          jobstore: formData.value.jobstore,
-          executor: formData.value.executor,
           func: formData.value.func,
-          coalesce: formData.value.coalesce,
-          max_instances: formData.value.max_instances,
           args:
             handlerMode.value === "builtin"
               ? undefined
@@ -1230,14 +972,6 @@ async function handleSubmit() {
                 : undefined,
           trigger: trig || undefined,
           trigger_args: trig ? formData.value.trigger_args || undefined : undefined,
-          start_date:
-            trig === "cron" || trig === "interval"
-              ? formData.value.start_date || undefined
-              : undefined,
-          end_date:
-            trig === "cron" || trig === "interval"
-              ? formData.value.end_date || undefined
-              : undefined,
         };
         if (id) {
           await NodeAPI.updateNode(id, submitData);
@@ -1260,11 +994,10 @@ async function handleSubmit() {
   });
 }
 
-/** 用户切换执行计划类型时清空旧参数，避免 cron 表达式等残留到新控件 */
-function handleTriggerChange(value?: string | number) {
+/** 执行计划只支持 cron；切换时清空旧表达式。 */
+function handleTriggerChange() {
   formData.value.trigger_args = undefined;
   dataFormRef.value?.clearValidate("trigger_args");
-  if (value === "interval") applyIntervalArgs();
 }
 
 watch(openCron, (val) => {
@@ -1323,29 +1056,7 @@ defineExpose({ refreshData });
   width: 100%;
 }
 
-.node-form__interval {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  width: 100%;
-}
 
-.node-form__interval-value {
-  flex: none;
-  width: 110px;
-}
-
-.node-form__interval-unit {
-  flex: none;
-  width: 90px;
-}
-
-.node-form__interval-hint {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  white-space: nowrap;
-}
 
 .node-form__hint {
   font-size: 12px;

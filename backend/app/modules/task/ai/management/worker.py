@@ -29,7 +29,7 @@ def get_main_redis() -> Any | None:
 
 
 def run_in_main_loop(coro: Coroutine[Any, Any, Any], timeout: float = 180.0) -> Any:
-    """在应用主循环执行协程；调用方是 APScheduler 线程。"""
+    """在应用主循环执行协程；调用方是 DBOS step 线程。"""
     loop = get_main_loop()
     if loop is None or loop.is_closed():
         raise RuntimeError("AI 调度任务缺少主事件循环，服务可能尚未完成启动")

@@ -12,7 +12,7 @@
 | SQLAlchemy | 2.0.51 | ORM 框架 |
 | Alembic | 1.18.4 | 数据库迁移工具 |
 | Pydantic | 2.12.5+ | 数据验证与序列化 |
-| APScheduler | 3.11.0 | 定时任务调度 |
+| DBOS | 3.7.0 | 定时任务与流程编排 |
 | redis-py | 7.1.0 | 缓存与会话存储 |
 | Uvicorn | 0.49.0 | ASGI 服务器 |
 | Python | 3.12+ | 运行环境 |

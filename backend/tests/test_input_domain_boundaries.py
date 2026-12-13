@@ -258,15 +258,11 @@ def test_menu_boundary(case: str, data: dict[str, Any], ok: bool) -> None:
     ("case", "data", "ok"),
     [
         ("CRON-TRIGGER-001", {"name": "任务", "func": "builtin:a.b", "trigger": "cron", "trigger_args": "0 3 * * *"}, True),
-        ("CRON-TRIGGER-002", {"name": "任务", "func": "builtin:a.b", "trigger": "interval", "trigger_args": "60"}, True),
-        ("CRON-TRIGGER-003", {"name": "任务", "func": "builtin:a.b", "trigger": "date", "trigger_args": "2026-01-01 00:00:00"}, True),
         ("CRON-TRIGGER-004", {"name": "任务", "func": "builtin:a.b", "trigger": "cron"}, False),
         ("CRON-TRIGGER-005", {"name": "任务", "func": "builtin:a.b", "trigger": "bad", "trigger_args": "x"}, False),
         ("CRON-FUNC-001", {"name": "任务", "func": ""}, False),
         ("CRON-CODE-001", {"name": "任务", "func": "builtin:a.b", "code": "a"}, False),
         ("CRON-CODE-002", {"name": "任务", "func": "builtin:a.b", "code": "ab"}, True),
-        ("CRON-DATE-001", {"name": "任务", "func": "builtin:a.b", "start_date": "2026-01-02 00:00:00", "end_date": "2026-01-01 00:00:00"}, False),
-        ("CRON-DATE-002", {"name": "任务", "func": "builtin:a.b", "start_date": "2026-01-01 00:00:00", "end_date": "2026-01-02 00:00:00"}, True),
     ],
 )
 def test_cron_boundary(case: str, data: dict[str, Any], ok: bool) -> None:

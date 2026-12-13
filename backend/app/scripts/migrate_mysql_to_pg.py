@@ -6,7 +6,7 @@
   python -m app.scripts.migrate_mysql_to_pg
 
 目标库必须已经由应用建好 schema。脚本按 PostgreSQL 外键拓扑顺序复制，
-跳过迁移版本、旧表备份和 APScheduler 表。生产切换前请先备份源库。
+跳过迁移版本和旧表备份。生产切换前请先备份源库。
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 SKIP_TABLES = {
     "alembic_version",
-    "apscheduler_jobs",
     "sys_menu_bak_20261025",
     "agno_culture",
     "agno_metrics",

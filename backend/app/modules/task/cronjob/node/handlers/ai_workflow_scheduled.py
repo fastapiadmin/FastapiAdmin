@@ -44,7 +44,7 @@ HANDLER_SPECS = (
     HandlerSpec(
         key="ai_workflow_scheduled.run",
         label="AI Workflow（定时）",
-        description="按任务执行人身份顺序运行 AI Workflow；仅用于 APScheduler，不会绕过用户权限。",
+        description="按任务执行人身份顺序运行 AI Workflow；仅用于 DBOS 定时任务，不会绕过用户权限。",
         params=(
             HandlerParam("workflow_code", "Workflow 编码", "string", True, description="AI Workflow 编码"),
             HandlerParam("message", "任务内容", "string", True, description="发送给 Workflow 的初始任务"),

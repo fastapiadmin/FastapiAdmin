@@ -12,7 +12,6 @@ from app.core.router_class import OperationLogRoute
 from .schema import (
     JobOutSchema,
     JobQueryParam,
-    SchedulerJobModifySchema,
     SchedulerJobSchema,
     SchedulerStatusSchema,
 )
@@ -91,15 +90,6 @@ async def run_job_controller(
 ) -> JSONResponse:
     JobService.run_job_now(job_id=job_id)
     return SuccessResponse(msg="立即执行任务成功")
-
-
-@CronJobRouter.put("/task/modify/{job_id}", summary="修改任务", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:task"]))])
-async def modify_job_controller(
-    job_id: Annotated[str, Path(description="调度器任务ID")],
-    data: Annotated[SchedulerJobModifySchema, Body(description="要修改的任务属性，如 name、coalesce、max_instances 等")],
-) -> JSONResponse:
-    JobService.modify_job(job_id=job_id, data=data)
-    return SuccessResponse(msg="修改任务成功")
 
 
 @CronJobRouter.delete("/task/remove/{job_id}", summary="移除任务", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:delete"]))])

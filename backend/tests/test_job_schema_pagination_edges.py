@@ -8,8 +8,7 @@ from app.core.base_schema import PageResultSchema
 
 
 def test_job_schema() -> None:
-    from app.modules.task.cronjob.job.schema import JobCreateSchema, SchedulerJobModifySchema
-    assert SchedulerJobModifySchema(name="n").to_changes() == {"name": "n"}
+    from app.modules.task.cronjob.job.schema import JobCreateSchema
     with pytest.raises(Exception):
         JobCreateSchema(job_id="")
     with pytest.raises(Exception):

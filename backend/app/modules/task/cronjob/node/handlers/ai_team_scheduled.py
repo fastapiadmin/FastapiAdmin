@@ -44,7 +44,7 @@ HANDLER_SPECS = (
     HandlerSpec(
         key="ai_team_scheduled.run",
         label="AI 智能团队（定时）",
-        description="按任务执行人身份运行智能团队；仅用于 APScheduler，不会绕过用户权限。",
+        description="按任务执行人身份运行智能团队；仅用于 DBOS 定时任务，不会绕过用户权限。",
         params=(
             HandlerParam("team_code", "团队编码", "string", True, description="智能团队编码"),
             HandlerParam("message", "任务内容", "string", True, description="发送给团队的任务"),
