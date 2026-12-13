@@ -1,12 +1,12 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Path, Query, Security, status
+from fastapi import APIRouter, Body, Depends, Path, Query, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, StreamResponse, SuccessResponse
-from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema, PaginationQueryParam
-from app.core.dependencies import AuthPermission, db_getter
+from app.core.base_schema import BatchSetAvailable, PageResultSchema, PaginationQueryParam
+from app.core.dependencies import auth_permission, db_getter
 from app.core.router_class import OperationLogRoute
 from app.utils.common_util import bytes2file_response
 
@@ -18,7 +18,7 @@ PositionRouter = APIRouter(route_class=OperationLogRoute, prefix="/position", ta
 
 @PositionRouter.get("/list", summary="查询岗位", response_model=ResponseSchema[PageResultSchema[PositionOutSchema]])
 async def get_obj_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:position:query"]))],
+    auth: auth_permission("module_system:position:query"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[PositionQueryParam, Query()],
@@ -34,7 +34,7 @@ async def get_obj_list_controller(
 
 @PositionRouter.get("/detail/{id}", summary="查询岗位详情", response_model=ResponseSchema[PositionOutSchema])
 async def get_obj_detail_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:position:detail"]))],
+    auth: auth_permission("module_system:position:detail"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="岗位ID", ge=1)],
 ) -> JSONResponse:
@@ -44,7 +44,7 @@ async def get_obj_detail_controller(
 
 @PositionRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建岗位", response_model=ResponseSchema[PositionOutSchema])
 async def create_obj_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:position:create"]))],
+    auth: auth_permission("module_system:position:create"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[PositionCreateSchema, Body(description="岗位创建参数")],
 ) -> JSONResponse:
@@ -54,7 +54,7 @@ async def create_obj_controller(
 
 @PositionRouter.put("/update/{id}", summary="修改岗位", response_model=ResponseSchema[PositionOutSchema])
 async def update_obj_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:position:update"]))],
+    auth: auth_permission("module_system:position:update"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="岗位ID", ge=1)],
     data: Annotated[PositionUpdateSchema, Body(description="岗位修改参数")],
@@ -65,7 +65,7 @@ async def update_obj_controller(
 
 @PositionRouter.delete("/delete", summary="删除岗位", response_model=ResponseSchema[None])
 async def delete_obj_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:position:delete"]))],
+    auth: auth_permission("module_system:position:delete"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     ids: Annotated[list[int], Body(description="ID列表")],
 ) -> JSONResponse:
@@ -75,7 +75,7 @@ async def delete_obj_controller(
 
 @PositionRouter.patch("/status/batch", summary="批量修改岗位状态", response_model=ResponseSchema[None])
 async def batch_set_available_obj_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:position:patch"]))],
+    auth: auth_permission("module_system:position:patch"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[BatchSetAvailable, Body(description="状态设置")],
 ) -> JSONResponse:
@@ -85,7 +85,7 @@ async def batch_set_available_obj_controller(
 
 @PositionRouter.get("/options", summary="获取岗位下拉选项", response_model=ResponseSchema[list[dict[str, int | str]]])
 async def get_position_options_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:position:query"]))],
+    auth: auth_permission("module_system:position:query"),
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
     options: list[dict[str, Any]] = await PositionService(auth, db).get_options()
@@ -94,7 +94,7 @@ async def get_position_options_controller(
 
 @PositionRouter.post("/export", summary="导出岗位")
 async def export_obj_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:position:export"]))],
+    auth: auth_permission("module_system:position:export"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     search: Annotated[PositionQueryParam, Body()],
 ) -> StreamingResponse:

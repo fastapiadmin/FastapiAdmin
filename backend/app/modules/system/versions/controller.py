@@ -1,12 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path, Query, Security, status
+from fastapi import APIRouter, Body, Depends, Path, Query, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
 from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
-from app.core.dependencies import AuthPermission, db_getter
+from app.core.dependencies import auth_permission, db_getter
 from app.core.router_class import OperationLogRoute
 
 from .schema import (
@@ -23,7 +23,7 @@ VersionRouter = APIRouter(route_class=OperationLogRoute, prefix="/versions", tag
 
 @VersionRouter.get("/list", summary="分页查询版本", response_model=ResponseSchema[PageResultSchema[VersionOutSchema]])
 async def get_version_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:version:query"]))],
+    auth: auth_permission("module_system:version:query"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[VersionQueryParam, Query()],
@@ -45,7 +45,7 @@ async def get_published_versions_controller(
 
 @VersionRouter.get("/detail/{id}", summary="获取版本详情", response_model=ResponseSchema[VersionOutSchema])
 async def get_version_detail_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:version:detail"]))],
+    auth: auth_permission("module_system:version:detail"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="版本ID", ge=1)],
 ) -> JSONResponse:
@@ -56,7 +56,7 @@ async def get_version_detail_controller(
 
 @VersionRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建版本", response_model=ResponseSchema[VersionOutSchema])
 async def create_version_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:version:create"]))],
+    auth: auth_permission("module_system:version:create"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[VersionCreateSchema, Body(description="创建参数")],
 ) -> JSONResponse:
@@ -67,7 +67,7 @@ async def create_version_controller(
 
 @VersionRouter.put("/update/{id}", summary="修改版本", response_model=ResponseSchema[VersionOutSchema])
 async def update_version_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:version:update"]))],
+    auth: auth_permission("module_system:version:update"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="版本ID", ge=1)],
     data: Annotated[VersionUpdateSchema, Body(description="修改参数")],
@@ -79,7 +79,7 @@ async def update_version_controller(
 
 @VersionRouter.delete("/delete", summary="删除版本", response_model=ResponseSchema[None])
 async def delete_version_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:version:delete"]))],
+    auth: auth_permission("module_system:version:delete"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     ids: Annotated[list[int], Body(description="ID列表")],
 ) -> JSONResponse:
@@ -90,7 +90,7 @@ async def delete_version_controller(
 
 @VersionRouter.put("/{id}/status", summary="变更版本状态", response_model=ResponseSchema[VersionOutSchema])
 async def set_version_status_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:version:update"]))],
+    auth: auth_permission("module_system:version:update"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="版本ID", ge=1)],
     data: Annotated[VersionStatusSchema, Body(description="状态参数")],

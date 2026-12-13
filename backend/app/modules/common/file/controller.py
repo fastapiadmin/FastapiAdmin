@@ -1,12 +1,12 @@
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Body, File, Form, Query, Request, Security, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Body, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 
 from app.common.response import ResponseSchema, SuccessResponse, UploadFileResponse
 from app.core.base_schema import UploadResponseSchema
-from app.core.dependencies import AuthPermission
+from app.core.dependencies import require_permission
 from app.core.router_class import OperationLogRoute
 from app.utils.upload_util import UploadUtil
 
@@ -15,7 +15,7 @@ from .service import FileService
 FileRouter = APIRouter(route_class=OperationLogRoute, prefix="/file", tags=["文件管理"])
 
 
-@FileRouter.post("/upload", summary="上传文件", response_model=ResponseSchema[UploadResponseSchema], dependencies=[Security(AuthPermission(["module_common:file:upload"]))])
+@FileRouter.post("/upload", summary="上传文件", response_model=ResponseSchema[UploadResponseSchema], dependencies=[require_permission("module_common:file:upload")])
 async def upload_controller(
     request: Request,
     file: Annotated[UploadFile, File(description="上传文件")],
@@ -34,7 +34,7 @@ async def upload_controller(
     return SuccessResponse(data=result, msg="上传文件成功")
 
 
-@FileRouter.post("/download", summary="下载文件", dependencies=[Security(AuthPermission(["module_common:file:download"]))])
+@FileRouter.post("/download", summary="下载文件", dependencies=[require_permission("module_common:file:download")])
 async def download_controller(
     background_tasks: BackgroundTasks,
     file_path: Annotated[str, Body(description="文件路径")],

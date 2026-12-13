@@ -9,7 +9,6 @@ from fastapi import (
     File,
     Path,
     Query,
-    Security,
     UploadFile,
     WebSocket,
     WebSocketDisconnect,
@@ -22,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.response import ResponseSchema, SuccessResponse
 from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
 from app.core.concurrency import AI_CHAT_CONCURRENCY
-from app.core.dependencies import AuthPermission, db_getter, redis_getter, websocket_authenticate
+from app.core.dependencies import auth_permission, db_getter, redis_getter, websocket_authenticate
 from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
@@ -93,7 +92,7 @@ def _has_chat_permission(auth: AuthSchema) -> bool:
     response_model=ResponseSchema[dict],
 )
 async def save_case_set_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     data: Annotated[AiEvalCaseSetSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.evaluation import save_case_set
@@ -108,7 +107,7 @@ async def save_case_set_controller(
     response_model=ResponseSchema[list[dict]],
 )
 async def list_case_sets_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
 ) -> JSONResponse:
     from app.modules.task.ai.chat.evaluation import list_case_sets
 
@@ -121,7 +120,7 @@ async def list_case_sets_controller(
     response_model=ResponseSchema[dict],
 )
 async def delete_case_set_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:delete"]))],
+    auth: auth_permission("module_task:ai:chat:delete"),
     data: Annotated[AiEvalCaseSetDeleteSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.evaluation import delete_case_set
@@ -138,7 +137,7 @@ async def delete_case_set_controller(
     response_model=ResponseSchema[list[dict]],
 )
 async def eval_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
 ) -> JSONResponse:
     from app.modules.task.ai.chat.evaluation import list_eval_records
 
@@ -151,7 +150,7 @@ async def eval_list_controller(
     response_model=ResponseSchema[dict],
 )
 async def eval_delete_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:delete"]))],
+    auth: auth_permission("module_task:ai:chat:delete"),
     data: Annotated[AiEvalDeleteSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.evaluation import delete_eval_record
@@ -165,7 +164,7 @@ async def eval_delete_controller(
     response_model=ResponseSchema[dict],
 )
 async def evaluate_retrieval_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     data: Annotated[AiRetrievalEvalSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import evaluate_retrieval
@@ -187,7 +186,7 @@ async def evaluate_retrieval_controller(
     response_model=ResponseSchema[dict],
 )
 async def evaluate_answer_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiAnswerEvalSchema, Body()],
 ) -> JSONResponse:
@@ -226,7 +225,7 @@ async def evaluate_answer_controller(
     response_model=ResponseSchema[dict],
 )
 async def trace_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     session_id: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
@@ -264,7 +263,7 @@ async def trace_list_controller(
     response_model=ResponseSchema[dict],
 )
 async def trace_detail_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     trace_id: Annotated[str, Path(min_length=1, max_length=64)],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.crud import _get_agno_db
@@ -289,7 +288,7 @@ async def trace_detail_controller(
     response_model=ResponseSchema[list[dict]],
 )
 async def memory_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
 ) -> JSONResponse:
     from app.modules.task.ai.chat.crud import _get_agno_db
 
@@ -307,7 +306,7 @@ async def memory_list_controller(
     response_model=ResponseSchema[dict],
 )
 async def memory_delete_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:memory:delete"]))],
+    auth: auth_permission("module_task:ai:memory:delete"),
     data: Annotated[AiMemoryDeleteSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.chat.crud import _get_agno_db
@@ -324,7 +323,7 @@ async def memory_delete_controller(
 
 @ChatRouter.get("/detail/{session_id}", summary="获取会话详情", response_model=ResponseSchema[ChatSessionOutSchema])
 async def get_session_detail_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:detail"]))],
+    auth: auth_permission("module_task:ai:chat:detail"),
     session_id: Annotated[str, Path(description="会话ID")],
 ) -> JSONResponse:
     service = ChatService(auth)
@@ -334,7 +333,7 @@ async def get_session_detail_controller(
 
 @ChatRouter.get("/list", summary="查询会话列表", response_model=ResponseSchema[PageResultSchema[ChatSessionOutSchema]])
 async def get_session_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[ChatSessionQueryParam, Query()],
@@ -368,7 +367,7 @@ async def get_session_list_controller(
 
 @ChatRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建会话", response_model=ResponseSchema[ChatSessionOutSchema])
 async def create_session_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    auth: auth_permission("module_task:ai:chat:create"),
     data: Annotated[ChatSessionCreateSchema, Body(description="会话创建参数")],
 ) -> JSONResponse:
     service = ChatService(auth)
@@ -378,7 +377,7 @@ async def create_session_controller(
 
 @ChatRouter.put("/update/{session_id}", summary="更新会话", response_model=ResponseSchema[None])
 async def update_session_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    auth: auth_permission("module_task:ai:chat:update"),
     session_id: Annotated[str, Path(description="会话ID")],
     data: Annotated[ChatSessionUpdateSchema, Body(description="会话更新参数")],
 ) -> JSONResponse:
@@ -389,7 +388,7 @@ async def update_session_controller(
 
 @ChatRouter.delete("/delete", summary="删除会话", response_model=ResponseSchema[None])
 async def delete_session_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:delete"]))],
+    auth: auth_permission("module_task:ai:chat:delete"),
     session_ids: Annotated[list[str], Body(description="会话ID列表")],
 ) -> JSONResponse:
     service = ChatService(auth)
@@ -399,7 +398,7 @@ async def delete_session_controller(
 
 @ChatRouter.post("/ai-chat", summary="AI 对话（非流式）", response_model=ResponseSchema[AiChatResponseSchema])
 async def ai_chat_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiChatRequestSchema, Body(description="对话请求")],
@@ -427,7 +426,7 @@ async def ai_chat_controller(
 @ChatRouter.get("/model", summary="获取 AI 模型配置列表", response_model=ResponseSchema[AiModelConfigListResponse])
 async def list_model_config_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
 ) -> JSONResponse:
     service = AiModelConfigService(auth, redis)
     result = await service.list_configs()
@@ -437,7 +436,7 @@ async def list_model_config_controller(
 @ChatRouter.post("/model", status_code=status.HTTP_201_CREATED, summary="新增一个 AI 模型配置", response_model=ResponseSchema[dict[str, Any]])
 async def create_model_config_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    auth: auth_permission("module_task:ai:chat:update"),
     data: Annotated[AiModelConfigSchema, Body(description="模型配置参数")],
 ) -> JSONResponse:
     service = AiModelConfigService(auth, redis)
@@ -448,7 +447,7 @@ async def create_model_config_controller(
 @ChatRouter.put("/model/{config_id}", summary="更新指定 ID 的 AI 模型配置", response_model=ResponseSchema[dict[str, Any]])
 async def update_model_config_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    auth: auth_permission("module_task:ai:chat:update"),
     config_id: Annotated[str, Path(description="配置项 ID")],
     data: Annotated[AiModelConfigSchema, Body(description="模型配置参数")],
 ) -> JSONResponse:
@@ -460,7 +459,7 @@ async def update_model_config_controller(
 @ChatRouter.delete("/model/{config_id}", summary="删除指定 ID 的 AI 模型配置", response_model=ResponseSchema[None])
 async def delete_model_config_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    auth: auth_permission("module_task:ai:chat:update"),
     config_id: Annotated[str, Path(description="配置项 ID")],
 ) -> JSONResponse:
     service = AiModelConfigService(auth, redis)
@@ -471,7 +470,7 @@ async def delete_model_config_controller(
 @ChatRouter.post("/model/{config_id}/activate", summary="切换激活的 AI 模型配置", response_model=ResponseSchema[None])
 async def activate_model_config_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    auth: auth_permission("module_task:ai:chat:update"),
     config_id: Annotated[str, Path(description="配置项 ID；传 __default__ 使用系统默认")],
 ) -> JSONResponse:
     service = AiModelConfigService(auth, redis)
@@ -485,7 +484,7 @@ async def activate_model_config_controller(
     response_model=ResponseSchema[list[AiModelOptionSchema]],
 )
 async def list_available_models_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    auth: auth_permission("module_task:ai:chat:update"),
     data: Annotated[AiModelProbeSchema, Body(description="接口地址与密钥")],
 ) -> JSONResponse:
     result = await probe_available_models(data.base_url, data.api_key)
@@ -498,7 +497,7 @@ async def list_available_models_controller(
     response_model=ResponseSchema[AiModelTestResultSchema],
 )
 async def test_model_connection_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    auth: auth_permission("module_task:ai:chat:update"),
     data: Annotated[AiModelTestSchema, Body(description="接口地址、密钥与模型 ID")],
 ) -> JSONResponse:
     result = await probe_model_connection(data.base_url, data.api_key, data.model_id)
@@ -507,7 +506,7 @@ async def test_model_connection_controller(
 
 @ChatRouter.get("/tools", summary="列出可用的只读工具（AI 助手能力清单）", response_model=ResponseSchema[list[AiToolSchema]])
 async def list_ai_tools_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
     from app.modules.task.ai.tools.registry import build_readonly_tools
@@ -532,7 +531,7 @@ async def list_ai_tools_controller(
     response_model=ResponseSchema[dict],
 )
 async def ingest_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    auth: auth_permission("module_task:ai:chat:create"),
     data: Annotated[AiKnowledgeIngestSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import ingest_text
@@ -554,7 +553,7 @@ async def ingest_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def list_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import list_documents
 
@@ -573,7 +572,7 @@ async def list_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def delete_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:delete"]))],
+    auth: auth_permission("module_task:ai:chat:delete"),
     data: Annotated[AiKnowledgeDeleteSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import delete_document
@@ -593,7 +592,7 @@ async def delete_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def upload_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    auth: auth_permission("module_task:ai:chat:create"),
     file: Annotated[UploadFile, File(description="知识库文档")],
     visibility: Annotated[str, Query(pattern="^(public|admin|roles)$")] = "public",
     role_ids: Annotated[str, Query(max_length=500, description="角色 ID，逗号分隔")] = "",
@@ -626,7 +625,7 @@ async def upload_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def ask_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiKnowledgeAskSchema, Body()],
@@ -646,7 +645,7 @@ async def ask_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def detail_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     name: Annotated[str, Query(min_length=1, max_length=200)],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import get_document
@@ -666,7 +665,7 @@ async def detail_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def update_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    auth: auth_permission("module_task:ai:chat:update"),
     data: Annotated[AiKnowledgeUpdateSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import update_document
@@ -695,7 +694,7 @@ async def update_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def reindex_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    auth: auth_permission("module_task:ai:chat:update"),
     data: Annotated[AiKnowledgeReindexSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import reindex_document
@@ -715,7 +714,7 @@ async def reindex_knowledge_controller(
     response_model=ResponseSchema[dict],
 )
 async def search_knowledge_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     data: Annotated[AiKnowledgeSearchSchema, Body()],
 ) -> JSONResponse:
     from app.modules.task.ai.knowledge.service import search_knowledge
@@ -733,7 +732,7 @@ async def search_knowledge_controller(
     response_model=ResponseSchema[AiOpsDigestSchema],
 )
 async def run_ops_digest_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
@@ -749,7 +748,7 @@ async def run_ops_digest_controller(
     response_model=ResponseSchema[AiOpsFollowupStartSchema],
 )
 async def start_ops_followup_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    auth: auth_permission("module_task:ai:chat:create"),
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
     from app.modules.task.ai.ops.followup import start_followup
@@ -767,7 +766,7 @@ async def start_ops_followup_controller(
     response_model=ResponseSchema[list[AiOpsFollowupPendingSchema]],
 )
 async def list_ops_followup_pending_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    auth: auth_permission("module_task:ai:chat:create"),
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
     from app.modules.task.ai.ops.followup import list_pending_followups
@@ -782,7 +781,7 @@ async def list_ops_followup_pending_controller(
     response_model=ResponseSchema[dict],
 )
 async def confirm_ops_followup_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    auth: auth_permission("module_task:ai:chat:create"),
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiOpsFollowupConfirmSchema, Body(description="暂停的 run_id")],
 ) -> JSONResponse:
@@ -803,7 +802,7 @@ async def confirm_ops_followup_controller(
     response_model=ResponseSchema[PageResultSchema[OperationLogOutSchema]],
 )
 async def list_ai_tools_audits_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     tool_name: Annotated[str | None, Query(max_length=64, description="按工具名筛选")] = None,
@@ -830,7 +829,7 @@ async def list_ai_tools_audits_controller(
     response_model=ResponseSchema[dict],
 )
 async def list_pending_approvals_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    auth: auth_permission("module_task:ai:chat:create"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
@@ -883,7 +882,7 @@ async def list_pending_approvals_controller(
     response_model=ResponseSchema[list[AiToolPendingSchema]],
 )
 async def list_pending_ai_tools_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    auth: auth_permission("module_task:ai:chat:create"),
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
     from app.modules.task.ai.tools.write_tools import list_pending_tools
@@ -898,7 +897,7 @@ async def list_pending_ai_tools_controller(
     response_model=ResponseSchema[dict],
 )
 async def confirm_ai_tool_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    auth: auth_permission("module_task:ai:chat:create"),
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiToolConfirmSchema, Body(description="确认令牌")],
 ) -> JSONResponse:
@@ -1047,7 +1046,7 @@ async def websocket_chat_controller(websocket: WebSocket) -> None:
     response_model=ResponseSchema[dict],
 )
 async def run_eval_suite_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+    auth: auth_permission("module_task:ai:chat:query", "module_task:ai:run:query"),
     _concurrency: AI_CHAT_CONCURRENCY,
     redis: Annotated[Redis, Depends(redis_getter)],
     data: Annotated[AiEvalSuiteSchema, Body()],

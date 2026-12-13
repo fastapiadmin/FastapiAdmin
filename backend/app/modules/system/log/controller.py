@@ -1,12 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path, Query, Security
+from fastapi import APIRouter, Body, Depends, Path, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, StreamResponse, SuccessResponse
-from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
-from app.core.dependencies import AuthPermission, db_getter, get_current_user
+from app.core.base_schema import PageResultSchema, PaginationQueryParam
+from app.core.dependencies import CurrentUser, auth_permission, db_getter, require_permission
 from app.core.router_class import OperationLogRoute
 from app.utils.common_util import bytes2file_response
 
@@ -25,7 +25,7 @@ LogRouter = APIRouter(route_class=OperationLogRoute, prefix="/log", tags=["日�
 
 @LogRouter.get("/login/detail/{id}", summary="获取登录日志详情", response_model=ResponseSchema[LoginLogDetailOutSchema])
 async def get_log_detail_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:login_log:query"]))],
+    auth: auth_permission("module_system:login_log:query"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="登录日志ID", ge=1)],
 ) -> JSONResponse:
@@ -35,7 +35,7 @@ async def get_log_detail_controller(
 
 @LogRouter.get("/login/list", summary="查询登录日志列表", response_model=ResponseSchema[PageResultSchema[LoginLogOutSchema]])
 async def get_log_list_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:login_log:query"]))],
+    auth: auth_permission("module_system:login_log:query"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[LoginLogQueryParam, Query()],
@@ -51,7 +51,7 @@ async def get_log_list_controller(
 
 @LogRouter.delete("/login/delete", summary="删除登录日志", response_model=ResponseSchema)
 async def delete_log_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:login_log:delete"]))],
+    auth: auth_permission("module_system:login_log:delete"),
     db: Annotated[AsyncSession, Depends(db_getter)],
     ids: Annotated[list[int], Body(description="ID列表")],
 ) -> JSONResponse:
@@ -59,9 +59,9 @@ async def delete_log_controller(
     return SuccessResponse(msg="删除登录日志成功")
 
 
-@LogRouter.get("/operation/detail/{id}", summary="获取操作日志详情", response_model=ResponseSchema[OperationLogDetailOutSchema], dependencies=[Security(AuthPermission(["module_system:log:detail"]))])
+@LogRouter.get("/operation/detail/{id}", summary="获取操作日志详情", response_model=ResponseSchema[OperationLogDetailOutSchema], dependencies=[require_permission("module_system:log:detail")])
 async def get_operation_log_detail_controller(
-    auth: Annotated[AuthSchema, Security(get_current_user)],
+    auth: CurrentUser,
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="操作日志ID", ge=1)],
 ) -> JSONResponse:
@@ -73,10 +73,10 @@ async def get_operation_log_detail_controller(
     "/operation/list",
     summary="获取操作日志列表",
     response_model=ResponseSchema[PageResultSchema[OperationLogOutSchema]],
-    dependencies=[Security(AuthPermission(["module_system:log:query"]))],
+    dependencies=[require_permission("module_system:log:query")],
 )
 async def get_operation_log_list_controller(
-    auth: Annotated[AuthSchema, Security(get_current_user)],
+    auth: CurrentUser,
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[OperationLogQueryParam, Query()],
@@ -90,9 +90,9 @@ async def get_operation_log_list_controller(
     return SuccessResponse(data=result_dict, msg="查询操作日志列表成功")
 
 
-@LogRouter.delete("/operation/delete", summary="删除操作日志", response_model=ResponseSchema, dependencies=[Security(AuthPermission(["module_system:log:delete"]))])
+@LogRouter.delete("/operation/delete", summary="删除操作日志", response_model=ResponseSchema, dependencies=[require_permission("module_system:log:delete")])
 async def delete_operation_log_controller(
-    auth: Annotated[AuthSchema, Security(get_current_user)],
+    auth: CurrentUser,
     db: Annotated[AsyncSession, Depends(db_getter)],
     ids: Annotated[list[int], Body(description="ID列表")],
 ) -> JSONResponse:
@@ -100,9 +100,9 @@ async def delete_operation_log_controller(
     return SuccessResponse(msg="删除操作日志成功")
 
 
-@LogRouter.post("/operation/export", summary="导出操作日志", dependencies=[Security(AuthPermission(["module_system:log:export"]))])
+@LogRouter.post("/operation/export", summary="导出操作日志", dependencies=[require_permission("module_system:log:export")])
 async def export_operation_log_list_controller(
-    auth: Annotated[AuthSchema, Security(get_current_user)],
+    auth: CurrentUser,
     db: Annotated[AsyncSession, Depends(db_getter)],
     search: Annotated[OperationLogQueryParam, Body()],
 ) -> StreamingResponse:
