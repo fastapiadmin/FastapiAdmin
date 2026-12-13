@@ -4,6 +4,10 @@
 
     <ProductFeatures />
 
+    <section class="home-section">
+      <WhyFastapiAdmin />
+    </section>
+
     <!-- 分隔线:能力区与端到端展示之间的过渡 -->
     <hr class="section-divider" aria-hidden="true" />
 
@@ -38,6 +42,7 @@ import EndToEndShowcase from './EndToEndShowcase.vue'
 import CommunitySupport from './CommunitySupport.vue'
 import ProductFeatures from './ProductFeatures.vue'
 import QuickStartBand from './QuickStartBand.vue'
+import WhyFastapiAdmin from './WhyFastapiAdmin.vue'
 import SectionNav from './SectionNav.vue'
 
 // ✅ R5 P1-1:首屏优化 — StickyCta 滚过 #end-to-end 才显示,异步加载节省首屏

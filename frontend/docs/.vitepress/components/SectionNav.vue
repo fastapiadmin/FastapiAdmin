@@ -33,6 +33,7 @@ const sections = computed<Section[]>(() => isEn.value
     ? [
         { id: 'repositories', label: 'Repositories' },
         { id: 'features', label: 'Capabilities' },
+        { id: 'why', label: 'Why FastapiAdmin' },
         { id: 'end-to-end-web', label: 'Web Admin' },
         { id: 'end-to-end-gen', label: 'AI Generator' },
         { id: 'end-to-end-api', label: 'FastAPI Backend' },
@@ -43,6 +44,7 @@ const sections = computed<Section[]>(() => isEn.value
     : [
         { id: 'repositories', label: '开源仓库' },
         { id: 'features', label: '产品能力' },
+        { id: 'why', label: '为什么选择' },
         { id: 'end-to-end-web', label: 'Web 管理' },
         { id: 'end-to-end-gen', label: 'AI 生成' },
         { id: 'end-to-end-api', label: 'FastAPI 后端' },
