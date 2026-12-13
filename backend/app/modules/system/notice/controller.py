@@ -2,14 +2,14 @@ import asyncio
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path, Query, Request, status
+from fastapi import APIRouter, Body, Depends, Path, Query, Request, Security, status
 from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
-from app.core.base_schema import BatchSetAvailable, PageResultSchema, PaginationQueryParam
-from app.core.dependencies import CurrentUser, auth_permission, db_getter
+from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema, PaginationQueryParam
+from app.core.dependencies import AuthPermission, db_getter, get_current_user
 from app.core.router_class import OperationLogRoute
 from app.core.sse_manager import SSE_QUEUE_MAX_SIZE
 
@@ -22,7 +22,7 @@ NoticeRouter = APIRouter(route_class=OperationLogRoute, prefix="/notice", tags=[
 
 @NoticeRouter.get("/detail/{id}", summary="获取公告详情", response_model=ResponseSchema[NoticeOutSchema])
 async def get_notice_detail_controller(
-    auth: auth_permission("module_system:notice:detail"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:notice:detail"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="公告ID", ge=1)],
 ) -> JSONResponse:
@@ -32,7 +32,7 @@ async def get_notice_detail_controller(
 
 @NoticeRouter.get("/list", summary="查询公告", response_model=ResponseSchema[PageResultSchema[NoticeOutSchema]])
 async def get_notice_list_controller(
-    auth: auth_permission("module_system:notice:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:notice:query"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[NoticeQueryParam, Query()],
@@ -48,7 +48,7 @@ async def get_notice_list_controller(
 
 @NoticeRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建公告", response_model=ResponseSchema[NoticeOutSchema])
 async def create_notice_controller(
-    auth: auth_permission("module_system:notice:create"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:notice:create"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[NoticeCreateSchema, Body(description="公告创建参数")],
 ) -> JSONResponse:
@@ -58,7 +58,7 @@ async def create_notice_controller(
 
 @NoticeRouter.put("/update/{id}", summary="修改公告", response_model=ResponseSchema[NoticeOutSchema])
 async def update_notice_controller(
-    auth: auth_permission("module_system:notice:update"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:notice:update"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="公告ID", ge=1)],
     data: Annotated[NoticeUpdateSchema, Body(description="公告修改参数")],
@@ -69,7 +69,7 @@ async def update_notice_controller(
 
 @NoticeRouter.delete("/delete", summary="删除公告", response_model=ResponseSchema[None])
 async def delete_notice_controller(
-    auth: auth_permission("module_system:notice:delete"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:notice:delete"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     ids: Annotated[list[int], Body(description="ID列表")],
 ) -> JSONResponse:
@@ -79,7 +79,7 @@ async def delete_notice_controller(
 
 @NoticeRouter.patch("/status/batch", summary="批量修改公告状态", response_model=ResponseSchema[None])
 async def batch_set_available_notice_controller(
-    auth: auth_permission("module_system:notice:patch"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:notice:patch"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[BatchSetAvailable, Body(description="状态设置")],
 ) -> JSONResponse:
@@ -89,7 +89,7 @@ async def batch_set_available_notice_controller(
 
 @NoticeRouter.get("/available", summary="获取全局启用公告", response_model=ResponseSchema[list[NoticeOutSchema]])
 async def get_notice_list_available_controller(
-    auth: CurrentUser,
+    auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
     result_dict: PageResultSchema[NoticeOutSchema] = await NoticeService(auth, db).available_page()
@@ -98,7 +98,7 @@ async def get_notice_list_available_controller(
 
 @NoticeRouter.get("/unread-count", summary="我的未读公告数", response_model=ResponseSchema[NoticeUnreadSchema])
 async def notice_unread_count_controller(
-    auth: CurrentUser,
+    auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
     """当前用户的未读公告数（客户端红点）；登录即可，不要求运营端权限码。"""
@@ -108,7 +108,7 @@ async def notice_unread_count_controller(
 
 @NoticeRouter.get("/read-ids", summary="我读过的公告ID", response_model=ResponseSchema[list[int]])
 async def notice_read_ids_controller(
-    auth: CurrentUser,
+    auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
     """当前用户已读的公告 ID 列表（列表页标未读）。"""
@@ -118,7 +118,7 @@ async def notice_read_ids_controller(
 
 @NoticeRouter.post("/read", summary="标记公告已读", response_model=ResponseSchema[NoticeUnreadSchema])
 async def notice_mark_read_controller(
-    auth: CurrentUser,
+    auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[NoticeReadSchema, Body(description="公告ID列表，缺省表示全部")],
 ) -> JSONResponse:
@@ -129,7 +129,7 @@ async def notice_mark_read_controller(
 
 @NoticeRouter.get("/stream", summary="通知实时流(SSE)", response_class=EventSourceResponse)
 async def notice_stream_controller(
-    auth: CurrentUser,
+    auth: Annotated[AuthSchema, Security(get_current_user)],
     request: Request,
 ) -> AsyncGenerator[ServerSentEvent, None]:
     """通知实时推送通道（SSE）：公告创建/更新/启停后向全部在线用户广播变更事件。

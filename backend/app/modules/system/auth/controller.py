@@ -1,7 +1,7 @@
 import base64
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Path, Query, Request
+from fastapi import APIRouter, Body, Depends, Path, Query, Request, Security
 from fastapi.responses import JSONResponse, RedirectResponse
 from redis.asyncio.client import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.response import ErrorResponse, RedirectContentResponse, ResponseSchema, SuccessResponse
 from app.config.setting import settings
 from app.core.base_schema import AuthSchema, JWTOutSchema
-from app.core.dependencies import CurrentUser, db_getter, get_current_user, redis_getter
+from app.core.dependencies import db_getter, get_current_user, redis_getter
 from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
 from app.core.security import CustomOAuth2PasswordRequestForm
@@ -101,7 +101,7 @@ async def login_for_access_token_controller(
 async def oauth_bind_url_controller(
     request: Request,
     redis: Annotated[Redis, Depends(redis_getter)],
-    auth: CurrentUser,
+    auth: Annotated[AuthSchema, Security(get_current_user)],
     provider: Annotated[OAuthProvider, Path(description="wechat | qq | github | gitee")],
     redirect_uri: Annotated[str, Query(description="绑定完成后返回的前端地址")],
 ) -> JSONResponse:
@@ -117,7 +117,7 @@ async def oauth_bind_url_controller(
 
 @AuthRouter.get("/identities", summary="当前用户登录身份列表")
 async def identities_controller(
-    auth: CurrentUser,
+    auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
     return SuccessResponse(data=await IdentityService.list_identities(auth, db), msg="获取身份列表成功")
@@ -125,7 +125,7 @@ async def identities_controller(
 
 @AuthRouter.delete("/identities/{identity_id}", summary="解绑当前用户登录身份")
 async def unbind_identity_controller(
-    auth: CurrentUser,
+    auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
     identity_id: Annotated[int, Path(ge=1)],
 ) -> JSONResponse:
@@ -135,7 +135,7 @@ async def unbind_identity_controller(
 
 @AuthRouter.post("/identities/phone/send", summary="绑定手机号发送验证码")
 async def send_phone_bind_code_controller(
-    auth: CurrentUser,
+    auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
     redis: Annotated[Redis, Depends(redis_getter)],
     body: Annotated[PhoneBindSendSchema, Body(description="手机号")],
@@ -146,7 +146,7 @@ async def send_phone_bind_code_controller(
 
 @AuthRouter.post("/identities/phone/bind", summary="绑定手机号")
 async def bind_phone_controller(
-    auth: CurrentUser,
+    auth: Annotated[AuthSchema, Security(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
     redis: Annotated[Redis, Depends(redis_getter)],
     body: Annotated[PhoneBindSchema, Body(description="手机号 + 验证码")],
@@ -172,6 +172,7 @@ async def sms_login_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
+    from app.core.base_schema import AuthSchema
     from app.modules.system.user.crud import UserCRUD
 
     await SmsService.verify_code(redis=redis, phone=body.phone, code=body.code)

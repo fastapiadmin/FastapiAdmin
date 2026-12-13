@@ -1,13 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path, Query, status
+from fastapi import APIRouter, Body, Depends, Path, Query, Security, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
 from app.core.ap_scheduler import SchedulerUtil
-from app.core.base_schema import BatchSetAvailable, PageResultSchema, PaginationQueryParam
-from app.core.dependencies import auth_permission, db_getter
+from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema, PaginationQueryParam
+from app.core.dependencies import AuthPermission, db_getter
 from app.core.router_class import OperationLogRoute
 
 from .schema import (
@@ -25,7 +25,7 @@ CronJobNodeRouter = APIRouter(route_class=OperationLogRoute, prefix="/cronjob/no
 
 @CronJobNodeRouter.get("/handlers", summary="获取内置任务处理器列表", response_model=ResponseSchema[HandlerListSchema])
 async def get_node_handlers_controller(
-    auth: auth_permission("module_task:cronjob:node:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:query"]))],
 ) -> JSONResponse:
     result = SchedulerUtil.list_builtin_handlers()
     return SuccessResponse(data=HandlerListSchema.model_validate(result), msg="获取任务处理器列表成功")
@@ -33,7 +33,7 @@ async def get_node_handlers_controller(
 
 @CronJobNodeRouter.get("/options", summary="获取定时任务节点列表", response_model=ResponseSchema[list[NodeOutSchema]])
 async def get_node_options_controller(
-    auth: auth_permission("module_task:cronjob:node:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:query"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
     service = NodeService(auth, db)
@@ -43,7 +43,7 @@ async def get_node_options_controller(
 
 @CronJobNodeRouter.get("/detail/{id}", summary="获取节点详情", response_model=ResponseSchema[NodeOutSchema])
 async def get_obj_detail_controller(
-    auth: auth_permission("module_task:cronjob:node:detail"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:detail"]))],
     id: Annotated[int, Path(description="节点ID")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -54,7 +54,7 @@ async def get_obj_detail_controller(
 
 @CronJobNodeRouter.get("/list", summary="查询节点", response_model=ResponseSchema[PageResultSchema[NodeOutSchema]])
 async def get_obj_list_controller(
-    auth: auth_permission("module_task:cronjob:node:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:query"]))],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[NodeQueryParam, Query()],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -71,7 +71,7 @@ async def get_obj_list_controller(
 
 @CronJobNodeRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建节点", response_model=ResponseSchema[NodeOutSchema])
 async def create_obj_controller(
-    auth: auth_permission("module_task:cronjob:node:create"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:create"]))],
     data: Annotated[NodeCreateSchema, Body(description="创建节点参数")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -82,7 +82,7 @@ async def create_obj_controller(
 
 @CronJobNodeRouter.put("/update/{id}", summary="修改节点", response_model=ResponseSchema[NodeOutSchema])
 async def update_obj_controller(
-    auth: auth_permission("module_task:cronjob:node:update"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:update"]))],
     id: Annotated[int, Path(description="节点ID")],
     data: Annotated[NodeUpdateSchema, Body(description="修改节点参数")],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -94,7 +94,7 @@ async def update_obj_controller(
 
 @CronJobNodeRouter.delete("/delete", summary="删除节点", response_model=ResponseSchema[None])
 async def delete_obj_controller(
-    auth: auth_permission("module_task:cronjob:node:delete"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:delete"]))],
     ids: Annotated[list[int], Body(description="ID列表")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -105,7 +105,7 @@ async def delete_obj_controller(
 
 @CronJobNodeRouter.delete("/clear", summary="清空节点", response_model=ResponseSchema[None])
 async def clear_obj_controller(
-    auth: auth_permission("module_task:cronjob:node:delete"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:delete"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
     service = NodeService(auth, db)
@@ -115,7 +115,7 @@ async def clear_obj_controller(
 
 @CronJobNodeRouter.post("/execute/{id}", summary="手动执行节点（立即执行一次）", response_model=ResponseSchema[NodeRunResultSchema])
 async def execute_job_controller(
-    auth: auth_permission("module_task:cronjob:node:execute"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:execute"]))],
     id: Annotated[int, Path(description="节点ID")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -126,7 +126,7 @@ async def execute_job_controller(
 
 @CronJobNodeRouter.patch("/status/batch", summary="批量设置节点状态", response_model=ResponseSchema[None])
 async def batch_set_status_controller(
-    auth: auth_permission("module_task:cronjob:node:update"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:node:update"]))],
     data: Annotated[BatchSetAvailable, Body(description="状态设置")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:

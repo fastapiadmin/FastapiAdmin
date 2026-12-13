@@ -1,12 +1,13 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Path
+from fastapi import APIRouter, Body, Depends, Path, Security
 from fastapi.responses import JSONResponse
 from redis.asyncio.client import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, SuccessResponse
-from app.core.dependencies import auth_permission, db_getter, redis_getter
+from app.core.base_schema import AuthSchema
+from app.core.dependencies import AuthPermission, db_getter, redis_getter
 from app.core.router_class import OperationLogRoute
 
 from .schema import ParamsOutSchema, ParamsUpdateSchema
@@ -18,7 +19,7 @@ ParamsRouter = APIRouter(route_class=OperationLogRoute, prefix="/param", tags=["
 @ParamsRouter.put("/update/{id}", summary="修改参数", response_model=ResponseSchema[ParamsOutSchema])
 async def update_param_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
-    auth: auth_permission("module_system:param:update"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:param:update"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="参数ID", ge=1)],
     data: Annotated[ParamsUpdateSchema, Body(description="参数修改参数")],

@@ -1,12 +1,12 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Path, Query, status
+from fastapi import APIRouter, Body, Depends, Path, Query, Security, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, StreamResponse, SuccessResponse
-from app.core.base_schema import BatchSetAvailable, PageResultSchema, PaginationQueryParam
-from app.core.dependencies import auth_permission, db_getter
+from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema, PaginationQueryParam
+from app.core.dependencies import AuthPermission, db_getter
 from app.core.router_class import OperationLogRoute
 from app.utils.common_util import bytes2file_response
 
@@ -18,7 +18,7 @@ RoleRouter = APIRouter(route_class=OperationLogRoute, prefix="/role", tags=["角
 
 @RoleRouter.get("/list", summary="查询角色", response_model=ResponseSchema[PageResultSchema[RoleOutSchema]])
 async def get_role_list_controller(
-    auth: auth_permission("module_system:role:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:role:query"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[RoleQueryParam, Query()],
@@ -34,7 +34,7 @@ async def get_role_list_controller(
 
 @RoleRouter.get("/detail/{id}", summary="查询角色详情", response_model=ResponseSchema[RoleOutSchema])
 async def get_role_detail_controller(
-    auth: auth_permission("module_system:role:detail"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:role:detail"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="角色ID", ge=1)],
 ) -> JSONResponse:
@@ -44,7 +44,7 @@ async def get_role_detail_controller(
 
 @RoleRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建角色", response_model=ResponseSchema[RoleOutSchema])
 async def create_role_controller(
-    auth: auth_permission("module_system:role:create"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:role:create"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[RoleCreateSchema, Body(description="角色创建参数")],
 ) -> JSONResponse:
@@ -54,7 +54,7 @@ async def create_role_controller(
 
 @RoleRouter.put("/update/{id}", summary="修改角色", response_model=ResponseSchema[RoleOutSchema])
 async def update_role_controller(
-    auth: auth_permission("module_system:role:update"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:role:update"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     id: Annotated[int, Path(description="角色ID", ge=1)],
     data: Annotated[RoleUpdateSchema, Body(description="角色修改参数")],
@@ -65,7 +65,7 @@ async def update_role_controller(
 
 @RoleRouter.delete("/delete", summary="删除角色", response_model=ResponseSchema[None])
 async def delete_role_controller(
-    auth: auth_permission("module_system:role:delete"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:role:delete"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     ids: Annotated[list[int], Body(description="ID列表")],
 ) -> JSONResponse:
@@ -75,7 +75,7 @@ async def delete_role_controller(
 
 @RoleRouter.patch("/status/batch", summary="批量修改角色状态", response_model=ResponseSchema[None])
 async def batch_set_available_role_controller(
-    auth: auth_permission("module_system:role:patch"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:role:patch"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[BatchSetAvailable, Body(description="状态设置")],
 ) -> JSONResponse:
@@ -85,7 +85,7 @@ async def batch_set_available_role_controller(
 
 @RoleRouter.put("/permission", summary="角色授权", response_model=ResponseSchema[None])
 async def set_role_permission_controller(
-    auth: auth_permission("module_system:role:permission"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:role:permission"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     data: Annotated[RolePermissionSettingSchema, Body(description="角色授权参数")],
 ) -> JSONResponse:
@@ -95,7 +95,7 @@ async def set_role_permission_controller(
 
 @RoleRouter.get("/options", summary="获取角色下拉选项", response_model=ResponseSchema[list[dict[str, int | str]]])
 async def get_role_options_controller(
-    auth: auth_permission("module_system:role:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:role:query"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
     options: list[dict[str, Any]] = await RoleService(auth, db).get_options()
@@ -104,7 +104,7 @@ async def get_role_options_controller(
 
 @RoleRouter.post("/export", summary="导出角色")
 async def export_role_list_controller(
-    auth: auth_permission("module_system:role:export"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_system:role:export"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     search: Annotated[RoleQueryParam, Body()],
 ) -> StreamingResponse:

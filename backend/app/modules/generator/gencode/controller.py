@@ -1,12 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path, Query, status
+from fastapi import APIRouter, Body, Depends, Path, Query, Security, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.response import ResponseSchema, StreamResponse, SuccessResponse
-from app.core.base_schema import PageResultSchema, PaginationQueryParam
-from app.core.dependencies import auth_permission, db_getter
+from app.core.base_schema import AuthSchema, PageResultSchema, PaginationQueryParam
+from app.core.dependencies import AuthPermission, db_getter
 from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
 from app.utils.common_util import bytes2file_response
@@ -19,7 +19,7 @@ GenRouter = APIRouter(route_class=OperationLogRoute, prefix="/gencode", tags=["�
 
 @GenRouter.get("/list", summary="查询代码生成业务表列表", response_model=ResponseSchema[PageResultSchema[GenTableOutSchema]])
 async def gen_table_list_controller(
-    auth: auth_permission("module_generator:gencode:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:query"]))],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[GenTableQueryParam, Query()],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -38,7 +38,7 @@ async def gen_table_list_controller(
 
 @GenRouter.get("/db/list", summary="查询数据库表列表", response_model=ResponseSchema[PageResultSchema[GenDBTableSchema]])
 async def get_gen_db_table_list_controller(
-    auth: auth_permission("module_generator:dblist:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:dblist:query"]))],
     page: Annotated[PaginationQueryParam, Depends()],
     search: Annotated[GenTableQueryParam, Query()],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -53,7 +53,7 @@ async def get_gen_db_table_list_controller(
 
 @GenRouter.post("/import", summary="导入表结构", response_model=ResponseSchema[bool])
 async def import_gen_table_controller(
-    auth: auth_permission("module_generator:gencode:import"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:import"]))],
     table_names: Annotated[list[str], Body(description="表名列表")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -65,7 +65,7 @@ async def import_gen_table_controller(
 
 @GenRouter.get("/detail/{table_id}", summary="获取业务表详细信息", response_model=ResponseSchema[GenTableOutSchema])
 async def gen_table_detail_controller(
-    auth: auth_permission("module_generator:gencode:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:query"]))],
     table_id: Annotated[int, Path(description="业务表ID")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -75,7 +75,7 @@ async def gen_table_detail_controller(
 
 @GenRouter.post("/create", status_code=status.HTTP_201_CREATED, summary="创建表结构", response_model=ResponseSchema[bool])
 async def create_table_controller(
-    auth: auth_permission("module_generator:gencode:create"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:create"]))],
     body: Annotated[GenCreateTableSqlBody, Body(description="创建表结构参数")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -85,7 +85,7 @@ async def create_table_controller(
 
 @GenRouter.put("/update/{table_id}", summary="编辑业务表信息", response_model=ResponseSchema[GenTableOutSchema])
 async def update_gen_table_controller(
-    auth: auth_permission("module_generator:gencode:update"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:update"]))],
     table_id: Annotated[int, Path(description="业务表ID")],
     data: Annotated[GenTableSchema, Body(description="业务表信息")],
     db: Annotated[AsyncSession, Depends(db_getter)],
@@ -96,7 +96,7 @@ async def update_gen_table_controller(
 
 @GenRouter.delete("/delete", summary="删除业务表信息", response_model=ResponseSchema[None])
 async def delete_gen_table_controller(
-    auth: auth_permission("module_generator:gencode:delete"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:delete"]))],
     ids: Annotated[list[int], Body(description="业务表ID列表")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -106,7 +106,7 @@ async def delete_gen_table_controller(
 
 @GenRouter.patch("/batch/output", summary="批量生成代码")
 async def batch_gen_code_controller(
-    auth: auth_permission("module_generator:gencode:operate"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:operate"]))],
     table_names: Annotated[list[str], Body(description="表名列表")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> StreamResponse:
@@ -124,7 +124,7 @@ async def batch_gen_code_controller(
 
 @GenRouter.post("/output/{table_name}", summary="生成代码到指定路径", response_model=ResponseSchema[bool])
 async def gen_code_local_controller(
-    auth: auth_permission("module_generator:gencode:code"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:code"]))],
     table_name: Annotated[str, Path(description="表名")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -134,7 +134,7 @@ async def gen_code_local_controller(
 
 @GenRouter.get("/preflight/{table_id}", summary="代码生成预检与计划", response_model=ResponseSchema[GenPreflightOutSchema])
 async def preflight_code_controller(
-    auth: auth_permission("module_generator:gencode:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:query"]))],
     table_id: Annotated[int, Path(description="业务表ID")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -144,7 +144,7 @@ async def preflight_code_controller(
 
 @GenRouter.get("/preview/{table_id}", summary="预览代码", response_model=ResponseSchema[dict[str, str]])
 async def preview_code_controller(
-    auth: auth_permission("module_generator:gencode:query"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:gencode:query"]))],
     table_id: Annotated[int, Path(description="业务表ID")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -154,7 +154,7 @@ async def preview_code_controller(
 
 @GenRouter.post("/sync_db/{table_name}", summary="同步数据库", response_model=ResponseSchema[None])
 async def sync_db_controller(
-    auth: auth_permission("module_generator:db:sync"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:db:sync"]))],
     table_name: Annotated[str, Path(description="表名")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
@@ -164,7 +164,7 @@ async def sync_db_controller(
 
 @GenRouter.get("/sync_db/preview/{table_name}", summary="同步数据库差异预览", response_model=ResponseSchema[GenSyncPreviewSchema])
 async def sync_db_preview_controller(
-    auth: auth_permission("module_generator:db:sync"),
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_generator:db:sync"]))],
     table_name: Annotated[str, Path(description="表名")],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
