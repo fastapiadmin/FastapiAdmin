@@ -166,6 +166,8 @@ services:
       REDIS_DB_NAME: "1"
       # 日志级别
       LOGGER_LEVEL: "${LOGGER_LEVEL:-INFO}"
+      # 应用版本（覆盖镜像内 .env.prod 的历史版本号）
+      VERSION: "${APP_VERSION:-3.5.0}"
       # FastAPI 原生 OpenTelemetry（默认关闭；需要时在服务器 .env 开启）
       FASTAPI_OTEL_ENABLED: "${FASTAPI_OTEL_ENABLED:-false}"
       FASTAPI_OTEL_CONSOLE_EXPORTER: "${FASTAPI_OTEL_CONSOLE_EXPORTER:-false}"
