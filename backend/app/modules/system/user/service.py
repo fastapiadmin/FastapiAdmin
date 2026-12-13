@@ -628,7 +628,7 @@ class UserService:
         for item in data:
             item["status"] = "启用" if item.get("status") == 0 else "停用"
             gender = item.get("gender")
-            item["gender"] = "男" if gender == "1" else ("女" if gender == "2" else "未知")
+            item["gender"] = {"0": "男", "1": "女", "2": "未知"}.get(gender, "未知")
             item["is_superuser"] = "是" if item.get("is_superuser") else "否"
             item["creator"] = item.get("created_by", {}).get("name", "未知") if isinstance(item.get("created_by"), dict) else "未知"
 
