@@ -503,9 +503,36 @@ const searchBarRules: Record<string, unknown> = {};
 
 const nodeTriggerLabelMap: Record<string, string> = { cron: "Cron" };
 
-function formatCronText(expression?: string): string {
+function humanizeCron(expression?: string): string {
   const raw = (expression || "").trim();
-  if (!raw) return "仅手动执行";
+  if (!raw) return "";
+  let parts = raw.split(/\s+/);
+  if (parts.length === 5) parts = ["0", ...parts];
+  if (parts.length < 6) return raw;
+  const [second, minute, hour, day, month, week] = parts;
+  const any = (value?: string) => !value || value === "*" || value === "?";
+  const pad = (value?: string) => String(Number(value ?? "0")).padStart(2, "0");
+  const time = `${pad(hour)}:${pad(minute)}`;
+
+  if (any(second) && any(minute) && any(hour)) return "每秒";
+  const secondStep = /^\*\/(\d+)$/.exec(second || "");
+  if (secondStep && any(minute) && any(hour)) return `每 ${secondStep[1]} 秒`;
+  const minuteStep = /^\*\/(\d+)$/.exec(minute || "");
+  if (minuteStep && any(hour)) return `每 ${minuteStep[1]} 分钟`;
+  if (any(minute) && any(hour)) return "每分钟";
+  const hourStep = /^\*\/(\d+)$/.exec(hour || "");
+  if (hourStep) return `每 ${hourStep[1]} 小时`;
+
+  if (any(day) && any(month) && any(week)) {
+    if (any(hour)) return "每小时";
+    return `每天 ${time}`;
+  }
+  if (week === "MON-FRI") return `工作日 ${time}`;
+  if (/^\d+$/.test(day || "") && any(week)) return `每月 ${day} 日 ${time}`;
+  if (/^\d+$/.test(month || "") && /^\d+$/.test(day || "")) {
+    return `每年 ${month} 月 ${day} 日 ${time}`;
+  }
+
   try {
     return cronstrue.toString(raw.replace(/\?/g, "*"), {
       locale: "zh_CN",
@@ -515,6 +542,10 @@ function formatCronText(expression?: string): string {
   } catch {
     return raw;
   }
+}
+
+function formatCronText(expression?: string): string {
+  return humanizeCron(expression);
 }
 
 function formatNodeTriggerCell(row: NodeTable): string {
