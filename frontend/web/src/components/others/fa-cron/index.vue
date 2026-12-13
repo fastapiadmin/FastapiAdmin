@@ -229,11 +229,11 @@
 
     <div class="cron-preview">
       <div class="flex items-center gap-2">
-        <span class="text-xs text-(--el-text-color-secondary)">Cron 表达式：</span>
+        <span class="text-xs text-(--el-text-color-secondary)">公式：</span>
         <code class="text-sm font-mono">{{ cron }}</code>
       </div>
       <div class="flex items-center gap-2">
-        <span class="text-xs text-(--el-text-color-secondary)">说明：</span>
+        <span class="text-xs text-(--el-text-color-secondary)">描述：</span>
         <span class="text-sm text-(--el-color-primary)">{{ cronDesc }}</span>
       </div>
       <div class="flex items-center gap-2">
