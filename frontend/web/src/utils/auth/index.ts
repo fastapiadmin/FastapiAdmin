@@ -126,8 +126,18 @@ export function startOAuthLogin(provider: OAuthProvider): void {
  * 返回 null 表示浏览器拦截了弹窗，调用方应提示用户允许弹窗。
  */
 export function openOAuthLoginPopup(provider: OAuthProvider): Window | null {
-  const width = 520;
-  const height = 680;
+  // 各平台授权页的桌面布局宽度差异很大：Gitee/GitHub 是双栏宽页，
+  // 微信扫码/QQ 是窄页。按渠道给尺寸，避免把页面裁成半截。
+  const sizes: Record<OAuthProvider, { width: number; height: number }> = {
+    github: { width: 1000, height: 800 },
+    gitee: { width: 1200, height: 900 },
+    wechat: { width: 480, height: 680 },
+    qq: { width: 760, height: 680 },
+  };
+  const preferred = sizes[provider];
+  // 小屏幕下留出窗口边缘，避免超出可视区域。
+  const width = Math.min(preferred.width, Math.max(480, window.screen.availWidth - 40));
+  const height = Math.min(preferred.height, Math.max(600, window.screen.availHeight - 40));
   const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
   const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
   return window.open(
