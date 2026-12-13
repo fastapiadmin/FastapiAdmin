@@ -36,7 +36,6 @@ async def test_init_data_existing_rows_skipped(monkeypatch: pytest.MonkeyPatch) 
 
 
 async def test_create_dict_data_objs(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.modules.system.dict.model import DictDataModel
     class DB:
         async def execute(self,*a,**k): return _Result(rows=[("k", 1)])
     objs = await InitializeData._InitializeData__create_dict_data_objs(DB(), [{"dict_type":"k","dict_label":"x"},{"dict_type":"missing"},{"dict_type":1}])
@@ -113,3 +112,43 @@ async def test_clear_alembic_version(monkeypatch: pytest.MonkeyPatch) -> None:
     await InitializeData._InitializeData__clear_unresolvable_alembic_version(object())
     monkeypatch.setattr(I, "async_engine", Eng([("known",), ("stale",)]))
     await InitializeData._InitializeData__clear_unresolvable_alembic_version(object())
+
+
+async def test_ticket_permission_cleanup_keeps_buttons() -> None:
+    """启动清理只应清工单页面权限，绝不能清按钮权限。"""
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+    from app.modules.system.menu.model import MenuModel
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(MenuModel.__table__.create)
+    try:
+        async with AsyncSession(engine) as db:
+            page = MenuModel(
+                uuid="ticket-page",
+                name="工单管理",
+                type=2,
+                permission="module_system:ticket:view",
+                route_path="/system/ticket",
+            )
+            button = MenuModel(
+                uuid="ticket-button",
+                name="查看工单管理页面",
+                type=3,
+                permission="module_system:ticket:view",
+            )
+            db.add_all([page, button])
+            await db.flush()
+            button.parent_id = page.id
+            await db.commit()
+
+            await InitializeData._InitializeData__ensure_ticket_menu_public(db)
+            await db.commit()
+
+            rows = (await db.execute(select(MenuModel).order_by(MenuModel.id))).scalars().all()
+            assert rows[0].type == 2 and rows[0].permission is None
+            assert rows[1].type == 3 and rows[1].permission == "module_system:ticket:view"
+    finally:
+        await engine.dispose()
