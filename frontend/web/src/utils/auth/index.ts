@@ -138,8 +138,16 @@ export function openOAuthLoginPopup(provider: OAuthProvider): Window | null {
   // 小屏幕下留出窗口边缘，避免超出可视区域。
   const width = Math.min(preferred.width, Math.max(480, window.screen.availWidth - 40));
   const height = Math.min(preferred.height, Math.max(600, window.screen.availHeight - 40));
-  const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
-  const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
+  // 按屏幕可用区域居中，而不是相对当前浏览器窗口偏移。
+  const screen = window.screen as Screen & { availLeft?: number; availTop?: number };
+  const left = Math.max(
+    0,
+    (screen.availLeft ?? 0) + (screen.availWidth - width) / 2
+  );
+  const top = Math.max(
+    0,
+    (screen.availTop ?? 0) + (screen.availHeight - height) / 2
+  );
   return window.open(
     buildOAuthLoginUrl(provider),
     "fa-oauth-login",
