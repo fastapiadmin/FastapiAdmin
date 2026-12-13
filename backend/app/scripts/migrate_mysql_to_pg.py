@@ -26,8 +26,6 @@ SKIP_TABLES = {
     "apscheduler_jobs",
     "sys_menu_bak_20261025",
     "agno_culture",
-    "agno_traces",
-    "agno_spans",
     "agno_metrics",
     "agno_schema_versions",
 }
@@ -117,6 +115,9 @@ def main() -> None:
     source_tables = set(sa.inspect(source).get_table_names())
     target_tables = set(_table_names(target))
     copy_tables = sorted(source_tables & target_tables)
+    only = {name.strip() for name in os.getenv("ONLY_TABLES", "").split(",") if name.strip()}
+    if only:
+        copy_tables = [name for name in copy_tables if name in only]
     skipped = sorted((source_tables - target_tables) - SKIP_TABLES)
     if skipped:
         print(f"跳过源库中存在但目标库没有的表：{', '.join(skipped)}")
