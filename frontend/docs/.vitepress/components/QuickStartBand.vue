@@ -108,6 +108,26 @@ async function copyCommand() {
 }
 
 .quickstart__inner {
+  /* 亮色主题：浅色终端卡片；.dark 下覆盖为深色品牌卡片 */
+  --qs-bg: #f6f8ff;
+  --qs-border: rgba(79, 107, 255, 0.16);
+  --qs-shadow: 0 30px 70px rgba(14, 18, 40, 0.1);
+  --qs-title: #111827;
+  --qs-text: #475569;
+  --qs-muted: #64748b;
+  --qs-eyebrow: #4f46e5;
+  --qs-step: #334155;
+  --qs-primary-bg: var(--vp-c-indigo);
+  --qs-primary-text: #fff;
+  --qs-ghost: #334155;
+  --qs-ghost-border: rgba(15, 23, 42, 0.16);
+  --qs-ghost-hover: rgba(79, 107, 255, 0.08);
+  --qs-term-bg: #fff;
+  --qs-term-border: rgba(15, 23, 42, 0.12);
+  --qs-term-text: #1f2937;
+  --qs-term-muted: #64748b;
+  --qs-term-prompt: #0f766e;
+  --qs-term-dot: rgba(15, 23, 42, 0.25);
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
@@ -119,11 +139,11 @@ async function copyCommand() {
   overflow: hidden;
   background:
     radial-gradient(circle at 84% 8%, rgba(109, 91, 255, 0.4), transparent 38%),
-    radial-gradient(circle at 8% 92%, rgba(79, 107, 255, 0.28), transparent 34%),
-    #111528;
-  border: 1px solid rgba(140, 155, 255, 0.22);
+    radial-gradient(circle at 8% 92%, rgba(79, 107, 255, 0.16), transparent 34%),
+    var(--qs-bg);
+  border: 1px solid var(--qs-border);
   border-radius: 22px;
-  box-shadow: 0 30px 70px rgba(14, 18, 40, 0.22);
+  box-shadow: var(--qs-shadow);
 }
 
 .quickstart__copy {
@@ -133,7 +153,7 @@ async function copyCommand() {
 
 .quickstart__eyebrow {
   margin: 0 0 0.75rem;
-  color: #aab6ff;
+  color: var(--qs-eyebrow);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -141,7 +161,7 @@ async function copyCommand() {
 
 .quickstart__title {
   margin: 0;
-  color: #fff;
+  color: var(--qs-title);
   font-size: clamp(1.75rem, 3vw, 2.4rem);
   font-weight: 750;
   letter-spacing: -0.035em;
@@ -152,7 +172,7 @@ async function copyCommand() {
 .quickstart__lead {
   max-width: 430px;
   margin: 0.9rem 0 0;
-  color: rgba(235, 238, 255, 0.7);
+  color: var(--qs-text);
   font-size: 0.9rem;
   line-height: 1.75;
 }
@@ -168,12 +188,12 @@ async function copyCommand() {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: rgba(235, 238, 255, 0.82);
+  color: var(--qs-step);
   font-size: 0.76rem;
 }
 
 .quickstart__step-index {
-  color: #8fa4ff;
+  color: var(--qs-eyebrow);
   font-family: var(--vp-font-family-mono);
   font-size: 0.64rem;
 }
@@ -202,27 +222,27 @@ async function copyCommand() {
 }
 
 .quickstart__btn--primary {
-  color: #14162b;
-  background: #fff;
+  color: var(--qs-primary-text);
+  background: var(--qs-primary-bg);
 }
 
 .quickstart__btn--ghost {
-  color: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--qs-ghost);
+  border: 1px solid var(--qs-ghost-border);
 }
 
 .quickstart__btn--ghost:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--qs-ghost-hover);
 }
 
 .quickstart__terminal {
   position: relative;
   z-index: 1;
   overflow: hidden;
-  background: rgba(8, 10, 22, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--qs-term-bg);
+  border: 1px solid var(--qs-term-border);
   border-radius: 12px;
-  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 22px 50px rgba(14, 18, 40, 0.12);
 }
 
 .quickstart__terminal-bar {
@@ -230,7 +250,7 @@ async function copyCommand() {
   align-items: center;
   gap: 0.6rem;
   padding: 0.6rem 0.75rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--qs-term-border);
 }
 
 .quickstart__dots {
@@ -241,7 +261,7 @@ async function copyCommand() {
 .quickstart__dots i {
   width: 6px;
   height: 6px;
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--qs-term-dot);
   border-radius: 50%;
 }
 
@@ -250,7 +270,7 @@ async function copyCommand() {
 .quickstart__dots i:nth-child(3) { background: #37b24d; }
 
 .quickstart__terminal-label {
-  color: rgba(255, 255, 255, 0.42);
+  color: var(--qs-term-muted);
   font-family: var(--vp-font-family-mono);
   font-size: 0.66rem;
 }
@@ -258,32 +278,32 @@ async function copyCommand() {
 .quickstart__copy {
   margin-left: auto;
   padding: 0.2rem 0.5rem;
-  color: rgba(255, 255, 255, 0.55);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--qs-term-muted);
+  background: color-mix(in srgb, var(--qs-term-text) 6%, transparent);
+  border: 1px solid var(--qs-term-border);
   border-radius: 5px;
   font-size: 0.66rem;
   cursor: pointer;
 }
 
 .quickstart__copy:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+  color: var(--qs-term-text);
+  background: color-mix(in srgb, var(--qs-term-text) 12%, transparent);
 }
 
 .quickstart__code {
   margin: 0;
   padding: 1rem 0.9rem;
   overflow-x: auto;
-  color: #dfe4ff;
+  color: var(--qs-term-text);
   font-family: var(--vp-font-family-mono);
   font-size: 0.73rem;
   line-height: 1.9;
 }
 
 .quickstart__code code {
-  color: #dfe4ff;
-  -webkit-text-fill-color: #dfe4ff;
+  color: var(--qs-term-text);
+  -webkit-text-fill-color: var(--qs-term-text);
   background: transparent;
   padding: 0;
   font-family: inherit;
@@ -292,7 +312,7 @@ async function copyCommand() {
 }
 
 .quickstart__prompt {
-  color: #63e6be;
+  color: var(--qs-term-prompt);
   user-select: none;
 }
 
@@ -301,14 +321,14 @@ async function copyCommand() {
   flex-wrap: wrap;
   gap: 0.75rem;
   padding: 0.65rem 0.9rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--qs-term-border);
 }
 
 .quickstart__status span {
   display: inline-flex;
   align-items: center;
   gap: 0.32rem;
-  color: rgba(235, 238, 255, 0.52);
+  color: var(--qs-term-muted);
   font-size: 0.64rem;
 }
 
