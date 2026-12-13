@@ -32,30 +32,6 @@ async def get_scheduler_jobs_controller() -> JSONResponse:
     return SuccessResponse(data=data, msg="获取调度器任务列表成功")
 
 
-@CronJobRouter.post("/scheduler/start", summary="启动调度器", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:scheduler"]))])
-async def start_scheduler_controller() -> JSONResponse:
-    await JobService.start_scheduler()
-    return SuccessResponse(msg="调度器已启动")
-
-
-@CronJobRouter.post("/scheduler/pause", summary="暂停调度器", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:scheduler"]))])
-async def pause_scheduler_controller() -> JSONResponse:
-    JobService.pause_scheduler()
-    return SuccessResponse(msg="调度器已暂停")
-
-
-@CronJobRouter.post("/scheduler/resume", summary="恢复调度器", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:scheduler"]))])
-async def resume_scheduler_controller() -> JSONResponse:
-    JobService.resume_scheduler()
-    return SuccessResponse(msg="调度器已恢复")
-
-
-@CronJobRouter.post("/scheduler/shutdown", summary="关闭调度器", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:scheduler"]))])
-async def shutdown_scheduler_controller() -> JSONResponse:
-    await JobService.shutdown_scheduler()
-    return SuccessResponse(msg="调度器已关闭")
-
-
 @CronJobRouter.delete("/scheduler/jobs/clear", summary="清空所有任务", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:task"]))])
 async def clear_jobs_controller() -> JSONResponse:
     JobService.clear_scheduler_jobs()

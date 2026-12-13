@@ -4,7 +4,7 @@
     <ElAlert
       v-if="loadError"
       class="scheduler-bar__error"
-      title="调度器状态获取失败"
+      title="DBOS 调度状态获取失败"
       description="请检查网络或权限后点击刷新重试"
       type="error"
       :closable="false"
@@ -36,14 +36,14 @@
       <div class="scheduler-bar__metric">
         <span class="scheduler-bar__metric-head">
           <FaSvgIcon icon="ri:list-check-2" />
-          <span class="scheduler-bar__caption">任务</span>
+          <span class="scheduler-bar__caption">Schedules</span>
         </span>
         <span class="scheduler-bar__count">{{ status.job_count }}</span>
       </div>
       <div class="scheduler-bar__metric">
         <span class="scheduler-bar__metric-head">
           <FaSvgIcon icon="ri:error-warning-line" />
-          <span class="scheduler-bar__caption">配置异常</span>
+          <span class="scheduler-bar__caption">异常</span>
         </span>
         <ElTooltip
           content="已启用但当前不会执行，请在列表的「运行状态」列查看具体原因"
@@ -60,66 +60,17 @@
       <div class="scheduler-bar__metric">
         <span class="scheduler-bar__metric-head">
           <FaSvgIcon icon="ri:calendar-schedule-line" />
-          <span class="scheduler-bar__caption">下次执行</span>
+          <span class="scheduler-bar__caption">下次触发</span>
         </span>
         <span class="scheduler-bar__value">{{ nextRunText }}</span>
       </div>
     </div>
 
-    <ElDivider class="scheduler-bar__divider" />
-
     <div class="scheduler-bar__actions fa-button-flat">
-      <ElButton
-        v-hasPerm="['module_task:cronjob:job:scheduler']"
-        :class="{ 'w-full': vertical }"
-        class="max-sm:px-2 max-sm:py-1 max-sm:text-xs"
-        type="primary"
-        :icon="VideoPlay"
-        :disabled="actionLoading || status.status !== '停止'"
-        @click="handleStart"
-      >
-        启动
-      </ElButton>
-      <ElButton
-        v-hasPerm="['module_task:cronjob:job:scheduler']"
-        :class="{ 'w-full': vertical }"
-        class="max-sm:px-2 max-sm:py-1 max-sm:text-xs"
-        plain
-        :icon="VideoPause"
-        :disabled="actionLoading || status.status !== '运行中'"
-        @click="handlePause"
-      >
-        暂停
-      </ElButton>
-      <ElButton
-        v-hasPerm="['module_task:cronjob:job:scheduler']"
-        :class="{ 'w-full': vertical }"
-        class="max-sm:px-2 max-sm:py-1 max-sm:text-xs"
-        type="primary"
-        plain
-        :icon="RefreshRight"
-        :disabled="actionLoading || status.status !== '暂停'"
-        @click="handleResume"
-      >
-        恢复
-      </ElButton>
-      <ElButton
-        v-hasPerm="['module_task:cronjob:job:scheduler']"
-        :class="{ 'w-full': vertical }"
-        class="max-sm:px-2 max-sm:py-1 max-sm:text-xs"
-        type="danger"
-        plain
-        :icon="SwitchButton"
-        :disabled="actionLoading || status.status === '停止'"
-        @click="handleShutdown"
-      >
-        停止
-      </ElButton>
       <ElButton
         class="scheduler-bar__refresh w-full max-sm:px-2 max-sm:py-1 max-sm:text-xs"
         :icon="Refresh"
         :loading="loading"
-        :disabled="actionLoading"
         @click="handleRefresh"
       >
         刷新状态
@@ -134,15 +85,9 @@
 </template>
 
 <script setup lang="ts">
-import {
-  Refresh,
-  RefreshRight,
-  SwitchButton,
-  VideoPause,
-  VideoPlay,
-} from "@element-plus/icons-vue";
+import { Refresh } from "@element-plus/icons-vue";
 import JobAPI, { type SchedulerJob, type SchedulerStatus } from "@/api/module_task/cronjob/job";
-import { confirmDelete } from "@/hooks/core/useConfirm";
+
 import { formatToDate } from "@utils";
 
 withDefaults(defineProps<{ vertical?: boolean }>(), { vertical: false });
@@ -155,13 +100,13 @@ const loadError = ref(false);
 const lastRefreshed = ref<Date | null>(null);
 const schedulerJobs = ref<SchedulerJob[]>([]);
 const status = ref<SchedulerStatus>({
-  status: "停止",
-  is_running: false,
+  status: "运行中",
+  is_running: true,
   job_count: 0,
   unschedulable_count: 0,
 });
 
-const statusLabel = computed(() => status.value.status || "未知");
+const statusLabel = computed(() => (status.value.is_running ? "DBOS 调度在线" : "DBOS 未就绪"));
 const nextRunText = computed(() => {
   const next = schedulerJobs.value
     .map((job) => job.next_run_time)
@@ -173,21 +118,15 @@ const codeExecEnabled = computed(() => status.value.code_exec_enabled);
 const codeExecLabel = computed(() =>
   codeExecEnabled.value === undefined ? "未知" : codeExecEnabled.value ? "允许" : "禁止"
 );
-const statusClass = computed(() => {
-  if (status.value.status === "运行中") return "is-running";
-  if (status.value.status === "暂停") return "is-paused";
-  return "is-stopped";
-});
-const statusIcon = computed(() => {
-  if (status.value.status === "运行中") return "ri:play-circle-line";
-  if (status.value.status === "暂停") return "ri:pause-circle-line";
-  return "ri:stop-circle-line";
-});
-const statusDescription = computed(() => {
-  if (status.value.status === "运行中") return "调度器正在运行，任务会按计划执行";
-  if (status.value.status === "暂停") return "调度器已暂停，所有任务不会执行";
-  return "调度器未启动，定时任务不会执行";
-});
+const statusClass = computed(() => (status.value.is_running ? "is-running" : "is-stopped"));
+const statusIcon = computed(() =>
+  status.value.is_running ? "ri:play-circle-line" : "ri:stop-circle-line"
+);
+const statusDescription = computed(() =>
+  status.value.is_running
+    ? "DBOS 进程内调度在线，Cron schedule 会按计划触发"
+    : "DBOS 尚未就绪，请检查后端启动日志"
+);
 const lastRefreshText = computed(() => {
   if (!lastRefreshed.value) return "—";
   return lastRefreshed.value.toLocaleTimeString("zh-CN", { hour12: false });
@@ -213,32 +152,6 @@ async function loadStatus() {
     loading.value = false;
   }
 }
-
-async function runAction(action: () => Promise<unknown>) {
-  if (actionLoading.value) return;
-  actionLoading.value = true;
-  try {
-    await action();
-    await loadStatus();
-    emit("refresh");
-  } catch {
-    // 全局请求层已提示错误
-  } finally {
-    actionLoading.value = false;
-  }
-}
-
-const handleStart = () => runAction(() => JobAPI.startScheduler());
-const handlePause = () => runAction(() => JobAPI.pauseScheduler());
-const handleResume = () => runAction(() => JobAPI.resumeScheduler());
-const handleShutdown = async () => {
-  try {
-    await confirmDelete("确定要停止调度器吗？停止后所有定时任务将不再执行，可再次启动恢复。");
-    await runAction(() => JobAPI.shutdownScheduler());
-  } catch {
-    // 用户取消
-  }
-};
 
 async function handleRefresh() {
   await loadStatus();

@@ -76,6 +76,20 @@ class JobService:
         )
 
     @staticmethod
+    def _next_run(schedule: str) -> str | None:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        from croniter import croniter
+
+        try:
+            base = datetime.now(ZoneInfo("Asia/Shanghai"))
+            expr = schedule.replace("?", "*")
+            return croniter(expr, base).get_next(datetime).strftime("%Y-%m-%d %H:%M:%S")
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    @staticmethod
     def get_scheduler_jobs() -> list[SchedulerJobSchema]:
         from dbos import DBOS
 
@@ -84,7 +98,7 @@ class JobService:
                 id=str(schedule["schedule_name"]),
                 name=str(schedule["schedule_name"]),
                 trigger=str(schedule["schedule"]),
-                next_run_time=None,
+                next_run_time=JobService._next_run(str(schedule["schedule"])),
                 status=0 if schedule.get("status") == "ACTIVE" else 1,
                 schedulable=True,
             )
@@ -97,22 +111,6 @@ class JobService:
 
         if not any(schedule.get("schedule_name") == job_id for schedule in DBOS.list_schedules()):
             raise CustomException(msg=f"任务 {job_id} 不存在或已从 DBOS 调度器移除")
-
-    @staticmethod
-    async def start_scheduler() -> None:
-        return None
-
-    @staticmethod
-    def pause_scheduler() -> None:
-        return None
-
-    @staticmethod
-    def resume_scheduler() -> None:
-        return None
-
-    @staticmethod
-    async def shutdown_scheduler() -> None:
-        return None
 
     @staticmethod
     def clear_scheduler_jobs() -> None:

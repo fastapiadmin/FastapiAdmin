@@ -106,6 +106,7 @@ export interface RunNodeResult {
 
 export interface RunResult {
   run_id: number;
+  dbos_workflow_id?: string | null;
   orchestration_id: number;
   status: "success" | "failed";
   duration_ms: number;

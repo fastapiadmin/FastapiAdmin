@@ -17,33 +17,13 @@ const JobAPI = {
     });
   },
 
-  startScheduler() {
-    return request<ApiResponse>({
-      url: `${API_PATH}/scheduler/start`,
-      method: "post",
-    });
-  },
 
-  pauseScheduler() {
-    return request<ApiResponse>({
-      url: `${API_PATH}/scheduler/pause`,
-      method: "post",
-    });
-  },
 
-  resumeScheduler() {
-    return request<ApiResponse>({
-      url: `${API_PATH}/scheduler/resume`,
-      method: "post",
-    });
-  },
 
-  shutdownScheduler() {
-    return request<ApiResponse>({
-      url: `${API_PATH}/scheduler/shutdown`,
-      method: "post",
-    });
-  },
+
+
+
+
 
   clearAllJobs() {
     return request<ApiResponse>({
