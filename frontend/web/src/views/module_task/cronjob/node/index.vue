@@ -79,6 +79,9 @@
         <div class="cronjob-card__plan">
           <span>执行计划</span>
           <strong>{{ formatNodeTriggerCell(item) }}</strong>
+          <small v-if="item.trigger && item.trigger_args" class="cronjob-card__cron">
+            {{ item.trigger_args }}
+          </small>
         </div>
 
         <div class="cronjob-card__grid">
@@ -390,53 +393,34 @@
               </template>
             </section>
 
-            <!-- 执行计划 -->
+            <!-- 执行计划：DBOS schedule 只支持 cron -->
             <section class="node-form__section">
               <h4 class="node-form__section-title">执行计划</h4>
-              <ElRow :gutter="16">
-                <ElCol :xs="24" :sm="12">
-                  <ElFormItem label="触发方式" prop="trigger">
-                    <ElSelect
-                      v-model="formData.trigger"
-                      clearable
-                      placeholder="留空则不排程"
-                      class="w-full"
-                      @change="handleTriggerChange"
-                    >
-                      <ElOption label="Cron 表达式" value="cron" />
-                    </ElSelect>
-                  </ElFormItem>
-                </ElCol>
-                <ElCol v-if="formData.trigger" :xs="24" :sm="12">
-                  <ElFormItem label="Cron 表达式" prop="trigger_args">
-                    <ElInput
-                      v-model="formData.trigger_args"
-                      placeholder="点击选择 Cron 表达式"
-                      readonly
-                      @click="openCron = true"
-                      aria-label="Cron 表达式"
-                    />
-                    <FaDialog
-                      v-model="openCron"
-                      title="Cron 表达式"
-                      width="min(700px, calc(100vw - 48px))"
-                      append-to-body
-                    >
-                      <FaCron v-model="cronTempValue" />
-                      <template #footer>
-                        <ElButton @click="openCron = false">取消</ElButton>
-                        <ElButton type="primary" @click="confirmCron">确定</ElButton>
-                      </template>
-                    </FaDialog>
-                  </ElFormItem>
-                </ElCol>
-              </ElRow>
-
-              <p v-if="!formData.trigger" class="node-form__hint node-form__hint--block">
-                留空时仅保存任务定义、不注册调度，可在列表中通过“立即执行”手动运行一次。
+              <ElFormItem label="Cron 表达式" prop="trigger_args">
+                <ElInput
+                  v-model="formData.trigger_args"
+                  placeholder="点击选择 Cron 表达式；留空则仅手动执行"
+                  readonly
+                  @click="openCron = true"
+                  aria-label="Cron 表达式"
+                />
+                <FaDialog
+                  v-model="openCron"
+                  title="Cron 表达式"
+                  width="min(700px, calc(100vw - 48px))"
+                  append-to-body
+                >
+                  <FaCron v-model="cronTempValue" />
+                  <template #footer>
+                    <ElButton @click="openCron = false">取消</ElButton>
+                    <ElButton type="primary" @click="confirmCron">确定</ElButton>
+                  </template>
+                </FaDialog>
+              </ElFormItem>
+              <p class="node-form__hint node-form__hint--block">
+                DBOS 使用 Cron 触发；留空时仅保存任务定义，可通过“立即执行”手动运行。
               </p>
             </section>
-
 
           </ElForm>
         </ElScrollbar>
@@ -477,6 +461,8 @@ import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import FaDialog from "@/components/modal/fa-dialog/index.vue";
 import { Delete, Plus } from "@element-plus/icons-vue";
 import FaCron from "@/components/others/fa-cron/index.vue";
+import cronstrue from "cronstrue";
+import "cronstrue/locales/zh_CN";
 import ExecutionLogDrawer from "@/views/module_task/cronjob/components/ExecutionLogDrawer.vue";
 import Codemirror, { CmComponentRef } from "codemirror-editor-vue3";
 import type { EditorConfiguration } from "codemirror";
@@ -520,8 +506,23 @@ const searchBarRules: Record<string, unknown> = {};
 
 const nodeTriggerLabelMap: Record<string, string> = { cron: "Cron" };
 
+function formatCronText(expression?: string): string {
+  const raw = (expression || "").trim();
+  if (!raw) return "仅手动执行";
+  try {
+    return cronstrue.toString(raw.replace(/\?/g, "*"), {
+      locale: "zh_CN",
+      use24HourTimeFormat: true,
+      throwExceptionOnParseError: false,
+    });
+  } catch {
+    return raw;
+  }
+}
+
 function formatNodeTriggerCell(row: NodeTable): string {
   if (!row.trigger) return "仅手动执行";
+  if (row.trigger === "cron" && row.trigger_args) return formatCronText(row.trigger_args);
   const label = nodeTriggerLabelMap[row.trigger] ?? row.trigger;
   return row.trigger_args ? `${label} ${row.trigger_args}` : label;
 }
@@ -931,7 +932,7 @@ async function handleSubmit() {
     if (valid) {
       submitLoading.value = true;
       const id = formData.value.id;
-      const trig = formData.value.trigger;
+      const trig: "cron" | undefined = (formData.value.trigger_args || "").trim() ? "cron" : undefined;
       const kvList = kwargsList.value.filter((v) => v.key.trim());
       try {
         if (handlerMode.value === "builtin") {
@@ -970,7 +971,7 @@ async function handleSubmit() {
               : kvList.length > 0
                 ? JSON.stringify(Object.fromEntries(kvList.map((v) => [v.key, v.value])))
                 : undefined,
-          trigger: trig || undefined,
+          trigger: trig,
           trigger_args: trig ? formData.value.trigger_args || undefined : undefined,
         };
         if (id) {
@@ -992,12 +993,6 @@ async function handleSubmit() {
       }
     }
   });
-}
-
-/** 执行计划只支持 cron；切换时清空旧表达式。 */
-function handleTriggerChange() {
-  formData.value.trigger_args = undefined;
-  dataFormRef.value?.clearValidate("trigger_args");
 }
 
 watch(openCron, (val) => {
@@ -1093,6 +1088,16 @@ defineExpose({ refreshData });
   gap: 9px;
   align-items: center;
   min-width: 0;
+}
+
+.cronjob-card__cron {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 10.5px;
+  color: var(--fa-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cronjob-card__identity {
