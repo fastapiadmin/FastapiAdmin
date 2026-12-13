@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from croniter import croniter
 from dbos import DBOS
@@ -24,6 +25,29 @@ from .schema import (
 
 # DBOS schedule 名 = node-<id>；手动执行也走 DBOS workflow
 _MANUAL_JOB_PREFIX = ":manual:"
+
+
+def _dbos_schedules() -> dict[str, dict[str, Any]]:
+    """读取 DBOS schedules；未启动/测试替身环境下返回空。"""
+    try:
+        from dbos import DBOS
+
+        return {str(item["schedule_name"]): item for item in DBOS.list_schedules()}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _next_run_time(schedule: str) -> str | None:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from croniter import croniter
+
+    try:
+        base = datetime.now(ZoneInfo("Asia/Shanghai"))
+        return croniter(schedule.replace("?", "*"), base).get_next(datetime).strftime("%Y-%m-%d %H:%M:%S")
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 class NodeService:
@@ -175,13 +199,12 @@ class NodeService:
             return
         from ..job.model import JobModel  # 延迟导入：避免模块级相互依赖
 
-        jobs = {}
+        schedules = _dbos_schedules()
         for item in items:
             node_id = str(item.id) if item.id is not None else ""
-            job = jobs.get(node_id)
-            if job:
-                next_run = getattr(job, "next_run_time", None)
-                item.next_run_time = next_run.strftime("%Y-%m-%d %H:%M:%S") if next_run else None
+            schedule = schedules.get(f"node-{node_id}")
+            if schedule and schedule.get("status") == "ACTIVE":
+                item.next_run_time = _next_run_time(str(schedule.get("schedule") or ""))
 
             # 可调度状态（t15）：区分「已启用且可执行」与「已启用但当前不会执行」，
             # 并把后者以 WARN 打出（带节点标识），避免升级/开关调整后的静默失效
