@@ -382,3 +382,42 @@ http://127.0.0.1:16686
 ```bash
 ssh -L 16686:127.0.0.1:16686 root@<server>
 ```
+
+## PostgreSQL 默认部署
+
+业务库默认使用 PostgreSQL，与 `postgres-vector`（pgvector/pg16）共用实例，分别使用：
+
+```text
+fastapiadmin         业务库
+fastapiadmin_vectors 向量库
+```
+
+### 新部署
+
+```bash
+cp .env.example .env
+# 设置 POSTGRES_DB / POSTGRES_USER / VECTOR_DB_PASSWORD
+docker compose up -d
+```
+
+`docker/postgres/init/01-create-business-db.sql` 会在全新数据卷首次启动时创建业务库。
+
+### MySQL 可选
+
+MySQL 已改为 profile，默认不启动、不再成为 backend 依赖：
+
+```bash
+docker compose --profile mysql up -d mysql
+```
+
+旧 MySQL 数据仅用于迁移/回滚，不参与默认部署。
+
+### 从 MySQL 迁移
+
+```bash
+SOURCE_MYSQL_URL='mysql+pymysql://root:***@127.0.0.1:3306/fastapiadmin' \
+TARGET_PG_URL='postgresql+psycopg://fastapiadmin:***@127.0.0.1:5432/fastapiadmin' \
+python -m app.scripts.migrate_mysql_to_pg
+```
+
+脚本会复制业务表、Agno 表、临时移除外键、恢复外键、重置序列并校验行数。切换前必须备份源库。

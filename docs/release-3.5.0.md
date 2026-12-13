@@ -85,3 +85,27 @@ OpenAI 2.46.0
 CI：通过
 演示环境健康：code=0
 ```
+
+## PostgreSQL 默认部署
+
+生产数据库由 MySQL 切换为 PostgreSQL：
+
+```text
+业务库：fastapiadmin
+向量库：fastapiadmin_vectors
+实例：postgres-vector（pgvector/pg16）
+```
+
+MySQL 保留为可选 compose profile：
+
+```bash
+docker compose --profile mysql up -d mysql
+```
+
+默认不再启动 MySQL。迁移脚本：
+
+```bash
+SOURCE_MYSQL_URL=... TARGET_PG_URL=... python -m app.scripts.migrate_mysql_to_pg
+```
+
+迁移前必须备份 MySQL；脚本会临时移除外键、复制、恢复外键并重置序列。

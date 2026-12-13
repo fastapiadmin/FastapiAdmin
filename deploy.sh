@@ -12,7 +12,7 @@
 #   ./deploy.sh web                 # Web 管理后台（nginx /web）
 #   ./deploy.sh app                 # 移动端 H5（nginx /app）
 #   ./deploy.sh backend             # 构建并部署 MySQL 版后端镜像（切换线上）
-#   ./deploy.sh backend-build       # 只构建/传输 MySQL 镜像，不切换线上
+#   ./deploy.sh backend-build       # 只构建/传输当前 DB 引擎镜像，不切换线上
 #   ./deploy.sh backend-pg          # 只构建并自检 PostgreSQL 版镜像，不切换线上
 #   ./deploy.sh all                 # 三样全发（后端默认 MySQL 版）
 #   ./deploy.sh verify              # 公网四端验证
@@ -256,7 +256,7 @@ EOF
 EOF
 
   log "构建镜像 ${tag} （linux/amd64，依赖层命中缓存时约 5 秒）"
-  docker build --platform linux/amd64 -t "$tag" /tmp/fa-ctx >/tmp/fa-build.log 2>&1 \
+  docker build --platform linux/amd64 --build-arg DB="$db" -t "$tag" /tmp/fa-ctx >/tmp/fa-build.log 2>&1 \
     || { tail -25 /tmp/fa-build.log; die "镜像构建失败"; }
   ok "镜像构建完成：$(docker images "$tag" --format '{{.Size}}')"
 
@@ -308,6 +308,8 @@ print(\"    自检通过:\", len(mods), \"个 ${db} 驱动\")
       echo 'BACKEND_IMAGE_TAG=${tag#backend:}' >> .env
     fi
     docker compose up -d --force-recreate backend
+    # backend 容器重建会获得新 IP；Nginx 会缓存 Docker DNS，必须重载避免 502
+    docker compose exec -T nginx nginx -s reload || docker compose restart nginx
     for i in 1 2 3 4 5 6 7; do
       sleep 15
       st=\$(docker inspect backend --format '{{.State.Health.Status}}')
@@ -425,10 +427,10 @@ _compose() {
 case "${1:-}" in
   web)                 deploy_web;             verify; prune ;;
   app)                 deploy_app;             verify; prune ;;
-  backend)             deploy_backend mysql 1;    verify; prune ;;
-  backend-build)       deploy_backend mysql 0 ;;   # 只构建+自检，绝不自动切换生产
+  backend)             deploy_backend "${DB_ENGINE:-postgres}" 1;    verify; prune ;;
+  backend-build)       deploy_backend "${DB_ENGINE:-postgres}" 0 ;;   # 只构建+自检，绝不自动切换生产
   backend-pg)          deploy_backend postgres 0 ;;   # 只构建+自检，绝不自动切换生产
-  all)                 deploy_web; deploy_app; deploy_backend mysql 1; verify; prune ;;
+  all)                 deploy_web; deploy_app; deploy_backend "${DB_ENGINE:-postgres}" 1; verify; prune ;;
   verify)              verify ;;
   jwt-keys)            ensure_jwt_keys ;;
   prune)               prune ;;
