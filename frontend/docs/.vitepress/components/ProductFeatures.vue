@@ -446,16 +446,17 @@ const cards = computed(() => isEn.value
   gap: 0.55rem;
   margin-top: auto;
   padding: 0.7rem 0.8rem;
-  background: #14161b;
+  background: var(--fa-terminal-bg);
+  border: 1px solid var(--fa-terminal-border);
   border-radius: 8px;
-  color: #d7dbff;
+  color: var(--fa-terminal-text);
   font-family: var(--vp-font-family-mono);
   font-size: 0.72rem;
 }
 
 .deploy-demo code {
-  color: #d7dbff;
-  -webkit-text-fill-color: #d7dbff;
+  color: var(--fa-terminal-text);
+  -webkit-text-fill-color: var(--fa-terminal-text);
   background: transparent;
   padding: 0;
   font-family: inherit;
@@ -463,7 +464,7 @@ const cards = computed(() => isEn.value
 }
 
 .deploy-demo__prompt {
-  color: #63e6be;
+  color: var(--fa-terminal-prompt);
 }
 
 @media (max-width: 960px) {

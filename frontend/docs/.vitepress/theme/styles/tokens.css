@@ -196,3 +196,20 @@
     --vp-home-hero-image-filter: blur(72px);
   }
 }
+
+/* 文档首页的终端/命令块：亮色主题使用浅色终端，暗色主题保留深色终端 */
+:root {
+  --fa-terminal-bg: #f6f8ff;
+  --fa-terminal-border: rgba(79, 107, 255, 0.16);
+  --fa-terminal-text: #1f2937;
+  --fa-terminal-muted: #64748b;
+  --fa-terminal-prompt: #0f766e;
+}
+
+.dark {
+  --fa-terminal-bg: #14161b;
+  --fa-terminal-border: rgba(255, 255, 255, 0.12);
+  --fa-terminal-text: #d7dbff;
+  --fa-terminal-muted: rgba(235, 238, 255, 0.55);
+  --fa-terminal-prompt: #63e6be;
+}
