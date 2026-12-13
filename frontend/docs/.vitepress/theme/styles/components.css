@@ -3,6 +3,19 @@
  * 文档内图片、代码块、Medium-Zoom 覆盖层
  * ============================================================================ */
 
+/* 主 logo：图标保留蓝紫渐变，亮色主题的字标也使用品牌色而不是默认黑色 */
+:root:not(.dark) .VPNavBarTitle .title {
+  color: transparent;
+  background: linear-gradient(135deg, #4F6BFF 0%, #6D5BFF 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  font-weight: 750;
+}
+
+:root:not(.dark) .VPNavBarTitle:hover .title {
+  filter: brightness(1.08);
+}
+
 /* 文档内图片(可点击放大,排除徽章/logo) */
 .vp-doc img:not(.logo):not([alt*="badge"]):not([alt*="Badge"]):not([alt*="Stars"]):not([alt*="License"]):not([alt*="Python"]):not([alt*="NodeJS"]):not([alt*="MySQL"]):not([alt*="Redis"]) {
   cursor: zoom-in;
