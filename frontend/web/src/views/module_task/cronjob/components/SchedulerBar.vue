@@ -36,7 +36,7 @@
       <div class="scheduler-bar__metric">
         <span class="scheduler-bar__metric-head">
           <FaSvgIcon icon="ri:list-check-2" />
-          <span class="scheduler-bar__caption">Schedules</span>
+          <span class="scheduler-bar__caption">调度计划</span>
         </span>
         <span class="scheduler-bar__count">{{ status.job_count }}</span>
       </div>
