@@ -11,6 +11,7 @@ services:
   mysql:
     container_name: mysql
     image: mysql:8.0
+    profiles: ["mysql"]
     restart: unless-stopped
     platform: linux/amd64
     environment:
@@ -101,6 +102,7 @@ services:
       - "127.0.0.1:${VECTOR_DB_PORT:-5433}:5432"
     volumes:
       - pgvector_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
       - /etc/localtime:/etc/localtime:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U fastapiadmin -d fastapiadmin_vectors"]
@@ -153,12 +155,13 @@ services:
       TZ: "Asia/Shanghai"
       # 运行环境，对应 backend/env/.env.{dev,prod}
       ENVIRONMENT: "${DEPLOY_ENV:-prod}"
-      # MySQL 连接配置
-      DATABASE_HOST: "mysql"
-      DATABASE_PORT: "3306"
-      DATABASE_USER: "${MYSQL_USER:-fastapiadmin}"
-      DATABASE_PASSWORD: "${MYSQL_PASSWORD:?错误: 请设置 MYSQL_PASSWORD 环境变量}"
-      DATABASE_NAME: "${MYSQL_DATABASE:-fastapiadmin}"
+      # PostgreSQL 业务库（与 pgvector 共用同一实例，独立 database）
+      DATABASE_TYPE: "postgres"
+      DATABASE_HOST: "postgres-vector"
+      DATABASE_PORT: "5432"
+      DATABASE_USER: "${POSTGRES_USER:-fastapiadmin}"
+      DATABASE_PASSWORD: "${VECTOR_DB_PASSWORD:-fastapiadmin_vectors}"
+      DATABASE_NAME: "${POSTGRES_DB:-fastapiadmin}"
       # Redis 连接配置
       REDIS_HOST: "redis"
       REDIS_PORT: "6379"
@@ -246,8 +249,6 @@ services:
       - source: jwt_public
         target: jwt_public.pem
     depends_on:
-      mysql:
-        condition: service_healthy
       redis:
         condition: service_healthy
       postgres-vector:

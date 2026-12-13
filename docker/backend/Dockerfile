@@ -12,7 +12,7 @@ FROM python:3.12-slim
 
 LABEL maintainer="948080782@qq.com"
 
-ARG DB=mysql
+ARG DB=postgres
 
 ENV TZ=Asia/Shanghai \
     PYTHONUNBUFFERED=1 \
