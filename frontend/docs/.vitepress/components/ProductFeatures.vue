@@ -453,6 +453,14 @@ const cards = computed(() => isEn.value
   font-size: 0.72rem;
 }
 
+.deploy-demo code {
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+}
+
 .deploy-demo__prompt {
   color: #63e6be;
 }
