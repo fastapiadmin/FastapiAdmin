@@ -29,6 +29,7 @@ from app.modules.system.user.model import UserModel, UserSocialModel
 from app.utils.ip_local_util import get_client_ip
 
 from .identity_service import IdentityService
+from .providers import get_provider
 from .service import LoginService, _write_login_log, auto_register_login_user, sanitize_login_name
 
 OAuthProvider = Literal["wechat", "qq", "github", "gitee"]
@@ -97,49 +98,8 @@ def build_authorize_url(
     callback_url: str,
     state: str,
 ) -> str:
-    """构造跳转至第三方授权页的 URL。"""
-    cid, _ = _require_credentials(provider)
-
-    if provider == "github":
-        params = {
-            "client_id": cid,
-            "redirect_uri": callback_url,
-            "scope": "user:email",
-            "state": state,
-        }
-        return "https://github.com/login/oauth/authorize?" + urlencode(params)
-
-    if provider == "gitee":
-        params = {
-            "client_id": cid,
-            "redirect_uri": callback_url,
-            "response_type": "code",
-            "scope": "user_info",
-            "state": state,
-        }
-        return "https://gitee.com/oauth/authorize?" + urlencode(params)
-
-    if provider == "wechat":
-        params = {
-            "appid": cid,
-            "redirect_uri": callback_url,
-            "response_type": "code",
-            "scope": "snsapi_login",
-            "state": state,
-        }
-        return "https://open.weixin.qq.com/connect/qrconnect?" + urlencode(params) + "#wechat_redirect"
-
-    if provider == "qq":
-        params = {
-            "response_type": "code",
-            "client_id": cid,
-            "redirect_uri": callback_url,
-            "state": state,
-            "scope": "get_user_info",
-        }
-        return "https://graph.qq.com/oauth2.0/authorize?" + urlencode(params)
-
-    raise CustomException(msg="不支持的 OAuth 渠道")
+    """构造跳转至第三方授权页的 URL（由 provider 实现负责平台细节）。"""
+    return get_provider(provider).authorize_url(callback_url, state)
 
 
 async def _http_json(method: str, url: str, **kwargs: Any) -> Any:
@@ -427,22 +387,9 @@ async def complete_oauth_login(
         raise CustomException(msg="缺少前端回调地址")
 
     callback_url = _callback_url(request, provider)
-    cid, csec = _require_credentials(provider)
 
-    if provider == "github":
-        access = await exchange_github_token(cid, csec, code, callback_url)
-        uid, _login_k, name, _email = await fetch_github_profile(access)
-    elif provider == "gitee":
-        access = await exchange_gitee_token(cid, csec, code, callback_url)
-        uid, _login_k, name, _email = await fetch_gitee_profile(access)
-    elif provider == "wechat":
-        access, openid = await exchange_wechat_token(cid, csec, code)
-        uid, name = await fetch_wechat_profile(access, openid)
-    elif provider == "qq":
-        access, openid = await exchange_qq_token(cid, csec, code, callback_url)
-        uid, name = await fetch_qq_profile(access, cid, openid)
-    else:
-        raise CustomException(msg="不支持的 OAuth 渠道")
+    identity = await get_provider(provider).authenticate(code, callback_url)
+    uid, name = identity.unique_id, identity.display_name
 
     if bind_user_id:
         await IdentityService.bind_identity(
