@@ -282,7 +282,8 @@ async function copyCommand() {
 }
 
 .quickstart__code code {
-  color: inherit;
+  color: #dfe4ff;
+  -webkit-text-fill-color: #dfe4ff;
   background: transparent;
   padding: 0;
   font-family: inherit;

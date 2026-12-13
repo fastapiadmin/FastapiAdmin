@@ -454,7 +454,8 @@ const cards = computed(() => isEn.value
 }
 
 .deploy-demo code {
-  color: inherit;
+  color: #d7dbff;
+  -webkit-text-fill-color: #d7dbff;
   background: transparent;
   padding: 0;
   font-family: inherit;
