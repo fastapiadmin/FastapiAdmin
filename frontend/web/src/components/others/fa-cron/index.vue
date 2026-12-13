@@ -246,7 +246,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import cronParser from "cron-parser";
+import { CronExpressionParser } from "cron-parser";
 import cronstrue from "cronstrue";
 import "cronstrue/locales/zh_CN";
 import dayjs from "dayjs";
@@ -463,8 +463,7 @@ function calcNextRun(expr: string) {
     return;
   }
   try {
-    const parser = (cronParser as any).default ?? cronParser;
-    const interval = parser.parse(expr.replace(/\?/g, "*"), {
+    const interval = CronExpressionParser.parse(expr.replace(/\?/g, "*"), {
       currentDate: new Date(),
     });
     nextRun.value = dayjs(interval.next().toDate()).format("YYYY-MM-DD HH:mm:ss");
