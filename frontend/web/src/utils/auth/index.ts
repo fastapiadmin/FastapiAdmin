@@ -142,15 +142,26 @@ export function openOAuthLoginPopup(provider: OAuthProvider): Window | null {
   const screen = window.screen as Screen & { availLeft?: number; availTop?: number };
   const left = Math.max(
     0,
-    (screen.availLeft ?? 0) + (screen.availWidth - width) / 2
+    Math.round((screen.availLeft ?? 0) + (screen.availWidth - width) / 2)
   );
   const top = Math.max(
     0,
-    (screen.availTop ?? 0) + (screen.availHeight - height) / 2
+    Math.round((screen.availTop ?? 0) + (screen.availHeight - height) / 2)
   );
-  return window.open(
+  const popup = window.open(
     buildOAuthLoginUrl(provider),
     "fa-oauth-login",
     `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
   );
+  // 个别浏览器会忽略 window.open 的 top/left；打开后立即纠正一次。
+  if (popup) {
+    try {
+      popup.moveTo(left, top);
+      popup.resizeTo(width, height);
+      popup.focus();
+    } catch {
+      // 跨域/浏览器限制下忽略，至少 features 已带坐标
+    }
+  }
+  return popup;
 }
