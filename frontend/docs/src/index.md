@@ -5,8 +5,8 @@ lastUpdated: true
 
 hero:
   name: "FastapiAdmin"
-  text: "Web · H5 · 小程序，\n一套全栈"
-  tagline: 基于 FastAPI + Vue3 + TypeScript，前后端类型共享。200+ REST 接口开箱即用，AI 代码生成器选表即出全栈 CRUD，Docker Compose 一条命令上线。
+  text: "一张表，\n一套可交付产品"
+  tagline: FastAPI + Vue3 + TypeScript 全栈底座。选表生成全栈 CRUD，200+ REST API 开箱即用，菜单/按钮/数据三级权限，Web/H5/小程序同源，Docker 一条命令上线。
   actions:
     - theme: brand
       text: 立即开始
@@ -16,8 +16,8 @@ hero:
       link: https://service.fastapiadmin.com/web
       target: _blank
     - theme: alt
-      text: 移动端
-      link: https://service.fastapiadmin.com/app
+      text: GitHub
+      link: https://github.com/fastapiadmin/FastapiAdmin
       target: _blank
 
 ---

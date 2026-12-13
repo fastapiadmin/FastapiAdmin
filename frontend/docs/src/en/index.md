@@ -5,8 +5,8 @@ lastUpdated: true
 
 hero:
   name: "FastapiAdmin"
-  text: "Web · H5 · Mini Apps\nOne Stack"
-  tagline: Built on FastAPI + Vue3 + TypeScript, frontend and backend share types. 200+ REST endpoints out of the box, the AI Code Generator turns a table into full-stack CRUD, and Docker Compose brings the whole stack online in one command.
+  text: "One table,\nOne shippable product"
+  tagline: A FastAPI + Vue3 + TypeScript foundation. Turn a table into full-stack CRUD, use 200+ REST endpoints out of the box, enforce menu/button/data RBAC, ship Web/H5/mini programs from one repo, and go live with one Docker Compose command.
   actions:
     - theme: brand
       text: Quick Start
@@ -16,8 +16,8 @@ hero:
       link: https://service.fastapiadmin.com/web
       target: _blank
     - theme: alt
-      text: Mobile
-      link: https://service.fastapiadmin.com/app
+      text: GitHub
+      link: https://github.com/fastapiadmin/FastapiAdmin
       target: _blank
 
 ---
