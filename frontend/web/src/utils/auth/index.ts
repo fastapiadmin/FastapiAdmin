@@ -131,8 +131,8 @@ export function openOAuthLoginPopup(provider: OAuthProvider): Window | null {
   const sizes: Record<OAuthProvider, { width: number; height: number }> = {
     github: { width: 900, height: 720 },
     gitee: { width: 1000, height: 780 },
-    wechat: { width: 440, height: 620 },
-    qq: { width: 680, height: 620 },
+    wechat: { width: 900, height: 720 },
+    qq: { width: 900, height: 720 },
   };
   const preferred = sizes[provider];
   // 小屏幕下留出窗口边缘，避免超出可视区域。
