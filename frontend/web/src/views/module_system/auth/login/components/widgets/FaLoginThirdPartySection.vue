@@ -26,12 +26,7 @@
             :src="item.image"
             :alt="item.tip"
             class="oauth-social-btn__image"
-          />
-          <span
-            v-else-if="item.mask"
-            class="oauth-social-btn__mask"
-            :class="item.colorClass"
-            :style="{ '--oauth-mask': `url(${item.mask})` }"
+            :class="item.imageClass"
           />
           <FaSvgIcon v-else :icon="item.icon" :class="item.iconClass" />
         </button>
@@ -62,8 +57,8 @@ const oauthItems = computed(() => [
     provider: "wechat" as const,
     tip: t("login.oauthTooltip.wechat"),
     icon: "",
-    mask: wechatIcon,
-    colorClass: "text-[#07c160]",
+    image: wechatIcon,
+    imageClass: "",
   },
   {
     provider: "qq" as const,
@@ -76,15 +71,15 @@ const oauthItems = computed(() => [
     provider: "github" as const,
     tip: t("login.oauthTooltip.github"),
     icon: "",
-    mask: githubIcon,
-    colorClass: "text-g-800 dark:text-white/85",
+    image: githubIcon,
+    imageClass: "oauth-social-btn__image--github",
   },
   {
     provider: "gitee" as const,
     tip: t("login.oauthTooltip.gitee"),
     icon: "",
-    mask: giteeIcon,
-    colorClass: "text-[#c71d23]",
+    image: giteeIcon,
+    imageClass: "",
   },
 ]);
 </script>
