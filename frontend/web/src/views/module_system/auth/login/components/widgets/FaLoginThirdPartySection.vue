@@ -27,6 +27,12 @@
             :alt="item.tip"
             class="oauth-social-btn__image"
           />
+          <span
+            v-else-if="item.mask"
+            class="oauth-social-btn__mask"
+            :class="item.colorClass"
+            :style="{ '--oauth-mask': `url(${item.mask})` }"
+          />
           <FaSvgIcon v-else :icon="item.icon" :class="item.iconClass" />
         </button>
       </ElTooltip>
@@ -37,6 +43,9 @@
 <script setup lang="ts">
 import type { OAuthProvider } from "@/api/module_system/auth";
 import qqIconImg from "@/assets/images/oauth-qq-icon.png";
+import wechatIcon from "@/assets/images/oauth-wechat.svg";
+import githubIcon from "@/assets/images/oauth-github.svg";
+import giteeIcon from "@/assets/images/oauth-gitee.svg";
 
 defineOptions({ name: "FaLoginThirdPartySection" });
 
@@ -52,8 +61,9 @@ const oauthItems = computed(() => [
   {
     provider: "wechat" as const,
     tip: t("login.oauthTooltip.wechat"),
-    icon: "ri:wechat-fill",
-    iconClass: "text-[24px] max-sm:text-[20px] text-[#07c160]",
+    icon: "",
+    mask: wechatIcon,
+    colorClass: "text-[#07c160]",
   },
   {
     provider: "qq" as const,
@@ -65,14 +75,16 @@ const oauthItems = computed(() => [
   {
     provider: "github" as const,
     tip: t("login.oauthTooltip.github"),
-    icon: "ri:github-fill",
-    iconClass: "text-[24px] max-sm:text-[20px] text-g-800 dark:text-white/85",
+    icon: "",
+    mask: githubIcon,
+    colorClass: "text-g-800 dark:text-white/85",
   },
   {
     provider: "gitee" as const,
     tip: t("login.oauthTooltip.gitee"),
-    icon: "ri:gitee-fill",
-    iconClass: "text-[24px] max-sm:text-[20px] text-[#c71d23]",
+    icon: "",
+    mask: giteeIcon,
+    colorClass: "text-[#c71d23]",
   },
 ]);
 </script>
