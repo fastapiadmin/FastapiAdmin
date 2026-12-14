@@ -154,7 +154,18 @@ async def execute_canvas(
             else:
                 key = (node.data.handler or "").strip()
                 params = dict(node.data.params or {})
-                output = await execute_node(key, params, auth_payload)
+                if key == "orchestration.delay":
+                    # 用 DBOS 持久化定时器，而不是在线程池里阻塞 time.sleep。
+                    try:
+                        seconds = int(params.get("seconds", 1))
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError("延时的 seconds 必须是整数") from exc
+                    if seconds < 0 or seconds > 30:
+                        raise ValueError("延时的 seconds 必须在 0–30 之间")
+                    await DBOS.sleep_async(seconds)
+                    output = {"seconds": seconds}
+                else:
+                    output = await execute_node(key, params, auth_payload)
                 result["output"] = output
                 result["status"] = "success"
                 log_line(f"「{node.data.label}」执行成功")
