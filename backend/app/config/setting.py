@@ -249,6 +249,8 @@ class Settings(BaseSettings):
         "/api/v1/system/auth/captcha/get",
         "/api/v1/system/auth/captcha/slider/complete",
         "/api/v1/system/auth/logout",
+        "/api/v1/system/auth/wx-login",
+        "/api/v1/system/auth/wx-phone-login",
         "/api/v1/system/param/info",
         "/api/v1/system/dict/info",
         "/api/v1/system/user/current/info",
