@@ -40,6 +40,7 @@ export default {
 
 <template>
   <slot />
+  <PrivacyPopup />
   <wd-gap
     safe-area-bottom
     height="calc(var(--wot-tabbar-height, 50px) + env(safe-area-inset-bottom))"

@@ -10,9 +10,9 @@
 import { defineManifestConfig } from '@uni-helper/vite-plugin-uni-manifest'
 
 export default defineManifestConfig({
-  'name': 'wot-starter',
+  'name': 'FastapiAdmin',
   'appid': '__UNI__1208592',
-  'description': '',
+  'description': 'FastapiAdmin 企业级全栈管理平台小程序',
   'versionName': '1.0.0',
   'versionCode': '100',
   'transformPx': false,

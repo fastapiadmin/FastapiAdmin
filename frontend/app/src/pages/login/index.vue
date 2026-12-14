@@ -565,6 +565,7 @@ async function handleOAuth(provider: OAuthProvider) {
         />
       </view>
     </wd-popup>
+    <PrivacyPopup />
   </view>
 </template>
 

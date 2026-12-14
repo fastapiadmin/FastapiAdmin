@@ -14,6 +14,7 @@ export default {
 
 <template>
   <slot />
+  <PrivacyPopup />
   <wd-watermark
     v-if="watermarkEnabled"
     :content="watermarkContent"
