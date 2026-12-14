@@ -6,6 +6,10 @@
       <span class="divider-text">{{ $t("login.otherLoginMethods") }}</span>
       <div class="divider-line" />
     </div>
+    <button type="button" class="qq-login-btn" aria-label="QQ登录" @click="$emit('oauth', 'qq')">
+      <FaSvgIcon icon="ri:qq-fill" class="qq-login-btn__icon" />
+      <span>QQ登录</span>
+    </button>
     <div
       class="login-third-party-icons flex w-full items-center justify-center gap-x-3 sm:gap-x-4 max-sm:gap-x-2"
     >
@@ -47,12 +51,6 @@ const oauthItems = computed(() => [
     tip: t("login.oauthTooltip.wechat"),
     icon: "ri:wechat-fill",
     iconClass: "size-[22px] max-sm:size-[18px] text-[#07c160]",
-  },
-  {
-    provider: "qq" as const,
-    tip: t("login.oauthTooltip.qq"),
-    icon: "ri:qq-fill",
-    iconClass: "size-[22px] max-sm:size-[18px] text-[#12b7f5]",
   },
   {
     provider: "github" as const,

@@ -96,6 +96,7 @@
                       :user-agreement-href="userAgreementHref"
                       @submit="submitRegister"
                       @to-login="setAuthPanel('login')"
+                      @oauth="handleOAuthLogin"
                     />
 
                     <FaLoginForgetPanel
