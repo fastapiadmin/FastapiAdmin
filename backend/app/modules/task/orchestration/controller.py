@@ -11,6 +11,7 @@ from app.core.router_class import OperationLogRoute
 from app.modules.task.cronjob.node.schema import HandlerListSchema
 
 from .schema import (
+    DBOSWorkflowStatusSchema,
     OrchestrationCreateSchema,
     OrchestrationDetailSchema,
     OrchestrationListItemSchema,
@@ -137,3 +138,33 @@ async def runs_controller(
         data=await _service(auth, db).runs(id, page.page_no, page.page_size),
         msg="查询运行记录成功",
     )
+
+@OrchestrationRouter.get(
+    "/workflow/{workflow_id}",
+    summary="获取 DBOS workflow 原生状态",
+    response_model=ResponseSchema[DBOSWorkflowStatusSchema],
+)
+async def get_workflow_status_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:query"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    workflow_id: Annotated[str, Path(min_length=1, max_length=128)],
+) -> JSONResponse:
+    return SuccessResponse(
+        data=await _service(auth, db).workflow_status(workflow_id),
+        msg="查询 DBOS workflow 状态成功",
+    )
+
+
+@OrchestrationRouter.post(
+    "/workflow/{workflow_id}/cancel",
+    summary="取消 DBOS workflow",
+    response_model=ResponseSchema[None],
+)
+async def cancel_workflow_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:execute"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    workflow_id: Annotated[str, Path(min_length=1, max_length=128)],
+) -> JSONResponse:
+    await _service(auth, db).cancel_workflow(workflow_id)
+    return SuccessResponse(msg="DBOS workflow 已取消")
+

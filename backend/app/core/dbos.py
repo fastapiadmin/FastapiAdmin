@@ -42,6 +42,23 @@ def start_dbos() -> bool:
     from app.modules.task.orchestration import dbos_workflows  # noqa: F401
 
     DBOS.launch()
+
+    # 数据库队列：限制画布/定时 workflow 的并发，避免占满进程和 Postgres。
+    try:
+        DBOS.register_queue(
+            settings.DBOS_CANVAS_QUEUE_NAME,
+            worker_concurrency=max(1, settings.DBOS_CANVAS_WORKER_CONCURRENCY),
+            global_concurrency=max(1, settings.DBOS_CANVAS_GLOBAL_CONCURRENCY),
+        )
+        logger.info(
+            "✅ DBOS 队列已注册: name={} worker={} global={}",
+            settings.DBOS_CANVAS_QUEUE_NAME,
+            settings.DBOS_CANVAS_WORKER_CONCURRENCY,
+            settings.DBOS_CANVAS_GLOBAL_CONCURRENCY,
+        )
+    except Exception:
+        logger.exception("DBOS 队列注册失败，workflow 将退回默认执行队列")
+
     _started = True
     logger.info("✅ DBOS 已启动（进程内 workflow/调度）")
     return True
