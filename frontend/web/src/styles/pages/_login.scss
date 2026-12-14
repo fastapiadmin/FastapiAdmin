@@ -492,15 +492,15 @@ html.dark .login-third-on-dark {
 
 .oauth-social-btn__image {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   object-fit: contain;
 }
 
 @media (width <= 640px) {
   .oauth-social-btn__image {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
 }
 
