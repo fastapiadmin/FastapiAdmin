@@ -6,9 +6,6 @@
       <span class="divider-text">{{ $t("login.otherLoginMethods") }}</span>
       <div class="divider-line" />
     </div>
-    <button type="button" class="qq-login-btn" aria-label="QQ登录" @click="$emit('oauth', 'qq')">
-      <img :src="qqLoginImg" alt="用QQ账号登录" width="230" height="48" />
-    </button>
     <div
       class="login-third-party-icons flex w-full items-center justify-center gap-x-3 sm:gap-x-4 max-sm:gap-x-2"
     >
@@ -24,7 +21,13 @@
           :aria-label="item.tip"
           @click="$emit('oauth', item.provider)"
         >
-          <FaSvgIcon :icon="item.icon" :class="item.iconClass" />
+          <img
+            v-if="item.image"
+            :src="item.image"
+            :alt="item.tip"
+            class="oauth-social-btn__image"
+          />
+          <FaSvgIcon v-else :icon="item.icon" :class="item.iconClass" />
         </button>
       </ElTooltip>
     </div>
@@ -33,7 +36,7 @@
 
 <script setup lang="ts">
 import type { OAuthProvider } from "@/api/module_system/auth";
-import qqLoginImg from "@/assets/images/oauth-qq-login.png";
+import qqIconImg from "@/assets/images/oauth-qq-icon.png";
 
 defineOptions({ name: "FaLoginThirdPartySection" });
 
@@ -51,6 +54,13 @@ const oauthItems = computed(() => [
     tip: t("login.oauthTooltip.wechat"),
     icon: "ri:wechat-fill",
     iconClass: "size-[22px] max-sm:size-[18px] text-[#07c160]",
+  },
+  {
+    provider: "qq" as const,
+    tip: t("login.oauthTooltip.qq"),
+    icon: "",
+    image: qqIconImg,
+    iconClass: "",
   },
   {
     provider: "github" as const,
