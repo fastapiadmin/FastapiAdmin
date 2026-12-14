@@ -504,20 +504,8 @@ html.dark .login-third-on-dark {
   }
 }
 
-.oauth-social-btn__mask {
-  display: block;
-  width: 24px;
-  height: 24px;
-  background-color: currentColor;
-  -webkit-mask: var(--oauth-mask) center / contain no-repeat;
-  mask: var(--oauth-mask) center / contain no-repeat;
-}
-
-@media (width <= 640px) {
-  .oauth-social-btn__mask {
-    width: 20px;
-    height: 20px;
-  }
+html.dark .oauth-social-btn__image--github {
+  filter: brightness(0) invert(1);
 }
 
 .oauth-social-btn:hover {
