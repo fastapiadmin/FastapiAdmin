@@ -52,6 +52,8 @@ def sync_node_schedule(node: NodeModel) -> bool:
     cron = (node.trigger_args or "").strip()
     if not cron:
         raise ValueError("cron 表达式不能为空")
+    from app.config.setting import settings
+
     DBOS.apply_schedules(
         [
             {
@@ -60,6 +62,7 @@ def sync_node_schedule(node: NodeModel) -> bool:
                 "schedule": cron,
                 "context": _context(node),
                 "cron_timezone": "Asia/Shanghai",
+                "queue_name": settings.DBOS_CANVAS_QUEUE_NAME,
             }
         ]
     )

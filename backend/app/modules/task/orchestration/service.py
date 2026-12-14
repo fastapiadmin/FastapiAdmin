@@ -230,6 +230,20 @@ class OrchestrationService:
             page_size=page_size,
         )
 
+    async def workflow_status(self, workflow_id: str) -> dict:
+        from .dbos_workflows import dbos_workflow_status
+
+        data = await asyncio.to_thread(dbos_workflow_status, workflow_id)
+        if data is None:
+            raise CustomException(msg="DBOS workflow 不存在")
+        return data
+
+    async def cancel_workflow(self, workflow_id: str) -> None:
+        from .dbos_workflows import cancel_dbos_workflow
+
+        await asyncio.to_thread(cancel_dbos_workflow, workflow_id)
+
+
     @staticmethod
     def handlers() -> dict:
         from app.core.handler_registry import list_handlers

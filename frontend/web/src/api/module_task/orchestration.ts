@@ -104,6 +104,29 @@ export interface RunNodeResult {
   duration_ms: number;
 }
 
+export interface DBOSWorkflowStep {
+  function_id?: number | null;
+  function_name?: string | null;
+  output?: unknown;
+  error?: string | null;
+  child_workflow_id?: string | null;
+  started_at_epoch_ms?: number | null;
+  completed_at_epoch_ms?: number | null;
+}
+
+export interface DBOSWorkflowStatus {
+  workflow_id: string;
+  status: string;
+  name?: string | null;
+  queue_name?: string | null;
+  app_version?: string | null;
+  created_at_epoch_ms?: number | null;
+  updated_at_epoch_ms?: number | null;
+  completed_at_epoch_ms?: number | null;
+  error?: string | null;
+  steps: DBOSWorkflowStep[];
+}
+
 export interface RunResult {
   run_id: number;
   dbos_workflow_id?: string | null;
@@ -163,6 +186,18 @@ const OrchestrationAPI = {
       url: `${API_PATH}/runs/${id}`,
       method: "get",
       params,
+    });
+  },
+  workflowStatus(workflowId: string) {
+    return request<ApiResponse<DBOSWorkflowStatus>>({
+      url: `${API_PATH}/workflow/${encodeURIComponent(workflowId)}`,
+      method: "get",
+    });
+  },
+  cancelWorkflow(workflowId: string) {
+    return request<ApiResponse<null>>({
+      url: `${API_PATH}/workflow/${encodeURIComponent(workflowId)}/cancel`,
+      method: "post",
     });
   },
 };

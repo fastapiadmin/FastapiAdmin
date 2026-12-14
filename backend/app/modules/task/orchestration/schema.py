@@ -114,6 +114,29 @@ class RunNodeResultSchema(BaseModel):
     duration_ms: int = 0
 
 
+class DBOSWorkflowStepSchema(BaseModel):
+    function_id: int | None = None
+    function_name: str | None = None
+    output: Any = None
+    error: str | None = None
+    child_workflow_id: str | None = None
+    started_at_epoch_ms: int | None = None
+    completed_at_epoch_ms: int | None = None
+
+
+class DBOSWorkflowStatusSchema(BaseModel):
+    workflow_id: str
+    status: str
+    name: str | None = None
+    queue_name: str | None = None
+    app_version: str | None = None
+    created_at_epoch_ms: int | None = None
+    updated_at_epoch_ms: int | None = None
+    completed_at_epoch_ms: int | None = None
+    error: str | None = None
+    steps: list[DBOSWorkflowStepSchema] = Field(default_factory=list)
+
+
 class OrchestrationRunResultSchema(BaseModel):
     run_id: int
     orchestration_id: int

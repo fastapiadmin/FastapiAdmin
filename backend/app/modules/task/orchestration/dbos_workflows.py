@@ -204,9 +204,58 @@ async def scheduled_canvas(scheduled_time: datetime, context: dict[str, Any]) ->
     return await execute_canvas(graph, auth_payload)
 
 
+def dbos_workflow_status(workflow_id: str) -> dict[str, Any] | None:
+    """读取 DBOS 原生 workflow 状态和 step 列表（供 API 查询）。"""
+    status = DBOS.get_workflow_status(workflow_id)
+    if status is None:
+        return None
+    raw_steps = DBOS.list_workflow_steps(workflow_id)
+    steps = []
+    for step in raw_steps:
+        steps.append(
+            {
+                "function_id": step.get("function_id"),
+                "function_name": step.get("function_name"),
+                "output": jsonable_encoder(step.get("output")),
+                "error": str(step["error"]) if step.get("error") else None,
+                "child_workflow_id": step.get("child_workflow_id"),
+                "started_at_epoch_ms": step.get("started_at_epoch_ms"),
+                "completed_at_epoch_ms": step.get("completed_at_epoch_ms"),
+            }
+        )
+    value = status.status
+    return {
+        "workflow_id": status.workflow_id,
+        "status": value.value if hasattr(value, "value") else str(value),
+        "name": status.name,
+        "queue_name": status.queue_name,
+        "app_version": status.app_version,
+        "created_at_epoch_ms": status.created_at,
+        "updated_at_epoch_ms": status.updated_at,
+        "completed_at_epoch_ms": status.completed_at,
+        "error": str(status.error) if status.error else None,
+        "steps": steps,
+    }
+
+
+def cancel_dbos_workflow(workflow_id: str) -> None:
+    """取消一个 DBOS workflow。"""
+    DBOS.cancel_workflow(workflow_id)
+
+
 def start_canvas_run(graph_data: dict[str, Any], auth_payload: dict[str, Any] | None = None) -> str:
-    """异步启动一次画布，返回 DBOS workflow ID。"""
-    handle = DBOS.start_workflow(execute_canvas, graph_data, auth_payload)
+    """异步启动一次画布，返回 DBOS workflow ID。
+
+    通过数据库队列启动，由 DBOS 负责全局/单进程并发限制。
+    """
+    from app.config.setting import settings
+
+    if settings.DBOS_CANVAS_QUEUE_NAME and settings.DBOS_CANVAS_QUEUE_NAME.strip():
+        handle = DBOS.enqueue_workflow(
+            settings.DBOS_CANVAS_QUEUE_NAME, execute_canvas, graph_data, auth_payload
+        )
+    else:
+        handle = DBOS.start_workflow(execute_canvas, graph_data, auth_payload)
     return str(handle.workflow_id)
 
 
@@ -218,11 +267,14 @@ def wait_canvas_run(workflow_id: str) -> dict[str, Any]:
 
 def create_canvas_schedule(*, schedule_name: str, cron: str, graph_data: dict[str, Any]) -> None:
     """为画布创建 cron 调度；同一 schedule_name 已存在时会抛错。"""
+    from app.config.setting import settings
+
     DBOS.create_schedule(
         schedule_name=schedule_name,
         workflow_fn=scheduled_canvas,
         schedule=cron,
         context={"graph": graph_data},
+        queue_name=settings.DBOS_CANVAS_QUEUE_NAME,
     )
 
 

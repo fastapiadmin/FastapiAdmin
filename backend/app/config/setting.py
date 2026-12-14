@@ -96,6 +96,9 @@ class Settings(BaseSettings):
     DBOS_APPLICATION_NAME: str = "fastapiadmin"  # DBOS 应用名，仅允许小写字母/数字/中划线/下划线
     DBOS_SYSTEM_SCHEMA: str = "dbos"  # DBOS 系统表 schema；与业务表隔离
     DBOS_APP_VERSION: str | None = None  # 不填则使用 VERSION
+    DBOS_CANVAS_QUEUE_NAME: str = "fastapiadmin-canvas"
+    DBOS_CANVAS_WORKER_CONCURRENCY: int = 4
+    DBOS_CANVAS_GLOBAL_CONCURRENCY: int = 16
     GENCODE_WRITE_ENABLED: bool = True  # 代码生成「写入本地」总开关；生产环境建议显式关闭
     REFRESH_COOKIE_NAME: str = "fa_refresh_token"  # Web refresh token HttpOnly Cookie 名
     REFRESH_COOKIE_PATH: str = "/api/v1/system/auth"  # Cookie 作用路径（仅认证接口）
