@@ -491,26 +491,18 @@ html.dark .login-third-on-dark {
 }
 
 .qq-login-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 230px;
-  max-width: 100%;
-  height: 44px;
+  display: block;
+  padding: 0;
   margin: 0 auto 0.75rem;
-  gap: 8px;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 500;
   cursor: pointer;
-  background: #12b7f5;
+  background: transparent;
   border: 0;
   border-radius: 6px;
-  transition: background-color 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .qq-login-btn:hover {
-  background: #0ea5e9;
+  opacity: 0.9;
   transform: translateY(-1px);
 }
 
@@ -519,10 +511,13 @@ html.dark .login-third-on-dark {
   outline-offset: 2px;
 }
 
-.qq-login-btn__icon {
-  width: 22px;
-  height: 22px;
+.qq-login-btn img {
+  display: block;
+  width: 230px;
+  max-width: 100%;
+  height: auto;
 }
+
 
 .oauth-social-btn:hover {
   background-color: var(--el-fill-color-light);
