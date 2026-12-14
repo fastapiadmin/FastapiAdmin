@@ -103,6 +103,8 @@
       </div>
     </ElForm>
 
+    <FaLoginThirdPartySection @oauth="$emit('oauth', $event)" />
+
     <FaLoginAuthLinkRow
       :hint="$t('login.haveAccount')"
       :link-text="$t('login.backLoginBtnText')"
@@ -113,6 +115,7 @@
 
 <script setup lang="ts">
 import type { RegisterForm } from "@/api/module_system/user";
+import FaLoginThirdPartySection from "../widgets/FaLoginThirdPartySection.vue";
 import type { FormRules } from "element-plus";
 
 const registerForm = defineModel<RegisterForm>("registerForm", { required: true });
@@ -135,6 +138,7 @@ const registerAgreementReadModel = defineModel<boolean>("registerAgreementRead",
 interface Emits {
   submit: [];
   toLogin: [];
+  oauth: [provider: "wechat" | "qq" | "github" | "gitee"];
 }
 
 defineEmits<Emits>();
