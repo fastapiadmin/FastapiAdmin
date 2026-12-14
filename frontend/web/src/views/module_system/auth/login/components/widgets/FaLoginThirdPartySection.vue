@@ -7,8 +7,7 @@
       <div class="divider-line" />
     </div>
     <button type="button" class="qq-login-btn" aria-label="QQ登录" @click="$emit('oauth', 'qq')">
-      <FaSvgIcon icon="ri:qq-fill" class="qq-login-btn__icon" />
-      <span>QQ登录</span>
+      <img :src="qqLoginImg" alt="用QQ账号登录" width="230" height="48" />
     </button>
     <div
       class="login-third-party-icons flex w-full items-center justify-center gap-x-3 sm:gap-x-4 max-sm:gap-x-2"
@@ -34,6 +33,7 @@
 
 <script setup lang="ts">
 import type { OAuthProvider } from "@/api/module_system/auth";
+import qqLoginImg from "@/assets/images/oauth-qq-login.png";
 
 defineOptions({ name: "FaLoginThirdPartySection" });
 
