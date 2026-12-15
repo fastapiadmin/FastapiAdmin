@@ -2,7 +2,7 @@ import { request } from "@utils";
 
 const API_PATH = "/task/orchestration";
 
-export type OrchestrationNodeKind = "start" | "handler" | "condition" | "end";
+export type OrchestrationNodeKind = "start" | "handler" | "condition" | "approval" | "end";
 export type ConditionOperator = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains";
 
 export interface HandlerParam {
@@ -127,6 +127,34 @@ export interface DBOSWorkflowStatus {
   steps: DBOSWorkflowStep[];
 }
 
+export interface ApprovalRequest {
+  node_id: string;
+  label?: string | null;
+  description?: string | null;
+  timeout_seconds?: number | null;
+}
+
+export interface StartRunResult {
+  run_id: number;
+  orchestration_id: number;
+  dbos_workflow_id: string;
+  status: string;
+}
+
+export interface RunStatus {
+  run_id: number;
+  orchestration_id: number;
+  status: "running" | "success" | "failed";
+  duration_ms?: number | null;
+  dbos_workflow_id?: string | null;
+  nodes: RunNodeResult[];
+  logs: string[];
+  error?: string | null;
+  started_at?: string | null;
+  ended_at?: string | null;
+  pending_approval?: ApprovalRequest | null;
+}
+
 export interface RunResult {
   run_id: number;
   dbos_workflow_id?: string | null;
@@ -179,6 +207,25 @@ const OrchestrationAPI = {
       url: `${API_PATH}/run/${id}`,
       method: "post",
       timeout: 120000,
+    });
+  },
+  startRun(id: number) {
+    return request<ApiResponse<StartRunResult>>({
+      url: `${API_PATH}/start/${id}`,
+      method: "post",
+    });
+  },
+  runStatus(runId: number) {
+    return request<ApiResponse<RunStatus>>({
+      url: `${API_PATH}/run/${runId}`,
+      method: "get",
+    });
+  },
+  approve(workflowId: string, data: { node_id: string; approved: boolean; comment?: string | null }) {
+    return request<ApiResponse<null>>({
+      url: `${API_PATH}/workflow/${encodeURIComponent(workflowId)}/approve`,
+      method: "post",
+      data,
     });
   },
   runs(id: number, params: Record<string, unknown>) {

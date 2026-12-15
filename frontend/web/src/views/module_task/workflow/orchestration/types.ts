@@ -22,6 +22,13 @@ export interface RunStatusMeta {
   type: "success" | "warning" | "danger" | "info";
 }
 
+export interface ApprovalRequest {
+  node_id: string;
+  label?: string | null;
+  description?: string | null;
+  timeout_seconds?: number | null;
+}
+
 export interface OrchNode {
   id: string;
   type: string;

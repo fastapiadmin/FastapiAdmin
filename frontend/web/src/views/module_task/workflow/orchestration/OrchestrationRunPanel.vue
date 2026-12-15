@@ -17,7 +17,21 @@
       <ElButton link :icon="Close" @click="emit('close')">收起</ElButton>
     </header>
 
-    <div v-if="running" class="orch-run__running">
+    <div v-if="running && pendingApproval" class="orch-run__approval">
+      <div>
+        <strong>{{ pendingApproval.label || "人工审批" }}</strong>
+        <p>{{ pendingApproval.description || "该节点正在等待审批，通过后流程会继续执行。" }}</p>
+      </div>
+      <div class="orch-run__approval-actions">
+        <ElButton type="primary" size="small" :loading="approving" @click="emit('approve', true)">
+          通过
+        </ElButton>
+        <ElButton type="danger" plain size="small" :loading="approving" @click="emit('approve', false)">
+          拒绝
+        </ElButton>
+      </div>
+    </div>
+    <div v-else-if="running" class="orch-run__running">
       <ElIcon class="is-loading"><Loading /></ElIcon>
       正在执行编排…
     </div>
@@ -52,7 +66,7 @@
 
 <script setup lang="ts">
 import { Close, Loading } from "@element-plus/icons-vue";
-import type { RunResult } from "@/api/module_task/orchestration";
+import type { ApprovalRequest, RunResult } from "@/api/module_task/orchestration";
 import type { RunStatusMeta } from "./types";
 
 defineOptions({ name: "OrchestrationRunPanel" });
@@ -65,12 +79,15 @@ defineProps<{
   error: string;
   output: string;
   statusMeta: RunStatusMeta;
+  pendingApproval?: ApprovalRequest | null;
+  approving?: boolean;
 }>();
 
 const emit = defineEmits<{
   close: [];
   focus: [id: string];
   "show-logs": [];
+  approve: [approved: boolean];
 }>();
 </script>
 
@@ -192,6 +209,35 @@ const emit = defineEmits<{
   white-space: pre-wrap;
   background: var(--fa-terminal-bg);
   border-radius: 9px;
+}
+
+.orch-run__approval {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--el-color-warning) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el-color-warning) 28%, transparent);
+  border-radius: 10px;
+}
+
+.orch-run__approval strong {
+  font-size: 12.5px;
+  color: var(--fa-text-1);
+}
+
+.orch-run__approval p {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--fa-text-2);
+}
+
+.orch-run__approval-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
 }
 
 .orch-run__error {

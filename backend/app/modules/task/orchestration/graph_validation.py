@@ -187,6 +187,15 @@ def validate_graph(graph: GraphSchema, *, strict: bool) -> list[str]:
             errors.append(f"开始节点「{node.data.label}」不能有入线")
         if node.type == "end" and outgoing:
             errors.append(f"结束节点「{node.data.label}」不能有出线")
+        if node.type == "approval":
+            params = node.data.params or {}
+            try:
+                timeout_seconds = int(params.get("timeout_seconds", 3600))
+            except (TypeError, ValueError):
+                errors.append(f"审批节点「{node.data.label}」的 timeout_seconds 必须是整数")
+            else:
+                if timeout_seconds < 1 or timeout_seconds > 86400:
+                    errors.append(f"审批节点「{node.data.label}」的 timeout_seconds 必须在 1–86400 之间")
         if node.type == "handler" and not (node.data.handler or "").strip():
             if strict:
                 errors.append(f"任务节点「{node.data.label}」未选择处理器")
@@ -231,15 +240,15 @@ def validate_graph(graph: GraphSchema, *, strict: bool) -> list[str]:
             errors.append("运行前必须且只能有一个开始节点")
         if not ends:
             errors.append("至少需要一个结束节点")
-        if not handlers:
-            errors.append("至少需要一个任务节点")
+        if not handlers and not any(node.type == "approval" for node in graph.nodes):
+            errors.append("至少需要一个任务节点或人工审批节点")
         if starts and not errors:
             reached = _reachable(graph, starts[0].id)
             for node in graph.nodes:
                 if node.id not in reached:
                     errors.append(f"节点「{node.data.label}」无法从开始节点到达")
             for node in graph.nodes:
-                if node.type in {"start", "handler", "condition"} and not _outgoing(graph.edges, node.id):
+                if node.type in {"start", "handler", "condition", "approval"} and not _outgoing(graph.edges, node.id):
                     errors.append(f"节点「{node.data.label}」没有后继节点")
 
     return errors

@@ -11,5 +11,5 @@ export const OPERATORS: Record<string, string> = {
 };
 
 export function nodeTypeLabel(kind: OrchestrationNodeKind) {
-  return { start: "开始", handler: "内置任务", condition: "条件判断", end: "结束" }[kind] || "节点";
+  return { start: "开始", handler: "内置任务", condition: "条件判断", approval: "人工审批", end: "结束" }[kind] || "节点";
 }

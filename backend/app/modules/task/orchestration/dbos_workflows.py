@@ -44,6 +44,7 @@ def _restore_auth(payload: dict[str, Any] | None):
 
 
 CANVAS_RESULT_EVENT = "canvas_result"
+APPROVAL_EVENT = "approval_request"
 
 
 @DBOS.step()
@@ -92,6 +93,7 @@ async def execute_node(
 async def execute_canvas(
     graph_data: dict[str, Any],
     auth_payload: dict[str, Any] | None = None,
+    run_id: int | None = None,
 ) -> dict[str, Any]:
     """按画布遍历并逐个调用 DBOS step。"""
     graph = GraphSchema.model_validate(graph_data)
@@ -145,7 +147,37 @@ async def execute_canvas(
         log_line(f"执行「{node.data.label}」")
         node_started_epoch = await workflow_clock()
         try:
-            if node.type == "condition":
+            if node.type == "approval":
+                params = dict(node.data.params or {})
+                try:
+                    timeout_seconds = int(params.get("timeout_seconds", 3600))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("审批超时必须是整数") from exc
+                if timeout_seconds < 1 or timeout_seconds > 86400:
+                    raise ValueError("审批超时必须在 1–86400 秒之间")
+                await DBOS.set_event_async(
+                    APPROVAL_EVENT,
+                    {
+                        "node_id": node.id,
+                        "label": node.data.label,
+                        "description": node.data.description or "",
+                        "timeout_seconds": timeout_seconds,
+                    },
+                )
+                try:
+                    decision = await DBOS.recv_async(
+                        topic=f"approval:{node.id}", timeout_seconds=timeout_seconds
+                    )
+                finally:
+                    await DBOS.set_event_async(APPROVAL_EVENT, None)
+                result["output"] = decision
+                if not isinstance(decision, dict) or not decision.get("approved"):
+                    raise RuntimeError("人工审批被拒绝")
+                result["status"] = "success"
+                log_line(f"「{node.data.label}」审批通过")
+                for edge in _outgoing(graph.edges, node.id):
+                    await visit(edge.target, decision)
+            elif node.type == "condition":
                 condition = node.data.condition
                 actual = _path_value(last_output, condition.field) if condition else None
                 matched = bool(condition and _condition_matches(actual, condition.value, condition.operator))
@@ -220,6 +252,9 @@ async def execute_canvas(
     # 供 wait_canvas_run 在同一次调用中取回完整节点结果。
     if status == "failed":
         await DBOS.set_event_async(CANVAS_RESULT_EVENT, encoded)
+    if run_id is not None:
+        await persist_canvas_run(run_id, encoded)
+    if status == "failed":
         raise RuntimeError(error or "画布运行失败")
     return encoded
 
@@ -263,6 +298,40 @@ def ensure_dbos_history_cleanup_schedule() -> None:
             }
         ]
     )
+
+
+@DBOS.step()
+async def persist_canvas_run(run_id: int, result: dict[str, Any]) -> None:
+    """把异步启动的最终结果写回业务运行记录。"""
+    from app.core.database import async_db_session
+    from app.modules.task.orchestration.model import OrchestrationModel, OrchestrationRunModel
+
+    def _dt(value: Any) -> datetime | None:
+        if isinstance(value, datetime):
+            return value
+        if not value:
+            return None
+        try:
+            return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+
+    async with async_db_session() as session, session.begin():
+        run = await session.get(OrchestrationRunModel, run_id)
+        if run is None:
+            return
+        run.status = str(result["status"])
+        run.node_results = result["nodes"]
+        run.logs = result["logs"]
+        run.error = result.get("error")
+        run.started_at = _dt(result.get("started_at"))
+        run.ended_at = _dt(result.get("ended_at"))
+        run.duration_ms = result.get("duration_ms")
+        orchestration = await session.get(OrchestrationModel, run.orchestration_id)
+        if orchestration is not None:
+            orchestration.last_run_id = run.id
+            orchestration.last_run_status = run.status
+            orchestration.last_run_at = run.ended_at
 
 
 @DBOS.workflow()
@@ -312,7 +381,35 @@ def cancel_dbos_workflow(workflow_id: str) -> None:
     DBOS.cancel_workflow(workflow_id)
 
 
-def start_canvas_run(graph_data: dict[str, Any], auth_payload: dict[str, Any] | None = None) -> str:
+def dbos_approval_request(workflow_id: str) -> dict[str, Any] | None:
+    """读取当前等待中的人工审批请求。"""
+    try:
+        data = DBOS.get_event(workflow_id, APPROVAL_EVENT, timeout_seconds=0)
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def send_approval_signal(
+    workflow_id: str,
+    node_id: str,
+    approved: bool,
+    comment: str | None = None,
+    operator: str | None = None,
+) -> None:
+    """向等待中的人工审批节点发送 DBOS Signal。"""
+    DBOS.send(
+        workflow_id,
+        {"approved": bool(approved), "comment": comment, "operator": operator},
+        topic=f"approval:{node_id}",
+    )
+
+
+def start_canvas_run(
+    graph_data: dict[str, Any],
+    auth_payload: dict[str, Any] | None = None,
+    run_id: int | None = None,
+) -> str:
     """异步启动一次画布，返回 DBOS workflow ID。
 
     通过数据库队列启动，由 DBOS 负责全局/单进程并发限制。
@@ -321,10 +418,10 @@ def start_canvas_run(graph_data: dict[str, Any], auth_payload: dict[str, Any] | 
 
     if settings.DBOS_CANVAS_QUEUE_NAME and settings.DBOS_CANVAS_QUEUE_NAME.strip():
         handle = DBOS.enqueue_workflow(
-            settings.DBOS_CANVAS_QUEUE_NAME, execute_canvas, graph_data, auth_payload
+            settings.DBOS_CANVAS_QUEUE_NAME, execute_canvas, graph_data, auth_payload, run_id
         )
     else:
-        handle = DBOS.start_workflow(execute_canvas, graph_data, auth_payload)
+        handle = DBOS.start_workflow(execute_canvas, graph_data, auth_payload, run_id)
     return str(handle.workflow_id)
 
 

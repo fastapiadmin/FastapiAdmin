@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.base_schema import BaseQueryParam, BaseSchema
 
-NodeType = Literal["start", "handler", "condition", "end"]
+NodeType = Literal["start", "handler", "condition", "approval", "end"]
 ConditionOperator = Literal["eq", "ne", "gt", "gte", "lt", "lte", "contains"]
 
 
@@ -135,6 +135,40 @@ class DBOSWorkflowStatusSchema(BaseModel):
     completed_at_epoch_ms: int | None = None
     error: str | None = None
     steps: list[DBOSWorkflowStepSchema] = Field(default_factory=list)
+
+
+class ApprovalRequestSchema(BaseModel):
+    node_id: str
+    label: str | None = None
+    description: str | None = None
+    timeout_seconds: int | None = None
+
+
+class OrchestrationStartSchema(BaseModel):
+    run_id: int
+    orchestration_id: int
+    dbos_workflow_id: str
+    status: str = "running"
+
+
+class OrchestrationRunStatusSchema(BaseModel):
+    run_id: int
+    orchestration_id: int
+    status: str
+    duration_ms: int | None = None
+    dbos_workflow_id: str | None = None
+    nodes: list[RunNodeResultSchema] = Field(default_factory=list)
+    logs: list[str] = Field(default_factory=list)
+    error: str | None = None
+    started_at: Any = None
+    ended_at: Any = None
+    pending_approval: ApprovalRequestSchema | None = None
+
+
+class ApprovalSignalSchema(BaseModel):
+    node_id: str = Field(..., min_length=1, max_length=64)
+    approved: bool
+    comment: str | None = Field(default=None, max_length=500)
 
 
 class OrchestrationRunResultSchema(BaseModel):

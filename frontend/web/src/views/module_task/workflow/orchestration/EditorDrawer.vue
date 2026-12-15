@@ -63,9 +63,12 @@
         :error="runError"
         :output="runOutput"
         :status-meta="runStatusMeta"
+        :pending-approval="pendingApproval"
+        :approving="approving"
         @close="runOpen = false"
         @focus="focusRunNode"
         @show-logs="showRunLogs"
+        @approve="handleApprove"
       />
 
       <OrchestrationSettingsDialog
@@ -81,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { confirmAction } from "@/hooks/core/useConfirm";
 import { MarkerType, useVueFlow } from "@vue-flow/core";
@@ -94,6 +97,7 @@ import OrchestrationAPI, {
   type OrchestrationDetail,
   type OrchestrationGraph,
   type RunResult,
+  type RunStatus,
 } from "@/api/module_task/orchestration";
 import { useAuth } from "@/hooks/core/useAuth";
 import OrchestrationToolbar from "./OrchestrationToolbar.vue";
@@ -153,6 +157,10 @@ const runResult = ref<RunResult | null>(null);
 const runError = ref("");
 const runFocus = ref("");
 const runLogs = ref(false);
+const pendingApproval = ref<import("@/api/module_task/orchestration").ApprovalRequest | null>(null);
+const approving = ref(false);
+const runWorkflowId = ref<string | null>(null);
+let runPollTimer: number | undefined;
 
 const selectedNode = computed(() => nodes.value.find((node) => node.id === selectedId.value));
 const selectedSpec = computed(() =>
@@ -206,6 +214,13 @@ const paletteGroups = computed(() => {
           condition: { field: "status", operator: "eq" as ConditionOperator, value: "200" },
         },
         {
+          kind: "approval",
+          label: "人工审批",
+          description: "暂停等待审批后继续",
+          icon: "ri:user-follow-line",
+          params: { timeout_seconds: 3600 },
+        },
+        {
           kind: "end",
           label: "结束",
           description: "流程终点",
@@ -229,6 +244,7 @@ const lastRunTag = computed<{ label: string; type: "success" | "danger" | "info"
 });
 
 const runStatusMeta = computed(() => {
+  if (pendingApproval.value) return { label: "待审批", type: "warning" as const };
   if (running.value) return { label: "运行中", type: "warning" as const };
   if (runResult.value?.status === "success") return { label: "成功", type: "success" as const };
   if (runResult.value?.status === "failed") return { label: "失败", type: "danger" as const };
@@ -454,6 +470,21 @@ function makeConditionNode(
   };
 }
 
+function makeApprovalNode(position: { x: number; y: number }): OrchNode {
+  return {
+    id: uid("approval"),
+    type: "approval",
+    position,
+    data: {
+      kind: "approval",
+      label: "人工审批",
+      params: { timeout_seconds: 3600 },
+      description: "流程在这里暂停，等待审批人提交通过或拒绝。",
+      icon: "ri:user-follow-line",
+    },
+  };
+}
+
 function makeEdge(source: string, target: string, sourceHandle?: string | null): OrchEdge {
   return {
     id: uid("edge"),
@@ -531,6 +562,11 @@ function createNodeFromPalette(
     return makeEnd(position);
   }
   if (item.kind === "condition") return makeConditionNode(position, item.condition);
+  if (item.kind === "approval") {
+    const node = makeApprovalNode(position);
+    node.data.params = { ...node.data.params, ...(item.params || {}) };
+    return node;
+  }
   const spec = handlers.value.find((entry) => entry.key === item.handler);
   if (!spec) return null;
   return makeHandlerNode(spec, position, undefined, item.params);
@@ -683,7 +719,8 @@ function localValidate(graph: OrchestrationGraph, strict: boolean): string[] {
   if (strict) {
     if (starts.length !== 1) errors.push("运行前必须有一个开始节点");
     if (!ends.length) errors.push("运行前必须有结束节点");
-    if (!handlers.length) errors.push("至少需要一个内置任务节点");
+    if (!handlers.length && !graph.nodes.some((node) => node.type === "approval"))
+      errors.push("至少需要一个内置任务节点或人工审批节点");
     for (const node of graph.nodes) {
       if (node.type === "handler" && !node.data.handler)
         errors.push(`「${node.data.label}」未选择内置任务`);
@@ -753,6 +790,9 @@ async function run() {
   runError.value = "";
   runFocus.value = "";
   runLogs.value = false;
+  pendingApproval.value = null;
+  approving.value = false;
+  runWorkflowId.value = null;
   for (const node of nodes.value) {
     node.data.status = "pending";
     node.data.output = undefined;
@@ -761,21 +801,94 @@ async function run() {
   }
   for (const edge of edges.value) edge.animated = true;
   try {
-    const res = await OrchestrationAPI.run(flowId.value);
-    runResult.value = res.data.data;
-    lastRunStatus.value = res.data.data.status;
-    applyRunResult(res.data.data);
-    const failed = res.data.data.nodes.find((node) => node.status === "failed");
-    const withOutput = res.data.data.nodes.find(
-      (node) => node.output !== null && node.output !== undefined
-    );
-    runFocus.value = failed?.id || withOutput?.id || res.data.data.nodes[0]?.id || "";
-    ElMessage.success(res.data.data.status === "success" ? "编排运行成功" : "编排运行失败");
+    if (nodes.value.some((node) => node.data.kind === "approval")) {
+      await runAsync();
+    } else {
+      await runSync();
+    }
   } catch (error) {
     runError.value = error instanceof Error ? error.message : "运行失败";
   } finally {
     running.value = false;
+    pendingApproval.value = null;
     for (const edge of edges.value) edge.animated = false;
+    stopRunPolling();
+  }
+}
+
+async function runSync() {
+  const res = await OrchestrationAPI.run(flowId.value!);
+  acceptRunResult(res.data.data);
+  ElMessage.success(res.data.data.status === "success" ? "编排运行成功" : "编排运行失败");
+}
+
+async function runAsync() {
+  const res = await OrchestrationAPI.startRun(flowId.value!);
+  runWorkflowId.value = res.data.data.dbos_workflow_id;
+  await pollRunStatus(res.data.data.run_id);
+}
+
+async function pollRunStatus(runId: number) {
+  while (running.value) {
+    const res = await OrchestrationAPI.runStatus(runId);
+    const data = res.data.data;
+    pendingApproval.value = data.pending_approval || null;
+    if (data.status !== "running") {
+      const result: RunResult = {
+        run_id: data.run_id,
+        orchestration_id: data.orchestration_id,
+        status: data.status === "success" ? "success" : "failed",
+        duration_ms: data.duration_ms || 0,
+        dbos_workflow_id: data.dbos_workflow_id,
+        nodes: data.nodes,
+        logs: data.logs,
+        error: data.error,
+        started_at: data.started_at,
+        ended_at: data.ended_at,
+      };
+      acceptRunResult(result);
+      ElMessage.success(result.status === "success" ? "编排运行成功" : "编排运行失败");
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      runPollTimer = window.setTimeout(resolve, 1000);
+    });
+  }
+}
+
+function acceptRunResult(result: RunResult) {
+  runResult.value = result;
+  lastRunStatus.value = result.status;
+  applyRunResult(result);
+  const failed = result.nodes.find((node) => node.status === "failed");
+  const withOutput = result.nodes.find(
+    (node) => node.output !== null && node.output !== undefined
+  );
+  runFocus.value = failed?.id || withOutput?.id || result.nodes[0]?.id || "";
+}
+
+async function handleApprove(approved: boolean) {
+  const item = pendingApproval.value;
+  if (!item || !runWorkflowId.value || approving.value) return;
+  approving.value = true;
+  try {
+    await OrchestrationAPI.approve(runWorkflowId.value, {
+      node_id: item.node_id,
+      approved,
+    });
+    pendingApproval.value = null;
+    ElMessage.success(approved ? "已提交通过" : "已提交拒绝");
+  } catch (error) {
+    runError.value = error instanceof Error ? error.message : "提交审批失败";
+  } finally {
+    approving.value = false;
+  }
+}
+
+function stopRunPolling() {
+  if (runPollTimer) {
+    window.clearTimeout(runPollTimer);
+    runPollTimer = undefined;
   }
 }
 
@@ -862,6 +975,10 @@ async function handleBeforeClose(done: () => void) {
     // 继续编辑
   }
 }
+
+onBeforeUnmount(() => {
+  stopRunPolling();
+});
 
 onMounted(() => {
   void boot();

@@ -7,7 +7,7 @@
   >
     <Handle v-if="kind !== 'start'" type="target" :position="Position.Left" class="onode__handle" />
     <Handle
-      v-if="kind === 'start' || kind === 'handler'"
+      v-if="kind === 'start' || kind === 'handler' || kind === 'approval'"
       type="source"
       :position="Position.Right"
       class="onode__handle"
@@ -69,7 +69,7 @@ const kind = computed(() => props.data.kind);
 const status = computed(() => props.data.status);
 const fallbackLabel = computed(
   () =>
-    ({ start: "开始", handler: "任务", condition: "条件判断", end: "结束" })[kind.value] || "节点"
+    ({ start: "开始", handler: "任务", condition: "条件判断", approval: "人工审批", end: "结束" })[kind.value] || "节点"
 );
 
 const icon = computed(() => nodeIcon(props.data));
@@ -78,6 +78,7 @@ const subtitle = computed(() => {
   if (kind.value === "start") return "手动触发";
   if (kind.value === "end") return "流程结束";
   if (kind.value === "condition") return "按结果选择分支";
+  if (kind.value === "approval") return "等待人工审批";
   return props.data.handlerLabel || props.data.handler || "内置任务";
 });
 
