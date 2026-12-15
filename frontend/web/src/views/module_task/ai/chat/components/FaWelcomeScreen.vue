@@ -4,11 +4,24 @@
       <div class="ai-logo">
         <ElIcon size="56"><ChatDotRound /></ElIcon>
       </div>
-      <p class="welcome-eyebrow">FA ASSISTANT</p>
-      <h1>FA 助手，我帮你</h1>
+      <p class="welcome-eyebrow">FASTAPIADMIN INTERNAL WORKBENCH</p>
+      <h1>项目 AI 工作台</h1>
       <p class="welcome-subtitle">
-        今天帮你做些什么？可以对话、分析、写代码，也可以把重复工作交给任务流。
+        面向 FastapiAdmin 内部团队：一句话交代任务，AI 结合项目工具、知识库和流程能力完成开发、运维与自动化。
       </p>
+
+      <div class="mode-tabs" aria-label="工作模式">
+        <button
+          v-for="option in modeOptions"
+          :key="option.value"
+          type="button"
+          class="mode-tab"
+          :class="{ 'is-active': mode === option.value }"
+          @click="emit('update:mode', option.value)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
 
       <div class="capability-tabs" aria-label="能力分类">
         <button
@@ -47,49 +60,138 @@
 
 <script setup lang="ts">
 import { ChatDotRound } from "@element-plus/icons-vue";
+import type { ChatMode } from "../types";
 
 defineOptions({ name: "FaWelcomeScreen" });
 
+const props = withDefaults(defineProps<{ mode: ChatMode }>(), { mode: "project" });
+
 interface Emits {
   (e: "prompt-click", prompt: string): void;
+  (e: "update:mode", value: ChatMode): void;
 }
 
 const emit = defineEmits<Emits>();
 
-const categories = [
-  { label: "文档处理", icon: "ri:file-text-line", prompt: "帮我整理一份结构清晰的工作文档" },
-  { label: "数据分析", icon: "ri:bar-chart-2-line", prompt: "帮我分析一组业务数据并给出结论" },
-  { label: "代码开发", icon: "ri:code-s-slash-line", prompt: "帮我设计并实现一个功能模块" },
-  { label: "流程自动化", icon: "ri:flow-chart", prompt: "帮我设计一个可以自动执行的业务流程" },
-  { label: "任务协作", icon: "ri:task-line", prompt: "帮我拆解一个复杂任务并制定执行计划" },
+const modeOptions: Array<{ value: ChatMode; label: string }> = [
+  { value: "project", label: "项目开发" },
+  { value: "ops", label: "系统运维" },
+  { value: "automation", label: "流程自动化" },
 ];
 
-const promptCards = [
+const MODE_CONTENT: Record<
+  ChatMode,
   {
-    title: "系统介绍",
-    body: "快速了解 FastApiAdmin 能做什么",
-    prompt: "请介绍一下FastApiAdmin系统",
-    icon: "ri:book-open-line",
+    categories: Array<{ label: string; icon: string; prompt: string }>;
+    cards: Array<{ title: string; body: string; prompt: string; icon: string }>;
+  }
+> = {
+  project: {
+    categories: [
+      { label: "模块开发", icon: "ri:code-box-line", prompt: "帮我按项目约定设计并实现一个后台模块" },
+      { label: "流程排障", icon: "ri:bug-line", prompt: "帮我排查最近一次流程编排失败的原因" },
+      { label: "数据库迁移", icon: "ri:database-2-line", prompt: "帮我检查当前模型变更并设计数据库迁移" },
+      { label: "权限菜单", icon: "ri:shield-user-line", prompt: "这个功能需要哪些菜单、按钮权限和数据权限？" },
+    ],
+    cards: [
+      {
+        title: "新增 CRUD 模块",
+        body: "按 FastapiAdmin 约定生成后端和 Web 页面",
+        prompt: "如何在 FastapiAdmin 中新增一个完整的 CRUD 模块？请按项目约定给出步骤和文件位置。",
+        icon: "ri:add-box-line",
+      },
+      {
+        title: "流程编排排查",
+        body: "检查 DBOS workflow、节点日志和失败状态",
+        prompt: "帮我排查流程编排运行失败的问题，先说明应该检查哪些证据，再给出定位步骤。",
+        icon: "ri:flow-chart",
+      },
+      {
+        title: "数据库迁移",
+        body: "对照模型变更生成并验证 Alembic 迁移",
+        prompt: "请检查当前项目的数据库模型变更，说明如何生成、验证和回滚 Alembic 迁移。",
+        icon: "ri:database-2-line",
+      },
+      {
+        title: "权限设计",
+        body: "补齐菜单、按钮权限和数据范围",
+        prompt: "新增一个后台功能时，FastapiAdmin 的菜单、按钮权限和数据权限应该如何设计？",
+        icon: "ri:shield-check-line",
+      },
+    ],
   },
-  {
-    title: "开发指导",
-    body: "在系统中创建一个新的业务模块",
-    prompt: "如何在系统中创建新的模块？",
-    icon: "ri:code-box-line",
+  ops: {
+    categories: [
+      { label: "DBOS 状态", icon: "ri:flow-chart", prompt: "检查当前 DBOS 队列、定时任务和运行状态" },
+      { label: "日志分析", icon: "ri:file-search-line", prompt: "分析最近的操作日志和错误日志" },
+      { label: "服务器健康", icon: "ri:server-line", prompt: "检查服务器、PostgreSQL、Redis 当前健康状态" },
+      { label: "部署巡检", icon: "ri:rocket-line", prompt: "生成上线前和上线后的检查清单" },
+    ],
+    cards: [
+      {
+        title: "DBOS 运行状况",
+        body: "队列、调度、待审批和运行记录",
+        prompt: "请检查 FastapiAdmin 当前的 DBOS 队列、定时任务、待审批和运行记录情况，并指出异常。",
+        icon: "ri:flow-chart",
+      },
+      {
+        title: "生产巡检",
+        body: "服务、数据库、Redis 和调度器",
+        prompt: "请给出 FastapiAdmin 生产环境巡检步骤和必须核对的指标。",
+        icon: "ri:server-line",
+      },
+      {
+        title: "错误日志定位",
+        body: "从日志中找异常并给出最小修复建议",
+        prompt: "帮我分析最近的后端错误日志，先提出需要查看的证据，再给出排查结论。",
+        icon: "ri:error-warning-line",
+      },
+      {
+        title: "发布回滚",
+        body: "评估改动影响并准备回滚方案",
+        prompt: "准备一次 FastapiAdmin 发布时，如何设计发布前检查、灰度验证和回滚步骤？",
+        icon: "ri:rewind-line",
+      },
+    ],
   },
-  {
-    title: "权限管理",
-    body: "理解角色、菜单与数据权限的关系",
-    prompt: "系统的权限管理是如何工作的？",
-    icon: "ri:shield-user-line",
+  automation: {
+    categories: [
+      { label: "人工审批", icon: "ri:user-follow-line", prompt: "帮我设计一个带人工审批的流程" },
+      { label: "定时任务", icon: "ri:calendar-check-line", prompt: "帮我设计一个 DBOS 定时任务" },
+      { label: "AI 工作流", icon: "ri:magic-line", prompt: "帮我设计一个多步骤 AI 工作流" },
+      { label: "技能/MCP", icon: "ri:puzzle-line", prompt: "什么时候应该使用技能和 MCP？" },
+    ],
+    cards: [
+      {
+        title: "审批流程",
+        body: "人工审批节点、通过/拒绝、超时和审批记录",
+        prompt: "请帮我在 FastapiAdmin 中设计一个需要人工审批的任务流程，说明节点、超时和失败处理。",
+        icon: "ri:user-follow-line",
+      },
+      {
+        title: "定时调度",
+        body: "Cron、DBOS schedule 和失败重试",
+        prompt: "如何在 FastapiAdmin 中创建一个可靠的 DBOS 定时任务？请说明 Cron、重试和日志要求。",
+        icon: "ri:calendar-check-line",
+      },
+      {
+        title: "AI 工作流",
+        body: "把多步 AI 任务串成可复用流程",
+        prompt: "帮我设计一个 AI 工作流，包含输入、多个步骤、失败重试和结果输出。",
+        icon: "ri:magic-line",
+      },
+      {
+        title: "技能与连接器",
+        body: "判断该用技能还是 MCP",
+        prompt: "FastapiAdmin 中的技能、MCP 和外置工具应该如何选择？请结合项目场景说明。",
+        icon: "ri:puzzle-line",
+      },
+    ],
   },
-  {
-    title: "性能优化",
-    body: "定位瓶颈并制定优化方案",
-    prompt: "如何优化系统的性能？",
-    icon: "ri:speed-up-line",
-  },
-];
+};
+
+const categories = computed(() => MODE_CONTENT[props.mode].categories);
+const promptCards = computed(() => MODE_CONTENT[props.mode].cards);
 
 function handlePromptClick(prompt: string) {
   emit("prompt-click", prompt);
@@ -175,6 +277,33 @@ function handlePromptClick(prompt: string) {
     background: color-mix(in srgb, var(--el-color-primary) 8%, var(--el-fill-color-light));
     border-color: color-mix(in srgb, var(--el-color-primary) 30%, var(--el-border-color-lighter));
   }
+}
+
+.mode-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 18px;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+}
+
+.mode-tab {
+  padding: 7px 16px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+}
+
+.mode-tab.is-active {
+  font-weight: 600;
+  color: var(--el-color-primary);
+  background: var(--el-bg-color);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
 .suggestion-list {
@@ -311,7 +440,34 @@ function handlePromptClick(prompt: string) {
     margin-bottom: 12px;
   }
 
-  .suggestion-list {
+  .mode-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 18px;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+}
+
+.mode-tab {
+  padding: 7px 16px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+}
+
+.mode-tab.is-active {
+  font-weight: 600;
+  color: var(--el-color-primary);
+  background: var(--el-bg-color);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.suggestion-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }

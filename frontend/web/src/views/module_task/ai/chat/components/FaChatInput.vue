@@ -27,6 +27,16 @@
         </ElForm>
         <div class="input-footer">
           <div class="input-footer-left">
+            <ElSelect
+              :model-value="mode"
+              size="small"
+              class="mode-select"
+              @update:model-value="(value: ChatMode) => emit('update:mode', value)"
+            >
+              <ElOption label="项目开发" value="project" />
+              <ElOption label="系统运维" value="ops" />
+              <ElOption label="流程自动化" value="automation" />
+            </ElSelect>
             <ElDropdown
               trigger="click"
               placement="top-start"
@@ -150,7 +160,7 @@ import {
   Setting,
 } from "@element-plus/icons-vue";
 import type { UploadFile } from "element-plus";
-import type { UploadedFile } from "../types";
+import type { ChatMode, UploadedFile } from "../types";
 import AiChatAPI, {
   type AiModelConfigItem,
   type AiModelConfigList,
@@ -160,6 +170,7 @@ interface Props {
   disabled?: boolean;
   sending?: boolean;
   isConnected?: boolean;
+  mode: ChatMode;
 }
 
 interface Emits {
@@ -167,6 +178,7 @@ interface Emits {
   (e: "stop"): void;
   (e: "model-changed"): void;
   (e: "open-config"): void;
+  (e: "update:mode", value: ChatMode): void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -535,7 +547,11 @@ const chatInputStyle: CSSProperties = {
     }
   }
 
-  &.chat-input--disabled .input-wrapper .input-container {
+  &.mode-select {
+  width: 106px;
+}
+
+.chat-input--disabled .input-wrapper .input-container {
     opacity: 0.72;
     filter: grayscale(0.06);
 

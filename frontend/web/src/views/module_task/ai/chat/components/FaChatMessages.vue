@@ -1,6 +1,11 @@
 <template>
   <ElScrollbar ref="messagesContainer" class="chat-messages">
-    <WelcomeScreen v-if="messages.length === 0" @prompt-click="handlePromptClick" />
+    <WelcomeScreen
+      v-if="messages.length === 0"
+      :mode="mode"
+      @prompt-click="handlePromptClick"
+      @update:mode="emit('update:mode', $event)"
+    />
     <div v-else class="messages-list">
       <FaMessageItem
         v-for="message in messages"
@@ -18,16 +23,18 @@
 <script setup lang="ts">
 import WelcomeScreen from "./FaWelcomeScreen.vue";
 import FaMessageItem from "./FaMessageItem.vue";
-import type { ChatMessage } from "../types";
+import type { ChatMessage, ChatMode } from "../types";
 
 interface Props {
   messages: ChatMessage[];
   error: string;
+  mode: ChatMode;
 }
 
 interface Emits {
   (e: "prompt-click", prompt: string): void;
   (e: "error-close"): void;
+  (e: "update:mode", value: ChatMode): void;
 }
 
 const props = defineProps<Props>();

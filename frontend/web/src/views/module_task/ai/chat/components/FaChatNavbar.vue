@@ -17,7 +17,7 @@
           class="size-6"
         />
       </button>
-      <span v-if="showTitle" class="navbar-title">FA 助手</span>
+      <span v-if="showTitle" class="navbar-title">项目 AI 工作台</span>
     </div>
 
     <div class="navbar-right fa-button-flat">

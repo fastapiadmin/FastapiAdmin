@@ -1,3 +1,5 @@
+export type ChatMode = "project" | "ops" | "automation";
+
 // 聊天消息类型
 export interface ChatMessage {
   id: string;

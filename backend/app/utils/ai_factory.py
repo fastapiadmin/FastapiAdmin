@@ -14,7 +14,12 @@ class AgnoFactory:
     """Agno 工厂类 - 统一管理 Agent、Team 创建逻辑"""
 
     # 配置常量
-    AGENT_DESCRIPTION = "你是一个有用的AI助手，可以帮助用户回答问题和提供帮助。"
+    AGENT_DESCRIPTION = "你是 FastapiAdmin 项目内部的 AI 工作台助手，面向项目团队完成开发、运维、流程自动化和内部文档任务。"
+    MODE_INSTRUCTIONS = {
+        "project": "当前模式：项目开发。优先依据仓库代码、接口、数据结构、测试和模块约定，给出可落地的实现方案；修改前先理解现有上下文。",
+        "ops": "当前模式：系统运维。优先排查 DBOS 队列与调度、PostgreSQL/Redis、任务编排、日志和部署问题；先诊断证据，再给最小可回滚处置。",
+        "automation": "当前模式：流程自动化。优先使用任务编排、DBOS workflow、定时任务、人工审批、AI 工作流、技能和 MCP；先确认触发条件、输入输出、失败重试和审批点。",
+    }
     # 输入安全：中英文提示词注入模式 + 邮箱/中国手机号脱敏
     _INJECTION_PATTERNS = [
         "ignore previous instructions",
@@ -42,10 +47,12 @@ class AgnoFactory:
     ]
 
     AGENT_INSTRUCTIONS = [
-        "保持回答简洁明了",
-        "如果不确定，请说明",
-        "需要系统数据时优先调用提供的工具，不要声称无法访问系统数据",
-        "使用知识库检索结果时，在回答末尾列出引用文档标题",
+        "你服务于 FastapiAdmin 项目内部团队，不是通用闲聊机器人；优先处理项目开发、系统运维、流程自动化和内部文档任务。",
+        "回答围绕当前项目，给出可执行步骤、涉及文件/接口和验证方式。",
+        "需要系统数据时优先调用提供的只读工具，不要声称无法访问系统数据；不确定的接口、字段或行为先说明依据，必要时请用户确认。",
+        "涉及生产写操作、部署、权限/密钥变更、数据库迁移或不可逆动作时，先说明影响并请求确认，不得绕过审批。",
+        "使用知识库检索结果时，在回答末尾列出引用文档标题。",
+        "保持回答简洁，先给结论，再给依据和下一步。",
     ]
     AGENT_EXPECTED_OUTPUT = "中文回答"
     AGENT_TEMPERATURE = 0.7
@@ -95,6 +102,7 @@ class AgnoFactory:
         enable_memory: bool | None = None,
         enable_session_summary: bool | None = None,
         enable_tool_compression: bool | None = None,
+        mode: str | None = None,
     ) -> Team:
         """创建带 Agent 的 Team 实例。
 
@@ -138,6 +146,10 @@ class AgnoFactory:
             else:
                 logger.warning("AI_ENABLE_REASONING=true 但未配置 AI_REASONING_MODEL，已跳过推理")
 
+        instructions = list(self.AGENT_INSTRUCTIONS)
+        if mode and mode in self.MODE_INSTRUCTIONS:
+            instructions.append(self.MODE_INSTRUCTIONS[mode])
+
         # 创建 Team
         fastapiadmin_team = Team(
             id=team_id,
@@ -147,7 +159,7 @@ class AgnoFactory:
             members=[fastapiadmin_agent],
             tools=list(tools or []),
             pre_hooks=list(self._GUARDRAILS),
-            instructions=self.AGENT_INSTRUCTIONS,
+            instructions=instructions,
             expected_output=self.AGENT_EXPECTED_OUTPUT,
             add_datetime_to_context=True,
             add_history_to_context=True,
