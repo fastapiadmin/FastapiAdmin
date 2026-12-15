@@ -36,6 +36,10 @@
             @toggle-sidebar="toggleSidebar"
           >
             <template #actions>
+              <ElButton text @click="templateVisible = true">
+                <FaSvgIcon icon="ri:file-list-3-line" />
+                模板
+              </ElButton>
               <ElButton text @click="taskCenterVisible = true">
                 <FaSvgIcon icon="ri:task-line" />
                 任务
@@ -65,6 +69,7 @@
         </div>
         <div class="chat-footer">
           <FaChatInput
+            ref="chatInputRef"
             :disabled="!isConnected"
             :sending="sending"
             :is-connected="isConnected"
@@ -84,6 +89,7 @@
       v-model="taskCenterVisible"
       @open-session="handleOpenTaskSession"
     />
+    <FaAiTemplateDrawer v-model="templateVisible" @use-template="handleUseTemplate" />
   </div>
 </template>
 
@@ -110,6 +116,8 @@ import FaChatInput from "./components/FaChatInput.vue";
 import FaAiModelConfigPanel from "./components/FaAiModelConfigPanel.vue";
 import FaAiWorkspaceDrawer from "./components/FaAiWorkspaceDrawer.vue";
 import FaAiTaskCenterDrawer from "./components/FaAiTaskCenterDrawer.vue";
+import FaAiTemplateDrawer from "./components/FaAiTemplateDrawer.vue";
+import type { AiTemplate } from "./templates";
 
 const props = withDefaults(defineProps<{ standalone?: boolean }>(), { standalone: false });
 const sidebarWidth = computed(() => (props.standalone ? 280 : 220));
@@ -119,6 +127,7 @@ const messages = ref<ChatMessage[]>([]);
 const chatMode = ref<ChatMode>("project");
 const workspaceVisible = ref(false);
 const taskCenterVisible = ref(false);
+const templateVisible = ref(false);
 const sending = ref(false);
 // 是否启用 AI 只读工具（默认关闭：不改变原有对话行为）
 const isConnected = ref(false);
@@ -145,6 +154,7 @@ const configDrawerVisible = ref(false);
 
 // Refs
 const chatMessagesRef = ref<{ scrollToBottom: () => void }>();
+const chatInputRef = ref<{ setInput: (value: string) => void }>();
 const sidebarRef = ref<{ loadSessions: () => void }>();
 
 // WebSocket
@@ -441,6 +451,12 @@ const handleSelectSession = async (session: ChatSession) => {
 
 function handleOpenTaskSession(sessionId: string) {
   void loadSessionById(sessionId);
+}
+
+function handleUseTemplate(template: AiTemplate, mode: ChatMode) {
+  chatMode.value = mode;
+  chatInputRef.value?.setInput(template.prompt);
+  ElMessage.success("模板已填入输入框");
 }
 
 const handleNewSession = () => {
