@@ -23,10 +23,23 @@
         <p>{{ pendingApproval.description || "该节点正在等待审批，通过后流程会继续执行。" }}</p>
       </div>
       <div class="orch-run__approval-actions">
-        <ElButton type="primary" size="small" :loading="approving" @click="emit('approve', true)">
+        <ElButton
+          v-hasPerm="['module_task:workflow:approve']"
+          type="primary"
+          size="small"
+          :loading="approving"
+          @click="emit('approve', true)"
+        >
           通过
         </ElButton>
-        <ElButton type="danger" plain size="small" :loading="approving" @click="emit('approve', false)">
+        <ElButton
+          v-hasPerm="['module_task:workflow:approve']"
+          type="danger"
+          plain
+          size="small"
+          :loading="approving"
+          @click="emit('approve', false)"
+        >
           拒绝
         </ElButton>
       </div>

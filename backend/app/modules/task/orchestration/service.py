@@ -11,11 +11,12 @@ from app.core.base_schema import AuthSchema, PageResultSchema
 from app.core.exceptions import CustomException
 
 from .graph_validation import GraphValidationError, validate_graph
-from .model import OrchestrationModel, OrchestrationRunModel
+from .model import OrchestrationApprovalModel, OrchestrationModel, OrchestrationRunModel
 from .schema import (
     ApprovalRequestSchema,
     ApprovalSignalSchema,
     GraphSchema,
+    OrchestrationApprovalRecordSchema,
     OrchestrationCreateSchema,
     OrchestrationDetailSchema,
     OrchestrationListItemSchema,
@@ -339,8 +340,8 @@ class OrchestrationService:
         return result
 
     async def approve(self, workflow_id: str, data: ApprovalSignalSchema) -> None:
-        """向人工审批节点发送通过/拒绝 Signal。"""
-        from .dbos_workflows import dbos_workflow_status, send_approval_signal
+        """向人工审批节点发送通过/拒绝 Signal，并记录审批决定。"""
+        from .dbos_workflows import dbos_approval_request, dbos_workflow_status, send_approval_signal
 
         status = await asyncio.to_thread(dbos_workflow_status, workflow_id)
         if status is None:
@@ -352,6 +353,9 @@ class OrchestrationService:
             "MAX_RECOVERY_ATTEMPTS_EXCEEDED",
         }:
             raise CustomException(msg="DBOS workflow 已结束，不能再审批")
+        pending = await asyncio.to_thread(dbos_approval_request, workflow_id)
+        if not pending or str(pending.get("node_id", "")) != data.node_id:
+            raise CustomException(msg="当前审批请求不存在或已处理")
         operator = self.auth.user.username if self.auth.user else None
         await asyncio.to_thread(
             send_approval_signal,
@@ -361,6 +365,56 @@ class OrchestrationService:
             data.comment,
             operator,
         )
+        run = await self.db.scalar(
+            select(OrchestrationRunModel)
+            .where(OrchestrationRunModel.dbos_workflow_id == workflow_id)
+            .order_by(OrchestrationRunModel.id.desc())
+            .limit(1)
+        )
+        self.db.add(
+            OrchestrationApprovalModel(
+                orchestration_id=run.orchestration_id if run else None,
+                orchestration_name=run.orchestration_name if run else None,
+                run_id=run.id if run else None,
+                dbos_workflow_id=workflow_id,
+                node_id=data.node_id,
+                node_label=pending.get("label"),
+                approved=bool(data.approved),
+                comment=data.comment,
+                operator_id=self.uid or None,
+                operator_name=operator,
+                decided_at=datetime.now(UTC),
+            )
+        )
+        await self.db.flush()
+
+    async def approval_history(
+        self, page_no: int, page_size: int
+    ) -> PageResultSchema[OrchestrationApprovalRecordSchema]:
+        """分页查询审批决定记录。"""
+        conditions = [OrchestrationApprovalModel.is_deleted.is_(False)]
+        total = (
+            await self.db.scalar(
+                select(func.count()).select_from(OrchestrationApprovalModel).where(*conditions)
+            )
+            or 0
+        )
+        rows = (
+            await self.db.scalars(
+                select(OrchestrationApprovalModel)
+                .where(*conditions)
+                .order_by(OrchestrationApprovalModel.id.desc())
+                .offset((page_no - 1) * page_size)
+                .limit(page_size)
+            )
+        ).all()
+        return PageResultSchema(
+            items=[OrchestrationApprovalRecordSchema.model_validate(row) for row in rows],
+            total=total,
+            page_no=page_no,
+            page_size=page_size,
+        )
+
 
     async def workflow_status(self, workflow_id: str) -> dict:
         from .dbos_workflows import dbos_workflow_status

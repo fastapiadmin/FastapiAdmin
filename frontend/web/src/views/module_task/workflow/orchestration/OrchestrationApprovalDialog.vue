@@ -35,7 +35,7 @@
         />
         <div class="orch-approval__actions">
           <ElButton
-            v-hasPerm="['module_task:workflow:execute']"
+            v-hasPerm="['module_task:workflow:approve']"
             type="primary"
             size="small"
             :loading="acting === item.run_id"
@@ -44,7 +44,7 @@
             通过
           </ElButton>
           <ElButton
-            v-hasPerm="['module_task:workflow:execute']"
+            v-hasPerm="['module_task:workflow:approve']"
             type="danger"
             plain
             size="small"

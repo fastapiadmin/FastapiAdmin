@@ -146,6 +146,21 @@ export interface PendingApproval {
   timeout_seconds?: number | null;
 }
 
+export interface ApprovalRecord {
+  id: number;
+  orchestration_id?: number | null;
+  orchestration_name?: string | null;
+  run_id?: number | null;
+  dbos_workflow_id: string;
+  node_id: string;
+  node_label?: string | null;
+  approved: boolean;
+  comment?: string | null;
+  operator_id?: number | null;
+  operator_name?: string | null;
+  decided_at?: string | null;
+}
+
 export interface StartRunResult {
   run_id: number;
   orchestration_id: number;
@@ -231,6 +246,13 @@ const OrchestrationAPI = {
     return request<ApiResponse<PendingApproval[]>>({
       url: `${API_PATH}/approvals/pending`,
       method: "get",
+    });
+  },
+  approvalHistory(params: Record<string, unknown>) {
+    return request<ApiResponse<PageResult<ApprovalRecord>>>({
+      url: `${API_PATH}/approvals/history`,
+      method: "get",
+      params,
     });
   },
   runStatus(runId: number) {

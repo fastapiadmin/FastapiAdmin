@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base_model import JSONType, ModelMixin
@@ -38,3 +38,22 @@ class OrchestrationRunModel(ModelMixin):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, comment="结束时间")
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True, comment="耗时毫秒")
     dbos_workflow_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True, comment="DBOS workflow ID")
+
+
+class OrchestrationApprovalModel(ModelMixin):
+    """人工审批决定记录。"""
+
+    __tablename__: str = "task_orchestration_approval"
+    __table_args__: dict[str, str] = {"comment": "任务编排人工审批记录表"}
+
+    orchestration_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, comment="编排ID")
+    orchestration_name: Mapped[str | None] = mapped_column(String(64), nullable=True, comment="编排名称快照")
+    run_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, comment="运行记录ID")
+    dbos_workflow_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True, comment="DBOS workflow ID")
+    node_id: Mapped[str] = mapped_column(String(64), nullable=False, comment="审批节点ID")
+    node_label: Mapped[str | None] = mapped_column(String(64), nullable=True, comment="审批节点名称")
+    approved: Mapped[bool] = mapped_column(Boolean, nullable=False, comment="是否通过")
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True, comment="审批意见")
+    operator_id: Mapped[int | None] = mapped_column(Integer, nullable=True, comment="审批人ID")
+    operator_name: Mapped[str | None] = mapped_column(String(64), nullable=True, comment="审批人名称")
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC), comment="审批时间")

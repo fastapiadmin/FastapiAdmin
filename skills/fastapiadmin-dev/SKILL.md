@@ -314,6 +314,7 @@ cd frontend/web && pnpm test && pnpm ts:check && pnpm build
 - 人工审批：画布节点类型 `approval`，配置 `params.timeout_seconds`（1–86400）；workflow 使用 `DBOS.recv_async` 等待审批，审批通过用 `POST /api/v1/task/orchestration/workflow/{id}/approve` 发送 Signal。
 - 含审批节点的编排必须走异步运行：`POST /start/{id}` 立即返回 `run_id` 和 DBOS workflow ID，前端轮询 `GET /run/{run_id}`；审批期间 `pending_approval` 返回当前节点，拒绝或超时使运行失败并让 DBOS 原生状态为 `ERROR`。
 - 全局待审批：`GET /api/v1/task/orchestration/approvals/pending`，前端工作流库提供「待审批」弹窗，刷新页面或换审批人后仍可处理；审批动作沿用现有操作日志记录。
+- 审批权限：提交审批使用 `module_task:workflow:approve`，迁移会授予当前拥有 `module_task:workflow:execute` 的角色；审批历史表 `task_orchestration_approval`，查询 `GET /approvals/history`。
 - Event 用于失败结果回传；Signal 用于人工审批；Stream/Kafka 仍因没有业务场景不接入，禁止为了覆盖率强行引入。
 
 ## 12. 时间、消息与调度契约（已验证，勿回退）
