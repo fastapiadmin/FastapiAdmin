@@ -43,6 +43,15 @@ def _restore_auth(payload: dict[str, Any] | None):
     return set_execution_auth(auth)
 
 
+CANVAS_RESULT_EVENT = "canvas_result"
+
+
+@DBOS.step()
+async def workflow_clock() -> float:
+    """可重放的单调时间源：每次调用由 DBOS 记录结果，恢复时不重新取时钟。"""
+    return time.time()
+
+
 @DBOS.step(
     retries_allowed=True,
     max_attempts=3,
@@ -106,11 +115,12 @@ async def execute_canvas(
     }
     logs: list[str] = []
     visited: set[str] = set()
-    started_at = datetime.now(UTC)
-    run_started = time.perf_counter()
+    run_started_epoch = await workflow_clock()
+    started_at = datetime.fromtimestamp(run_started_epoch, UTC)
 
     def log_line(message: str) -> None:
-        logs.append(f"{datetime.now(UTC).strftime('%H:%M:%S')}  {message}")
+        # 日志时间也使用已 checkpoint 的起始时钟，避免恢复时生成不同日志。
+        logs.append(f"{started_at.strftime('%H:%M:%S')}  {message}")
 
     async def visit(node_id: str, last_output: Any) -> None:
         if node_id in visited:
@@ -133,7 +143,7 @@ async def execute_canvas(
 
         result["status"] = "running"
         log_line(f"执行「{node.data.label}」")
-        node_started = time.perf_counter()
+        node_started_epoch = await workflow_clock()
         try:
             if node.type == "condition":
                 condition = node.data.condition
@@ -177,7 +187,7 @@ async def execute_canvas(
             log_line(f"「{node.data.label}」失败：{exc}")
             raise
         finally:
-            result["duration_ms"] = round((time.perf_counter() - node_started) * 1000)
+            result["duration_ms"] = max(0, round((await workflow_clock() - node_started_epoch) * 1000))
 
     error: str | None = None
     try:
@@ -193,8 +203,9 @@ async def execute_canvas(
             if node_id not in visited:
                 log_line(f"跳过「{result['label']}」")
 
-    ended_at = datetime.now(UTC)
-    return jsonable_encoder(
+    ended_epoch = await workflow_clock()
+    ended_at = datetime.fromtimestamp(ended_epoch, UTC)
+    encoded = jsonable_encoder(
         {
             "status": status,
             "error": error,
@@ -202,8 +213,55 @@ async def execute_canvas(
             "logs": logs,
             "started_at": started_at,
             "ended_at": ended_at,
-            "duration_ms": round((time.perf_counter() - run_started) * 1000),
+            "duration_ms": max(0, round((ended_epoch - run_started_epoch) * 1000)),
         }
+    )
+    # 业务失败也要让 DBOS 原生 workflow 状态变成 ERROR；结果先写入 event，
+    # 供 wait_canvas_run 在同一次调用中取回完整节点结果。
+    if status == "failed":
+        await DBOS.set_event_async(CANVAS_RESULT_EVENT, encoded)
+        raise RuntimeError(error or "画布运行失败")
+    return encoded
+
+
+@DBOS.step()
+async def cleanup_dbos_history_step(retention_days: int, batch_size: int) -> dict[str, Any]:
+    """在可重放 workflow 中执行一次历史清理。"""
+    from app.core.dbos_history import cleanup_dbos_history
+
+    return cleanup_dbos_history(retention_days=retention_days, batch_size=batch_size)
+
+
+@DBOS.workflow()
+async def cleanup_dbos_history_workflow(
+    scheduled_time: datetime, context: dict[str, Any]
+) -> dict[str, Any]:
+    """DBOS 每日历史清理入口。"""
+    days = int(context.get("retention_days", 30))
+    batch_size = int(context.get("batch_size", 500))
+    return await cleanup_dbos_history_step(days, batch_size)
+
+
+def ensure_dbos_history_cleanup_schedule() -> None:
+    """注册/更新每日历史清理 schedule。"""
+    from app.config.setting import settings
+
+    if settings.DBOS_HISTORY_RETENTION_DAYS < 1:
+        return
+    DBOS.apply_schedules(
+        [
+            {
+                "schedule_name": "dbos-history-cleanup",
+                "workflow_fn": cleanup_dbos_history_workflow,
+                "schedule": settings.DBOS_HISTORY_CLEANUP_CRON,
+                "context": {
+                    "retention_days": settings.DBOS_HISTORY_RETENTION_DAYS,
+                    "batch_size": settings.DBOS_HISTORY_CLEANUP_BATCH_SIZE,
+                },
+                "cron_timezone": "Asia/Shanghai",
+                "queue_name": settings.DBOS_CANVAS_QUEUE_NAME,
+            }
+        ]
     )
 
 
@@ -271,9 +329,16 @@ def start_canvas_run(graph_data: dict[str, Any], auth_payload: dict[str, Any] | 
 
 
 def wait_canvas_run(workflow_id: str) -> dict[str, Any]:
-    """等待一次画布完成（同步调用，供脚本/worker 使用）。"""
+    """等待一次画布完成；失败时取回 DBOS event 中的业务结果。"""
     handle = DBOS.retrieve_workflow(workflow_id)
-    return handle.get_result()
+    try:
+        return handle.get_result()
+    except Exception as exc:
+        # workflow 因业务节点失败而抛出；完整节点结果在 event 中，不能只保存一个异常字符串。
+        try:
+            return DBOS.get_event(workflow_id, CANVAS_RESULT_EVENT, timeout_seconds=1)
+        except Exception:
+            raise exc
 
 
 def create_canvas_schedule(*, schedule_name: str, cron: str, graph_data: dict[str, Any]) -> None:

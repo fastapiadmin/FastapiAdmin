@@ -99,6 +99,9 @@ class Settings(BaseSettings):
     DBOS_CANVAS_QUEUE_NAME: str = "fastapiadmin-canvas"
     DBOS_CANVAS_WORKER_CONCURRENCY: int = 4
     DBOS_CANVAS_GLOBAL_CONCURRENCY: int = 16
+    DBOS_HISTORY_RETENTION_DAYS: int = 30
+    DBOS_HISTORY_CLEANUP_BATCH_SIZE: int = 500
+    DBOS_HISTORY_CLEANUP_CRON: str = "0 0 4 * * ?"
     GENCODE_WRITE_ENABLED: bool = True  # 代码生成「写入本地」总开关；生产环境建议显式关闭
     REFRESH_COOKIE_NAME: str = "fa_refresh_token"  # Web refresh token HttpOnly Cookie 名
     REFRESH_COOKIE_PATH: str = "/api/v1/system/auth"  # Cookie 作用路径（仅认证接口）
