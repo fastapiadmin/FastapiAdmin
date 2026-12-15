@@ -165,6 +165,18 @@ class OrchestrationRunStatusSchema(BaseModel):
     pending_approval: ApprovalRequestSchema | None = None
 
 
+class PendingApprovalSchema(BaseModel):
+    run_id: int
+    orchestration_id: int
+    orchestration_name: str
+    dbos_workflow_id: str
+    started_at: Any = None
+    node_id: str
+    label: str | None = None
+    description: str | None = None
+    timeout_seconds: int | None = None
+
+
 class ApprovalSignalSchema(BaseModel):
     node_id: str = Field(..., min_length=1, max_length=64)
     approved: bool
