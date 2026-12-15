@@ -7,6 +7,7 @@
 | [`fastapi`](./fastapi/SKILL.md) | FastAPI 模块、async SQLAlchemy、权限、迁移、测试与后端约定 |
 | [`webapp-testing`](./webapp-testing/SKILL.md) | 第三方：Playwright 浏览器验证、截图、控制台与前端交互测试 |
 | [`security-and-hardening`](./security-and-hardening/SKILL.md) | 第三方：认证、权限、输入、上传、SSRF、依赖与 LLM 安全约束 |
+| [`superpowers`](./superpowers/SKILL.md) | Superpowers 核心流程适配：规划、TDD、调试、审查、验收证据与子 Agent 协作 |
 
 技术技能与 `fastapiadmin-dev` 配套使用；项目级红线、启动方式、跨端流程仍以总入口为准。
 
