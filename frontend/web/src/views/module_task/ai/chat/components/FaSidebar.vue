@@ -3,7 +3,7 @@
     <div v-if="showBrand" class="sidebar-header">
       <div class="logo-section">
         <ElIcon class="logo-icon" :size="28"><ChatDotRound /></ElIcon>
-        <span v-if="!isCollapsed" class="project-name">FA智能助手</span>
+        <span v-if="!isCollapsed" class="project-name">项目 AI 工作台</span>
       </div>
     </div>
 
@@ -17,7 +17,7 @@
             @click="handleNewSession"
           >
             <ElIcon class="btn-icon"><FaSvgIcon icon="ri:add-line" /></ElIcon>
-            <span>开启新对话</span>
+            <span>新建任务</span>
           </ElButton>
         </div>
 
@@ -26,7 +26,7 @@
             <ElInput
               v-model="searchQuery"
               class="fa-input-compact"
-              placeholder="搜索会话历史"
+              placeholder="搜索任务/会话"
               :prefix-icon="Search"
               clearable
               @input="handleSearch"

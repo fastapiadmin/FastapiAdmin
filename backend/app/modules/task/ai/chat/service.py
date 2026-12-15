@@ -232,6 +232,7 @@ class ChatService:
             db=crud.db,
             model_config=model_config,
             tools=tools,
+            mode=query.mode,
         )
 
         message = (query.message or "").strip()
@@ -332,6 +333,7 @@ class ChatService:
         session_id: str | None,
         model_config: dict[str, Any] | None = None,
         use_tools: bool = False,
+        mode: str = "project",
     ) -> dict[str, Any]:
         """非流式 AI 对话"""
         crud = ChatSessionCRUD(self.auth)
@@ -345,6 +347,7 @@ class ChatService:
             db=crud.db,
             model_config=model_config,
             tools=self._chat_tools(use_tools, session_id=sid),
+            mode=mode,
         )
 
         try:

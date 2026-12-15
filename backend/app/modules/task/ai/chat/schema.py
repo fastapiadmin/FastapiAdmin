@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -13,6 +13,7 @@ class ChatQuerySchema(BaseModel):
     files: list[dict[str, Any]] | None = Field(None, description="文件信息")
     action: str | None = Field(None, description="动作类型：stop=停止生成 | None=对话")
     use_tools: bool = Field(False, description="是否启用只读工具（服务器状态/存储源/任务/Redis 键名）")
+    mode: Literal["project", "ops", "automation"] = Field("project", description="工作模式：project 项目开发 / ops 系统运维 / automation 流程自动化")
 
 
 class ChatSessionCreateSchema(BaseModel):
@@ -72,6 +73,7 @@ class AiChatRequestSchema(BaseModel):
     message: str = Field(..., min_length=1, description="用户消息内容")
     session_id: str | None = Field(None, description="会话ID，不传则创建新会话")
     use_tools: bool = Field(False, description="是否启用只读工具（服务器状态/存储源/任务/Redis 键名）")
+    mode: Literal["project", "ops", "automation"] = Field("project", description="工作模式：project 项目开发 / ops 系统运维 / automation 流程自动化")
 
     @field_validator("message")
     @classmethod

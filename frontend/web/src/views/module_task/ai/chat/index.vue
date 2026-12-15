@@ -36,6 +36,10 @@
             @toggle-sidebar="toggleSidebar"
           >
             <template #actions>
+              <ElButton text @click="workspaceVisible = true">
+                <FaSvgIcon icon="ri:apps-2-line" />
+                工作台
+              </ElButton>
               <FaAiKnowledge />
               <FaAiMemory />
               <FaAiTraces />
@@ -49,8 +53,10 @@
             ref="chatMessagesRef"
             :messages="messages"
             :error="error"
+            :mode="chatMode"
             @prompt-click="handleSendMessage"
             @error-close="error = ''"
+            @update:mode="chatMode = $event"
           />
         </div>
         <div class="chat-footer">
@@ -58,15 +64,18 @@
             :disabled="!isConnected"
             :sending="sending"
             :is-connected="isConnected"
+            :mode="chatMode"
             @send="handleSendMessage"
             @stop="handleStopMessage"
             @open-config="configDrawerVisible = true"
+            @update:mode="chatMode = $event"
           />
         </div>
       </div>
     </div>
 
     <FaAiModelConfigPanel v-model="configDrawerVisible" />
+    <FaAiWorkspaceDrawer v-model="workspaceVisible" />
   </div>
 </template>
 
@@ -80,7 +89,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import AiChatAPI, { type ChatSession } from "@/api/module_task/ai/chat";
 import type { SessionMetrics } from "./types";
 import { Auth } from "@utils/auth";
-import type { ChatMessage, UploadedFile } from "./types";
+import type { ChatMessage, ChatMode, UploadedFile } from "./types";
 import FaSidebar from "./components/FaSidebar.vue";
 import FaChatNavbar from "./components/FaChatNavbar.vue";
 import FaAiPendingActions from "./components/FaAiPendingActions.vue";
@@ -91,12 +100,15 @@ import FaAiTraces from "./components/FaAiTraces.vue";
 import FaChatMessages from "./components/FaChatMessages.vue";
 import FaChatInput from "./components/FaChatInput.vue";
 import FaAiModelConfigPanel from "./components/FaAiModelConfigPanel.vue";
+import FaAiWorkspaceDrawer from "./components/FaAiWorkspaceDrawer.vue";
 
 const props = withDefaults(defineProps<{ standalone?: boolean }>(), { standalone: false });
 const sidebarWidth = computed(() => (props.standalone ? 280 : 220));
 
 // 状态
 const messages = ref<ChatMessage[]>([]);
+const chatMode = ref<ChatMode>("project");
+const workspaceVisible = ref(false);
 const sending = ref(false);
 // 是否启用 AI 只读工具（默认关闭：不改变原有对话行为）
 const isConnected = ref(false);
@@ -329,6 +341,7 @@ const handleSendMessage = async (message: string, files?: UploadedFile[]) => {
           files: files?.map((f) => ({ name: f.name, type: f.type, size: f.size })),
           // 工具由后端按权限逐项过滤；这里只打开开关
           use_tools: true,
+          mode: chatMode.value,
         })
       );
       // 注意：sending 状态保持为 true，等待 [DONE] / [STOPPED] 标记清除
