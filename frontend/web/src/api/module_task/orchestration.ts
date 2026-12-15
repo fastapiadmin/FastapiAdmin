@@ -171,7 +171,7 @@ export interface StartRunResult {
 export interface RunStatus {
   run_id: number;
   orchestration_id: number;
-  status: "running" | "success" | "failed";
+  status: "running" | "success" | "failed" | "cancelled";
   duration_ms?: number | null;
   dbos_workflow_id?: string | null;
   nodes: RunNodeResult[];
@@ -182,11 +182,25 @@ export interface RunStatus {
   pending_approval?: ApprovalRequest | null;
 }
 
+export interface RunRecord {
+  id: number;
+  orchestration_id: number;
+  orchestration_name: string;
+  status: string;
+  node_results: RunNodeResult[];
+  logs: string[];
+  error?: string | null;
+  duration_ms?: number | null;
+  dbos_workflow_id?: string | null;
+  started_at?: string | null;
+  ended_at?: string | null;
+}
+
 export interface RunResult {
   run_id: number;
   dbos_workflow_id?: string | null;
   orchestration_id: number;
-  status: "success" | "failed";
+  status: "success" | "failed" | "cancelled";
   duration_ms: number;
   nodes: RunNodeResult[];
   logs: string[];
@@ -261,6 +275,12 @@ const OrchestrationAPI = {
       method: "get",
     });
   },
+  cancelRun(runId: number) {
+    return request<ApiResponse<null>>({
+      url: `${API_PATH}/run/${runId}/cancel`,
+      method: "post",
+    });
+  },
   approve(workflowId: string, data: { node_id: string; approved: boolean; comment?: string | null }) {
     return request<ApiResponse<null>>({
       url: `${API_PATH}/workflow/${encodeURIComponent(workflowId)}/approve`,
@@ -269,7 +289,7 @@ const OrchestrationAPI = {
     });
   },
   runs(id: number, params: Record<string, unknown>) {
-    return request<ApiResponse<PageResult<RunResult & { orchestration_name: string }>>>({
+    return request<ApiResponse<PageResult<RunRecord>>>({
       url: `${API_PATH}/runs/${id}`,
       method: "get",
       params,

@@ -279,6 +279,31 @@ class OrchestrationService:
             status=run.status,
         )
 
+    async def cancel_run(self, run_id: int) -> None:
+        """取消运行中的编排，并把业务运行记录更新为 cancelled。"""
+        from .dbos_workflows import cancel_dbos_workflow
+
+        run = await self.db.get(OrchestrationRunModel, run_id)
+        if run is None:
+            raise CustomException(msg="运行记录不存在")
+        if run.status != "running":
+            raise CustomException(msg="运行已结束，不能取消")
+        if not run.dbos_workflow_id:
+            raise CustomException(msg="运行尚未关联 DBOS workflow")
+        await asyncio.to_thread(cancel_dbos_workflow, run.dbos_workflow_id)
+        ended = datetime.now(UTC)
+        run.status = "cancelled"
+        run.error = "运行已由用户取消"
+        run.ended_at = ended
+        if run.started_at:
+            run.duration_ms = max(0, int((ended - run.started_at).total_seconds() * 1000))
+        orchestration = await self.db.get(OrchestrationModel, run.orchestration_id)
+        if orchestration is not None:
+            orchestration.last_run_id = run.id
+            orchestration.last_run_status = run.status
+            orchestration.last_run_at = ended
+        await self.db.flush()
+
     async def run_status(self, run_id: int) -> OrchestrationRunStatusSchema:
         """查询异步运行状态以及当前待审批请求。"""
         run = await self.db.get(OrchestrationRunModel, run_id)
