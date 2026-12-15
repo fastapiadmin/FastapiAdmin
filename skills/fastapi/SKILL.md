@@ -75,6 +75,7 @@ RUN_INTEGRATION=1 uv run pytest tests/test_integration_gencode_pg.py -q
 - 定时/工作流统一走 DBOS：cron schedule、workflow/step、queue 和原生状态查询；不要重新引入 APScheduler。
 - workflow 内禁止直接取系统时间；用 DBOS step 时钟。业务失败要抛异常让 DBOS 状态为 `ERROR`，同时用 event 保留业务结果。
 - 历史清理使用 `uv run main.py dbos-cleanup --dry-run`；版本查看/提升使用 `uv run main.py dbos-versions`。
+- 画布含 `approval` 节点时必须用异步启动 `POST /orchestration/start/{id}` 并轮询 `GET /orchestration/run/{run_id}`；审批通过/拒绝用 `POST /orchestration/workflow/{workflow_id}/approve`，不要把同步 `/run` 当作等待审批的接口。
 - 迁移里避免 MySQL 保留字（如 `order`）和目标表自引用子查询问题。
 
 ## 7. 验证顺序

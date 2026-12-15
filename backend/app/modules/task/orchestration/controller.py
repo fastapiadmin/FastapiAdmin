@@ -11,6 +11,7 @@ from app.core.router_class import OperationLogRoute
 from app.modules.task.cronjob.node.schema import HandlerListSchema
 
 from .schema import (
+    ApprovalSignalSchema,
     DBOSWorkflowStatusSchema,
     OrchestrationCreateSchema,
     OrchestrationDetailSchema,
@@ -18,6 +19,8 @@ from .schema import (
     OrchestrationQueryParam,
     OrchestrationRunRecordSchema,
     OrchestrationRunResultSchema,
+    OrchestrationRunStatusSchema,
+    OrchestrationStartSchema,
     OrchestrationUpdateSchema,
 )
 from .service import OrchestrationService
@@ -123,6 +126,32 @@ async def run_controller(
     return SuccessResponse(data=await _service(auth, db).run(id), msg="编排运行完成")
 
 
+@OrchestrationRouter.post(
+    "/start/{id}",
+    summary="异步启动编排",
+    response_model=ResponseSchema[OrchestrationStartSchema],
+)
+async def start_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:execute"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    id: Annotated[int, Path(ge=1)],
+) -> JSONResponse:
+    return SuccessResponse(data=await _service(auth, db).start(id), msg="编排已启动")
+
+
+@OrchestrationRouter.get(
+    "/run/{run_id}",
+    summary="查询异步编排运行状态",
+    response_model=ResponseSchema[OrchestrationRunStatusSchema],
+)
+async def run_status_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:query"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    run_id: Annotated[int, Path(ge=1)],
+) -> JSONResponse:
+    return SuccessResponse(data=await _service(auth, db).run_status(run_id), msg="查询运行状态成功")
+
+
 @OrchestrationRouter.get(
     "/runs/{id}",
     summary="编排运行记录",
@@ -168,3 +197,17 @@ async def cancel_workflow_controller(
     await _service(auth, db).cancel_workflow(workflow_id)
     return SuccessResponse(msg="DBOS workflow 已取消")
 
+
+@OrchestrationRouter.post(
+    "/workflow/{workflow_id}/approve",
+    summary="提交人工审批 Signal",
+    response_model=ResponseSchema[None],
+)
+async def approve_workflow_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:execute"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    workflow_id: Annotated[str, Path(min_length=1, max_length=128)],
+    data: Annotated[ApprovalSignalSchema, Body()],
+) -> JSONResponse:
+    await _service(auth, db).approve(workflow_id, data)
+    return SuccessResponse(msg="审批结果已提交")

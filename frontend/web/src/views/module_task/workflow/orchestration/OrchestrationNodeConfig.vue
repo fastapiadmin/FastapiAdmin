@@ -134,6 +134,35 @@
           </ElFormItem>
         </template>
 
+        <template v-else-if="nodeModel.data.kind === 'approval'">
+          <ElAlert
+            type="warning"
+            :closable="false"
+            show-icon
+            title="人工审批"
+            description="运行到该节点时 DBOS workflow 会暂停，审批人提交通过后才继续；超时或拒绝会使本次运行失败。"
+          />
+          <ElFormItem label="审批超时（秒）">
+            <ElInputNumber
+              :model-value="Number(nodeModel.data.params?.timeout_seconds ?? 3600)"
+              :min="1"
+              :max="86400"
+              :controls="false"
+              class="w-full"
+              @update:model-value="(value: number | undefined) => setParam('timeout_seconds', value ?? 3600)"
+            />
+          </ElFormItem>
+          <ElFormItem label="审批说明">
+            <ElInput
+              v-model="nodeModel.data.description"
+              type="textarea"
+              :rows="3"
+              :maxlength="500"
+              placeholder="告诉审批人需要确认什么"
+            />
+          </ElFormItem>
+        </template>
+
         <template v-else>
           <ElAlert
             :type="nodeModel.data.kind === 'start' ? 'success' : 'info'"

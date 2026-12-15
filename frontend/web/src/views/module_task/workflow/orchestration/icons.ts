@@ -5,6 +5,7 @@ export const NODE_KIND_ICONS: Record<OrchestrationNodeKind, string> = {
   start: "ri:play-circle-line",
   handler: "ri:box-3-line",
   condition: "ri:git-branch-line",
+  approval: "ri:user-follow-line",
   end: "ri:stop-circle-line",
 };
 

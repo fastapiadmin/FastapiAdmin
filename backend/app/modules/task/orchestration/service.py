@@ -13,6 +13,8 @@ from app.core.exceptions import CustomException
 from .graph_validation import GraphValidationError, validate_graph
 from .model import OrchestrationModel, OrchestrationRunModel
 from .schema import (
+    ApprovalRequestSchema,
+    ApprovalSignalSchema,
     GraphSchema,
     OrchestrationCreateSchema,
     OrchestrationDetailSchema,
@@ -20,6 +22,8 @@ from .schema import (
     OrchestrationQueryParam,
     OrchestrationRunRecordSchema,
     OrchestrationRunResultSchema,
+    OrchestrationRunStatusSchema,
+    OrchestrationStartSchema,
     OrchestrationUpdateSchema,
     RunNodeResultSchema,
 )
@@ -170,6 +174,8 @@ class OrchestrationService:
         errors = validate_graph(graph, strict=True)
         if errors:
             raise CustomException(msg="运行前校验未通过：" + "；".join(errors[:8]))
+        if any(node.type == "approval" for node in graph.nodes):
+            raise CustomException(msg="该编排包含人工审批节点，请使用异步启动并等待审批")
         try:
             from .dbos_workflows import start_canvas_run, wait_canvas_run
 
@@ -228,6 +234,95 @@ class OrchestrationService:
             total=total,
             page_no=page_no,
             page_size=page_size,
+        )
+
+    async def start(self, id: int) -> OrchestrationStartSchema:
+        """异步启动画布，立即返回 DBOS workflow ID，供审批/轮询使用。"""
+        row = await self._get(id)
+        graph = self._graph(row)
+        errors = validate_graph(graph, strict=True)
+        if errors:
+            raise CustomException(msg="运行前校验未通过：" + "；".join(errors[:8]))
+        run = OrchestrationRunModel(
+            orchestration_id=row.id,
+            orchestration_name=row.name,
+            status="running",
+            node_results=[],
+            logs=[],
+            started_at=datetime.now(UTC),
+            duration_ms=0,
+        )
+        self.db.add(run)
+        await self.db.flush()
+        # 必须先提交运行记录，DBOS workflow 的 persist step 才能在自己的会话里看到它。
+        await self.db.commit()
+        try:
+            from .dbos_workflows import start_canvas_run
+
+            workflow_id = start_canvas_run(graph.model_dump(), self._auth_payload(), run.id)
+        except CustomException:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            run.status = "failed"
+            run.error = str(exc)
+            run.ended_at = datetime.now(UTC)
+            await self.db.commit()
+            raise CustomException(msg=f"启动 DBOS workflow 失败：{exc}") from exc
+        run.dbos_workflow_id = workflow_id
+        await self.db.commit()
+        return OrchestrationStartSchema(
+            run_id=run.id,
+            orchestration_id=row.id,
+            dbos_workflow_id=workflow_id,
+            status=run.status,
+        )
+
+    async def run_status(self, run_id: int) -> OrchestrationRunStatusSchema:
+        """查询异步运行状态以及当前待审批请求。"""
+        run = await self.db.get(OrchestrationRunModel, run_id)
+        if run is None:
+            raise CustomException(msg="运行记录不存在")
+        pending = None
+        if run.status == "running" and run.dbos_workflow_id:
+            from .dbos_workflows import dbos_approval_request
+
+            pending = await asyncio.to_thread(dbos_approval_request, run.dbos_workflow_id)
+        return OrchestrationRunStatusSchema(
+            run_id=run.id,
+            orchestration_id=run.orchestration_id,
+            status=run.status,
+            duration_ms=run.duration_ms,
+            dbos_workflow_id=run.dbos_workflow_id,
+            nodes=[RunNodeResultSchema.model_validate(item) for item in (run.node_results or [])],
+            logs=list(run.logs or []),
+            error=run.error,
+            started_at=run.started_at,
+            ended_at=run.ended_at,
+            pending_approval=ApprovalRequestSchema.model_validate(pending) if pending else None,
+        )
+
+    async def approve(self, workflow_id: str, data: ApprovalSignalSchema) -> None:
+        """向人工审批节点发送通过/拒绝 Signal。"""
+        from .dbos_workflows import dbos_workflow_status, send_approval_signal
+
+        status = await asyncio.to_thread(dbos_workflow_status, workflow_id)
+        if status is None:
+            raise CustomException(msg="DBOS workflow 不存在")
+        if status.get("status") in {
+            "SUCCESS",
+            "ERROR",
+            "CANCELLED",
+            "MAX_RECOVERY_ATTEMPTS_EXCEEDED",
+        }:
+            raise CustomException(msg="DBOS workflow 已结束，不能再审批")
+        operator = self.auth.user.username if self.auth.user else None
+        await asyncio.to_thread(
+            send_approval_signal,
+            workflow_id,
+            data.node_id,
+            data.approved,
+            data.comment,
+            operator,
         )
 
     async def workflow_status(self, workflow_id: str) -> dict:

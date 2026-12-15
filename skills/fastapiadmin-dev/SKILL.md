@@ -311,7 +311,9 @@ cd frontend/web && pnpm test && pnpm ts:check && pnpm build
 - 画布业务失败时：先把完整结果写入 DBOS event `canvas_result`，再抛异常，使 DBOS 原生状态为 `ERROR`；`wait_canvas_run` 从 event 取回业务结果。禁止静默吞异常返回业务失败。
 - DBOS 历史清理：默认保留 30 天，每日 04:00 由 `dbos-history-cleanup` schedule 清理；手动执行 `uv run main.py dbos-cleanup --dry-run`。
 - 应用版本：`uv run main.py dbos-versions` 查看；需要显式迁移/回滚时使用 `--promote <version>`，不要绕过版本记录直接改数据库。
-- 当前 Event 用于失败结果回传；Signal/Stream/Kafka 仍因没有业务场景不接入，禁止为了覆盖率强行引入。
+- 人工审批：画布节点类型 `approval`，配置 `params.timeout_seconds`（1–86400）；workflow 使用 `DBOS.recv_async` 等待审批，审批通过用 `POST /api/v1/task/orchestration/workflow/{id}/approve` 发送 Signal。
+- 含审批节点的编排必须走异步运行：`POST /start/{id}` 立即返回 `run_id` 和 DBOS workflow ID，前端轮询 `GET /run/{run_id}`；审批期间 `pending_approval` 返回当前节点，拒绝或超时使运行失败并让 DBOS 原生状态为 `ERROR`。
+- Event 用于失败结果回传；Signal 用于人工审批；Stream/Kafka 仍因没有业务场景不接入，禁止为了覆盖率强行引入。
 
 ## 12. 时间、消息与调度契约（已验证，勿回退）
 
