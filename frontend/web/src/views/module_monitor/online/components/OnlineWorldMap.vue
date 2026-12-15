@@ -97,6 +97,7 @@ import { useSettingsStore } from "@stores";
 import { echarts, type EChartsOption } from "@/plugins/echarts";
 import OnlineAPI, { type OnlineUserTable } from "@/api/module_monitor/online";
 import { worldCountryName } from "./worldCountryNames";
+import { buildWorldRegionNames, mergeChinaOutlyingIslands } from "./mapGeo";
 
 defineOptions({ name: "OnlineWorldMap" });
 
@@ -523,12 +524,9 @@ function countryName(location?: string) {
   }
   return "";
 }
-const userCountryRegions = computed(() => {
-  // 默认只标注中国和实际有在线用户的国家；避免把未涉及区域（例如日本）的国名压在台湾省周边。
-  const names = new Set(points.value.map((point) => countryName(point.user.login_location)));
-  names.add("China");
-  return [...names].filter(Boolean).map((name) => ({ name }));
-});
+const userCountryRegions = computed(() =>
+  buildWorldRegionNames(points.value.map((point) => countryName(point.user.login_location)))
+);
 
 function buildPoints() {
   const grouped = new Map<string, (typeof points.value)[number]>();
@@ -771,31 +769,6 @@ function render() {
     ] as any,
   };
   chart.setOption(option, { notMerge: true, lazyUpdate: true });
-}
-
-/**
- * 全球底图使用 ECharts 世界面数据，台湾省外岛未完整包含。
- * 中国视图的台湾要素已按《公开地图内容表示规范》包含钓鱼岛、赤尾屿等离岛；
- * 注册全球地图前将这些离岛并入 China 要素，避免外岛被显示成周边国家的颜色。
- */
-function mergeChinaOutlyingIslands(world: any, china: any) {
-  const chinaFeature = world?.features?.find(
-    (feature: any) => feature?.properties?.name === "China"
-  );
-  const taiwanFeature = china?.features?.find(
-    (feature: any) => feature?.properties?.name === "台湾省"
-  );
-  const worldPolygons = chinaFeature?.geometry?.coordinates;
-  const taiwanPolygons = taiwanFeature?.geometry?.coordinates;
-  if (!Array.isArray(worldPolygons) || !Array.isArray(taiwanPolygons)) return;
-  const mainIsland = taiwanPolygons.reduce((largest: any[] | null, polygon: any[]) => {
-    const points = polygon?.[0] || [];
-    return !largest || points.length > (largest[0]?.length || 0) ? polygon : largest;
-  }, null);
-  for (const polygon of taiwanPolygons) {
-    if (polygon === mainIsland) continue;
-    worldPolygons.push(polygon);
-  }
 }
 
 async function registerMaps() {
