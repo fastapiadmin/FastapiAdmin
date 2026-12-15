@@ -22,6 +22,7 @@ from .schema import (
     OrchestrationRunStatusSchema,
     OrchestrationStartSchema,
     OrchestrationUpdateSchema,
+    PendingApprovalSchema,
 )
 from .service import OrchestrationService
 
@@ -167,6 +168,21 @@ async def runs_controller(
         data=await _service(auth, db).runs(id, page.page_no, page.page_size),
         msg="查询运行记录成功",
     )
+
+@OrchestrationRouter.get(
+    "/approvals/pending",
+    summary="待审批列表",
+    response_model=ResponseSchema[list[PendingApprovalSchema]],
+)
+async def pending_approvals_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:query"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+) -> JSONResponse:
+    return SuccessResponse(
+        data=await _service(auth, db).pending_approvals(),
+        msg="查询待审批列表成功",
+    )
+
 
 @OrchestrationRouter.get(
     "/workflow/{workflow_id}",

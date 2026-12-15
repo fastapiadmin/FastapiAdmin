@@ -28,6 +28,10 @@
         <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
         新增编排
       </ElButton>
+      <ElButton v-hasPerm="['module_task:workflow:query']" @click="approvalsVisible = true">
+        <ElIcon><FaSvgIcon icon="ri:checkbox-circle-line" /></ElIcon>
+        待审批
+      </ElButton>
     </template>
 
     <FaCardGrid
@@ -120,6 +124,7 @@
         :flow-id="editingId"
         @saved="onSaved"
       />
+      <OrchestrationApprovalDialog v-model="approvalsVisible" />
     </template>
   </FaTablePage>
 </template>
@@ -140,6 +145,7 @@ import OrchestrationAPI, {
   type OrchestrationNodeKind,
 } from "@/api/module_task/orchestration";
 import OrchestrationEditorDrawer from "./orchestration/EditorDrawer.vue";
+import OrchestrationApprovalDialog from "./orchestration/OrchestrationApprovalDialog.vue";
 import { nodeIcon } from "./orchestration/icons";
 
 defineOptions({ name: "TaskOrchestrationLibrary" });
@@ -179,6 +185,7 @@ const total = ref(0);
 const cards = ref<CardItem[]>([]);
 const editorVisible = ref(false);
 const editingId = ref<number | null>(null);
+const approvalsVisible = ref(false);
 
 const cardMoreItems: ButtonMoreItem[] = [
   {

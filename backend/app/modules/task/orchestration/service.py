@@ -25,6 +25,7 @@ from .schema import (
     OrchestrationRunStatusSchema,
     OrchestrationStartSchema,
     OrchestrationUpdateSchema,
+    PendingApprovalSchema,
     RunNodeResultSchema,
 )
 
@@ -300,6 +301,42 @@ class OrchestrationService:
             ended_at=run.ended_at,
             pending_approval=ApprovalRequestSchema.model_validate(pending) if pending else None,
         )
+
+    async def pending_approvals(self, limit: int = 100) -> list[PendingApprovalSchema]:
+        """列出所有当前等待人工审批的运行。"""
+        from .dbos_workflows import dbos_approval_request
+
+        rows = (
+            await self.db.scalars(
+                select(OrchestrationRunModel)
+                .where(
+                    OrchestrationRunModel.status == "running",
+                    OrchestrationRunModel.dbos_workflow_id.is_not(None),
+                    OrchestrationRunModel.is_deleted.is_(False),
+                )
+                .order_by(OrchestrationRunModel.id.desc())
+                .limit(min(max(limit, 1), 200))
+            )
+        ).all()
+        result: list[PendingApprovalSchema] = []
+        for row in rows:
+            pending = await asyncio.to_thread(dbos_approval_request, row.dbos_workflow_id)
+            if not pending:
+                continue
+            result.append(
+                PendingApprovalSchema(
+                    run_id=row.id,
+                    orchestration_id=row.orchestration_id,
+                    orchestration_name=row.orchestration_name,
+                    dbos_workflow_id=row.dbos_workflow_id,
+                    started_at=row.started_at,
+                    node_id=str(pending.get("node_id", "")),
+                    label=pending.get("label"),
+                    description=pending.get("description"),
+                    timeout_seconds=pending.get("timeout_seconds"),
+                )
+            )
+        return result
 
     async def approve(self, workflow_id: str, data: ApprovalSignalSchema) -> None:
         """向人工审批节点发送通过/拒绝 Signal。"""
