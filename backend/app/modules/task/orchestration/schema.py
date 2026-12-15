@@ -177,6 +177,21 @@ class PendingApprovalSchema(BaseModel):
     timeout_seconds: int | None = None
 
 
+class OrchestrationApprovalRecordSchema(BaseSchema):
+    id: int
+    orchestration_id: int | None = None
+    orchestration_name: str | None = None
+    run_id: int | None = None
+    dbos_workflow_id: str
+    node_id: str
+    node_label: str | None = None
+    approved: bool
+    comment: str | None = None
+    operator_id: int | None = None
+    operator_name: str | None = None
+    decided_at: Any = None
+
+
 class ApprovalSignalSchema(BaseModel):
     node_id: str = Field(..., min_length=1, max_length=64)
     approved: bool

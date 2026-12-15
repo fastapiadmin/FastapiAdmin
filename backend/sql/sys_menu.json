@@ -4323,6 +4323,32 @@
             "show_badge": false,
             "show_text_badge": null,
             "children": []
+          },
+          {
+            "name": "审批流程编排",
+            "type": 3,
+            "icon": null,
+            "order": 6,
+            "permission": "module_task:workflow:approve",
+            "route_name": null,
+            "route_path": null,
+            "component_path": null,
+            "status": 0,
+            "keep_alive": true,
+            "hidden": false,
+            "always_show": false,
+            "title": "审批",
+            "params": null,
+            "affix": false,
+            "redirect": null,
+            "description": "审批流程与待办",
+            "link": null,
+            "is_iframe": false,
+            "is_hide_tab": false,
+            "active_path": null,
+            "show_badge": false,
+            "show_text_badge": null,
+            "children": []
           }
         ],
         "access_permission": "module_task:workflow:view"

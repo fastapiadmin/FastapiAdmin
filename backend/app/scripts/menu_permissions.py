@@ -42,6 +42,7 @@ def normalize_name(parent_name: str, parent_route: str | None, permission: str |
         "module_task:ai:team:delete": "删除团队",
         "module_task:ai:team:run": "运行团队",
         "module_task:workflow:update": "编辑流程编排",
+        "module_task:workflow:approve": "审批流程编排",
     }
     if perms in explicit:
         return explicit[perms]

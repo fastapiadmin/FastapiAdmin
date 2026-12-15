@@ -13,6 +13,7 @@ from app.modules.task.cronjob.node.schema import HandlerListSchema
 from .schema import (
     ApprovalSignalSchema,
     DBOSWorkflowStatusSchema,
+    OrchestrationApprovalRecordSchema,
     OrchestrationCreateSchema,
     OrchestrationDetailSchema,
     OrchestrationListItemSchema,
@@ -185,6 +186,22 @@ async def pending_approvals_controller(
 
 
 @OrchestrationRouter.get(
+    "/approvals/history",
+    summary="审批记录",
+    response_model=ResponseSchema[PageResultSchema[OrchestrationApprovalRecordSchema]],
+)
+async def approval_history_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:query"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    page: Annotated[PaginationQueryParam, Depends()],
+) -> JSONResponse:
+    return SuccessResponse(
+        data=await _service(auth, db).approval_history(page.page_no, page.page_size),
+        msg="查询审批记录成功",
+    )
+
+
+@OrchestrationRouter.get(
     "/workflow/{workflow_id}",
     summary="获取 DBOS workflow 原生状态",
     response_model=ResponseSchema[DBOSWorkflowStatusSchema],
@@ -220,7 +237,7 @@ async def cancel_workflow_controller(
     response_model=ResponseSchema[None],
 )
 async def approve_workflow_controller(
-    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:execute"]))],
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:approve"]))],
     db: Annotated[AsyncSession, Depends(db_getter)],
     workflow_id: Annotated[str, Path(min_length=1, max_length=128)],
     data: Annotated[ApprovalSignalSchema, Body()],
