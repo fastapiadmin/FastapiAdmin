@@ -413,6 +413,7 @@ async def ai_chat_controller(
         model_config=model_config,
         use_tools=data.use_tools,
         mode=data.mode,
+        agent_code=data.agent_code,
     )
     return SuccessResponse(
         data=AiChatResponseSchema(

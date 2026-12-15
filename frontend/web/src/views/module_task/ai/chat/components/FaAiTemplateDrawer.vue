@@ -6,7 +6,7 @@
       </p>
       <div class="ai-templates__auto">
         <ElSwitch v-model="autoExecute" size="small" />
-        <span>点击模板后新建立任务并立即执行</span>
+        <span>点击模板后新建任务并立即执行</span>
       </div>
       <div class="ai-templates__modes">
         <button

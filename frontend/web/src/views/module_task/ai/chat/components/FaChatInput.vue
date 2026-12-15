@@ -37,6 +37,22 @@
               <ElOption label="系统运维" value="ops" />
               <ElOption label="流程自动化" value="automation" />
             </ElSelect>
+            <ElSelect
+              :model-value="agentCode || ''"
+              size="small"
+              class="agent-select"
+              filterable
+              placeholder="项目内部助手"
+              @update:model-value="handleAgentChange"
+            >
+              <ElOption label="项目内部助手（默认）" value="" />
+              <ElOption
+                v-for="agent in agentItems"
+                :key="agent.code"
+                :label="agent.name"
+                :value="agent.code"
+              />
+            </ElSelect>
             <ElDropdown
               trigger="click"
               placement="top-start"
@@ -165,12 +181,15 @@ import AiChatAPI, {
   type AiModelConfigItem,
   type AiModelConfigList,
 } from "@/api/module_task/ai/chat";
+import ManagementAPI, { type AiAgent } from "@/api/module_task/ai/management";
+import { useAuth } from "@/hooks/core/useAuth";
 
 interface Props {
   disabled?: boolean;
   sending?: boolean;
   isConnected?: boolean;
   mode: ChatMode;
+  agentCode?: string | null;
 }
 
 interface Emits {
@@ -179,12 +198,14 @@ interface Emits {
   (e: "model-changed"): void;
   (e: "open-config"): void;
   (e: "update:mode", value: ChatMode): void;
+  (e: "update:agent-code", value: string | null): void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   sending: false,
   isConnected: true,
+  agentCode: null,
 });
 
 const emit = defineEmits<Emits>();
@@ -245,7 +266,30 @@ const handleSelectModel = async (command: string) => {
   }
 };
 
-onMounted(loadModels);
+const { hasAuth } = useAuth();
+const agentItems = ref<AiAgent[]>([]);
+const canUseAgents = computed(() => hasAuth("module_task:ai:agent:query"));
+
+const loadAgents = async () => {
+  if (!canUseAgents.value) return;
+  try {
+    const res = await ManagementAPI.listAgents({ page_no: 1, page_size: 50, status: 0 });
+    agentItems.value = (res.data.data?.items || []).filter(
+      (item) => item.status === 0 && (!item.visibility || item.visibility === "public")
+    );
+  } catch {
+    agentItems.value = [];
+  }
+};
+
+function handleAgentChange(value: string) {
+  emit("update:agent-code", value || null);
+}
+
+onMounted(() => {
+  void loadModels();
+  void loadAgents();
+});
 
 const inputMessage = ref("");
 const uploadedFiles = ref<UploadedFile[]>([]);
@@ -255,7 +299,7 @@ const acceptTypes = computed(() => {
 });
 
 const placeholder = computed(() => {
-  return props.isConnected ? "向FA助手发送消息..." : "请先连接到服务器";
+  return props.isConnected ? "向项目 AI 工作台发送消息..." : "请先连接到服务器";
 });
 
 const handleFileChange = (uploadFile: UploadFile) => {
@@ -306,7 +350,10 @@ const handleShiftEnter = () => {
 };
 
 defineExpose({
-  refresh: loadModels,
+  refresh: () => {
+    void loadModels();
+    void loadAgents();
+  },
   focus: () => {
     const input = document.querySelector(".message-input textarea") as HTMLTextAreaElement;
     input?.focus();
@@ -553,8 +600,12 @@ const chatInputStyle: CSSProperties = {
   }
 
   &.mode-select {
-  width: 106px;
-}
+    width: 106px;
+  }
+
+  &.agent-select {
+    width: 148px;
+  }
 
 .chat-input--disabled .input-wrapper .input-container {
     opacity: 0.72;
