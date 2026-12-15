@@ -182,6 +182,50 @@ class ChatSessionCRUD:
             raise RuntimeError("创建会话失败")
         return result
 
+    async def get_agent(self, session_id: str) -> tuple[str | None, str | None]:
+        """读取会话绑定的专家（agent_code, agent_name）。"""
+        session = await self.get_by_id(session_id)
+        if session is None:
+            return None, None
+        session_data = getattr(session, "session_data", None)
+        if isinstance(session_data, str):
+            try:
+                session_data = json.loads(session_data)
+            except (json.JSONDecodeError, TypeError):
+                session_data = {}
+        if not isinstance(session_data, dict):
+            return None, None
+        return (
+            session_data.get("agent_code") or None,
+            session_data.get("agent_name") or None,
+        )
+
+    async def set_agent(
+        self,
+        session_id: str,
+        agent_code: str | None,
+        agent_name: str | None,
+    ) -> None:
+        """把当前专家绑定到会话；传空编码则解除绑定。"""
+        session = await self.get_by_id(session_id)
+        if session is None:
+            return
+        session_data = getattr(session, "session_data", None)
+        if isinstance(session_data, str):
+            try:
+                session_data = json.loads(session_data)
+            except (json.JSONDecodeError, TypeError):
+                session_data = {}
+        session_data = dict(session_data) if isinstance(session_data, dict) else {}
+        if agent_code:
+            session_data["agent_code"] = agent_code
+            session_data["agent_name"] = agent_name or ""
+        else:
+            session_data.pop("agent_code", None)
+            session_data.pop("agent_name", None)
+        session.session_data = session_data
+        await self.db.upsert_session(session=session)
+
     async def rename(self, session_id: str, data: ChatSessionUpdateSchema) -> None:
         """重命名会话"""
         try:

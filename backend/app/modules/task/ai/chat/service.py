@@ -185,6 +185,12 @@ def _format_session_data(session: TeamSession | dict[str, Any], with_messages: b
         "message_count": len(messages) if with_messages else len(runs),
         "messages": messages,
         "metrics": _aggregate_run_metrics(runs),
+        "agent_code": (
+            session_data.get("agent_code") if isinstance(session_data, dict) else None
+        ),
+        "agent_name": (
+            session_data.get("agent_name") if isinstance(session_data, dict) else None
+        ),
     }
 
     # summary 可能是 SessionSummary 对象，提取其 summary 字段
@@ -223,11 +229,20 @@ class ChatService:
         # 会话创建失败属于业务异常，直接抛出由连接层处理
         session_id = await _ensure_session(crud, query.session_id)
 
+        requested_agent_code = query.agent_code
+        if requested_agent_code is None and hasattr(crud, "get_agent"):
+            requested_agent_code, _ = await crud.get_agent(session_id)
         agno_factory = AgnoFactory()
-        agent_config = await self._load_agent_config(query.agent_code)
-        if query.agent_code and agent_config is None:
+        agent_config = await self._load_agent_config(requested_agent_code)
+        if requested_agent_code and agent_config is None:
             yield "所选智能体不存在、已停用或没有使用权限"
             return
+        if query.agent_code is not None and hasattr(crud, "set_agent"):
+            await crud.set_agent(
+                session_id,
+                agent_config.get("code") if agent_config else None,
+                agent_config.get("name") if agent_config else None,
+            )
         allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
         tools = self._chat_tools(
             bool(query.use_tools),
@@ -410,15 +425,24 @@ class ChatService:
         crud = ChatSessionCRUD(self.auth)
         sid = await _ensure_session(crud, session_id)
 
+        requested_agent_code = agent_code
+        if requested_agent_code is None and hasattr(crud, "get_agent"):
+            requested_agent_code, _ = await crud.get_agent(sid)
         agno_factory = AgnoFactory()
-        agent_config = await self._load_agent_config(agent_code)
-        if agent_code and agent_config is None:
+        agent_config = await self._load_agent_config(requested_agent_code)
+        if requested_agent_code and agent_config is None:
             return {
                 "response": "所选智能体不存在、已停用或没有使用权限",
                 "session_id": sid,
                 "function_calls": None,
                 "action": None,
             }
+        if agent_code is not None and hasattr(crud, "set_agent"):
+            await crud.set_agent(
+                sid,
+                agent_config.get("code") if agent_config else None,
+                agent_config.get("name") if agent_config else None,
+            )
         allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
         agent = agno_factory.create_agent(
             user_id=self.auth.user.username or "user",
