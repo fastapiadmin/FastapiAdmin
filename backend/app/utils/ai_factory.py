@@ -103,6 +103,7 @@ class AgnoFactory:
         enable_session_summary: bool | None = None,
         enable_tool_compression: bool | None = None,
         mode: str | None = None,
+        agent_config: dict[str, Any] | None = None,
     ) -> Team:
         """创建带 Agent 的 Team 实例。
 
@@ -126,12 +127,14 @@ class AgnoFactory:
             settings.AI_ENABLE_TOOL_COMPRESSION if enable_tool_compression is None else enable_tool_compression
         )
 
-        # 创建 Agent
+        # 创建 Agent；指定专家时使用项目智能体的名称和角色说明。
+        agent_name = str((agent_config or {}).get("name") or "fastapiadmin_agent")
+        agent_description = str((agent_config or {}).get("description") or self.AGENT_DESCRIPTION)
         fastapiadmin_agent = Agent(
             id=user_id,
-            name="fastapiadmin_agent",
+            name=agent_name,
             role="You are a helpful AI assistant",
-            description=self.AGENT_DESCRIPTION,
+            description=agent_description,
             tools=list(tools or []),
         )
 
@@ -147,6 +150,9 @@ class AgnoFactory:
                 logger.warning("AI_ENABLE_REASONING=true 但未配置 AI_REASONING_MODEL，已跳过推理")
 
         instructions = list(self.AGENT_INSTRUCTIONS)
+        custom_instructions = str((agent_config or {}).get("instructions") or "").strip()
+        if custom_instructions:
+            instructions.insert(0, custom_instructions)
         if mode and mode in self.MODE_INSTRUCTIONS:
             instructions.append(self.MODE_INSTRUCTIONS[mode])
 

@@ -70,6 +70,7 @@
         <div class="chat-footer">
           <FaChatInput
             ref="chatInputRef"
+            :agent-code="agentCode"
             :disabled="!isConnected"
             :sending="sending"
             :is-connected="isConnected"
@@ -78,6 +79,7 @@
             @stop="handleStopMessage"
             @open-config="configDrawerVisible = true"
             @update:mode="chatMode = $event"
+            @update:agent-code="handleAgentCodeChange"
           />
         </div>
       </div>
@@ -131,6 +133,7 @@ const messages = ref<ChatMessage[]>([]);
 const chatMode = ref<ChatMode>("project");
 const workspaceVisible = ref(false);
 const taskCenterVisible = ref(false);
+const agentCode = ref<string | null>(null);
 const templateVisible = ref(false);
 const sending = ref(false);
 // 是否启用 AI 只读工具（默认关闭：不改变原有对话行为）
@@ -366,6 +369,7 @@ const handleSendMessage = async (message: string, files?: UploadedFile[]) => {
           // 工具由后端按权限逐项过滤；这里只打开开关
           use_tools: true,
           mode: chatMode.value,
+          agent_code: agentCode.value,
         })
       );
       // 注意：sending 状态保持为 true，等待 [DONE] / [STOPPED] 标记清除
@@ -455,6 +459,10 @@ const handleSelectSession = async (session: ChatSession) => {
 
 function handleOpenTaskSession(sessionId: string) {
   void loadSessionById(sessionId);
+}
+
+function handleAgentCodeChange(value: string | null) {
+  agentCode.value = value;
 }
 
 function handleUseTemplate(template: AiTemplate, mode: ChatMode, execute = false) {

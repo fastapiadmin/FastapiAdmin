@@ -14,6 +14,7 @@ class ChatQuerySchema(BaseModel):
     action: str | None = Field(None, description="动作类型：stop=停止生成 | None=对话")
     use_tools: bool = Field(False, description="是否启用只读工具（服务器状态/存储源/任务/Redis 键名）")
     mode: Literal["project", "ops", "automation"] = Field("project", description="工作模式：project 项目开发 / ops 系统运维 / automation 流程自动化")
+    agent_code: str | None = Field(None, max_length=64, description="自定义智能体编码；不传使用项目内部默认助手")
 
 
 class ChatSessionCreateSchema(BaseModel):
@@ -74,6 +75,7 @@ class AiChatRequestSchema(BaseModel):
     session_id: str | None = Field(None, description="会话ID，不传则创建新会话")
     use_tools: bool = Field(False, description="是否启用只读工具（服务器状态/存储源/任务/Redis 键名）")
     mode: Literal["project", "ops", "automation"] = Field("project", description="工作模式：project 项目开发 / ops 系统运维 / automation 流程自动化")
+    agent_code: str | None = Field(None, max_length=64, description="自定义智能体编码；不传使用项目内部默认助手")
 
     @field_validator("message")
     @classmethod

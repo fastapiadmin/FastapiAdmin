@@ -224,7 +224,16 @@ class ChatService:
         session_id = await _ensure_session(crud, query.session_id)
 
         agno_factory = AgnoFactory()
-        tools = self._chat_tools(bool(query.use_tools), session_id=session_id)
+        agent_config = await self._load_agent_config(query.agent_code)
+        if query.agent_code and agent_config is None:
+            yield "所选智能体不存在、已停用或没有使用权限"
+            return
+        allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
+        tools = self._chat_tools(
+            bool(query.use_tools),
+            session_id=session_id,
+            allowed_tools=allowed_tools,
+        )
         agent = agno_factory.create_agent(
             user_id=self.auth.user.username or "user",
             team_id=TEAM_ID,
@@ -233,6 +242,7 @@ class ChatService:
             model_config=model_config,
             tools=tools,
             mode=query.mode,
+            agent_config=agent_config,
         )
 
         message = (query.message or "").strip()
@@ -307,11 +317,16 @@ class ChatService:
 
         logger.info("流式生成结束: session_id={} chunk_count={}", session_id, chunk_count)
 
-    def _chat_tools(self, enabled: bool, session_id: str | None = None) -> list[Any]:
+    def _chat_tools(
+        self,
+        enabled: bool,
+        session_id: str | None = None,
+        allowed_tools: set[str] | None = None,
+    ) -> list[Any]:
         """按工具权限逐项授权；关闭时不注入任何工具。
 
         每个工具在注册表里声明自己的接口权限，构建函数负责过滤；
-        写工具只暴露 proposal（生成确认请求），真正执行走确认接口。
+        指定专家时再叠加专家工具白名单；写工具只暴露 proposal，真正执行走确认接口。
         """
         if not enabled:
             return []
@@ -321,11 +336,66 @@ class ChatService:
         from app.modules.task.ai.tools.registry import build_readonly_tools
         from app.modules.task.ai.tools.write_tools import build_native_tools
 
+        readonly_specs = build_readonly_tools(self.auth, self.redis)
+        if allowed_tools is not None:
+            readonly_specs = [spec for spec in readonly_specs if spec.name in allowed_tools]
         readonly = [
             audit_tool(spec, self.auth, session_id=session_id)
-            for spec in build_readonly_tools(self.auth, self.redis)
+            for spec in readonly_specs
         ]
-        return [*readonly, *build_native_tools(self.auth, session_id=session_id)]
+        native = build_native_tools(self.auth, session_id=session_id)
+        if allowed_tools is not None:
+            native = [tool for tool in native if getattr(tool, "name", None) in allowed_tools]
+        return [*readonly, *native]
+
+    async def _load_agent_config(self, agent_code: str | None) -> dict[str, Any] | None:
+        """加载专家配置并校验状态/可见性；只用于当前对话的指令和工具白名单。"""
+        code = (agent_code or "").strip()
+        if not code:
+            return None
+        from sqlalchemy import select
+
+        from app.core.database import async_db_session
+        from app.modules.system.user.model import UserRolesModel
+        from app.modules.task.ai.management.model import AiAgentModel
+
+        async with async_db_session() as db:
+            row = (
+                await db.execute(
+                    select(AiAgentModel).where(
+                        AiAgentModel.code == code,
+                        AiAgentModel.status == 0,
+                        AiAgentModel.is_deleted.is_(False),
+                    )
+                )
+            ).scalar_one_or_none()
+            if row is None:
+                return None
+            is_superuser = bool(getattr(self.auth.user, "is_superuser", False))
+            if row.visibility == "admin" and not is_superuser:
+                return None
+            if row.visibility == "roles" and not is_superuser:
+                role_ids = set(row.role_ids or [])
+                if not role_ids:
+                    return None
+                user_roles = set(
+                    (
+                        await db.execute(
+                            select(UserRolesModel.role_id).where(
+                                UserRolesModel.user_id == self.auth.user.id
+                            )
+                        )
+                    ).scalars()
+                )
+                if not (role_ids & user_roles):
+                    return None
+            return {
+                "code": row.code,
+                "name": row.name,
+                "description": row.description,
+                "instructions": row.instructions,
+                "tool_keys": list(row.tool_keys or []),
+            }
 
     async def chat_non_stream(
         self,
@@ -334,20 +404,31 @@ class ChatService:
         model_config: dict[str, Any] | None = None,
         use_tools: bool = False,
         mode: str = "project",
+        agent_code: str | None = None,
     ) -> dict[str, Any]:
         """非流式 AI 对话"""
         crud = ChatSessionCRUD(self.auth)
         sid = await _ensure_session(crud, session_id)
 
         agno_factory = AgnoFactory()
+        agent_config = await self._load_agent_config(agent_code)
+        if agent_code and agent_config is None:
+            return {
+                "response": "所选智能体不存在、已停用或没有使用权限",
+                "session_id": sid,
+                "function_calls": None,
+                "action": None,
+            }
+        allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
         agent = agno_factory.create_agent(
             user_id=self.auth.user.username or "user",
             team_id=TEAM_ID,
             session_id=sid,
             db=crud.db,
             model_config=model_config,
-            tools=self._chat_tools(use_tools, session_id=sid),
+            tools=self._chat_tools(use_tools, session_id=sid, allowed_tools=allowed_tools),
             mode=mode,
+            agent_config=agent_config,
         )
 
         try:
