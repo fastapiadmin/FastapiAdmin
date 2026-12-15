@@ -311,6 +311,11 @@ defineExpose({
     const input = document.querySelector(".message-input textarea") as HTMLTextAreaElement;
     input?.focus();
   },
+  setInput: (value: string) => {
+    inputMessage.value = value;
+    const input = document.querySelector(".message-input textarea") as HTMLTextAreaElement;
+    input?.focus();
+  },
 });
 const chatInputStyle: CSSProperties = {
   padding: "0",
