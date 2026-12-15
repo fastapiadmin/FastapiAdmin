@@ -2,8 +2,12 @@
   <FaDrawer v-model="visible" title="AI 模板" size="min(620px, 94vw)">
     <div class="ai-templates">
       <p class="ai-templates__lead">
-        选择一个项目内部模板，填入当前输入框后再按需修改；模板会保留当前工作模式。
+        选择一个项目内部模板，填入当前输入框后再按需修改；也可以开启下方开关，直接新建任务并执行。
       </p>
+      <div class="ai-templates__auto">
+        <ElSwitch v-model="autoExecute" size="small" />
+        <span>点击模板后新建立任务并立即执行</span>
+      </div>
       <div class="ai-templates__modes">
         <button
           v-for="option in AI_MODE_OPTIONS"
@@ -37,29 +41,40 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import type { ChatMode } from "../types";
 import { AI_MODE_OPTIONS, AI_MODE_TEMPLATES, type AiTemplate } from "../templates";
 
 defineOptions({ name: "FaAiTemplateDrawer" });
 
-const props = defineProps<{ modelValue: boolean }>();
+const props = defineProps<{ modelValue: boolean; initialMode?: ChatMode }>();
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
-  "use-template": [template: AiTemplate, mode: ChatMode];
+  "use-template": [template: AiTemplate, mode: ChatMode, execute: boolean];
 }>();
 
 const visible = computed({
   get: () => props.modelValue,
   set: (value: boolean) => emit("update:modelValue", value),
 });
-const mode = ref<ChatMode>("project");
+const mode = ref<ChatMode>(props.initialMode || "project");
+const autoExecute = ref(false);
 const cards = computed(() => AI_MODE_TEMPLATES[mode.value].cards);
 
 function useTemplate(item: AiTemplate) {
-  emit("use-template", item, mode.value);
+  emit("use-template", item, mode.value, autoExecute.value);
   visible.value = false;
 }
+
+watch(
+  () => props.modelValue,
+  (value) => {
+    if (value) {
+      mode.value = props.initialMode || "project";
+      autoExecute.value = false;
+    }
+  }
+);
 </script>
 
 <style scoped lang="scss">
@@ -67,6 +82,15 @@ function useTemplate(item: AiTemplate) {
   margin: 0 0 14px;
   font-size: 12px;
   line-height: 1.7;
+  color: var(--fa-text-2);
+}
+
+.ai-templates__auto {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 11px;
   color: var(--fa-text-2);
 }
 

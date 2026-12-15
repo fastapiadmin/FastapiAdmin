@@ -89,7 +89,11 @@
       v-model="taskCenterVisible"
       @open-session="handleOpenTaskSession"
     />
-    <FaAiTemplateDrawer v-model="templateVisible" @use-template="handleUseTemplate" />
+    <FaAiTemplateDrawer
+      v-model="templateVisible"
+      :initial-mode="chatMode"
+      @use-template="handleUseTemplate"
+    />
   </div>
 </template>
 
@@ -453,10 +457,24 @@ function handleOpenTaskSession(sessionId: string) {
   void loadSessionById(sessionId);
 }
 
-function handleUseTemplate(template: AiTemplate, mode: ChatMode) {
+function handleUseTemplate(template: AiTemplate, mode: ChatMode, execute = false) {
   chatMode.value = mode;
-  chatInputRef.value?.setInput(template.prompt);
-  ElMessage.success("模板已填入输入框");
+  if (!execute) {
+    chatInputRef.value?.setInput(template.prompt);
+    ElMessage.success("模板已填入输入框");
+    return;
+  }
+  if (!isConnected.value) {
+    chatInputRef.value?.setInput(template.prompt);
+    ElMessage.warning("AI 服务尚未连接，模板已填入输入框");
+    return;
+  }
+  if (sending.value) {
+    ElMessage.warning("当前任务仍在执行，请等待完成后再新建模板任务");
+    return;
+  }
+  handleNewSession();
+  void handleSendMessage(template.prompt);
 }
 
 const handleNewSession = () => {
