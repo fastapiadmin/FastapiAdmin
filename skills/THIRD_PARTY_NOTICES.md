@@ -17,8 +17,8 @@ Playwright，避免把浏览器驱动和下载体积带入生产镜像；需要�
 
 ```bash
 cd backend
-uv sync --with playwright
-uv run playwright install chromium
+uv run --with playwright playwright install chromium
+uv run --with playwright python your_playwright_script.py
 ```
 
 ## 没有整套引入的候选
