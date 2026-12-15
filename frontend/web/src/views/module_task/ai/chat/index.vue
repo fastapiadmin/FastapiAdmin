@@ -36,6 +36,10 @@
             @toggle-sidebar="toggleSidebar"
           >
             <template #actions>
+              <ElButton text @click="taskCenterVisible = true">
+                <FaSvgIcon icon="ri:task-line" />
+                任务
+              </ElButton>
               <ElButton text @click="workspaceVisible = true">
                 <FaSvgIcon icon="ri:apps-2-line" />
                 工作台
@@ -76,6 +80,10 @@
 
     <FaAiModelConfigPanel v-model="configDrawerVisible" />
     <FaAiWorkspaceDrawer v-model="workspaceVisible" />
+    <FaAiTaskCenterDrawer
+      v-model="taskCenterVisible"
+      @open-session="handleOpenTaskSession"
+    />
   </div>
 </template>
 
@@ -101,6 +109,7 @@ import FaChatMessages from "./components/FaChatMessages.vue";
 import FaChatInput from "./components/FaChatInput.vue";
 import FaAiModelConfigPanel from "./components/FaAiModelConfigPanel.vue";
 import FaAiWorkspaceDrawer from "./components/FaAiWorkspaceDrawer.vue";
+import FaAiTaskCenterDrawer from "./components/FaAiTaskCenterDrawer.vue";
 
 const props = withDefaults(defineProps<{ standalone?: boolean }>(), { standalone: false });
 const sidebarWidth = computed(() => (props.standalone ? 280 : 220));
@@ -109,6 +118,7 @@ const sidebarWidth = computed(() => (props.standalone ? 280 : 220));
 const messages = ref<ChatMessage[]>([]);
 const chatMode = ref<ChatMode>("project");
 const workspaceVisible = ref(false);
+const taskCenterVisible = ref(false);
 const sending = ref(false);
 // 是否启用 AI 只读工具（默认关闭：不改变原有对话行为）
 const isConnected = ref(false);
@@ -388,10 +398,10 @@ const createNewSession = async (firstMessage: string): Promise<boolean> => {
 };
 
 // ============ 会话操作 ============
-const handleSelectSession = async (session: ChatSession) => {
+async function loadSessionById(sessionId: string, successMessage?: string) {
   const requestSeq = ++sessionRequestSeq;
   try {
-    const response = await AiChatAPI.getSessionDetail(session.id);
+    const response = await AiChatAPI.getSessionDetail(sessionId);
     if (requestSeq !== sessionRequestSeq) return;
     if (response.data?.code !== 0) return;
 
@@ -414,16 +424,24 @@ const handleSelectSession = async (session: ChatSession) => {
       });
     });
 
-    currentSessionId.value = session.id;
+    currentSessionId.value = sessionId;
     messages.value = loaded;
     sessionMetrics.value = sessionData.metrics || null;
     error.value = "";
     if (isMobileViewport.value) isSidebarCollapsed.value = true;
-    ElMessage.success(`已切换到会话：${session.title}`);
+    if (successMessage) ElMessage.success(successMessage);
   } catch {
     if (requestSeq === sessionRequestSeq) ElMessage.error("获取会话详情失败");
   }
+}
+
+const handleSelectSession = async (session: ChatSession) => {
+  await loadSessionById(session.id, `已切换到会话：${session.title}`);
 };
+
+function handleOpenTaskSession(sessionId: string) {
+  void loadSessionById(sessionId);
+}
 
 const handleNewSession = () => {
   sessionRequestSeq++;
