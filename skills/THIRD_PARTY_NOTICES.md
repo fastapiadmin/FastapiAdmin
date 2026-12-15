@@ -23,9 +23,8 @@ uv run --with playwright python your_playwright_script.py
 
 ## 没有整套引入的候选
 
-- `obra/superpowers`：完整开发方法论与 hooks，和项目现有 `fastapiadmin-dev`、
-  团队工作准则及提交/测试流程重叠，整套引入会增加规则冲突；只保留其
-  “先根因、后修复、以证据验收”的方法作为参考。
+- `obra/superpowers`：完整方法论和 hooks 未整套引入；已引入 9 个核心流程技能
+  到 `skills/superpowers/`，并通过 `PROJECT-ADAPTATION.md` 适配项目命令和规则。
 - `addyosmani/agent-skills`：其余工程技能与本项目约定重叠，当前只引入
   `security-and-hardening`。
 - `cloudflare/security-audit-skill`：适合专门的完整安全审计，但体积较大且需要
