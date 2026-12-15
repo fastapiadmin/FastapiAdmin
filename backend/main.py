@@ -1,3 +1,4 @@
+import json
 import os
 from typing import Annotated
 
@@ -88,6 +89,77 @@ def upgrade(
     os.environ["ENVIRONMENT"] = env.value
     command.upgrade(config=alembic_cfg, revision="head")
     typer.echo(message="所有迁移已应用。")
+
+
+@fastapiadmin_cli.command(
+    name="dbos-cleanup",
+    help="清理超过保留期的 DBOS 已完成 workflow；默认按 DBOS_HISTORY_RETENTION_DAYS 执行",
+)
+def dbos_cleanup(
+    env: Annotated[EnvironmentEnum, typer.Option("--env", help="运行环境 (dev, prod)")] = EnvironmentEnum.DEV,
+    days: Annotated[int | None, typer.Option("--days", help="保留天数；不传读取配置")] = None,
+    batch_size: Annotated[int | None, typer.Option("--batch-size", help="每批删除数量；不传读取配置")] = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="只统计，不删除")] = False,
+) -> None:
+    """执行 DBOS 系统库历史清理。"""
+    os.environ["ENVIRONMENT"] = env.value
+    from app.core.dbos import start_dbos, stop_dbos
+    from app.core.dbos_history import cleanup_dbos_history
+
+    start_dbos()
+    try:
+        result = cleanup_dbos_history(retention_days=days, batch_size=batch_size, dry_run=dry_run)
+    finally:
+        stop_dbos()
+    typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+@fastapiadmin_cli.command(
+    name="dbos-versions",
+    help="查看 DBOS 应用版本；可用 --promote 显式提升一个版本",
+)
+def dbos_versions(
+    env: Annotated[EnvironmentEnum, typer.Option("--env", help="运行环境 (dev, prod)")] = EnvironmentEnum.DEV,
+    promote: Annotated[str | None, typer.Option("--promote", help="提升为最新版本的版本名")] = None,
+) -> None:
+    """查看 DBOS 应用版本，或显式提升指定版本。"""
+    os.environ["ENVIRONMENT"] = env.value
+    from app.core.dbos import start_dbos, stop_dbos
+
+    start_dbos()
+    try:
+        from dbos import DBOS
+
+        if promote:
+            DBOS.set_latest_application_version(promote)
+        latest = DBOS.get_latest_application_version()
+        versions = DBOS.list_application_versions()
+        def _row(value):
+            if isinstance(value, dict):
+                return {
+                    "name": value.get("version_name"),
+                    "application": value.get("application_name"),
+                    "timestamp": value.get("version_timestamp"),
+                    "created_at": value.get("created_at"),
+                }
+            return {
+                "name": getattr(value, "version_name", None),
+                "application": getattr(value, "application_name", None),
+                "timestamp": getattr(value, "version_timestamp", None),
+                "created_at": getattr(value, "created_at", None),
+            }
+        typer.echo(
+            json.dumps(
+                {
+                    "latest": _row(latest),
+                    "versions": [_row(version) for version in versions],
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+    finally:
+        stop_dbos()
 
 
 if __name__ == "__main__":

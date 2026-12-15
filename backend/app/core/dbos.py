@@ -15,7 +15,7 @@ _started = False
 
 
 def start_dbos() -> bool:
-    """启动 DBOS；未启用时直接跳过，便于灰度/回滚。"""
+    """启动进程内 DBOS。"""
     global _started
     if _started:
         return True
@@ -58,6 +58,18 @@ def start_dbos() -> bool:
         )
     except Exception:
         logger.exception("DBOS 队列注册失败，workflow 将退回默认执行队列")
+
+    try:
+        from app.modules.task.orchestration.dbos_workflows import ensure_dbos_history_cleanup_schedule
+
+        ensure_dbos_history_cleanup_schedule()
+        logger.info(
+            "✅ DBOS 历史清理 schedule 已同步: days={} cron={}",
+            settings.DBOS_HISTORY_RETENTION_DAYS,
+            settings.DBOS_HISTORY_CLEANUP_CRON,
+        )
+    except Exception:
+        logger.exception("DBOS 历史清理 schedule 同步失败")
 
     _started = True
     logger.info("✅ DBOS 已启动（进程内 workflow/调度）")

@@ -73,6 +73,8 @@ RUN_INTEGRATION=1 uv run pytest tests/test_integration_gencode_pg.py -q
 - 代码生成产物生成后要重启后端，动态路由才生效。
 - 写操作注意 `DEMO_ENABLE`，演示环境会统一拦截；登录类白名单接口在 `setting.py` 的 `WHITE_API_LIST_PATH` 维护。
 - 定时/工作流统一走 DBOS：cron schedule、workflow/step、queue 和原生状态查询；不要重新引入 APScheduler。
+- workflow 内禁止直接取系统时间；用 DBOS step 时钟。业务失败要抛异常让 DBOS 状态为 `ERROR`，同时用 event 保留业务结果。
+- 历史清理使用 `uv run main.py dbos-cleanup --dry-run`；版本查看/提升使用 `uv run main.py dbos-versions`。
 - 迁移里避免 MySQL 保留字（如 `order`）和目标表自引用子查询问题。
 
 ## 7. 验证顺序

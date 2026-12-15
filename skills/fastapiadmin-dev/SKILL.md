@@ -307,7 +307,11 @@ cd frontend/web && pnpm test && pnpm ts:check && pnpm build
   `GET /api/v1/task/orchestration/workflow/{workflow_id}`、
   `POST /api/v1/task/orchestration/workflow/{workflow_id}/cancel`。
 - 延时节点使用 `DBOS.sleep_async`，不要在线程池中使用阻塞 `time.sleep`。
-- 修复 DBOS 相关问题时优先检查根因、失败状态传播和 workflow 确定性；不要把业务失败静默吞成 DBOS `SUCCESS`。
+- workflow 内禁止直接使用 `datetime.now` / `time.perf_counter`；时间通过 `@DBOS.step` 时钟读取，保证恢复时结果一致。
+- 画布业务失败时：先把完整结果写入 DBOS event `canvas_result`，再抛异常，使 DBOS 原生状态为 `ERROR`；`wait_canvas_run` 从 event 取回业务结果。禁止静默吞异常返回业务失败。
+- DBOS 历史清理：默认保留 30 天，每日 04:00 由 `dbos-history-cleanup` schedule 清理；手动执行 `uv run main.py dbos-cleanup --dry-run`。
+- 应用版本：`uv run main.py dbos-versions` 查看；需要显式迁移/回滚时使用 `--promote <version>`，不要绕过版本记录直接改数据库。
+- 当前 Event 用于失败结果回传；Signal/Stream/Kafka 仍因没有业务场景不接入，禁止为了覆盖率强行引入。
 
 ## 12. 时间、消息与调度契约（已验证，勿回退）
 
