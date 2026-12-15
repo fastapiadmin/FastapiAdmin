@@ -318,7 +318,7 @@ async def persist_canvas_run(run_id: int, result: dict[str, Any]) -> None:
 
     async with async_db_session() as session, session.begin():
         run = await session.get(OrchestrationRunModel, run_id)
-        if run is None:
+        if run is None or run.status == "cancelled":
             return
         run.status = str(result["status"])
         run.node_results = result["nodes"]

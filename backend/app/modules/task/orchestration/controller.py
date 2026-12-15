@@ -154,6 +154,19 @@ async def run_status_controller(
     return SuccessResponse(data=await _service(auth, db).run_status(run_id), msg="查询运行状态成功")
 
 
+@OrchestrationRouter.post(
+    "/run/{run_id}/cancel",
+    summary="取消运行中的编排",
+    response_model=ResponseSchema[None],
+)
+async def cancel_run_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission([f"{P}:execute"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    run_id: Annotated[int, Path(ge=1)],
+) -> JSONResponse:
+    await _service(auth, db).cancel_run(run_id)
+    return SuccessResponse(msg="编排运行已取消")
+
 @OrchestrationRouter.get(
     "/runs/{id}",
     summary="编排运行记录",

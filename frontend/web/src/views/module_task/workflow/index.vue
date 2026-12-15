@@ -130,6 +130,10 @@
       />
       <OrchestrationApprovalDialog v-model="approvalsVisible" />
       <OrchestrationApprovalHistoryDialog v-model="historyVisible" />
+      <OrchestrationRunHistoryDialog
+        v-model="runHistoryVisible"
+        :orchestration-id="runHistoryCard?.id ?? null"
+        :orchestration-name="runHistoryCard?.name" />
     </template>
   </FaTablePage>
 </template>
@@ -152,6 +156,7 @@ import OrchestrationAPI, {
 import OrchestrationEditorDrawer from "./orchestration/EditorDrawer.vue";
 import OrchestrationApprovalDialog from "./orchestration/OrchestrationApprovalDialog.vue";
 import OrchestrationApprovalHistoryDialog from "./orchestration/OrchestrationApprovalHistoryDialog.vue";
+import OrchestrationRunHistoryDialog from "./orchestration/OrchestrationRunHistoryDialog.vue";
 import { nodeIcon } from "./orchestration/icons";
 
 defineOptions({ name: "TaskOrchestrationLibrary" });
@@ -193,6 +198,8 @@ const editorVisible = ref(false);
 const editingId = ref<number | null>(null);
 const approvalsVisible = ref(false);
 const historyVisible = ref(false);
+const runHistoryVisible = ref(false);
+const runHistoryCard = ref<CardItem | null>(null);
 
 const cardMoreItems: ButtonMoreItem[] = [
   {
@@ -203,6 +210,12 @@ const cardMoreItems: ButtonMoreItem[] = [
     auth: "module_task:workflow:update",
   },
   {
+    key: "runs",
+    label: "运行记录",
+    icon: "ri:history-line",
+    auth: "module_task:workflow:query",
+  },
+  {
     key: "delete",
     label: "删除",
     icon: "ri:delete-bin-6-line",
@@ -211,9 +224,10 @@ const cardMoreItems: ButtonMoreItem[] = [
   },
 ];
 
-const LAST_RUN: Record<string, { label: string; type: "success" | "danger" }> = {
+const LAST_RUN: Record<string, { label: string; type: "success" | "danger" | "info" }> = {
   success: { label: "运行成功", type: "success" },
   failed: { label: "运行失败", type: "danger" },
+  cancelled: { label: "运行已取消", type: "info" },
 };
 
 function lastRunMeta(status: string) {
@@ -315,7 +329,10 @@ async function remove(card: CardItem) {
 
 async function onCardMore(entry: ButtonMoreItem, card: CardItem) {
   if (entry.key === "edit") openEdit(card);
-  else if (entry.key === "delete") await remove(card);
+  else if (entry.key === "runs") {
+    runHistoryCard.value = card;
+    runHistoryVisible.value = true;
+  } else if (entry.key === "delete") await remove(card);
 }
 
 function onSaved() {

@@ -14,6 +14,15 @@
           <span class="orch-run__workflow">DBOS workflow</span>
         </ElTooltip>
       </div>
+      <ElButton
+        v-if="running"
+        link
+        type="danger"
+        :loading="cancelling"
+        @click="emit('cancel')"
+      >
+        取消运行
+      </ElButton>
       <ElButton link :icon="Close" @click="emit('close')">收起</ElButton>
     </header>
 
@@ -94,6 +103,7 @@ defineProps<{
   statusMeta: RunStatusMeta;
   pendingApproval?: ApprovalRequest | null;
   approving?: boolean;
+  cancelling?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -101,6 +111,7 @@ const emit = defineEmits<{
   focus: [id: string];
   "show-logs": [];
   approve: [approved: boolean];
+  cancel: [];
 }>();
 </script>
 

@@ -65,10 +65,12 @@
         :status-meta="runStatusMeta"
         :pending-approval="pendingApproval"
         :approving="approving"
+        :cancelling="cancelling"
         @close="runOpen = false"
         @focus="focusRunNode"
         @show-logs="showRunLogs"
         @approve="handleApprove"
+        @cancel="cancelRun"
       />
 
       <OrchestrationSettingsDialog
@@ -160,6 +162,8 @@ const runLogs = ref(false);
 const pendingApproval = ref<import("@/api/module_task/orchestration").ApprovalRequest | null>(null);
 const approving = ref(false);
 const runWorkflowId = ref<string | null>(null);
+const runId = ref<number | null>(null);
+const cancelling = ref(false);
 let runPollTimer: number | undefined;
 
 const selectedNode = computed(() => nodes.value.find((node) => node.id === selectedId.value));
@@ -248,6 +252,7 @@ const runStatusMeta = computed(() => {
   if (running.value) return { label: "运行中", type: "warning" as const };
   if (runResult.value?.status === "success") return { label: "成功", type: "success" as const };
   if (runResult.value?.status === "failed") return { label: "失败", type: "danger" as const };
+  if (runResult.value?.status === "cancelled") return { label: "已取消", type: "info" as const };
   return { label: "未运行", type: "info" as const };
 });
 
@@ -793,6 +798,8 @@ async function run() {
   pendingApproval.value = null;
   approving.value = false;
   runWorkflowId.value = null;
+  runId.value = null;
+  cancelling.value = false;
   for (const node of nodes.value) {
     node.data.status = "pending";
     node.data.output = undefined;
@@ -801,11 +808,7 @@ async function run() {
   }
   for (const edge of edges.value) edge.animated = true;
   try {
-    if (nodes.value.some((node) => node.data.kind === "approval")) {
-      await runAsync();
-    } else {
-      await runSync();
-    }
+    await runAsync();
   } catch (error) {
     runError.value = error instanceof Error ? error.message : "运行失败";
   } finally {
@@ -816,15 +819,10 @@ async function run() {
   }
 }
 
-async function runSync() {
-  const res = await OrchestrationAPI.run(flowId.value!);
-  acceptRunResult(res.data.data);
-  ElMessage.success(res.data.data.status === "success" ? "编排运行成功" : "编排运行失败");
-}
-
 async function runAsync() {
   const res = await OrchestrationAPI.startRun(flowId.value!);
   runWorkflowId.value = res.data.data.dbos_workflow_id;
+  runId.value = res.data.data.run_id;
   await pollRunStatus(res.data.data.run_id);
 }
 
@@ -837,7 +835,7 @@ async function pollRunStatus(runId: number) {
       const result: RunResult = {
         run_id: data.run_id,
         orchestration_id: data.orchestration_id,
-        status: data.status === "success" ? "success" : "failed",
+        status: data.status === "success" ? "success" : data.status === "cancelled" ? "cancelled" : "failed",
         duration_ms: data.duration_ms || 0,
         dbos_workflow_id: data.dbos_workflow_id,
         nodes: data.nodes,
@@ -847,7 +845,9 @@ async function pollRunStatus(runId: number) {
         ended_at: data.ended_at,
       };
       acceptRunResult(result);
-      ElMessage.success(result.status === "success" ? "编排运行成功" : "编排运行失败");
+      if (result.status === "success") ElMessage.success("编排运行成功");
+      else if (result.status === "cancelled") ElMessage.info("运行已取消");
+      else ElMessage.error("编排运行失败");
       return;
     }
     await new Promise<void>((resolve) => {
@@ -865,6 +865,20 @@ function acceptRunResult(result: RunResult) {
     (node) => node.output !== null && node.output !== undefined
   );
   runFocus.value = failed?.id || withOutput?.id || result.nodes[0]?.id || "";
+}
+
+async function cancelRun() {
+  if (!runId.value || !running.value || cancelling.value) return;
+  cancelling.value = true;
+  try {
+    await OrchestrationAPI.cancelRun(runId.value);
+    pendingApproval.value = null;
+    ElMessage.info("已提交取消");
+  } catch (error) {
+    runError.value = error instanceof Error ? error.message : "取消失败";
+  } finally {
+    cancelling.value = false;
+  }
 }
 
 async function handleApprove(approved: boolean) {
