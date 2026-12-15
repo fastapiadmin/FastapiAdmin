@@ -49,7 +49,7 @@ uv run main.py upgrade --env=dev
 ## 4. 配置与基建
 
 - 配置：`app/config/setting.py` + `backend/env/.env`；模板 `env/.env.example`。
-- 数据库/Redis/调度器在 `app/__init__.py` lifespan 初始化。
+- 数据库/Redis/DBOS 在 `app/__init__.py` lifespan 初始化；DBOS 系统库使用独立 `DBOS_SYSTEM_DATABASE_URL`。
 - 日志：`loguru`，占位符用 `{}`，不要 f-string 拼日志。
 - 异常、响应、分页、权限、加密等优先复用 `app/core/` 和 `app/utils/`。
 - AI 模块的会话表初始化在 `task.ai.chat.crud.init_agno_tables`；用户删除时要清理模型配置（`purge_user_model_configs`）。
@@ -71,7 +71,8 @@ RUN_INTEGRATION=1 uv run pytest tests/test_integration_gencode_pg.py -q
 - 不要用 `{% for %}` + `{% set %}` 累计 Jinja 标志；for 作用域会隔离，改用过滤器一次计算。
 - 静态前端托管检查与挂载必须用同一个 `path_conf.FRONTEND_DIST_DIR`。
 - 代码生成产物生成后要重启后端，动态路由才生效。
-- 写操作注意 `DEMO_ENABLE`，演示环境会统一拦截。
+- 写操作注意 `DEMO_ENABLE`，演示环境会统一拦截；登录类白名单接口在 `setting.py` 的 `WHITE_API_LIST_PATH` 维护。
+- 定时/工作流统一走 DBOS：cron schedule、workflow/step、queue 和原生状态查询；不要重新引入 APScheduler。
 - 迁移里避免 MySQL 保留字（如 `order`）和目标表自引用子查询问题。
 
 ## 7. 验证顺序
@@ -80,5 +81,5 @@ RUN_INTEGRATION=1 uv run pytest tests/test_integration_gencode_pg.py -q
 uv run ruff check app（已知 common/enums.py 的 UP042 基线除外）
 uv run pytest
 RUN_INTEGRATION=1 ...（涉及数据库/代码生成时）
-启动 main.py，确认迁移/Redis/调度器日志
+启动 main.py，确认迁移/Redis/DBOS（scheduler、queue）日志
 ```

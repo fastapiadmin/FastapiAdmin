@@ -1,3 +1,5 @@
+> 历史记录说明：以下包含 APScheduler 时代的 `ap_scheduler` 覆盖项；APScheduler 已移除，当前调度/工作流为 DBOS，相关审计以现行代码与 `skills/fastapiadmin-dev/SKILL.md` §11.6 为准。
+
 # 覆盖率目标与基线（A：支持范围口径）
 
 ## 当前基线

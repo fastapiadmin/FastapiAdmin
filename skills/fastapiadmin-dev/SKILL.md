@@ -52,7 +52,7 @@ description: "Use this skill when working inside the FastapiAdmin repository: ba
 | `modules/<模块>/<功能>/` | 业务模块：controller/service/crud/model/schema + 模块根 `plugin.toml` |
 | `plugin/` | 独立插件目录（如 `plugin/module_example/demo`），与 modules 同构、可插拔 |
 | `api/v1/routers.py` | 全部路由的注册处 |
-| `core/` | 基建：database、base_crud、base_model、security、permission、dependencies、exceptions、ap_scheduler（定时任务）、sse_manager、middlewares |
+| `core/` | 基建：database、base_crud、base_model、security、permission、dependencies、exceptions、dbos（持久化 workflow/调度）、sse_manager、middlewares |
 | `backend/app/scripts/initialize.py` | 启动时自动执行迁移并导入 `sql/*.json` 种子数据 |
 | `sql/*.json` | 菜单/角色/用户/部门/字典/参数等种子数据 |
 | `templates/{python,ts,vue}/` | 代码生成器 jinja2 模板 |
@@ -270,7 +270,7 @@ grep -oE '.{0,60}readyState.{0,60}' <chunk> | grep -i websocket       # 核守�
 ### 11.2 已有测试资产
 
 - `backend/tests/test_input_domain_boundaries.py`：输入域/边界值/正交组合，约 120 个参数化用例；
-- `backend/tests/`：服务层、SQL 控制台、SSH、调度器、存储、时区等回归；
+- `backend/tests/`：服务层、SQL 控制台、SSH、DBOS 调度/工作流、存储、时区等回归；
 - `frontend/web/src/__tests__/`：路由/HTTP/冒烟测试；
 - `skills/fastapiadmin-dev/references/COVERAGE-PLAN.md`：覆盖矩阵、执行记录和剩余缺口，改测试状态时同步更新。
 - `skills/fastapiadmin-dev/references/FRONTEND-STYLE-SPEC.md`：前端样式与组件使用规范。
@@ -296,6 +296,19 @@ cd frontend/web && pnpm test && pnpm ts:check && pnpm build
 - 对动态表单按 **字段名** 定位，不要写死输入框索引（菜单类型切换会改变字段顺序）；
 - Element Plus 下拉/富文本优先用真实鼠标坐标点击，而不是只改 DOM value。
 
+## 11.6 DBOS 工作流与定时任务契约
+
+- DBOS 是当前唯一 workflow / scheduler 引擎；APScheduler 已移除，不要再引入 `jobstore`、`executor`、`coalesce`、`max_instances`、`start_date`、`end_date` 或 APScheduler 全局开关。
+- 生产必须配置独立系统库：`DBOS_SYSTEM_DATABASE_URL` 指向 `fastapiadmin_dbos`；业务库与 DBOS 系统库分离。
+- 画布 workflow：`execute_canvas`；节点执行 step：`execute_node`；步骤重试/退避/超时由 `@DBOS.step` 管理。
+- 当前 DBOS 队列：`fastapiadmin-canvas`，默认 `worker_concurrency=4`、`global_concurrency=16`；可通过 `DBOS_CANVAS_WORKER_CONCURRENCY` / `DBOS_CANVAS_GLOBAL_CONCURRENCY` 调整。
+- 定时任务只支持 Cron：schedule 名为 `node-<id>`；启动时 `sync_all_node_schedules` 全量对齐。
+- 画布业务表 `task_orchestration_run.dbos_workflow_id` 保存原生 workflow ID；原生查询/取消：
+  `GET /api/v1/task/orchestration/workflow/{workflow_id}`、
+  `POST /api/v1/task/orchestration/workflow/{workflow_id}/cancel`。
+- 延时节点使用 `DBOS.sleep_async`，不要在线程池中使用阻塞 `time.sleep`。
+- 修复 DBOS 相关问题时优先检查根因、失败状态传播和 workflow 确定性；不要把业务失败静默吞成 DBOS `SUCCESS`。
+
 ## 12. 时间、消息与调度契约（已验证，勿回退）
 
 - 数据库统一存 UTC；接口/页面统一按 `settings.TIMEZONE`（默认 `Asia/Shanghai`）展示。
@@ -306,13 +319,13 @@ cd frontend/web && pnpm test && pnpm ts:check && pnpm build
   - 空/损坏 Excel 返回 400，不允许 500。
 - SQL 控制台：多语句、未确认写操作、超 200 行、敏感列都有既有约束；不要为了“显示方便”强行给裸 DATETIME 加 8 小时。
 - 全局消息：`frontend/web/src/utils/message.ts` 对 success/error 做短时合并；新增页面不要再叠加多条同义提示。
-- 调度器：`reconcile_node_jobs` 启动时会刷新已存在 job；改 node.func/trigger 后必须确认旧 job 参数被替换，否则会出现“数据库已改、调度器仍报旧原因”。
+- 调度器：当前唯一引擎是 DBOS；`sync_all_node_schedules` 在启动时同步 `node-<id>` schedule，改 node.func/trigger 后必须确认 DBOS schedule 已重建。APScheduler 的 jobstore/executor 字段已删除，不要再写回。
 
 ## 13. 生产部署与备份
 
 - 部署前必须确认并备份：后端源码、`docker/nginx/web`、数据库 dump；
 - 生产备份目录：`/home/FastapiAdmin/backups/release-<时间戳>/`；
-- 部署后验证：health、web、登录、关键列表、调度器日志；
+- 部署后验证：health、web、登录、关键列表、DBOS schedule 同步日志、DBOS queue 注册日志；
 - 生产是演示模式时，写操作/导出被拦截是配置行为；
 - 不把生产凭据、dump、密钥写入仓库。
 
@@ -332,4 +345,5 @@ cd frontend/web && pnpm test && pnpm ts:check && pnpm build
 3. 改完执行对应验证，至少“单元/接口 + 类型/构建”两类；
 4. 涉及生产写操作、部署、master、凭据时先获得当次明确确认；
 5. 不把“页面能打开”当成“功能通过”；写操作要真实提交并清理测试数据；
-6. 交付时说明：改了什么、验证了什么、未覆盖什么。
+6. 交付时说明：改了什么、验证了什么、未覆盖什么；
+7. 需求澄清/交接可选 `skills/superpowers/` 或 `skills/mattpocock/`；浏览器验证优先 `skills/webapp-testing/`；涉及认证、上传、SSRF、LLM 输入时参考 `skills/security-and-hardening/`。
