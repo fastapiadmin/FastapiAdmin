@@ -76,9 +76,14 @@
                 <strong>{{ selectedSession.title || "未命名任务" }}</strong>
                 <span>{{ selectedSession.message_count }} 条消息</span>
               </div>
-              <ElButton type="primary" size="small" @click="continueSession">
-                继续对话
-              </ElButton>
+              <div class="task-detail__actions">
+                <ElButton size="small" @click="copyChatResult">复制</ElButton>
+                <ElButton size="small" @click="downloadChatMarkdown">下载 MD</ElButton>
+                <ElButton size="small" @click="downloadChatJson">JSON</ElButton>
+                <ElButton type="primary" size="small" @click="continueSession">
+                  继续对话
+                </ElButton>
+              </div>
             </div>
             <div class="task-detail__meta">
               <span>更新时间：{{ formatTime(selectedSession.updated_time) }}</span>
@@ -94,12 +99,17 @@
                 <strong>{{ selectedWorkflow.workflow_name }}</strong>
                 <span>{{ selectedWorkflow.workflow_code }}</span>
               </div>
-              <FaStatusTag
-                :type="workflowStatusType(selectedWorkflow.status)"
-                :label="workflowStatusLabel(selectedWorkflow.status)"
-                size="small"
-                effect="light"
-              />
+              <div class="task-detail__actions">
+                <ElButton size="small" @click="copyWorkflowResult">复制</ElButton>
+                <ElButton size="small" @click="downloadWorkflowMarkdown">下载 MD</ElButton>
+                <ElButton size="small" @click="downloadWorkflowJson">JSON</ElButton>
+                <FaStatusTag
+                  :type="workflowStatusType(selectedWorkflow.status)"
+                  :label="workflowStatusLabel(selectedWorkflow.status)"
+                  size="small"
+                  effect="light"
+                />
+              </div>
             </div>
             <div class="task-detail__meta">
               <span>输入：{{ selectedWorkflow.input_message || "—" }}</span>
@@ -128,6 +138,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { ElMessage } from "element-plus";
 import dayjs from "dayjs";
 import AiChatAPI, { type ChatSession, type ChatSessionDetail } from "@/api/module_task/ai/chat";
 import ManagementAPI, { type AiWorkflowRun } from "@/api/module_task/ai/management";
@@ -182,6 +193,100 @@ const lastReply = computed(() => {
   const messages = selectedSession.value?.messages || [];
   return [...messages].reverse().find((item) => item.role === "assistant")?.content || "";
 });
+
+function safeFilename(value: string) {
+  return (value || "任务结果").replace(/[\\/:*?"<>|]/g, "_").slice(0, 60);
+}
+
+function downloadText(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyText(content: string) {
+  if (!content) {
+    ElMessage.info("暂无可复制的任务结果");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(content);
+    ElMessage.success("任务结果已复制");
+  } catch {
+    ElMessage.error("复制失败，请手动选择结果文本");
+  }
+}
+
+function chatMarkdown() {
+  const session = selectedSession.value;
+  if (!session) return "";
+  const lines = [`# ${session.title || "未命名任务"}`, ""];
+  for (const message of session.messages || []) {
+    if (message.role !== "user" && message.role !== "assistant") continue;
+    lines.push(`## ${message.role === "user" ? "用户" : "助手"}`, "", message.content, "");
+  }
+  return lines.join("\n");
+}
+
+function workflowMarkdown() {
+  const run = selectedWorkflow.value;
+  if (!run) return "";
+  return [
+    `# ${run.workflow_name}`,
+    "",
+    `- 编码：${run.workflow_code}`,
+    `- 状态：${workflowStatusLabel(run.status)}`,
+    `- 输入：${run.input_message || "—"}`,
+    `- 耗时：${run.duration_ms} ms`,
+    "",
+    "## 结果",
+    "",
+    run.content || "暂无结果",
+    "",
+    ...(run.error ? ["## 错误", "", run.error, ""] : []),
+    "## 步骤",
+    "",
+    "```json",
+    JSON.stringify(run.steps || [], null, 2),
+    "```",
+  ].join("\n");
+}
+
+function copyChatResult() {
+  void copyText(lastReply.value || chatMarkdown());
+}
+
+function copyWorkflowResult() {
+  void copyText(selectedWorkflow.value?.content || workflowMarkdown());
+}
+
+function downloadChatMarkdown() {
+  const session = selectedSession.value;
+  if (!session) return;
+  downloadText(`${safeFilename(session.title || "对话任务")}.md`, chatMarkdown(), "text/markdown;charset=utf-8");
+}
+
+function downloadChatJson() {
+  const session = selectedSession.value;
+  if (!session) return;
+  downloadText(`${safeFilename(session.title || "对话任务")}.json`, JSON.stringify(session, null, 2), "application/json;charset=utf-8");
+}
+
+function downloadWorkflowMarkdown() {
+  const run = selectedWorkflow.value;
+  if (!run) return;
+  downloadText(`${safeFilename(run.workflow_name || "AI工作流任务")}.md`, workflowMarkdown(), "text/markdown;charset=utf-8");
+}
+
+function downloadWorkflowJson() {
+  const run = selectedWorkflow.value;
+  if (!run) return;
+  downloadText(`${safeFilename(run.workflow_name || "AI工作流任务")}.json`, JSON.stringify(run, null, 2), "application/json;charset=utf-8");
+}
 
 async function loadSessions() {
   const res = await AiChatAPI.getSessionList({ page_no: 1, page_size: 30 });
@@ -354,6 +459,13 @@ watch(
   gap: 8px;
   align-items: center;
   justify-content: space-between;
+}
+
+.task-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
 }
 
 .task-detail__head > div {
