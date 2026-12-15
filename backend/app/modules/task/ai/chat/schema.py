@@ -60,6 +60,8 @@ class ChatSessionOutSchema(BaseModel):
     updated_at: int | None = Field(None, description="更新时间(Unix时间戳)")
     created_time: str | None = Field(None, description="创建时间")
     updated_time: str | None = Field(None, description="更新时间")
+    agent_code: str | None = Field(None, description="绑定的专家编码")
+    agent_name: str | None = Field(None, description="绑定的专家名称")
 
 
 class ChatSessionQueryParam(BaseQueryParam, UserByQueryParam):

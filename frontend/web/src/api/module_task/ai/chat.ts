@@ -456,6 +456,8 @@ export interface ChatSession {
   updated_time: string | null;
   message_count: number;
   messages: ChatSessionMessage[];
+  agent_code?: string | null;
+  agent_name?: string | null;
 }
 
 export interface SessionGroup {
@@ -517,6 +519,8 @@ export interface ChatSessionDetail {
   updated_time: string | null;
   message_count: number;
   messages: ChatSessionMessage[];
+  agent_code?: string | null;
+  agent_name?: string | null;
 }
 
 export interface AiToolPending {

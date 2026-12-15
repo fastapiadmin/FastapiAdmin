@@ -369,7 +369,8 @@ const handleSendMessage = async (message: string, files?: UploadedFile[]) => {
           // 工具由后端按权限逐项过滤；这里只打开开关
           use_tools: true,
           mode: chatMode.value,
-          agent_code: agentCode.value,
+          // 空字符串表示明确切换回默认助手；未传才兼容旧客户端/沿用任务已绑定专家
+          agent_code: agentCode.value ?? "",
         })
       );
       // 注意：sending 状态保持为 true，等待 [DONE] / [STOPPED] 标记清除
@@ -443,6 +444,7 @@ async function loadSessionById(sessionId: string, successMessage?: string) {
     });
 
     currentSessionId.value = sessionId;
+    agentCode.value = sessionData.agent_code || null;
     messages.value = loaded;
     sessionMetrics.value = sessionData.metrics || null;
     error.value = "";

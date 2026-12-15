@@ -42,7 +42,7 @@
               @click="selectSession(item.id)"
             >
               <strong>{{ item.title || "未命名任务" }}</strong>
-              <span>{{ item.message_count || 0 }} 条消息</span>
+              <span>{{ item.agent_name || "项目内部助手" }} · {{ item.message_count || 0 }} 条消息</span>
               <em>{{ formatTime(item.updated_time) }}</em>
             </button>
           </template>
@@ -86,6 +86,7 @@
               </div>
             </div>
             <div class="task-detail__meta">
+              <span>当前专家：{{ selectedSession.agent_name || "项目内部助手" }}</span>
               <span>更新时间：{{ formatTime(selectedSession.updated_time) }}</span>
               <span v-if="selectedSession.metrics?.total_tokens">
                 {{ selectedSession.metrics.total_tokens }} tokens
@@ -224,7 +225,12 @@ async function copyText(content: string) {
 function chatMarkdown() {
   const session = selectedSession.value;
   if (!session) return "";
-  const lines = [`# ${session.title || "未命名任务"}`, ""];
+  const lines = [
+    `# ${session.title || "未命名任务"}`,
+    "",
+    `- 当前专家：${session.agent_name || "项目内部助手"}`,
+    "",
+  ];
   for (const message of session.messages || []) {
     if (message.role !== "user" && message.role !== "assistant") continue;
     lines.push(`## ${message.role === "user" ? "用户" : "助手"}`, "", message.content, "");
