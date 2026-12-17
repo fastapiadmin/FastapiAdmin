@@ -120,7 +120,6 @@ export interface HeaderBarFeatureConfig {
   fullscreen: FeatureConfigItem;
   notification: FeatureConfigItem;
   language: FeatureConfigItem;
-  settings: FeatureConfigItem;
   themeToggle: FeatureConfigItem;
   sizeSelect: FeatureConfigItem;
 }

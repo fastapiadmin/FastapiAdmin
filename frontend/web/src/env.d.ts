@@ -30,8 +30,6 @@ interface ImportMetaEnv {
   /** 登录页演示账号快捷选择（构建期开关） */
   VITE_APP_SHOW_DEMO_LOGIN: string;
 
-  /** 顶栏系统设置面板（构建期开关） */
-  VITE_APP_SHOW_SETTINGS_PANEL: string;
 
   /** 应用部署基础路径 */
   VITE_BASE_URL: string;

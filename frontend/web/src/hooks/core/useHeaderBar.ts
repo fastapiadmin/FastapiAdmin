@@ -105,11 +105,6 @@ export function useHeaderBar() {
     return isFeatureEnabled("sizeSelect") && showSizeSelect.value;
   });
 
-  // 检查设置面板是否显示
-  const shouldShowSettings = computed(() => {
-    return isFeatureEnabled("settings");
-  });
-
   // 检查主题切换是否显示
   const shouldShowThemeToggle = computed(() => {
     return isFeatureEnabled("themeToggle");
@@ -189,7 +184,6 @@ export function useHeaderBar() {
     shouldShowNotification, // 是否显示通知中心
     shouldShowLanguage, // 是否显示语言切换
     shouldShowSizeSelect, // 是否显示组件尺寸切换
-    shouldShowSettings, // 是否显示设置面板
     shouldShowThemeToggle, // 是否显示主题切换
 
     // 配置相关

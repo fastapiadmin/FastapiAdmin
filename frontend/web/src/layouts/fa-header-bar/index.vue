@@ -182,8 +182,8 @@
           />
         </ElTooltip>
 
-        <!-- 设置按钮 -->
-        <div v-if="shouldShowSettings">
+        <!-- 设置按钮：始终展示，不提供隐藏开关 -->
+        <div>
           <ElPopover :visible="showSettingGuide" placement="bottom-start" :width="190" :offset="0">
             <template #reference>
               <div class="flex items-center justify-center">
@@ -294,7 +294,6 @@ const {
   shouldShowFullscreen,
   shouldShowNotification,
   shouldShowLanguage,
-  shouldShowSettings,
   shouldShowThemeToggle,
   shouldShowSizeSelect,
   fastEnterMinWidth: headerBarFastEnterMinWidth,
