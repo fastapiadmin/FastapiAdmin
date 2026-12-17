@@ -27,6 +27,7 @@
         </ElForm>
         <div class="input-footer">
           <div class="input-footer-left">
+            <span class="selector-label">技能</span>
             <ElSelect
               :model-value="mode"
               size="small"
@@ -37,6 +38,26 @@
               <ElOption label="系统运维" value="ops" />
               <ElOption label="流程自动化" value="automation" />
             </ElSelect>
+            <span class="selector-label">MCP</span>
+            <ElSelect
+              :model-value="mcpServerCodes || []"
+              size="small"
+              class="mcp-select"
+              multiple
+              collapse-tags
+              filterable
+              :disabled="!canUseMcp"
+              :placeholder="canUseMcp ? '随专家' : '无权限'"
+              @update:model-value="handleMcpChange"
+            >
+              <ElOption
+                v-for="server in mcpItems"
+                :key="server.code"
+                :label="server.name"
+                :value="server.code"
+              />
+            </ElSelect>
+            <span class="selector-label">专家类</span>
             <ElSelect
               :model-value="agentCode || ''"
               size="small"
@@ -53,6 +74,8 @@
                 :value="agent.code"
               />
             </ElSelect>
+          </div>
+          <div class="input-actions">
             <ElDropdown
               trigger="click"
               placement="top-start"
@@ -119,8 +142,6 @@
                 </ElDropdownMenu>
               </template>
             </ElDropdown>
-          </div>
-          <div class="input-actions">
             <FaUploadBase
               :auto-upload="false"
               :show-file-list="false"
@@ -181,7 +202,7 @@ import AiChatAPI, {
   type AiModelConfigItem,
   type AiModelConfigList,
 } from "@/api/module_task/ai/chat";
-import ManagementAPI, { type AiAgent } from "@/api/module_task/ai/management";
+import ManagementAPI, { type AiAgent, type AiMcpServer } from "@/api/module_task/ai/management";
 import { useAuth } from "@/hooks/core/useAuth";
 
 interface Props {
@@ -190,6 +211,7 @@ interface Props {
   isConnected?: boolean;
   mode: ChatMode;
   agentCode?: string | null;
+  mcpServerCodes?: string[];
 }
 
 interface Emits {
@@ -199,6 +221,7 @@ interface Emits {
   (e: "open-config"): void;
   (e: "update:mode", value: ChatMode): void;
   (e: "update:agent-code", value: string | null): void;
+  (e: "update:mcp-server-codes", value: string[]): void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -206,6 +229,7 @@ const props = withDefaults(defineProps<Props>(), {
   sending: false,
   isConnected: true,
   agentCode: null,
+  mcpServerCodes: () => [],
 });
 
 const emit = defineEmits<Emits>();
@@ -286,9 +310,27 @@ function handleAgentChange(value: string) {
   emit("update:agent-code", value || null);
 }
 
+const mcpItems = ref<AiMcpServer[]>([]);
+const canUseMcp = computed(() => hasAuth("module_task:ai:mcp:query"));
+
+const loadMcpServers = async () => {
+  if (!canUseMcp.value) return;
+  try {
+    const res = await ManagementAPI.listMcpServers({ page_no: 1, page_size: 100, status: 0 });
+    mcpItems.value = (res.data.data?.items || []).filter((item) => item.status === 0);
+  } catch {
+    mcpItems.value = [];
+  }
+};
+
+function handleMcpChange(value: string[]) {
+  emit("update:mcp-server-codes", value || []);
+}
+
 onMounted(() => {
   void loadModels();
   void loadAgents();
+  void loadMcpServers();
 });
 
 const inputMessage = ref("");
@@ -299,7 +341,7 @@ const acceptTypes = computed(() => {
 });
 
 const placeholder = computed(() => {
-  return props.isConnected ? "向项目 AI 工作台发送消息..." : "请先连接到服务器";
+  return props.isConnected ? "输入消息..." : "请先连接到服务器";
 });
 
 const handleFileChange = (uploadFile: UploadFile) => {
@@ -483,8 +525,16 @@ const chatInputStyle: CSSProperties = {
 
         .input-footer-left {
           display: flex;
+          flex-wrap: wrap;
           gap: 8px;
           align-items: center;
+        }
+
+        .selector-label {
+          flex: 0 0 auto;
+          font-size: 11px;
+          color: var(--el-text-color-secondary);
+          white-space: nowrap;
         }
 
         .model-switcher {
@@ -605,6 +655,10 @@ const chatInputStyle: CSSProperties = {
 
   &.agent-select {
     width: 148px;
+  }
+
+  &.mcp-select {
+    width: 150px;
   }
 
 .chat-input--disabled .input-wrapper .input-container {

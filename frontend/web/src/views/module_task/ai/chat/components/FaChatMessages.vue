@@ -4,7 +4,6 @@
       v-if="messages.length === 0"
       :mode="mode"
       @prompt-click="handlePromptClick"
-      @update:mode="emit('update:mode', $event)"
     />
     <div v-else class="messages-list">
       <FaMessageItem
@@ -34,7 +33,6 @@ interface Props {
 interface Emits {
   (e: "prompt-click", prompt: string): void;
   (e: "error-close"): void;
-  (e: "update:mode", value: ChatMode): void;
 }
 
 const props = defineProps<Props>();

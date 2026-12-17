@@ -3,7 +3,6 @@
     <div v-if="showBrand" class="sidebar-header">
       <div class="logo-section">
         <ElIcon class="logo-icon" :size="28"><ChatDotRound /></ElIcon>
-        <span v-if="!isCollapsed" class="project-name">项目 AI 工作台</span>
       </div>
     </div>
 

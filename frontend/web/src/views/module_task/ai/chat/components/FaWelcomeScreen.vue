@@ -4,25 +4,6 @@
       <div class="ai-logo">
         <ElIcon size="56"><ChatDotRound /></ElIcon>
       </div>
-      <p class="welcome-eyebrow">FASTAPIADMIN INTERNAL WORKBENCH</p>
-      <h1>项目 AI 工作台</h1>
-      <p class="welcome-subtitle">
-        面向 FastapiAdmin 内部团队：一句话交代任务，AI 结合项目工具、知识库和流程能力完成开发、运维与自动化。
-      </p>
-
-      <div class="mode-tabs" aria-label="工作模式">
-        <button
-          v-for="option in modeOptions"
-          :key="option.value"
-          type="button"
-          class="mode-tab"
-          :class="{ 'is-active': mode === option.value }"
-          @click="emit('update:mode', option.value)"
-        >
-          {{ option.label }}
-        </button>
-      </div>
-
       <div class="capability-tabs" aria-label="能力分类">
         <button
           v-for="category in categories"
@@ -61,7 +42,7 @@
 <script setup lang="ts">
 import { ChatDotRound } from "@element-plus/icons-vue";
 import type { ChatMode } from "../types";
-import { AI_MODE_OPTIONS, AI_MODE_TEMPLATES } from "../templates";
+import { AI_MODE_TEMPLATES } from "../templates";
 
 defineOptions({ name: "FaWelcomeScreen" });
 
@@ -69,12 +50,10 @@ const props = withDefaults(defineProps<{ mode: ChatMode }>(), { mode: "project" 
 
 interface Emits {
   (e: "prompt-click", prompt: string): void;
-  (e: "update:mode", value: ChatMode): void;
 }
 
 const emit = defineEmits<Emits>();
 
-const modeOptions = AI_MODE_OPTIONS;
 const MODE_CONTENT = AI_MODE_TEMPLATES;
 
 const categories = computed(() => MODE_CONTENT[props.mode].categories);

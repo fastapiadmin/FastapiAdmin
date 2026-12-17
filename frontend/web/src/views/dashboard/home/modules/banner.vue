@@ -41,10 +41,30 @@
       </div>
     </div>
   </section>
+
+  <ElDialog
+    v-model="miniProgramVisible"
+    title="微信小程序"
+    width="360px"
+    align-center
+    append-to-body
+  >
+    <div class="miniprogram-dialog">
+      <img
+        src="/miniprogram-qr.jpg"
+        alt="FastapiApp工作台微信小程序码"
+        class="miniprogram-dialog__qr"
+      />
+      <p class="miniprogram-dialog__title">微信扫码进入 FastapiApp工作台</p>
+      <p class="miniprogram-dialog__hint">
+        也可以在微信内依次打开：发现 → 小程序 → 搜索「FastapiApp工作台」。
+      </p>
+    </div>
+  </ElDialog>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useUserStore } from "@stores";
 import { greetings, WEB_LINKS } from "@utils";
 
@@ -74,8 +94,10 @@ function openOfficial() {
   window.open(WEB_LINKS.INTRODUCE, "_blank", "noopener,noreferrer");
 }
 
+const miniProgramVisible = ref(false);
+
 function openMiniProgram() {
-  window.open(WEB_LINKS.APP, "_blank", "noopener,noreferrer");
+  miniProgramVisible.value = true;
 }
 </script>
 
@@ -433,5 +455,36 @@ html.dark .home-banner__meteor {
     color-mix(in srgb, var(--fa-text-1) 58%, transparent),
     transparent
   );
+}
+
+.miniprogram-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  text-align: center;
+}
+
+.miniprogram-dialog__qr {
+  width: 220px;
+  height: 220px;
+  padding: 10px;
+  background: #fff;
+  border-radius: 16px;
+  box-sizing: content-box;
+}
+
+.miniprogram-dialog__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.miniprogram-dialog__hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
 }
 </style>

@@ -136,3 +136,69 @@ def test_chat_expert_mcp_tool_permission_filter() -> None:
         },
     )
     assert svc._permitted_mcp_tools(server) == ["allowed"]
+
+
+async def test_chat_query_explicit_mcp_selection_without_agent(monkeypatch) -> None:
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    import sys
+    import types
+
+    import app.core.database as database_module
+    from app.modules.task.ai.chat.schema import ChatQuerySchema
+    from app.modules.task.ai.chat.service import ChatService
+
+    server = SimpleNamespace(
+        id=1,
+        code="mcp-demo",
+        name="演示 MCP",
+        transport="sse",
+        command=None,
+        url="https://example.invalid/mcp",
+        allowed_tools=["allowed"],
+        tool_permissions={},
+        timeout_seconds=10,
+        status=0,
+        is_deleted=False,
+    )
+
+    class Result:
+        def scalars(self):
+            return self
+
+        def all(self):
+            return [server]
+
+    class FakeDB:
+        async def execute(self, _statement):
+            return Result()
+
+    @asynccontextmanager
+    async def fake_db():
+        yield FakeDB()
+
+    class FakeMCPTools:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    fake_mcp_module = types.ModuleType("agno.tools.mcp")
+    fake_mcp_module.MCPTools = FakeMCPTools
+    monkeypatch.setitem(sys.modules, "agno.tools.mcp", fake_mcp_module)
+    monkeypatch.setattr(database_module, "async_db_session", fake_db)
+    monkeypatch.setattr(ChatService, "_permitted_mcp_tools", lambda _self, _server: ["allowed"])
+
+    svc = ChatService.__new__(ChatService)
+    svc.auth = SimpleNamespace(
+        permissions=["module_task:ai:chat:query"],
+        user=SimpleNamespace(is_superuser=False),
+    )
+    svc.redis = None
+
+    query = ChatQuerySchema(message="hi", mcp_server_codes=["mcp-demo"])
+    assert query.mcp_server_codes == ["mcp-demo"]
+
+    extensions = await svc._build_agent_extensions(None, "s", True, query.mcp_server_codes)
+    assert len(extensions["mcp_tools"]) == 1
+    assert extensions["mcp_toolkits"][0].kwargs["tool_name_prefix"] == "mcp_mcp-demo"
+    assert extensions["tool_hooks"]

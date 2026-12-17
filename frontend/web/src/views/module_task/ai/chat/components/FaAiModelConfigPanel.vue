@@ -5,6 +5,13 @@
     size="min(660px, 96vw)"
     :before-close="handleBeforeClose"
   >
+    <div v-if="$slots.actions" class="ai-settings-actions">
+      <div class="ai-settings-actions__title">功能入口</div>
+      <div class="ai-settings-actions__list">
+        <slot name="actions" />
+      </div>
+    </div>
+
     <div v-if="loading" class="ai-settings-loading">
       <ElIcon class="is-loading"><Loading /></ElIcon>
       <span>{{ $t("common.aiConfig.loading") }}</span>
@@ -1037,5 +1044,26 @@ onMounted(async () => {
 
 .ai-settings.with-form .ai-list-view {
   height: auto;
+}
+
+.ai-settings-actions {
+  padding: 0 2px 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.ai-settings-actions__title {
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--el-text-color-secondary);
+  letter-spacing: 0.04em;
+}
+
+.ai-settings-actions__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: center;
 }
 </style>
