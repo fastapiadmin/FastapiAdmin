@@ -104,6 +104,9 @@ class AgnoFactory:
         enable_tool_compression: bool | None = None,
         mode: str | None = None,
         agent_config: dict[str, Any] | None = None,
+        agent_skills: Any | None = None,
+        agent_tools: list[Any] | None = None,
+        agent_tool_hooks: list[Any] | None = None,
     ) -> Team:
         """创建带 Agent 的 Team 实例。
 
@@ -135,7 +138,9 @@ class AgnoFactory:
             name=agent_name,
             role="You are a helpful AI assistant",
             description=agent_description,
-            tools=list(tools or []),
+            tools=list(agent_tools if agent_tools is not None else tools or []),
+            skills=agent_skills,
+            tool_hooks=agent_tool_hooks,
         )
 
         # Agno 3 移除了 reasoning=True；只有显式配置推理模型时才启用。

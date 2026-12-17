@@ -55,3 +55,84 @@ async def test_chat_session_agent_binding_roundtrip() -> None:
     await crud.set_agent("s", None, None)
     assert await crud.get_agent("s") == (None, None)
     assert crud.db.session.session_data["session_name"] == "任务"
+
+
+async def test_chat_expert_extensions_empty_without_agent() -> None:
+    from types import SimpleNamespace
+
+    from app.modules.task.ai.chat.service import ChatService
+
+    svc = ChatService.__new__(ChatService)
+    svc.auth = SimpleNamespace(permissions=[], user=SimpleNamespace(is_superuser=False))
+    svc.redis = None
+
+    extensions = await svc._build_agent_extensions(None, "s", True)
+    assert extensions == {
+        "skills": None,
+        "mcp_tools": [],
+        "mcp_toolkits": [],
+        "tool_hooks": [],
+    }
+
+
+async def test_chat_expert_loads_skills(monkeypatch) -> None:
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    import app.core.database as database_module
+    from app.modules.task.ai.chat.service import ChatService
+
+    skill = SimpleNamespace(
+        id=1,
+        code="skill1",
+        name="项目技能",
+        description="技能说明",
+        instructions="按项目规范执行",
+        status=0,
+        is_deleted=False,
+    )
+
+    class Result:
+        def scalars(self):
+            return self
+
+        def all(self):
+            return [skill]
+
+    class FakeDB:
+        async def execute(self, _statement):
+            return Result()
+
+    @asynccontextmanager
+    async def fake_db():
+        yield FakeDB()
+
+    monkeypatch.setattr(database_module, "async_db_session", fake_db)
+    svc = ChatService.__new__(ChatService)
+    svc.auth = SimpleNamespace(permissions=[], user=SimpleNamespace(is_superuser=False))
+    svc.redis = None
+
+    extensions = await svc._build_agent_extensions(
+        {"skill_codes": ["skill1"], "mcp_server_codes": []},
+        "s",
+        False,
+    )
+    assert extensions["skills"] is not None
+    assert extensions["mcp_tools"] == []
+
+
+def test_chat_expert_mcp_tool_permission_filter() -> None:
+    from types import SimpleNamespace
+
+    from app.modules.task.ai.chat.service import ChatService
+
+    svc = ChatService.__new__(ChatService)
+    svc.auth = SimpleNamespace(permissions=["module_task:ai:chat:query"], user=SimpleNamespace(is_superuser=False))
+    server = SimpleNamespace(
+        allowed_tools=["allowed", "denied"],
+        tool_permissions={
+            "allowed": "module_task:ai:chat:query",
+            "denied": "module_system:user:query",
+        },
+    )
+    assert svc._permitted_mcp_tools(server) == ["allowed"]

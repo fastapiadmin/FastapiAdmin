@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import json
 import time
 import uuid
@@ -243,26 +244,42 @@ class ChatService:
                 agent_config.get("code") if agent_config else None,
                 agent_config.get("name") if agent_config else None,
             )
+        message = (query.message or "").strip()
+        if not message:
+            yield "请输入消息内容"
+            return
+
         allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
         tools = self._chat_tools(
             bool(query.use_tools),
             session_id=session_id,
             allowed_tools=allowed_tools,
         )
-        agent = agno_factory.create_agent(
-            user_id=self.auth.user.username or "user",
-            team_id=TEAM_ID,
-            session_id=session_id,
-            db=crud.db,
-            model_config=model_config,
-            tools=tools,
-            mode=query.mode,
-            agent_config=agent_config,
-        )
-
-        message = (query.message or "").strip()
-        if not message:
-            yield "请输入消息内容"
+        extensions = {"skills": None, "mcp_tools": [], "mcp_toolkits": [], "tool_hooks": []}
+        agent = None
+        try:
+            extensions = await self._build_agent_extensions(
+                agent_config,
+                session_id,
+                bool(query.use_tools),
+            )
+            agent = agno_factory.create_agent(
+                user_id=self.auth.user.username or "user",
+                team_id=TEAM_ID,
+                session_id=session_id,
+                db=crud.db,
+                model_config=model_config,
+                tools=tools,
+                agent_tools=[*tools, *extensions["mcp_tools"]],
+                agent_skills=extensions["skills"],
+                agent_tool_hooks=extensions["tool_hooks"] or None,
+                mode=query.mode,
+                agent_config=agent_config,
+            )
+        except Exception as exc:
+            logger.error(f"专家技能/MCP 加载失败: {exc}", exc_info=True)
+            await self._close_mcp_toolkits(extensions["mcp_toolkits"])
+            yield "专家技能或 MCP 加载失败，请检查配置"
             return
 
         logger.info("开始流式生成: session_id={} message={!r}", session_id, message[:80])
@@ -329,6 +346,8 @@ class ChatService:
             logger.error(f"流式生成失败: {e}", exc_info=True)
             yield "抱歉，AI 服务暂时不可用，请稍后重试"
             return
+        finally:
+            await self._close_mcp_toolkits(extensions["mcp_toolkits"])
 
         logger.info("流式生成结束: session_id={} chunk_count={}", session_id, chunk_count)
 
@@ -362,6 +381,157 @@ class ChatService:
         if allowed_tools is not None:
             native = [tool for tool in native if getattr(tool, "name", None) in allowed_tools]
         return [*readonly, *native]
+
+    async def _build_agent_extensions(
+        self,
+        agent_config: dict[str, Any] | None,
+        session_id: str,
+        enable_mcp_tools: bool,
+    ) -> dict[str, Any]:
+        """加载专家技能与 MCP 工具；没有配置时返回空扩展。"""
+        empty: dict[str, Any] = {
+            "skills": None,
+            "mcp_tools": [],
+            "mcp_toolkits": [],
+            "tool_hooks": [],
+        }
+        if not agent_config:
+            return empty
+        skill_codes = [str(code) for code in (agent_config.get("skill_codes") or []) if code]
+        mcp_codes = [str(code) for code in (agent_config.get("mcp_server_codes") or []) if code]
+        if not skill_codes and not mcp_codes:
+            return empty
+
+        from sqlalchemy import select
+
+        from app.core.database import async_db_session
+        from app.modules.task.ai.management.model import AiMcpServerModel, AiSkillModel
+
+        skill_rows = []
+        mcp_rows = []
+        async with async_db_session() as db:
+            if skill_codes:
+                skill_rows = list(
+                    (
+                        await db.execute(
+                            select(AiSkillModel).where(
+                                AiSkillModel.code.in_(skill_codes),
+                                AiSkillModel.status == 0,
+                                AiSkillModel.is_deleted.is_(False),
+                            )
+                        )
+                    ).scalars().all()
+                )
+            if mcp_codes:
+                mcp_rows = list(
+                    (
+                        await db.execute(
+                            select(AiMcpServerModel).where(
+                                AiMcpServerModel.code.in_(mcp_codes),
+                                AiMcpServerModel.status == 0,
+                                AiMcpServerModel.is_deleted.is_(False),
+                            )
+                        )
+                    ).scalars().all()
+                )
+
+        if skill_rows:
+            from agno.skills import Skills
+
+            from app.modules.task.ai.management.skill_loader import DbSkillLoader
+
+            empty["skills"] = Skills([DbSkillLoader(skill_rows)])
+
+        if not enable_mcp_tools or not mcp_rows:
+            return empty
+
+        from agno.tools.mcp import MCPTools
+
+        from app.modules.task.ai.tools.audit import write_tool_audit
+
+        mcp_by_code = {row.code: row for row in mcp_rows}
+        prefixes: set[str] = set()
+        for code in mcp_codes:
+            server = mcp_by_code.get(code)
+            if server is None:
+                continue
+            included_tools = self._permitted_mcp_tools(server)
+            if included_tools == []:
+                continue
+            kwargs: dict[str, Any] = {
+                "transport": server.transport,
+                "include_tools": included_tools,
+                "timeout_seconds": server.timeout_seconds,
+            }
+            if server.transport == "stdio":
+                kwargs["command"] = server.command
+            else:
+                kwargs["url"] = server.url
+            prefix = f"mcp_{server.code}"
+            prefixes.add(prefix)
+            toolkit = MCPTools(**kwargs, tool_name_prefix=prefix)
+            empty["mcp_toolkits"].append(toolkit)
+            empty["mcp_tools"].append(toolkit)
+
+        if prefixes:
+            async def mcp_audit_hook(
+                function_name: str,
+                function_call: Any,
+                arguments: dict[str, Any],
+            ) -> Any:
+                if not any(function_name.startswith(prefix) for prefix in prefixes):
+                    result = function_call(**arguments)
+                    return await result if inspect.isawaitable(result) else result
+                started = time.perf_counter()
+                try:
+                    result = function_call(**arguments)
+                    if inspect.isawaitable(result):
+                        result = await result
+                except Exception as exc:
+                    await write_tool_audit(
+                        self.auth,
+                        tool_name=function_name,
+                        arguments=arguments,
+                        result=None,
+                        elapsed=time.perf_counter() - started,
+                        error=f"{type(exc).__name__}: {exc}"[:300],
+                        session_id=session_id,
+                    )
+                    raise
+                await write_tool_audit(
+                    self.auth,
+                    tool_name=function_name,
+                    arguments=arguments,
+                    result=result,
+                    elapsed=time.perf_counter() - started,
+                    session_id=session_id,
+                )
+                return result
+
+            empty["tool_hooks"] = [mcp_audit_hook]
+        return empty
+
+    def _permitted_mcp_tools(self, server: Any) -> list[str] | None:
+        """按 MCP 工具级权限过滤白名单；与团队/工作流路径保持一致。"""
+        policies = server.tool_permissions or {}
+        if not policies:
+            return list(server.allowed_tools or []) or None
+        if not server.allowed_tools:
+            return []
+        allowed: list[str] = []
+        for name in server.allowed_tools:
+            permission = str(policies.get(name) or "").strip()
+            if not permission or getattr(self.auth.user, "is_superuser", False) or permission in (self.auth.permissions or []):
+                allowed.append(name)
+        return allowed
+
+    @staticmethod
+    async def _close_mcp_toolkits(toolkits: list[Any]) -> None:
+        for toolkit in toolkits:
+            try:
+                await toolkit.close()
+            except Exception:  # noqa: BLE001 - 清理失败不能覆盖主回答
+                pass
 
     async def _load_agent_config(self, agent_code: str | None) -> dict[str, Any] | None:
         """加载专家配置并校验状态/可见性；只用于当前对话的指令和工具白名单。"""
@@ -410,6 +580,8 @@ class ChatService:
                 "description": row.description,
                 "instructions": row.instructions,
                 "tool_keys": list(row.tool_keys or []),
+                "skill_codes": list(row.skill_codes or []),
+                "mcp_server_codes": list(row.mcp_server_codes or []),
             }
 
     async def chat_non_stream(
@@ -444,18 +616,23 @@ class ChatService:
                 agent_config.get("name") if agent_config else None,
             )
         allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
-        agent = agno_factory.create_agent(
-            user_id=self.auth.user.username or "user",
-            team_id=TEAM_ID,
-            session_id=sid,
-            db=crud.db,
-            model_config=model_config,
-            tools=self._chat_tools(use_tools, session_id=sid, allowed_tools=allowed_tools),
-            mode=mode,
-            agent_config=agent_config,
-        )
-
+        tools = self._chat_tools(use_tools, session_id=sid, allowed_tools=allowed_tools)
+        extensions = {"skills": None, "mcp_tools": [], "mcp_toolkits": [], "tool_hooks": []}
         try:
+            extensions = await self._build_agent_extensions(agent_config, sid, use_tools)
+            agent = agno_factory.create_agent(
+                user_id=self.auth.user.username or "user",
+                team_id=TEAM_ID,
+                session_id=sid,
+                db=crud.db,
+                model_config=model_config,
+                tools=tools,
+                agent_tools=[*tools, *extensions["mcp_tools"]],
+                agent_skills=extensions["skills"],
+                agent_tool_hooks=extensions["tool_hooks"] or None,
+                mode=mode,
+                agent_config=agent_config,
+            )
             response: TeamRunOutput = await agent.arun(input=message)
         except InputCheckError:
             logger.warning("AI 输入未通过安全校验: session_id={}", sid)
@@ -473,6 +650,8 @@ class ChatService:
                 "function_calls": None,
                 "action": None,
             }
+        finally:
+            await self._close_mcp_toolkits(extensions["mcp_toolkits"])
 
         if getattr(response, "is_paused", False):
             from app.modules.task.ai.tools.write_tools import save_paused_approval

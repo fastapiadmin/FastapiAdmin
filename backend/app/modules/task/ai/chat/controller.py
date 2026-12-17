@@ -1,14 +1,16 @@
 import asyncio
 import json
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import (
     APIRouter,
     Body,
     Depends,
     File,
+    Form,
     Path,
     Query,
+    Request,
     Security,
     UploadFile,
     WebSocket,
@@ -29,6 +31,7 @@ from app.core.router_class import OperationLogRoute
 from app.modules.system.log.schema import OperationLogOutSchema, OperationLogQueryParam
 from app.modules.system.log.service import OperationLogService
 
+from .artifact_service import AiTaskArtifactService
 from .schema import (
     AiAnswerEvalSchema,
     AiChatRequestSchema,
@@ -55,6 +58,8 @@ from .schema import (
     AiOpsFollowupPendingSchema,
     AiOpsFollowupStartSchema,
     AiRetrievalEvalSchema,
+    AiTaskArtifactCreateSchema,
+    AiTaskArtifactOutSchema,
     AiToolConfirmSchema,
     AiToolPendingSchema,
     AiToolSchema,
@@ -395,6 +400,59 @@ async def delete_session_controller(
     service = ChatService(auth)
     await service.delete(session_ids=session_ids)
     return SuccessResponse(data=None, msg="删除会话成功")
+
+
+@ChatRouter.get(
+    "/artifacts",
+    summary="查询任务结果与附件",
+    response_model=ResponseSchema[list[AiTaskArtifactOutSchema]],
+)
+async def list_task_artifacts_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    task_type: Annotated[Literal["chat", "workflow"], Query(description="任务类型")],
+    task_id: Annotated[str, Query(min_length=1, max_length=100, description="会话ID或工作流运行ID")],
+) -> JSONResponse:
+    items = await AiTaskArtifactService(auth, db).list(task_type, task_id)
+    return SuccessResponse(data=items, msg="查询任务产物成功")
+
+
+@ChatRouter.post(
+    "/artifacts",
+    summary="保存任务结果",
+    response_model=ResponseSchema[AiTaskArtifactOutSchema],
+)
+async def create_task_artifact_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    data: Annotated[AiTaskArtifactCreateSchema, Body()],
+) -> JSONResponse:
+    item = await AiTaskArtifactService(auth, db).create_result(data)
+    return SuccessResponse(data=item, msg="任务结果已保存")
+
+
+@ChatRouter.post(
+    "/artifacts/upload",
+    summary="上传任务附件",
+    response_model=ResponseSchema[AiTaskArtifactOutSchema],
+)
+async def upload_task_artifact_controller(
+    request: Request,
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    file: Annotated[UploadFile, File(description="附件文件")],
+    task_type: Annotated[Literal["chat", "workflow"], Form(description="任务类型")],
+    task_id: Annotated[str, Form(min_length=1, max_length=100, description="会话ID或工作流运行ID")],
+    task_title: Annotated[str | None, Form(max_length=200, description="任务标题")] = None,
+) -> JSONResponse:
+    item = await AiTaskArtifactService(auth, db).create_attachment(
+        task_type=task_type,
+        task_id=task_id,
+        task_title=task_title,
+        file=file,
+        base_url=str(request.base_url),
+    )
+    return SuccessResponse(data=item, msg="附件上传成功")
 
 
 @ChatRouter.post("/ai-chat", summary="AI 对话（非流式）", response_model=ResponseSchema[AiChatResponseSchema])

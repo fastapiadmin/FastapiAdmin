@@ -63,6 +63,49 @@ export const AiChatAPI = {
     });
   },
 
+  listTaskArtifacts(params: { task_type: "chat" | "workflow"; task_id: string }) {
+    return request<ApiResponse<AiTaskArtifact[]>>({
+      url: `${API_PATH}/artifacts`,
+      method: "get",
+      params,
+    });
+  },
+
+  createTaskArtifact(body: {
+    task_type: "chat" | "workflow";
+    task_id: string;
+    task_title?: string | null;
+    name: string;
+    format: "markdown" | "json" | "text";
+    content: string;
+  }) {
+    return request<ApiResponse<AiTaskArtifact>>({
+      url: `${API_PATH}/artifacts`,
+      method: "post",
+      data: body,
+      timeout: 120000,
+    });
+  },
+
+  uploadTaskArtifact(params: {
+    task_type: "chat" | "workflow";
+    task_id: string;
+    task_title?: string | null;
+    file: File;
+  }) {
+    const form = new FormData();
+    form.append("file", params.file);
+    form.append("task_type", params.task_type);
+    form.append("task_id", params.task_id);
+    if (params.task_title) form.append("task_title", params.task_title);
+    return request<ApiResponse<AiTaskArtifact>>({
+      url: `${API_PATH}/artifacts/upload`,
+      method: "post",
+      data: form,
+      timeout: 180000,
+    });
+  },
+
   runOpsDigest() {
     return request<ApiResponse<AiOpsDigest>>({
       url: `${API_PATH}/ops/digest`,
@@ -430,6 +473,23 @@ export interface ChatSessionMessage {
   role: string;
   content: string;
   created_at: number | null;
+}
+
+export interface AiTaskArtifact {
+  id: number;
+  task_type: "chat" | "workflow";
+  task_id: string;
+  task_title?: string | null;
+  name: string;
+  kind: "result" | "attachment";
+  format?: string | null;
+  content?: string | null;
+  file_path?: string | null;
+  file_url?: string | null;
+  file_name?: string | null;
+  file_size?: number | null;
+  created_id?: number | null;
+  created_time?: string | null;
 }
 
 export interface ChatSession {
