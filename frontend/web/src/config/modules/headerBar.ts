@@ -46,10 +46,6 @@ export const headerBarConfig: HeaderBarFeatureConfig = {
     enabled: true,
     description: "多语言切换功能",
   },
-  settings: {
-    enabled: import.meta.env.VITE_APP_SHOW_SETTINGS_PANEL === "true",
-    description: "系统设置面板",
-  },
   themeToggle: {
     enabled: true,
     description: "主题切换功能（明暗主题）",
