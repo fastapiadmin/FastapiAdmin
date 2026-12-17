@@ -34,6 +34,16 @@ def test_import_template_and_export() -> None:
     assert len(data) > 100
 
 
+async def test_export_gender_labels_match_stored_codes() -> None:
+    # 存储约定："0"=男, "1"=女, "2"=未知（与 _import_gender 及 sys_user_sex 字典一致）
+    rows = [{"id": i, "username": f"u{i}", "status": 0, "gender": g} for i, g in enumerate(["0", "1", "2"], 1)]
+    ws = load_workbook(BytesIO(await UserService.export_list(rows))).active
+    headers = [c.value for c in ws[1]]
+    col = headers.index("性别") + 1
+    labels = [ws.cell(row=r, column=col).value for r in range(2, 5)]
+    assert labels == ["男", "女", "未知"]
+
+
 class FakeFile:
     def __init__(self, data: bytes): self.data = data; self.closed = False
     async def read(self): return self.data
