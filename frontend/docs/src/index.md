@@ -16,9 +16,8 @@ hero:
       link: https://service.fastapiadmin.com/web
       target: _blank
     - theme: alt
-      text: GitHub
-      link: https://github.com/fastapiadmin/FastapiAdmin
-      target: _blank
+      text: 小程序
+      link: /miniprogram
 
 ---
 
