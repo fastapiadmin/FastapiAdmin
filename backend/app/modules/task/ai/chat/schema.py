@@ -2,7 +2,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.core.base_schema import BaseQueryParam, UserByQueryParam
+from app.core.base_schema import BaseQueryParam, BaseSchema, UserByQueryParam
 
 
 class ChatQuerySchema(BaseModel):
@@ -342,6 +342,36 @@ class AiOpsFollowupConfirmSchema(BaseModel):
     """确认原生 HITL 跟进流程"""
 
     run_id: str = Field(..., min_length=8, max_length=64)
+
+
+class AiTaskArtifactCreateSchema(BaseModel):
+    """保存任务结果正文。"""
+
+    task_type: Literal["chat", "workflow"]
+    task_id: str = Field(..., min_length=1, max_length=100)
+    task_title: str | None = Field(default=None, max_length=200)
+    name: str = Field(..., min_length=1, max_length=200)
+    format: Literal["markdown", "json", "text"] = "markdown"
+    content: str = Field(..., max_length=500000)
+
+
+class AiTaskArtifactOutSchema(BaseSchema):
+    """任务结果或附件记录。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    task_type: str
+    task_id: str
+    task_title: str | None = None
+    name: str
+    kind: str
+    format: str | None = None
+    content: str | None = None
+    file_path: str | None = None
+    file_url: str | None = None
+    file_name: str | None = None
+    file_size: int | None = None
+    created_id: int | None = None
 
 
 class AiToolSchema(BaseModel):
