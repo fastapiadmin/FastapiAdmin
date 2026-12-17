@@ -15,6 +15,7 @@ class ChatQuerySchema(BaseModel):
     use_tools: bool = Field(False, description="是否启用只读工具（服务器状态/存储源/任务/Redis 键名）")
     mode: Literal["project", "ops", "automation"] = Field("project", description="工作模式：project 项目开发 / ops 系统运维 / automation 流程自动化")
     agent_code: str | None = Field(None, max_length=64, description="自定义智能体编码；不传使用项目内部默认助手")
+    mcp_server_codes: list[str] | None = Field(None, description="临时选择使用的 MCP 服务编码；与专家配置合并")
 
 
 class ChatSessionCreateSchema(BaseModel):
@@ -78,6 +79,7 @@ class AiChatRequestSchema(BaseModel):
     use_tools: bool = Field(False, description="是否启用只读工具（服务器状态/存储源/任务/Redis 键名）")
     mode: Literal["project", "ops", "automation"] = Field("project", description="工作模式：project 项目开发 / ops 系统运维 / automation 流程自动化")
     agent_code: str | None = Field(None, max_length=64, description="自定义智能体编码；不传使用项目内部默认助手")
+    mcp_server_codes: list[str] | None = Field(None, description="临时选择使用的 MCP 服务编码；与专家配置合并")
 
     @field_validator("message")
     @classmethod

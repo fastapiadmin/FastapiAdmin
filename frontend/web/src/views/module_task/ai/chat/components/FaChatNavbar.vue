@@ -17,7 +17,6 @@
           class="size-6"
         />
       </button>
-      <span v-if="showTitle" class="navbar-title">项目 AI 工作台</span>
     </div>
 
     <div class="navbar-right fa-button-flat">
@@ -60,7 +59,6 @@ interface Props {
   messageCount: number;
   metrics?: SessionMetrics | null;
   isSidebarCollapsed?: boolean;
-  showTitle?: boolean;
 }
 
 interface Emits {
@@ -71,7 +69,6 @@ interface Emits {
 
 const props = withDefaults(defineProps<Props>(), {
   isSidebarCollapsed: false,
-  showTitle: true,
 });
 const emit = defineEmits<Emits>();
 

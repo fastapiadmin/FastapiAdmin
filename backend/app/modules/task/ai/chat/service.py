@@ -262,6 +262,7 @@ class ChatService:
                 agent_config,
                 session_id,
                 bool(query.use_tools),
+                query.mcp_server_codes,
             )
             agent = agno_factory.create_agent(
                 user_id=self.auth.user.username or "user",
@@ -387,18 +388,21 @@ class ChatService:
         agent_config: dict[str, Any] | None,
         session_id: str,
         enable_mcp_tools: bool,
+        extra_mcp_codes: list[str] | None = None,
     ) -> dict[str, Any]:
-        """加载专家技能与 MCP 工具；没有配置时返回空扩展。"""
+        """加载专家技能与 MCP 工具；支持临时追加选择的 MCP 服务。"""
         empty: dict[str, Any] = {
             "skills": None,
             "mcp_tools": [],
             "mcp_toolkits": [],
             "tool_hooks": [],
         }
-        if not agent_config:
-            return empty
-        skill_codes = [str(code) for code in (agent_config.get("skill_codes") or []) if code]
-        mcp_codes = [str(code) for code in (agent_config.get("mcp_server_codes") or []) if code]
+        skill_codes = [str(code) for code in ((agent_config or {}).get("skill_codes") or []) if code]
+        mcp_codes = [
+            str(code) for code in ((agent_config or {}).get("mcp_server_codes") or []) if code
+        ]
+        mcp_codes.extend(str(code) for code in (extra_mcp_codes or []) if code)
+        mcp_codes = list(dict.fromkeys(mcp_codes))
         if not skill_codes and not mcp_codes:
             return empty
 
@@ -592,6 +596,7 @@ class ChatService:
         use_tools: bool = False,
         mode: str = "project",
         agent_code: str | None = None,
+        mcp_server_codes: list[str] | None = None,
     ) -> dict[str, Any]:
         """非流式 AI 对话"""
         crud = ChatSessionCRUD(self.auth)
@@ -619,7 +624,9 @@ class ChatService:
         tools = self._chat_tools(use_tools, session_id=sid, allowed_tools=allowed_tools)
         extensions = {"skills": None, "mcp_tools": [], "mcp_toolkits": [], "tool_hooks": []}
         try:
-            extensions = await self._build_agent_extensions(agent_config, sid, use_tools)
+            extensions = await self._build_agent_extensions(
+                agent_config, sid, use_tools, mcp_server_codes
+            )
             agent = agno_factory.create_agent(
                 user_id=self.auth.user.username or "user",
                 team_id=TEAM_ID,

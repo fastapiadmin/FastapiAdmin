@@ -30,30 +30,10 @@
             :message-count="messages.length"
             :metrics="sessionMetrics"
             :is-sidebar-collapsed="isSidebarCollapsed"
-            :show-title="!props.standalone"
             @clear-chat="handleClearChat"
             @toggle-connection="toggleConnection"
             @toggle-sidebar="toggleSidebar"
           >
-            <template #actions>
-              <ElButton text @click="templateVisible = true">
-                <FaSvgIcon icon="ri:file-list-3-line" />
-                模板
-              </ElButton>
-              <ElButton text @click="taskCenterVisible = true">
-                <FaSvgIcon icon="ri:task-line" />
-                任务
-              </ElButton>
-              <ElButton text @click="workspaceVisible = true">
-                <FaSvgIcon icon="ri:apps-2-line" />
-                工作台
-              </ElButton>
-              <FaAiKnowledge />
-              <FaAiMemory />
-              <FaAiTraces />
-              <FaAiOpsDigest />
-              <FaAiPendingActions />
-            </template>
           </FaChatNavbar>
         </div>
         <div class="chat-main flex-1 overflow-hidden">
@@ -64,13 +44,13 @@
             :mode="chatMode"
             @prompt-click="handleSendMessage"
             @error-close="error = ''"
-            @update:mode="chatMode = $event"
           />
         </div>
         <div class="chat-footer">
           <FaChatInput
             ref="chatInputRef"
             :agent-code="agentCode"
+            :mcp-server-codes="mcpServerCodes"
             :disabled="!isConnected"
             :sending="sending"
             :is-connected="isConnected"
@@ -80,12 +60,33 @@
             @open-config="configDrawerVisible = true"
             @update:mode="chatMode = $event"
             @update:agent-code="handleAgentCodeChange"
+            @update:mcp-server-codes="mcpServerCodes = $event"
           />
         </div>
       </div>
     </div>
 
-    <FaAiModelConfigPanel v-model="configDrawerVisible" />
+    <FaAiModelConfigPanel v-model="configDrawerVisible">
+      <template #actions>
+        <ElButton text @click="templateVisible = true">
+          <FaSvgIcon icon="ri:file-list-3-line" />
+          模板
+        </ElButton>
+        <ElButton text @click="taskCenterVisible = true">
+          <FaSvgIcon icon="ri:task-line" />
+          任务
+        </ElButton>
+        <ElButton text @click="workspaceVisible = true">
+          <FaSvgIcon icon="ri:apps-2-line" />
+          工作台
+        </ElButton>
+        <FaAiKnowledge />
+        <FaAiMemory />
+        <FaAiTraces />
+        <FaAiOpsDigest />
+        <FaAiPendingActions />
+      </template>
+    </FaAiModelConfigPanel>
     <FaAiWorkspaceDrawer v-model="workspaceVisible" />
     <FaAiTaskCenterDrawer
       v-model="taskCenterVisible"
@@ -134,6 +135,7 @@ const chatMode = ref<ChatMode>("project");
 const workspaceVisible = ref(false);
 const taskCenterVisible = ref(false);
 const agentCode = ref<string | null>(null);
+const mcpServerCodes = ref<string[]>([]);
 const templateVisible = ref(false);
 const sending = ref(false);
 // 是否启用 AI 只读工具（默认关闭：不改变原有对话行为）
@@ -371,6 +373,7 @@ const handleSendMessage = async (message: string, files?: UploadedFile[]) => {
           mode: chatMode.value,
           // 空字符串表示明确切换回默认助手；未传才兼容旧客户端/沿用任务已绑定专家
           agent_code: agentCode.value ?? "",
+          mcp_server_codes: mcpServerCodes.value,
         })
       );
       // 注意：sending 状态保持为 true，等待 [DONE] / [STOPPED] 标记清除
