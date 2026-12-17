@@ -114,6 +114,7 @@ export default defineConfig({
         logo: '/logo.svg',
         nav: [
           { text: '首页', link: '/' },
+          { text: '小程序', link: '/miniprogram', activeMatch: '^/miniprogram' },
           { text: '产品能力', link: '/#features' },
           {
             text: '快速开始',
@@ -177,6 +178,7 @@ export default defineConfig({
         logo: '/logo.svg',
         nav: [
           { text: 'Home', link: '/en/' },
+          { text: 'Mini Program', link: '/en/miniprogram', activeMatch: '^/en/miniprogram' },
           { text: 'Capabilities', link: '/en/#features' },
           {
             text: 'Quick Start',

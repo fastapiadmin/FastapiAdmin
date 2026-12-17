@@ -96,6 +96,7 @@ const zhColumns: LinkColumn[] = [
   {
     title: '生态系统',
     links: [
+      { name: '微信小程序', href: '/miniprogram' },
       { name: '移动端开发', href: '/guide/miniprogram' },
       { name: 'API 文档', href: '/guide/api-docs' },
       { name: '操作手册', href: '/guide/operation' },
@@ -128,6 +129,7 @@ const enColumns: LinkColumn[] = [
   {
     title: 'Ecosystem',
     links: [
+      { name: 'WeChat Mini Program', href: '/en/miniprogram' },
       { name: 'Mobile Development', href: '/en/guide/miniprogram' },
       { name: 'API Docs', href: '/en/guide/api-docs' },
       { name: 'User Manual', href: '/en/guide/operation' },
