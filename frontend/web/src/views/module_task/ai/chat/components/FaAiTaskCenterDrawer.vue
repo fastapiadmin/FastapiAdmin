@@ -68,6 +68,7 @@
               :title="hasChatFilter ? '没有匹配的任务' : '暂无对话任务'"
               :description="hasChatFilter ? '调整关键词或专家筛选后重试。' : '在 AI 工作台发起一次对话后，任务会出现在这里。'"
               compact
+              show-detail
             />
             <button
               v-for="item in filteredSessions"
@@ -89,6 +90,7 @@
               :title="hasWorkflowFilter ? '没有匹配的工作流任务' : '暂无 AI 工作流任务'"
               :description="hasWorkflowFilter ? '调整关键词或状态筛选后重试。' : '运行 AI 工作流后，执行结果会出现在这里。'"
               compact
+              show-detail
             />
             <button
               v-for="item in filteredWorkflowRuns"
