@@ -73,6 +73,7 @@ class AiMcpServerModel(ModelMixin, UserMixin):
     url: Mapped[str | None] = mapped_column(String(500), nullable=True, comment="SSE/HTTP 地址")
     allowed_tools: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="工具白名单")
     tool_permissions: Mapped[dict | None] = mapped_column(JSONType, nullable=True, comment="工具->权限映射")
+    confirm_tools: Mapped[list | None] = mapped_column(JSONType, nullable=True, comment="需人工确认的工具名")
     timeout_seconds: Mapped[int] = mapped_column(Integer, default=10, nullable=False, comment="连接超时")
     status: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="状态(0:启用 1:停用)")
 

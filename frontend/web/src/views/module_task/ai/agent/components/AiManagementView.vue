@@ -526,6 +526,13 @@ const formItems = computed<FormItem[]>(() => {
         props: { placeholder: "逗号分隔" },
       },
       {
+        label: "需确认工具",
+        key: "confirm_tools_text",
+        type: "input",
+        span: 12,
+        props: { placeholder: "命中这些工具时先暂停等确认，逗号分隔；须在工具白名单内" },
+      },
+      {
         label: "连接超时",
         key: "timeout_seconds",
         type: "number",
@@ -702,6 +709,7 @@ function initialForm(): Record<string, any> {
     command: "",
     url: "",
     allowed_tools_text: "",
+    confirm_tools_text: "",
     timeout_seconds: 10,
     status: 0,
   };
@@ -716,8 +724,10 @@ function openCreate() {
 
 function openEdit(row: any) {
   formData.value = { ...initialForm(), ...row };
-  if (props.mode === "mcp")
+  if (props.mode === "mcp") {
     formData.value.allowed_tools_text = (row.allowed_tools || []).join(", ");
+    formData.value.confirm_tools_text = (row.confirm_tools || []).join(", ");
+  }
   dialog.type = "update";
   dialog.title = `编辑${pageLabel.value}`;
   dialog.visible = true;
@@ -763,6 +773,7 @@ function pickPayload(source: Record<string, any>): Record<string, any> {
       "url",
       "allowed_tools",
       "tool_permissions",
+      "confirm_tools",
       "timeout_seconds",
       "status",
     ],
@@ -795,6 +806,11 @@ async function submit() {
         .map((x: string) => x.trim())
         .filter(Boolean);
       delete payload.allowed_tools_text;
+      payload.confirm_tools = String(payload.confirm_tools_text || "")
+        .split(",")
+        .map((x: string) => x.trim())
+        .filter(Boolean);
+      delete payload.confirm_tools_text;
     }
     if (dialog.type === "create") {
       if (props.mode === "agent") await ManagementAPI.createAgent(payload);

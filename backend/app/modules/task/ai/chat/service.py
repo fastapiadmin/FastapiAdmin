@@ -515,6 +515,10 @@ class ChatService:
                 kwargs["command"] = server.command
             else:
                 kwargs["url"] = server.url
+            confirm_tools = [name for name in (getattr(server, "confirm_tools", None) or []) if name]
+            if confirm_tools:
+                # Agno 的 requires_confirmation_tools 用工具原始名（未加 mcp_<code>_ 前缀）。
+                kwargs["requires_confirmation_tools"] = confirm_tools
             prefix = f"mcp_{server.code}"
             prefixes.add(prefix)
             toolkit = MCPTools(**kwargs, tool_name_prefix=prefix)
