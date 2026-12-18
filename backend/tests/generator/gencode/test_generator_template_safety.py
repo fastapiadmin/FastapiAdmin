@@ -553,7 +553,7 @@ async def test_all_templates_pass_structural_gate_with_hostile_text() -> None:
 #   因此 PG 专有类型用 DATABASE_TYPE=postgres 的子进程验证（本进程 conftest 设为 sqlite）。
 # ══════════════════════════════════════════════════════════════════════════════
 
-_BACKEND_DIR = Path(__file__).resolve().parents[1]
+_BACKEND_DIR = Path(__file__).resolve().parents[3]
 
 _POSTGRES_PROBE = r'''
 import asyncio, json

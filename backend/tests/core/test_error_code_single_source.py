@@ -21,7 +21,7 @@ from app.common.enums import RET
 from app.core.exceptions import CustomException, handle_exception, resolve_http_status
 from app.core.logger import logger
 
-_APP_DIR = pathlib.Path(__file__).resolve().parent.parent / "app"
+_APP_DIR = pathlib.Path(__file__).resolve().parents[2] / "app"
 _EXCEPTIONS_FILE = _APP_DIR / "core" / "exceptions.py"
 _STATUS_KWARG = "status_code="
 # 唯一允许的例外：FastAPI 路由装饰器的框架参数（如 @Router.post(..., status_code=201)），
