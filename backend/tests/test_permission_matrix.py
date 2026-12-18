@@ -14,7 +14,12 @@ MENU_SEED = BACKEND / "sql" / "sys_menu.json"
 
 def backend_permissions() -> set[str]:
     permissions: set[str] = set()
-    for path in (BACKEND / "app").rglob("controller.py"):
+    candidates = sorted(
+        path
+        for path in (BACKEND / "app").rglob("*.py")
+        if path.name == "controller.py" or path.name.endswith("_router.py")
+    )
+    for path in candidates:
         text = path.read_text(encoding="utf-8")
         for group in re.findall(r"AuthPermission\(\[([^\]]+)\]", text):
             for permission in re.findall(r"[\"']([^\"']+)[\"']", group):

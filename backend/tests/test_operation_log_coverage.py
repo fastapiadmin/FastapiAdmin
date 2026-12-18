@@ -8,7 +8,12 @@ BACKEND = Path(__file__).resolve().parents[1]
 
 def test_all_write_controllers_use_operation_log_route() -> None:
     missing: list[str] = []
-    for path in (BACKEND / "app" / "modules").rglob("controller.py"):
+    candidates = sorted(
+        path
+        for path in (BACKEND / "app" / "modules").rglob("*.py")
+        if path.name == "controller.py" or path.name.endswith("_router.py")
+    )
+    for path in candidates:
         text = path.read_text(encoding="utf-8")
         if not re.search(r"@\w+\.(post|put|patch|delete)\(", text):
             continue
