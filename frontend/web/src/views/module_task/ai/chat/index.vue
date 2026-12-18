@@ -17,9 +17,12 @@
           :current-session-id="currentSessionId"
           :is-collapsed="isSidebarCollapsed"
           :show-brand="false"
+          :active-panel="activePanel"
+          :thinking-session-id="sendingSessionId"
           @select-session="handleSelectSession"
           @new-session="handleNewSession"
           @open-config="configDrawerVisible = true"
+          @open-panel="handleOpenPanel"
         />
       </div>
       <div class="chat-container flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -167,6 +170,7 @@ const loadingSession = ref(false);
 const creating = ref(false);
 const mcpServerCodes = ref<string[]>([]);
 const sending = ref(false);
+const sendingSessionId = ref<string | null>(null);
 // 是否启用 AI 只读工具（默认关闭：不改变原有对话行为）
 const isConnected = ref(false);
 const connectionStatus = ref<"connected" | "connecting" | "disconnected">("disconnected");
@@ -275,6 +279,7 @@ const connectWebSocket = () => {
       isConnected.value = false;
       connectionStatus.value = "disconnected";
       sending.value = false;
+      sendingSessionId.value = null;
       finishLoadingMessages();
     };
 
@@ -282,6 +287,7 @@ const connectWebSocket = () => {
       isConnected.value = false;
       connectionStatus.value = "disconnected";
       sending.value = false;
+      sendingSessionId.value = null;
       ElMessage.error("连接失败，请检查服务器状态");
       finishLoadingMessages();
     };
@@ -305,6 +311,7 @@ const disconnectWebSocket = () => {
   isConnected.value = false;
   connectionStatus.value = "disconnected";
   sending.value = false;
+  sendingSessionId.value = null;
   finishLoadingMessages();
 };
 
@@ -348,6 +355,8 @@ const handleWebSocketMessage = (data: string) => {
   if (text === "[DONE]") {
     finishLoadingMessages();
     sending.value = false;
+    sendingSessionId.value = null;
+    sidebarRef.value?.loadSessions();
     return;
   }
 
@@ -355,6 +364,8 @@ const handleWebSocketMessage = (data: string) => {
   if (text === "[STOPPED]") {
     finishLoadingMessages();
     sending.value = false;
+    sendingSessionId.value = null;
+    sidebarRef.value?.loadSessions();
     ElMessage.info("已停止生成");
     return;
   }
@@ -429,6 +440,7 @@ const handleSendMessage = async (message: string, files?: UploadedFile[]) => {
   });
 
   sending.value = true;
+  sendingSessionId.value = currentSessionId.value;
   chatMessagesRef.value?.scrollToBottom();
 
   try {
@@ -456,6 +468,7 @@ const handleSendMessage = async (message: string, files?: UploadedFile[]) => {
     messages.value.splice(-2);
     error.value = "发送消息失败，请检查连接状态";
     sending.value = false;
+    sendingSessionId.value = null;
   }
 };
 
