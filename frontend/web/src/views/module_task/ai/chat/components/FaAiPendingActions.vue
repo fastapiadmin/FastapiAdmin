@@ -1,6 +1,7 @@
 <template>
-  <div class="ai-pending">
+  <div class="ai-pending" :class="{ 'is-embedded': embedded }">
     <ElBadge
+      v-if="!embedded"
       :value="pendingTools.length + pendingHitl.length + pendingWorkflows.length"
       :hidden="!pendingTools.length && !pendingHitl.length && !pendingWorkflows.length"
       :max="9"
@@ -8,7 +9,12 @@
       <ElButton text :icon="List" @click="openDrawer"> AI 操作 </ElButton>
     </ElBadge>
 
-    <FaDrawer v-model="drawerVisible" title="待确认的 AI 操作" size="min(520px, 94vw)">
+    <FaDrawer
+      v-model="drawerVisible"
+      :inline="embedded"
+      title="待确认的 AI 操作"
+      size="min(520px, 94vw)"
+    >
       <div v-if="loading" class="ai-pending__state">加载中…</div>
       <div v-else-if="loadError" class="ai-pending__state">
         <ElAlert title="待确认操作加载失败" type="error" :closable="false" show-icon />
@@ -136,6 +142,8 @@ import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
 defineOptions({ name: "FaAiPendingActions" });
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
+
 const pendingTools = ref<AiToolPending[]>([]);
 const pendingHitl = ref<AiOpsFollowupPending[]>([]);
 const pendingWorkflows = ref<AiWorkflowPending[]>([]);
@@ -246,7 +254,11 @@ async function confirm(item: AiToolPending) {
 }
 
 onMounted(() => {
-  void loadPending();
+  if (props.embedded) {
+    openDrawer();
+  } else {
+    void loadPending();
+  }
   timer = setInterval(loadPending, 30000);
 });
 
@@ -259,6 +271,11 @@ onUnmounted(() => {
 .ai-pending {
   display: inline-flex;
   align-items: center;
+
+  &.is-embedded {
+    display: block;
+    width: 100%;
+  }
 }
 
 .ai-pending__state {

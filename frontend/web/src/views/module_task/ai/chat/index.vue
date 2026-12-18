@@ -35,7 +35,46 @@
             @toggle-sidebar="toggleSidebar"
           />
         </div>
-        <div v-show="messages.length" class="chat-main flex-1 overflow-hidden">
+        <div v-if="activePanel" class="chat-panel">
+          <div class="chat-panel__header">
+            <ElButton text size="small" :icon="ArrowLeft" @click="activePanel = null">
+              返回对话
+            </ElButton>
+            <span class="chat-panel__title">
+              <FaSvgIcon v-if="activePanelMeta" :icon="activePanelMeta.icon" />
+              <span>{{ activePanelMeta?.label }}</span>
+            </span>
+          </div>
+          <div class="chat-panel__body">
+            <FaAiKnowledge v-if="activePanel === 'knowledge'" embedded />
+            <FaAiMemory v-if="activePanel === 'memory'" embedded />
+            <FaAiTraces v-if="activePanel === 'traces'" embedded />
+            <FaAiOpsDigest v-if="activePanel === 'ops'" embedded />
+            <FaAiPendingActions v-if="activePanel === 'pending'" embedded />
+            <FaAiWorkspaceDrawer
+              v-if="activePanel === 'workspace'"
+              :model-value="true"
+              embedded
+              @update:model-value="handlePanelVisibility"
+            />
+            <FaAiTaskCenterDrawer
+              v-if="activePanel === 'task'"
+              :model-value="true"
+              embedded
+              @open-session="handleOpenTaskSession"
+              @update:model-value="handlePanelVisibility"
+            />
+            <FaAiTemplateDrawer
+              v-if="activePanel === 'template'"
+              :model-value="true"
+              embedded
+              :initial-mode="chatMode"
+              @use-template="handleUseTemplate"
+              @update:model-value="handlePanelVisibility"
+            />
+          </div>
+        </div>
+        <div v-show="!activePanel && messages.length" class="chat-main flex-1 overflow-hidden">
           <FaChatMessages
             ref="chatMessagesRef"
             :messages="messages"
@@ -44,7 +83,7 @@
             @feedback="handleFeedback"
           />
         </div>
-        <div class="chat-footer" :class="{ 'is-empty': !messages.length }">
+        <div v-show="!activePanel" class="chat-footer" :class="{ 'is-empty': !messages.length }">
           <div class="composer">
             <h2 v-if="!messages.length">今天想做什么？</h2>
             <ElAlert
@@ -58,7 +97,7 @@
               :empty="!messages.length"
               :skill-codes="skillCodes"
               @update:skill-codes="skillCodes = $event"
-              @templates="templateVisible = true"
+              @templates="handleOpenPanel('template')"
               :agent-code="agentCode"
               :mcp-server-codes="mcpServerCodes"
               :disabled="!isConnected || loadingSession || creating"
@@ -82,34 +121,7 @@
       </div>
     </div>
 
-    <FaAiModelConfigPanel v-model="configDrawerVisible">
-      <template #actions>
-        <ElButton text @click="templateVisible = true">
-          <FaSvgIcon icon="ri:file-list-3-line" />
-          模板
-        </ElButton>
-        <ElButton text @click="taskCenterVisible = true">
-          <FaSvgIcon icon="ri:task-line" />
-          任务
-        </ElButton>
-        <ElButton text @click="workspaceVisible = true">
-          <FaSvgIcon icon="ri:apps-2-line" />
-          工作台
-        </ElButton>
-        <FaAiKnowledge />
-        <FaAiMemory />
-        <FaAiTraces />
-        <FaAiOpsDigest />
-        <FaAiPendingActions />
-      </template>
-    </FaAiModelConfigPanel>
-    <FaAiWorkspaceDrawer v-model="workspaceVisible" />
-    <FaAiTaskCenterDrawer v-model="taskCenterVisible" @open-session="handleOpenTaskSession" />
-    <FaAiTemplateDrawer
-      v-model="templateVisible"
-      :initial-mode="chatMode"
-      @use-template="handleUseTemplate"
-    />
+    <FaAiModelConfigPanel v-model="configDrawerVisible" />
   </div>
 </template>
 
@@ -120,6 +132,7 @@ defineOptions({
 });
 
 import { ElMessage, ElMessageBox } from "element-plus";
+import { ArrowLeft } from "@element-plus/icons-vue";
 import AiChatAPI, { type ChatSession } from "@/api/module_task/ai/chat";
 import type { SessionMetrics } from "./types";
 import { Auth } from "@utils/auth";
@@ -139,6 +152,7 @@ import FaAiWorkspaceDrawer from "./components/FaAiWorkspaceDrawer.vue";
 import FaAiTaskCenterDrawer from "./components/FaAiTaskCenterDrawer.vue";
 import FaAiTemplateDrawer from "./components/FaAiTemplateDrawer.vue";
 import type { AiTemplate } from "./templates";
+import { CHAT_PANEL_ITEMS, type ChatPanelKey } from "./panels";
 
 const props = withDefaults(defineProps<{ standalone?: boolean }>(), { standalone: false });
 const sidebarWidth = computed(() => (props.standalone ? 280 : 220));
@@ -146,14 +160,12 @@ const sidebarWidth = computed(() => (props.standalone ? 280 : 220));
 // 状态
 const messages = ref<ChatMessage[]>([]);
 const chatMode = ref<ChatMode>("project");
-const workspaceVisible = ref(false);
-const taskCenterVisible = ref(false);
+const activePanel = ref<ChatPanelKey | null>(null);
 const agentCode = ref<string | null>(null);
 const skillCodes = ref<string[]>([]);
 const loadingSession = ref(false);
 const creating = ref(false);
 const mcpServerCodes = ref<string[]>([]);
-const templateVisible = ref(false);
 const sending = ref(false);
 // 是否启用 AI 只读工具（默认关闭：不改变原有对话行为）
 const isConnected = ref(false);
@@ -177,6 +189,19 @@ function syncSidebarForViewport() {
   isMobileViewport.value = mobile;
 }
 const configDrawerVisible = ref(false);
+
+const activePanelMeta = computed(
+  () => CHAT_PANEL_ITEMS.find((item) => item.key === activePanel.value) ?? null
+);
+
+function handleOpenPanel(panel: ChatPanelKey) {
+  activePanel.value = panel;
+  if (isMobileViewport.value) isSidebarCollapsed.value = true;
+}
+
+function handlePanelVisibility(visible: boolean) {
+  if (!visible) activePanel.value = null;
+}
 
 // Refs
 const chatMessagesRef = ref<{ scrollToBottom: () => void }>();
@@ -596,10 +621,12 @@ async function handleFeedback(message: ChatMessage, rating: "up" | "down") {
 }
 
 const handleSelectSession = async (session: ChatSession) => {
+  activePanel.value = null;
   await loadSessionById(session.id, `已切换到会话：${session.title}`);
 };
 
 function handleOpenTaskSession(sessionId: string) {
+  activePanel.value = null;
   void loadSessionById(sessionId);
 }
 
@@ -609,6 +636,7 @@ function handleAgentCodeChange(value: string | null) {
 
 function handleUseTemplate(template: AiTemplate, mode: ChatMode, execute = false) {
   if (busy() || loadingSession.value) return;
+  activePanel.value = null;
   chatMode.value = mode;
   if (!execute) {
     chatInputRef.value?.setInput(template.prompt);
@@ -637,6 +665,7 @@ function busy() {
 
 const handleNewSession = () => {
   if (busy()) return;
+  activePanel.value = null;
   loadingSession.value = false;
   agentCode.value = null;
   skillCodes.value = [];
@@ -725,6 +754,37 @@ onDeactivated(disconnectWebSocket);
 .chat-main {
   flex: 1;
   overflow: hidden;
+}
+
+.chat-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-panel__header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 16px 12px;
+}
+
+.chat-panel__title {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.chat-panel__body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px 20px;
+  overflow: auto;
 }
 
 .sidebar-backdrop {

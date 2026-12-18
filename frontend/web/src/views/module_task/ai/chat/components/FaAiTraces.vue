@@ -1,8 +1,8 @@
 <template>
-  <div class="trace-entry">
-    <ElButton text :icon="DataLine" @click="open">轨迹</ElButton>
+  <div class="trace-entry" :class="{ 'is-embedded': embedded }">
+    <ElButton v-if="!embedded" text :icon="DataLine" @click="open">轨迹</ElButton>
 
-    <FaDrawer v-model="visible" title="AI 运行轨迹" size="min(760px, 96vw)">
+    <FaDrawer v-model="visible" :inline="embedded" title="AI 运行轨迹" size="min(760px, 96vw)">
       <div v-if="loading" class="trace-state">加载中…</div>
       <div v-else-if="!traces.length" class="trace-state">
         <FaEmptyState icon="ri:route-line" title="暂无运行轨迹" compact />
@@ -73,6 +73,12 @@ import AiChatAPI, { type AiSpan, type AiTrace } from "@/api/module_task/ai/chat"
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
 defineOptions({ name: "FaAiTraces" });
+
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
+
+onMounted(() => {
+  if (props.embedded) open();
+});
 
 const visible = ref(false);
 const loading = ref(false);
@@ -152,6 +158,11 @@ function shortValue(value: unknown) {
 .trace-entry {
   display: inline-flex;
   align-items: center;
+
+  &.is-embedded {
+    display: block;
+    width: 100%;
+  }
 }
 
 .trace-state {

@@ -1,8 +1,8 @@
 <template>
-  <div class="knowledge-entry">
-    <ElButton text :icon="Collection" @click="open">知识库</ElButton>
+  <div class="knowledge-entry" :class="{ 'is-embedded': embedded }">
+    <ElButton v-if="!embedded" text :icon="Collection" @click="open">知识库</ElButton>
 
-    <FaDrawer v-model="visible" title="知识库管理" size="min(620px, 94vw)">
+    <FaDrawer v-model="visible" :inline="embedded" title="知识库管理" size="min(620px, 94vw)">
       <ElForm label-position="top" class="knowledge-form" @submit.prevent>
         <ElFormItem label="文档标题">
           <ElInput v-model="form.title" maxlength="200" placeholder="例如：密码重置说明" />
@@ -271,6 +271,12 @@ import RoleAPI from "@/api/module_system/role";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
 defineOptions({ name: "FaAiKnowledge" });
+
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
+
+onMounted(() => {
+  if (props.embedded) open();
+});
 
 const visible = ref(false);
 const docs = ref<AiKnowledgeDoc[]>([]);
@@ -665,6 +671,11 @@ async function remove(doc: AiKnowledgeDoc) {
 .knowledge-entry {
   display: inline-flex;
   align-items: center;
+
+  &.is-embedded {
+    display: block;
+    width: 100%;
+  }
 }
 
 .knowledge-form__footer {

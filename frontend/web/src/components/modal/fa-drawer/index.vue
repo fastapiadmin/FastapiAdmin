@@ -1,5 +1,12 @@
 <template>
+  <div v-if="inline" class="fa-drawer-inline" :class="drawerClassMerged">
+    <slot />
+    <div v-if="$slots.footer" class="fa-drawer-inline__footer">
+      <slot name="footer" />
+    </div>
+  </div>
   <ElDrawer
+    v-else
     v-model="visible"
     :size="size"
     :direction="direction"
@@ -86,6 +93,8 @@ interface Props {
   showSubmitAndContinue?: boolean;
   /** 关闭前拦截（标题关闭、遮罩点击、Esc 都会走这里） */
   beforeClose?: (done: () => void) => void;
+  /** 内联模式：不渲染抽屉，直接在当前布局内展示内容（用于工作台内页） */
+  inline?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -94,6 +103,7 @@ const props = withDefaults(defineProps<Props>(), {
   confirmText: "确定",
   cancelText: "取消",
   showSubmitAndContinue: false,
+  inline: false,
 });
 
 interface Emits {
@@ -151,3 +161,17 @@ const drawerAttrs = computed(() => {
   return a as Partial<Omit<DrawerProps, "modelValue">>;
 });
 </script>
+
+<style lang="scss" scoped>
+.fa-drawer-inline {
+  display: block;
+  min-height: 0;
+}
+
+.fa-drawer-inline__footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+</style>

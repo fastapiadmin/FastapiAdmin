@@ -1,5 +1,5 @@
 <template>
-  <FaDrawer v-model="visible" title="AI 工作台" size="min(560px, 94vw)">
+  <FaDrawer v-model="visible" :inline="embedded" title="AI 工作台" size="min(560px, 94vw)">
     <div class="ai-workbench">
       <p class="ai-workbench__lead">
         日常任务直接在这里对话；需要更复杂的角色、协作、工具或自动化时，再进入对应的能力配置。
@@ -27,7 +27,10 @@
 
       <div class="ai-workbench__tip">
         <strong>建议顺序</strong>
-        <span>先配置模型 → 直接对话 → 需要复用角色再加智能体/团队 → 需要自动化再加工作流、审批和定时任务。</span>
+        <span
+          >先配置模型 → 直接对话 → 需要复用角色再加智能体/团队 →
+          需要自动化再加工作流、审批和定时任务。</span
+        >
       </div>
     </div>
   </FaDrawer>
@@ -40,7 +43,10 @@ import { useAuth } from "@/hooks/core/useAuth";
 
 defineOptions({ name: "FaAiWorkspaceDrawer" });
 
-const props = defineProps<{ modelValue: boolean }>();
+const props = withDefaults(defineProps<{ modelValue?: boolean; embedded?: boolean }>(), {
+  modelValue: false,
+  embedded: false,
+});
 const emit = defineEmits<{ "update:modelValue": [value: boolean] }>();
 const router = useRouter();
 const { hasAuth } = useAuth();

@@ -20,7 +20,26 @@
           </ElButton>
         </div>
 
+        <div class="workbench-section">
+          <div class="section-caption">工作台</div>
+          <div class="workbench-grid">
+            <button
+              v-for="item in CHAT_PANEL_ITEMS"
+              :key="item.key"
+              type="button"
+              class="workbench-item"
+              :class="{ active: activePanel === item.key }"
+              :aria-pressed="activePanel === item.key"
+              @click="handleOpenPanel(item.key)"
+            >
+              <FaSvgIcon :icon="item.icon" class="workbench-item__icon" />
+              <span class="workbench-item__label">{{ item.label }}</span>
+            </button>
+          </div>
+        </div>
+
         <div class="history-section">
+          <div class="section-caption">会话历史</div>
           <div class="search-section">
             <ElInput
               v-model="searchQuery"
@@ -125,21 +144,33 @@ import { ChatDotRound, ChatLineRound, Setting, Search, ArrowDown } from "@elemen
 import { ChatSession, SessionGroup } from "@/api/module_task/ai/chat";
 import AiChatAPI from "@/api/module_task/ai/chat";
 import { confirmDelete, promptAction } from "@/hooks/core/useConfirm";
+import { CHAT_PANEL_ITEMS, type ChatPanelKey } from "../panels";
 
 interface Props {
   currentSessionId?: string | null;
   isCollapsed?: boolean;
   showBrand?: boolean;
+  activePanel?: ChatPanelKey | null;
 }
 
 interface Emits {
   (e: "select-session", session: ChatSession): void;
   (e: "new-session"): void;
   (e: "open-config"): void;
+  (e: "open-panel", panel: ChatPanelKey): void;
 }
 
-const { currentSessionId, isCollapsed = false, showBrand = true } = defineProps<Props>();
+const {
+  currentSessionId,
+  isCollapsed = false,
+  showBrand = true,
+  activePanel = null,
+} = defineProps<Props>();
 const emit = defineEmits<Emits>();
+
+const handleOpenPanel = (panel: ChatPanelKey) => {
+  emit("open-panel", panel);
+};
 
 const sessions = ref<ChatSession[]>([]);
 const searchQuery = ref("");
@@ -337,6 +368,15 @@ defineExpose({
   .sidebar-content {
     flex: 1;
 
+    .section-caption {
+      padding: 0 4px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--el-text-color-secondary);
+      user-select: none;
+    }
+
     .new-session-section {
       margin-bottom: 16px;
 
@@ -369,10 +409,57 @@ defineExpose({
       }
     }
 
+    .workbench-section {
+      margin-bottom: 18px;
+
+      .workbench-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2px 6px;
+      }
+
+      .workbench-item {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        min-width: 0;
+        padding: 6px 8px;
+        font-size: 12.5px;
+        color: var(--el-text-color-regular);
+        cursor: pointer;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: var(--fa-radius-sm, 8px);
+        transition:
+          color 0.16s ease,
+          background-color 0.16s ease;
+
+        &:hover {
+          color: var(--el-color-primary);
+          background: var(--el-fill-color-light);
+        }
+
+        &.active {
+          color: var(--el-color-primary);
+          background: var(--el-color-primary-light-9);
+        }
+
+        .workbench-item__icon {
+          flex-shrink: 0;
+          font-size: 15px;
+        }
+
+        .workbench-item__label {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+    }
+
     .history-section {
       .search-section {
-        margin-bottom: 16px;
-        transform: translateY(-12px);
+        margin-bottom: 12px;
       }
 
       .history-groups {
