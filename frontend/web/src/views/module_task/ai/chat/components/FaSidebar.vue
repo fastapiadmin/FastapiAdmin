@@ -22,7 +22,7 @@
 
         <div class="workbench-section">
           <div class="section-caption">工作台</div>
-          <div class="workbench-grid">
+          <div class="workbench-list">
             <button
               v-for="item in CHAT_PANEL_ITEMS"
               :key="item.key"
@@ -39,8 +39,19 @@
         </div>
 
         <div class="history-section">
-          <div class="section-caption">会话历史</div>
-          <div class="search-section">
+          <div class="section-head">
+            <div class="section-caption">会话历史</div>
+            <button
+              type="button"
+              class="section-action"
+              :aria-label="showSearch ? '收起搜索' : '搜索会话'"
+              :title="showSearch ? '收起搜索' : '搜索会话'"
+              @click="toggleSearch"
+            >
+              <FaSvgIcon :icon="showSearch ? 'ri:close-line' : 'ri:search-line'" />
+            </button>
+          </div>
+          <div v-if="showSearch || searchQuery" class="search-section">
             <ElInput
               v-model="searchQuery"
               class="fa-input-compact"
@@ -175,6 +186,12 @@ const handleOpenPanel = (panel: ChatPanelKey) => {
 const sessions = ref<ChatSession[]>([]);
 const searchQuery = ref("");
 const collapsedGroups = ref<Set<string>>(new Set());
+const showSearch = ref(false);
+
+const toggleSearch = () => {
+  showSearch.value = !showSearch.value;
+  if (!showSearch.value) searchQuery.value = "";
+};
 
 const filteredSessions = computed<ChatSession[]>(() => {
   if (!searchQuery.value.trim()) {
@@ -377,6 +394,40 @@ defineExpose({
       user-select: none;
     }
 
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+
+      .section-caption {
+        margin-bottom: 0;
+      }
+    }
+
+    .section-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      font-size: 14px;
+      color: var(--el-text-color-secondary);
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      transition:
+        color 0.16s ease,
+        background-color 0.16s ease;
+
+      &:hover {
+        color: var(--el-color-primary);
+        background: var(--el-fill-color-light);
+      }
+    }
+
     .new-session-section {
       margin-bottom: 16px;
 
@@ -412,24 +463,26 @@ defineExpose({
     .workbench-section {
       margin-bottom: 18px;
 
-      .workbench-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 2px 6px;
+      .workbench-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
       }
 
       .workbench-item {
         display: flex;
-        gap: 6px;
+        gap: 10px;
         align-items: center;
+        width: 100%;
         min-width: 0;
-        padding: 6px 8px;
-        font-size: 12.5px;
+        padding: 8px 10px;
+        font-size: 13.5px;
+        line-height: 1.4;
         color: var(--el-text-color-regular);
         cursor: pointer;
         background: transparent;
-        border: 1px solid transparent;
-        border-radius: var(--fa-radius-sm, 8px);
+        border: 0;
+        border-radius: 10px;
         transition:
           color 0.16s ease,
           background-color 0.16s ease;
@@ -446,7 +499,7 @@ defineExpose({
 
         .workbench-item__icon {
           flex-shrink: 0;
-          font-size: 15px;
+          font-size: 17px;
         }
 
         .workbench-item__label {
@@ -611,10 +664,10 @@ defineExpose({
       display: flex;
       gap: 10px;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
       width: 100%;
-      padding: 8px 12px;
-      font-size: 14px;
+      padding: 8px 10px;
+      font-size: 13.5px;
       color: var(--el-text-color-secondary);
       cursor: pointer;
       background: transparent;

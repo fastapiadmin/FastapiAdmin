@@ -31,6 +31,10 @@ describe("FaSidebar", () => {
     expect(view.find(".history-section .section-caption").text()).toBe("会话历史");
     const buttons = view.findAll(".workbench-item");
     expect(buttons).toHaveLength(CHAT_PANEL_ITEMS.length);
+    expect(view.find(".search-section").exists()).toBe(false);
+
+    await view.find(".section-action").trigger("click");
+    expect(view.find(".search-section").exists()).toBe(true);
 
     const knowledge = buttons.find((button) => button.text().includes("知识库"));
     expect(knowledge).toBeTruthy();
