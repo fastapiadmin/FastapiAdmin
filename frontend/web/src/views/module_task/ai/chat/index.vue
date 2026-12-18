@@ -16,7 +16,7 @@
           ref="sidebarRef"
           :current-session-id="currentSessionId"
           :is-collapsed="isSidebarCollapsed"
-          :show-brand="!props.standalone"
+          :show-brand="false"
           @select-session="handleSelectSession"
           @new-session="handleNewSession"
           @open-config="configDrawerVisible = true"
@@ -33,35 +33,50 @@
             @clear-chat="handleClearChat"
             @toggle-connection="toggleConnection"
             @toggle-sidebar="toggleSidebar"
-          >
-          </FaChatNavbar>
+          />
         </div>
-        <div class="chat-main flex-1 overflow-hidden">
+        <div v-show="messages.length" class="chat-main flex-1 overflow-hidden">
           <FaChatMessages
             ref="chatMessagesRef"
             :messages="messages"
             :error="error"
-            :mode="chatMode"
-            @prompt-click="handleSendMessage"
             @error-close="error = ''"
           />
         </div>
-        <div class="chat-footer">
-          <FaChatInput
-            ref="chatInputRef"
-            :agent-code="agentCode"
-            :mcp-server-codes="mcpServerCodes"
-            :disabled="!isConnected"
-            :sending="sending"
-            :is-connected="isConnected"
-            :mode="chatMode"
-            @send="handleSendMessage"
-            @stop="handleStopMessage"
-            @open-config="configDrawerVisible = true"
-            @update:mode="chatMode = $event"
-            @update:agent-code="handleAgentCodeChange"
-            @update:mcp-server-codes="mcpServerCodes = $event"
-          />
+        <div class="chat-footer" :class="{ 'is-empty': !messages.length }">
+          <div class="composer">
+            <h2 v-if="!messages.length">今天想做什么？</h2>
+            <ElAlert
+              v-if="!messages.length && error"
+              :title="error"
+              type="error"
+              @close="error = ''"
+            />
+            <FaChatInput
+              ref="chatInputRef"
+              :empty="!messages.length"
+              :skill-codes="skillCodes"
+              @update:skill-codes="skillCodes = $event"
+              @templates="templateVisible = true"
+              :agent-code="agentCode"
+              :mcp-server-codes="mcpServerCodes"
+              :disabled="!isConnected || loadingSession || creating"
+              :sending="sending"
+              :is-connected="isConnected"
+              :mode="chatMode"
+              @send="handleSendMessage"
+              @stop="handleStopMessage"
+              @open-config="configDrawerVisible = true"
+              @update:mode="chatMode = $event"
+              @update:agent-code="handleAgentCodeChange"
+              @update:mcp-server-codes="mcpServerCodes = $event"
+            />
+            <FaWelcomeScreen
+              v-if="!messages.length"
+              :mode="chatMode"
+              @prompt-click="chatInputRef?.setInput($event)"
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -88,10 +103,7 @@
       </template>
     </FaAiModelConfigPanel>
     <FaAiWorkspaceDrawer v-model="workspaceVisible" />
-    <FaAiTaskCenterDrawer
-      v-model="taskCenterVisible"
-      @open-session="handleOpenTaskSession"
-    />
+    <FaAiTaskCenterDrawer v-model="taskCenterVisible" @open-session="handleOpenTaskSession" />
     <FaAiTemplateDrawer
       v-model="templateVisible"
       :initial-mode="chatMode"
@@ -118,6 +130,7 @@ import FaAiOpsDigest from "./components/FaAiOpsDigest.vue";
 import FaAiKnowledge from "./components/FaAiKnowledge.vue";
 import FaAiMemory from "./components/FaAiMemory.vue";
 import FaAiTraces from "./components/FaAiTraces.vue";
+import FaWelcomeScreen from "./components/FaWelcomeScreen.vue";
 import FaChatMessages from "./components/FaChatMessages.vue";
 import FaChatInput from "./components/FaChatInput.vue";
 import FaAiModelConfigPanel from "./components/FaAiModelConfigPanel.vue";
@@ -135,6 +148,9 @@ const chatMode = ref<ChatMode>("project");
 const workspaceVisible = ref(false);
 const taskCenterVisible = ref(false);
 const agentCode = ref<string | null>(null);
+const skillCodes = ref<string[]>([]);
+const loadingSession = ref(false);
+const creating = ref(false);
 const mcpServerCodes = ref<string[]>([]);
 const templateVisible = ref(false);
 const sending = ref(false);
@@ -163,8 +179,16 @@ const configDrawerVisible = ref(false);
 
 // Refs
 const chatMessagesRef = ref<{ scrollToBottom: () => void }>();
-const chatInputRef = ref<{ setInput: (value: string) => void }>();
+const chatInputRef = ref<{
+  setInput: (value: string) => void;
+  reset: () => void;
+  refresh: () => void;
+}>();
 const sidebarRef = ref<{ loadSessions: () => void }>();
+
+watch(configDrawerVisible, (open) => {
+  if (!open) chatInputRef.value?.refresh();
+});
 
 // WebSocket
 let ws: WebSocket | null = null;
@@ -335,14 +359,23 @@ const generateId = () => {
 
 // ============ 发送消息 ============
 const handleSendMessage = async (message: string, files?: UploadedFile[]) => {
-  if ((!message && !files) || !isConnected.value || sending.value) return;
+  if (
+    (!message && !files) ||
+    !isConnected.value ||
+    sending.value ||
+    creating.value ||
+    loadingSession.value
+  )
+    return;
 
   // 结束上一个加载中的消息
   finishLoadingMessages();
 
   // 创建新会话（如果没有）
   if (!currentSessionId.value) {
+    creating.value = true;
     const success = await createNewSession(message);
+    creating.value = false;
     if (!success) return;
   }
 
@@ -373,15 +406,17 @@ const handleSendMessage = async (message: string, files?: UploadedFile[]) => {
           mode: chatMode.value,
           // 空字符串表示明确切换回默认助手；未传才兼容旧客户端/沿用任务已绑定专家
           agent_code: agentCode.value ?? "",
+          skill_codes: skillCodes.value,
           mcp_server_codes: mcpServerCodes.value,
         })
       );
+      chatInputRef.value?.reset();
       // 注意：sending 状态保持为 true，等待 [DONE] / [STOPPED] 标记清除
     } else {
       throw new Error("WebSocket 连接未建立");
     }
   } catch {
-    messages.value.pop();
+    messages.value.splice(-2);
     error.value = "发送消息失败，请检查连接状态";
     sending.value = false;
   }
@@ -408,7 +443,8 @@ const createNewSession = async (firstMessage: string): Promise<boolean> => {
     const res = await AiChatAPI.createSession({ title });
 
     if (res.data?.code === 0 || res.data?.success) {
-      currentSessionId.value = res.data.data?.id ?? null;
+      if (!res.data.data?.id) throw new Error("未返回会话 ID");
+      currentSessionId.value = res.data.data.id;
       sidebarRef.value?.loadSessions();
       return true;
     }
@@ -421,6 +457,8 @@ const createNewSession = async (firstMessage: string): Promise<boolean> => {
 
 // ============ 会话操作 ============
 async function loadSessionById(sessionId: string, successMessage?: string) {
+  if (busy()) return;
+  loadingSession.value = true;
   const requestSeq = ++sessionRequestSeq;
   try {
     const response = await AiChatAPI.getSessionDetail(sessionId);
@@ -446,7 +484,11 @@ async function loadSessionById(sessionId: string, successMessage?: string) {
       });
     });
 
+    if (currentSessionId.value !== sessionId) chatInputRef.value?.reset();
     currentSessionId.value = sessionId;
+    chatMode.value = sessionData.mode ?? "project";
+    skillCodes.value = sessionData.skill_codes ?? [];
+    mcpServerCodes.value = sessionData.mcp_server_codes ?? [];
     agentCode.value = sessionData.agent_code || null;
     messages.value = loaded;
     sessionMetrics.value = sessionData.metrics || null;
@@ -455,6 +497,8 @@ async function loadSessionById(sessionId: string, successMessage?: string) {
     if (successMessage) ElMessage.success(successMessage);
   } catch {
     if (requestSeq === sessionRequestSeq) ElMessage.error("获取会话详情失败");
+  } finally {
+    if (requestSeq === sessionRequestSeq) loadingSession.value = false;
   }
 }
 
@@ -471,6 +515,7 @@ function handleAgentCodeChange(value: string | null) {
 }
 
 function handleUseTemplate(template: AiTemplate, mode: ChatMode, execute = false) {
+  if (busy() || loadingSession.value) return;
   chatMode.value = mode;
   if (!execute) {
     chatInputRef.value?.setInput(template.prompt);
@@ -487,12 +532,25 @@ function handleUseTemplate(template: AiTemplate, mode: ChatMode, execute = false
     return;
   }
   handleNewSession();
+  chatMode.value = mode;
   void handleSendMessage(template.prompt);
 }
 
+function busy() {
+  if (!sending.value && !creating.value) return false;
+  ElMessage.info("请先停止生成或等待当前回复完成");
+  return true;
+}
+
 const handleNewSession = () => {
+  if (busy()) return;
+  loadingSession.value = false;
+  agentCode.value = null;
+  skillCodes.value = [];
+  mcpServerCodes.value = [];
+  chatMode.value = "project";
+  chatInputRef.value?.reset();
   sessionRequestSeq++;
-  if (sending.value) handleStopMessage();
   currentSessionId.value = null;
   messages.value = [];
   sessionMetrics.value = null;
@@ -503,19 +561,13 @@ const handleNewSession = () => {
 
 const handleClearChat = async () => {
   try {
-    await ElMessageBox.confirm("确定要清空当前对话吗？此操作不可恢复。", "确认清空", {
-      confirmButtonText: "确定",
+    await ElMessageBox.confirm("开启新对话？已有记录仍可从侧栏查看。", "新对话", {
+      confirmButtonText: "开启新对话",
       cancelButtonText: "取消",
-      type: "warning",
     });
-    sessionRequestSeq++;
-    if (sending.value) handleStopMessage();
-    messages.value = [];
-    sessionMetrics.value = null;
-    error.value = "";
-    ElMessage.success("对话已清空");
+    handleNewSession();
   } catch {
-    ElMessage.info("已取消清空对话");
+    // 用户取消，保留当前上下文。
   }
 };
 
@@ -617,8 +669,26 @@ onDeactivated(disconnectWebSocket);
 }
 
 .chat-footer {
-  height: auto;
-  min-height: 80px;
-  padding: 0;
+  flex: none;
+  max-height: 65%;
+  overflow: auto;
+  &.is-empty {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .composer {
+    width: min(100%, 840px);
+    margin: auto;
+    padding: 12px 0 20px;
+  }
+  h2 {
+    margin: 0 0 16px;
+    text-align: center;
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
 }
 </style>

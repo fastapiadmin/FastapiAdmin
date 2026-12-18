@@ -25,6 +25,7 @@ from app.utils.crypto_util import CryptoUtil
 from .crud import TEAM_ID, ChatSessionCRUD
 from .schema import (
     AiModelConfigSchema,
+    ChatMode,
     ChatQuerySchema,
     ChatSessionCreateSchema,
     ChatSessionOutSchema,
@@ -174,7 +175,8 @@ def _format_session_data(session: TeamSession | dict[str, Any], with_messages: b
             session_data = json.loads(session_data)
         except (json.JSONDecodeError, TypeError):
             session_data = {}
-    session_name = session_data.get("session_name") if isinstance(session_data, dict) else None
+    session_data = session_data if isinstance(session_data, dict) else {}
+    session_name = session_data.get("session_name")
 
     result = {
         **session_dict,
@@ -186,12 +188,11 @@ def _format_session_data(session: TeamSession | dict[str, Any], with_messages: b
         "message_count": len(messages) if with_messages else len(runs),
         "messages": messages,
         "metrics": _aggregate_run_metrics(runs),
-        "agent_code": (
-            session_data.get("agent_code") if isinstance(session_data, dict) else None
-        ),
-        "agent_name": (
-            session_data.get("agent_name") if isinstance(session_data, dict) else None
-        ),
+        "agent_code": session_data.get("agent_code"),
+        "agent_name": session_data.get("agent_name"),
+        "mode": session_data.get("mode") or "project",
+        "skill_codes": session_data.get("skill_codes") or [],
+        "mcp_server_codes": session_data.get("mcp_server_codes") or [],
     }
 
     # summary 可能是 SessionSummary 对象，提取其 summary 字段
@@ -219,6 +220,41 @@ class ChatService:
         self.auth = auth
         self.redis = redis
 
+    async def _prepare_chat(
+        self, crud: ChatSessionCRUD, sid: str, *, mode: ChatMode | None, agent_code: str | None,
+        skill_codes: list[str] | None, mcp_server_codes: list[str] | None, use_tools: bool,
+    ) -> tuple[str, dict[str, Any] | None, dict[str, Any]]:
+        """同一次读取中恢复当前用户的配置；校验通过后一次写回，不保存专家派生项。"""
+        session = await crud.get_by_id(sid)
+        if session is None:
+            raise CustomException(msg="会话不存在", code=RET.NOT_FOUND.code)
+        data = session.session_data or {}
+        if isinstance(data, str):
+            data = json.loads(data)
+        selected_mode = mode or data.get("mode") or "project"
+        requested = data.get("agent_code") if agent_code is None else agent_code
+        config = await self._load_agent_config(requested)
+        if requested and config is None:
+            raise CustomException(msg="所选智能体不存在、已停用或没有使用权限", code=RET.FORBIDDEN.code)
+        skills = list(dict.fromkeys((data.get("skill_codes") or []) if skill_codes is None else skill_codes))
+        servers = list(dict.fromkeys((data.get("mcp_server_codes") or []) if mcp_server_codes is None else mcp_server_codes))
+        extensions = await self._build_agent_extensions(config, sid, use_tools, servers, skills)
+        updated = {**data, "mode": selected_mode, "skill_codes": skills, "mcp_server_codes": servers}
+        if config:
+            updated.update(agent_code=config["code"], agent_name=config["name"])
+        else:
+            updated.pop("agent_code", None)
+            updated.pop("agent_name", None)
+        if updated != data:
+            session.session_data = updated
+            try:
+                if await crud.db.upsert_session(session=session) is None:
+                    raise RuntimeError("会话配置保存失败")
+            except BaseException:
+                await self._close_mcp_toolkits(extensions["mcp_toolkits"])
+                raise
+        return selected_mode, config, extensions
+
     async def chat_query(
         self,
         query: ChatQuerySchema,
@@ -230,41 +266,20 @@ class ChatService:
         # 会话创建失败属于业务异常，直接抛出由连接层处理
         session_id = await _ensure_session(crud, query.session_id)
 
-        requested_agent_code = query.agent_code
-        if requested_agent_code is None and hasattr(crud, "get_agent"):
-            requested_agent_code, _ = await crud.get_agent(session_id)
-        agno_factory = AgnoFactory()
-        agent_config = await self._load_agent_config(requested_agent_code)
-        if requested_agent_code and agent_config is None:
-            yield "所选智能体不存在、已停用或没有使用权限"
-            return
-        if query.agent_code is not None and hasattr(crud, "set_agent"):
-            await crud.set_agent(
-                session_id,
-                agent_config.get("code") if agent_config else None,
-                agent_config.get("name") if agent_config else None,
-            )
         message = (query.message or "").strip()
         if not message:
             yield "请输入消息内容"
             return
 
-        allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
-        tools = self._chat_tools(
-            bool(query.use_tools),
-            session_id=session_id,
-            allowed_tools=allowed_tools,
-        )
-        extensions = {"skills": None, "mcp_tools": [], "mcp_toolkits": [], "tool_hooks": []}
-        agent = None
+        extensions = {"mcp_toolkits": []}
         try:
-            extensions = await self._build_agent_extensions(
-                agent_config,
-                session_id,
-                bool(query.use_tools),
-                query.mcp_server_codes,
+            mode, agent_config, extensions = await self._prepare_chat(
+                crud, session_id, mode=query.mode, agent_code=query.agent_code, skill_codes=query.skill_codes,
+                mcp_server_codes=query.mcp_server_codes, use_tools=query.use_tools,
             )
-            agent = agno_factory.create_agent(
+            allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
+            tools = self._chat_tools(query.use_tools, session_id=session_id, allowed_tools=allowed_tools)
+            agent = AgnoFactory().create_agent(
                 user_id=self.auth.user.username or "user",
                 team_id=TEAM_ID,
                 session_id=session_id,
@@ -274,9 +289,13 @@ class ChatService:
                 agent_tools=[*tools, *extensions["mcp_tools"]],
                 agent_skills=extensions["skills"],
                 agent_tool_hooks=extensions["tool_hooks"] or None,
-                mode=query.mode,
+                mode=mode,
                 agent_config=agent_config,
             )
+        except CustomException as exc:
+            await self._close_mcp_toolkits(extensions["mcp_toolkits"])
+            yield exc.msg
+            return
         except Exception as exc:
             logger.error(f"专家技能/MCP 加载失败: {exc}", exc_info=True)
             await self._close_mcp_toolkits(extensions["mcp_toolkits"])
@@ -389,6 +408,7 @@ class ChatService:
         session_id: str,
         enable_mcp_tools: bool,
         extra_mcp_codes: list[str] | None = None,
+        extra_skill_codes: list[str] | None = None,
     ) -> dict[str, Any]:
         """加载专家技能与 MCP 工具；支持临时追加选择的 MCP 服务。"""
         empty: dict[str, Any] = {
@@ -397,12 +417,15 @@ class ChatService:
             "mcp_toolkits": [],
             "tool_hooks": [],
         }
-        skill_codes = [str(code) for code in ((agent_config or {}).get("skill_codes") or []) if code]
-        mcp_codes = [
-            str(code) for code in ((agent_config or {}).get("mcp_server_codes") or []) if code
-        ]
-        mcp_codes.extend(str(code) for code in (extra_mcp_codes or []) if code)
-        mcp_codes = list(dict.fromkeys(mcp_codes))
+        permissions = set(getattr(self.auth, "permissions", None) or [])
+        if not getattr(self.auth.user, "is_superuser", False) and "*:*:*" not in permissions:
+            if extra_skill_codes and "module_task:ai:skill:query" not in permissions:
+                raise CustomException(msg="无权选择技能", code=RET.FORBIDDEN.code)
+            if extra_mcp_codes and "module_task:ai:mcp:query" not in permissions:
+                raise CustomException(msg="无权选择 MCP 服务", code=RET.FORBIDDEN.code)
+        config = agent_config or {}
+        skill_codes = list(dict.fromkeys([*(config.get("skill_codes") or []), *(extra_skill_codes or [])]))
+        mcp_codes = list(dict.fromkeys([*(config.get("mcp_server_codes") or []), *(extra_mcp_codes or [])]))
         if not skill_codes and not mcp_codes:
             return empty
 
@@ -438,6 +461,11 @@ class ChatService:
                         )
                     ).scalars().all()
                 )
+
+        if set(extra_skill_codes or []) - {row.code for row in skill_rows}:
+            raise CustomException(msg="所选技能不存在或已停用")
+        if set(extra_mcp_codes or []) - {row.code for row in mcp_rows}:
+            raise CustomException(msg="所选 MCP 服务不存在或已停用")
 
         if skill_rows:
             from agno.skills import Skills
@@ -594,40 +622,24 @@ class ChatService:
         session_id: str | None,
         model_config: dict[str, Any] | None = None,
         use_tools: bool = False,
-        mode: str = "project",
+        mode: ChatMode | None = None,
         agent_code: str | None = None,
         mcp_server_codes: list[str] | None = None,
+        skill_codes: list[str] | None = None,
     ) -> dict[str, Any]:
         """非流式 AI 对话"""
         crud = ChatSessionCRUD(self.auth)
         sid = await _ensure_session(crud, session_id)
 
-        requested_agent_code = agent_code
-        if requested_agent_code is None and hasattr(crud, "get_agent"):
-            requested_agent_code, _ = await crud.get_agent(sid)
-        agno_factory = AgnoFactory()
-        agent_config = await self._load_agent_config(requested_agent_code)
-        if requested_agent_code and agent_config is None:
-            return {
-                "response": "所选智能体不存在、已停用或没有使用权限",
-                "session_id": sid,
-                "function_calls": None,
-                "action": None,
-            }
-        if agent_code is not None and hasattr(crud, "set_agent"):
-            await crud.set_agent(
-                sid,
-                agent_config.get("code") if agent_config else None,
-                agent_config.get("name") if agent_config else None,
-            )
-        allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
-        tools = self._chat_tools(use_tools, session_id=sid, allowed_tools=allowed_tools)
-        extensions = {"skills": None, "mcp_tools": [], "mcp_toolkits": [], "tool_hooks": []}
+        extensions = {"mcp_toolkits": []}
         try:
-            extensions = await self._build_agent_extensions(
-                agent_config, sid, use_tools, mcp_server_codes
+            mode, agent_config, extensions = await self._prepare_chat(
+                crud, sid, mode=mode, agent_code=agent_code, skill_codes=skill_codes,
+                mcp_server_codes=mcp_server_codes, use_tools=use_tools,
             )
-            agent = agno_factory.create_agent(
+            allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
+            tools = self._chat_tools(use_tools, session_id=sid, allowed_tools=allowed_tools)
+            agent = AgnoFactory().create_agent(
                 user_id=self.auth.user.username or "user",
                 team_id=TEAM_ID,
                 session_id=sid,
@@ -641,6 +653,8 @@ class ChatService:
                 agent_config=agent_config,
             )
             response: TeamRunOutput = await agent.arun(input=message)
+        except CustomException:
+            raise
         except InputCheckError:
             logger.warning("AI 输入未通过安全校验: session_id={}", sid)
             return {

@@ -472,6 +472,7 @@ async def ai_chat_controller(
         use_tools=data.use_tools,
         mode=data.mode,
         agent_code=data.agent_code,
+        skill_codes=data.skill_codes,
         mcp_server_codes=data.mcp_server_codes,
     )
     return SuccessResponse(

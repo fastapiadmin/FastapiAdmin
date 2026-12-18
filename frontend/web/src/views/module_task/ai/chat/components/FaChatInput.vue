@@ -11,69 +11,140 @@
         </div>
       </div>
       <div class="input-container">
+        <div v-if="count" class="choices">
+          <ElTag v-if="agentCode" closable @close="handleAgentChange('')"
+            >专家 ·
+            {{ agentItems.find((item) => item.code === agentCode)?.name || agentCode }}</ElTag
+          >
+          <ElTag
+            v-for="code in skillCodes"
+            :key="'skill:' + code"
+            closable
+            @close="
+              emit(
+                'update:skill-codes',
+                skillCodes.filter((item) => item !== code)
+              )
+            "
+            >技能 · {{ skillItems.find((item) => item.code === code)?.name || code }}</ElTag
+          >
+          <ElTag
+            v-for="code in mcpServerCodes"
+            :key="'mcp:' + code"
+            closable
+            @close="handleMcpChange(mcpServerCodes.filter((item) => item !== code))"
+            >MCP · {{ mcpItems.find((item) => item.code === code)?.name || code }}</ElTag
+          >
+        </div>
         <ElForm>
           <ElInput
+            ref="editor"
             v-model="inputMessage"
             type="textarea"
             :placeholder="placeholder"
-            :disabled="disabled || sending"
-            :autosize="{ minRows: 1, maxRows: 6 }"
+            :disabled="sending || (disabled && isConnected)"
+            :autosize="{ minRows: empty ? 3 : 1, maxRows: 6 }"
             resize="none"
             class="message-input p-0"
             :input-style="chatInputStyle"
-            @keydown.enter.exact.prevent="handleSend"
-            @keydown.shift.enter.exact="handleShiftEnter"
+            @keydown.enter.exact="onEnter"
           />
         </ElForm>
         <div class="input-footer">
           <div class="input-footer-left">
-            <span class="selector-label">技能</span>
-            <ElSelect
-              :model-value="mode"
-              size="small"
-              class="mode-select"
-              @update:model-value="(value: ChatMode) => emit('update:mode', value)"
+            <ElDropdown
+              trigger="click"
+              placement="top-start"
+              @command="(mode: ChatMode) => emit('update:mode', mode)"
             >
-              <ElOption label="项目开发" value="project" />
-              <ElOption label="系统运维" value="ops" />
-              <ElOption label="流程自动化" value="automation" />
-            </ElSelect>
-            <span class="selector-label">MCP</span>
-            <ElSelect
-              :model-value="mcpServerCodes || []"
-              size="small"
-              class="mcp-select"
-              multiple
-              collapse-tags
-              filterable
-              :disabled="!canUseMcp"
-              :placeholder="canUseMcp ? '随专家' : '无权限'"
-              @update:model-value="handleMcpChange"
+              <button class="tool" type="button" aria-label="切换工作模式">
+                <FaSvgIcon icon="ri:compass-3-line" />{{
+                  AI_MODE_OPTIONS.find((item) => item.value === mode)?.label
+                }}<ElIcon><ArrowDown /></ElIcon>
+              </button>
+              <template #dropdown
+                ><ElDropdownMenu
+                  ><ElDropdownItem
+                    v-for="item in AI_MODE_OPTIONS"
+                    :key="item.value"
+                    :command="item.value"
+                    :disabled="item.value === mode"
+                    >{{ item.label }}</ElDropdownItem
+                  ></ElDropdownMenu
+                ></template
+              >
+            </ElDropdown>
+            <ElPopover
+              trigger="click"
+              placement="top-start"
+              width="min(340px, 90vw)"
+              :persistent="false"
             >
-              <ElOption
-                v-for="server in mcpItems"
-                :key="server.code"
-                :label="server.name"
-                :value="server.code"
-              />
-            </ElSelect>
-            <span class="selector-label">专家类</span>
-            <ElSelect
-              :model-value="agentCode || ''"
-              size="small"
-              class="agent-select"
-              filterable
-              placeholder="项目内部助手"
-              @update:model-value="handleAgentChange"
-            >
-              <ElOption label="项目内部助手（默认）" value="" />
-              <ElOption
-                v-for="agent in agentItems"
-                :key="agent.code"
-                :label="agent.name"
-                :value="agent.code"
-              />
-            </ElSelect>
+              <template #reference
+                ><button class="tool" type="button">
+                  <FaSvgIcon icon="ri:equalizer-line" />能力{{ count ? ` · ${count}` : "" }}
+                </button></template
+              >
+              <div class="abilities">
+                <strong>对话能力</strong>
+                <label>专家</label>
+                <ElSelect
+                  :model-value="agentCode || ''"
+                  aria-label="专家"
+                  filterable
+                  placeholder="默认助手"
+                  @update:model-value="handleAgentChange"
+                >
+                  <ElOption label="默认助手" value="" />
+                  <ElOption
+                    v-for="agent in agentItems"
+                    :key="agent.code"
+                    :label="agent.name"
+                    :value="agent.code"
+                  />
+                </ElSelect>
+                <label>技能</label>
+                <ElSelect
+                  :model-value="skillCodes"
+                  aria-label="技能"
+                  multiple
+                  filterable
+                  clearable
+                  :disabled="!canUseSkills"
+                  :placeholder="canUseSkills ? '添加技能' : '无选择权限'"
+                  @update:model-value="emit('update:skill-codes', $event)"
+                >
+                  <ElOption
+                    v-for="skill in skillItems"
+                    :key="skill.code"
+                    :label="skill.name"
+                    :value="skill.code"
+                  />
+                </ElSelect>
+                <label>MCP 连接器</label>
+                <ElSelect
+                  :model-value="mcpServerCodes"
+                  aria-label="MCP 连接器"
+                  multiple
+                  filterable
+                  clearable
+                  :disabled="!canUseMcp"
+                  :placeholder="canUseMcp ? '添加服务' : '无选择权限'"
+                  @update:model-value="handleMcpChange"
+                >
+                  <ElOption
+                    v-for="server in mcpItems"
+                    :key="server.code"
+                    :label="server.name"
+                    :value="server.code"
+                  />
+                </ElSelect>
+                <small>所选能力会随消息保存到本对话。专家自带的技能和连接器会一同使用。</small>
+              </div>
+            </ElPopover>
+            <button type="button" class="tool" @click="emit('templates')">
+              <FaSvgIcon icon="ri:file-list-3-line" />模板
+            </button>
           </div>
           <div class="input-actions">
             <ElDropdown
@@ -202,19 +273,28 @@ import AiChatAPI, {
   type AiModelConfigItem,
   type AiModelConfigList,
 } from "@/api/module_task/ai/chat";
-import ManagementAPI, { type AiAgent, type AiMcpServer } from "@/api/module_task/ai/management";
+import { AI_MODE_OPTIONS } from "../templates";
+import ManagementAPI, {
+  type AiSkill,
+  type AiAgent,
+  type AiMcpServer,
+} from "@/api/module_task/ai/management";
 import { useAuth } from "@/hooks/core/useAuth";
 
 interface Props {
   disabled?: boolean;
   sending?: boolean;
   isConnected?: boolean;
+  empty?: boolean;
+  skillCodes: string[];
   mode: ChatMode;
   agentCode?: string | null;
   mcpServerCodes?: string[];
 }
 
 interface Emits {
+  (e: "templates"): void;
+  (e: "update:skill-codes", value: string[]): void;
   (e: "send", message: string, files?: UploadedFile[]): void;
   (e: "stop"): void;
   (e: "model-changed"): void;
@@ -310,6 +390,21 @@ function handleAgentChange(value: string) {
   emit("update:agent-code", value || null);
 }
 
+const editor = ref<{ focus: () => void }>();
+const count = computed(
+  () => Number(Boolean(props.agentCode)) + props.skillCodes.length + props.mcpServerCodes.length
+);
+const skillItems = ref<AiSkill[]>([]);
+const canUseSkills = computed(() => hasAuth("module_task:ai:skill:query"));
+async function loadSkills() {
+  if (!canUseSkills.value) return;
+  try {
+    const res = await ManagementAPI.listSkills({ page_no: 1, page_size: 100, status: 0 });
+    skillItems.value = (res.data.data?.items || []).filter((item) => item.status === 0);
+  } catch {
+    skillItems.value = [];
+  }
+}
 const mcpItems = ref<AiMcpServer[]>([]);
 const canUseMcp = computed(() => hasAuth("module_task:ai:mcp:query"));
 
@@ -331,6 +426,7 @@ onMounted(() => {
   void loadModels();
   void loadAgents();
   void loadMcpServers();
+  void loadSkills();
 });
 
 const inputMessage = ref("");
@@ -341,7 +437,7 @@ const acceptTypes = computed(() => {
 });
 
 const placeholder = computed(() => {
-  return props.isConnected ? "输入消息..." : "请先连接到服务器";
+  return props.isConnected ? "描述你的问题或任务…" : "正在离线，可先写下问题…";
 });
 
 const handleFileChange = (uploadFile: UploadFile) => {
@@ -378,8 +474,6 @@ const handleSend = () => {
     return;
   }
   emit("send", message, uploadedFiles.value.length > 0 ? [...uploadedFiles.value] : undefined);
-  inputMessage.value = "";
-  uploadedFiles.value = [];
 };
 
 const handleStop = () => {
@@ -387,23 +481,22 @@ const handleStop = () => {
   emit("stop");
 };
 
-const handleShiftEnter = () => {
-  inputMessage.value += "\n";
-};
+function onEnter(event: Event) {
+  if (!(event instanceof KeyboardEvent)) return;
+  if (event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  handleSend();
+}
 
 defineExpose({
-  refresh: () => {
-    void loadModels();
-    void loadAgents();
+  refresh: loadModels,
+  reset() {
+    inputMessage.value = "";
+    uploadedFiles.value = [];
   },
-  focus: () => {
-    const input = document.querySelector(".message-input textarea") as HTMLTextAreaElement;
-    input?.focus();
-  },
-  setInput: (value: string) => {
-    inputMessage.value = value;
-    const input = document.querySelector(".message-input textarea") as HTMLTextAreaElement;
-    input?.focus();
+  setInput(value: string) {
+    inputMessage.value = inputMessage.value.trim() ? `${inputMessage.value}\n${value}` : value;
+    nextTick(() => editor.value?.focus());
   },
 });
 const chatInputStyle: CSSProperties = {
@@ -491,10 +584,10 @@ const chatInputStyle: CSSProperties = {
       display: flex;
       flex-direction: column;
       gap: 12px;
-      padding: 20px;
+      padding: 16px;
       background: var(--el-bg-color-overlay);
       border: 1px solid var(--el-border-color-light);
-      border-radius: 16px;
+      border-radius: 20px;
       box-shadow: var(--el-box-shadow-light);
       transition:
         border-color 0.2s ease,
@@ -504,7 +597,6 @@ const chatInputStyle: CSSProperties = {
       &:hover {
         border-color: var(--el-color-primary);
         box-shadow: var(--el-box-shadow);
-        transform: translateY(-2px);
       }
 
       &:focus-within {
@@ -523,18 +615,13 @@ const chatInputStyle: CSSProperties = {
         justify-content: space-between;
         padding-top: 8px;
 
+        flex-wrap: wrap;
+        gap: 8px;
         .input-footer-left {
           display: flex;
           flex-wrap: wrap;
           gap: 8px;
           align-items: center;
-        }
-
-        .selector-label {
-          flex: 0 0 auto;
-          font-size: 11px;
-          color: var(--el-text-color-secondary);
-          white-space: nowrap;
         }
 
         .model-switcher {
@@ -595,6 +682,7 @@ const chatInputStyle: CSSProperties = {
         }
 
         .input-actions {
+          margin-left: auto;
           display: flex;
           gap: 10px;
           align-items: center;
@@ -648,33 +736,40 @@ const chatInputStyle: CSSProperties = {
       letter-spacing: 0.5px;
     }
   }
-
-  &.mode-select {
-    width: 106px;
+}
+.abilities {
+  display: grid;
+  gap: 8px;
+  max-height: 55vh;
+  overflow: auto;
+  padding: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  small {
+    color: var(--el-text-color-secondary);
+    line-height: 1.6;
   }
-
-  &.agent-select {
-    width: 148px;
-  }
-
-  &.mcp-select {
-    width: 150px;
-  }
-
-.chat-input--disabled .input-wrapper .input-container {
-    opacity: 0.72;
-    filter: grayscale(0.06);
-
-    &:hover {
-      border-color: var(--el-border-color-light);
-      box-shadow: var(--el-box-shadow-light);
-      transform: none;
-    }
-
-    &:focus-within {
-      border-color: var(--el-border-color-light);
-      box-shadow: var(--el-box-shadow-light);
-    }
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 90px;
+  overflow: auto;
+}
+.tool {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+  padding: 6px;
+  color: var(--el-text-color-regular);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  &:hover {
+    color: var(--el-color-primary);
+    background: var(--el-fill-color-light);
   }
 }
 </style>

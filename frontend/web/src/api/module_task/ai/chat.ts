@@ -47,6 +47,8 @@ export const AiChatAPI = {
     session_id?: string | null;
     use_tools?: boolean;
     mode?: string;
+    skill_codes?: string[];
+    mcp_server_codes?: string[];
     agent_code?: string | null;
   }) {
     return request<ApiResponse<AiChatResponse>>({
@@ -556,6 +558,9 @@ export interface SessionMetrics {
 }
 
 export interface ChatSessionDetail {
+  mode?: "project" | "ops" | "automation";
+  skill_codes?: string[];
+  mcp_server_codes?: string[];
   session_id: string;
   agent_id: string | null;
   team_id: string | null;
