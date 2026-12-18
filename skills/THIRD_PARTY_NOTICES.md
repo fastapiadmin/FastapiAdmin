@@ -8,6 +8,8 @@
 |---|---|---|---|---|
 | `webapp-testing` | [anthropics/skills](https://github.com/anthropics/skills) | `c82f95bc9d46711013adb11f692bcd915f559ce0` | Apache-2.0 | 使用 Playwright 验证真实前端页面、截图、控制台和交互，补齐现有全栈技能没有覆盖的浏览器验证流程 |
 | `security-and-hardening` | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | `57d90c8b288b6d87787e6451f24af6e095ef4488` | MIT | 提供认证、权限、上传、SSRF、依赖供应链和 LLM 输入边界的安全检查清单，适合 FastapiAdmin 的登录/RBAC/AI 场景 |
+| `frontend-design` | [anthropics/skills](https://github.com/anthropics/skills) | 未记录（从本地 WorkBuddy 副本迁入） | Apache-2.0（`frontend-design/LICENSE.txt`） | 提供高质量前端界面设计与实现的美学指引 |
+| `skill-creator` | [anthropics/skills](https://github.com/anthropics/skills) | 未记录（从本地 WorkBuddy 副本迁入） | Apache-2.0（`skill-creator/LICENSE.txt`） | 提供创建与更新 Agent Skill 的流程和脚本 |
 
 ## 依赖说明
 
@@ -24,8 +26,10 @@ uv run --with playwright python your_playwright_script.py
 ## 没有整套引入的候选
 
 - `obra/superpowers`：完整方法论和 hooks 未整套引入；已引入 9 个核心流程技能
-  到 `skills/superpowers/`，并通过 `PROJECT-ADAPTATION.md` 适配项目命令和规则。
-- `mattpocock/skills`：只引入四个技能，TDD/调试/审查继续由 Superpowers 覆盖；
+  到 `skills/<name>/`（索引见 `skills/superpowers/SKILL.md`），并通过
+  `PROJECT-ADAPTATION.md` 适配项目命令和规则。
+- `mattpocock/skills`：只引入四个技能（`skills/<name>/`，索引见
+  `skills/mattpocock/SKILL.md`），TDD/调试/审查继续由 Superpowers 覆盖；
   不引入整套 40 个技能和插件安装器。
 - `addyosmani/agent-skills`：其余工程技能与本项目约定重叠，当前只引入
   `security-and-hardening`。

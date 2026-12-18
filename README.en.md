@@ -50,6 +50,10 @@ English | [简体中文](./README.md)
 
 > If this project saves you time, please give it a ⭐ Star so more developers can find it.
 
+## 🤖 Working with AI
+
+Give the repo to your AI coding assistant and it starts from [`AGENTS.md`](./AGENTS.md) (read by Codex, Claude Code, Cursor, Copilot, Trae, CodeBuddy, WorkBuddy and others; `CLAUDE.md` imports the same content). It points to [`AI-QUICKSTART.md`](./skills/fastapiadmin-dev/references/AI-QUICKSTART.md) and the [`fastapiadmin-dev` skill](./skills/fastapiadmin-dev/SKILL.md) — project map, conventions, commands and verification. Self-check: `node scripts/validate-skills.mjs`. Skills index: [`skills/README.md`](./skills/README.md).
+
 ## 🖥️ Screenshots
 
 **Web**
@@ -149,8 +153,9 @@ FastapiAdmin/            # Monorepo full-stack project
 │   └── docs/            # VitePress website/documentation
 ├─ docker/               # Docker Compose deploy (Nginx + SSL)
 ├─ deploy.sh             # One-click deploy script
-├─ skills/
-│  └─ fastapiadmin-dev/                    # AI skills, design tokens, docs and maintenance scripts
+├─ AGENTS.md             # AI coding entry (CLAUDE.md imports the same content)
+├─ skills/                                 # Agent Skills: skills/<name>/SKILL.md
+├─ .codex/ .trae/ .claude/ ...             # per-editor project skill entries (symlinks → skills/)
 └─ LICENSE               # MIT
 ```
 
