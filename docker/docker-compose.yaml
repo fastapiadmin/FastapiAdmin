@@ -13,7 +13,7 @@ services:
     image: mysql:8.0
     profiles: ["mysql"]
     restart: unless-stopped
-    platform: linux/amd64
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
     environment:
       TZ: "Asia/Shanghai"
       MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?错误: 请设置 MYSQL_ROOT_PASSWORD 环境变量}"
@@ -53,7 +53,7 @@ services:
     container_name: redis
     image: redis:7-alpine
     restart: unless-stopped
-    platform: linux/amd64
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
     environment:
       TZ: "Asia/Shanghai"
     ports:
@@ -91,7 +91,7 @@ services:
     container_name: postgres-vector
     image: pgvector/pgvector:pg16
     restart: unless-stopped
-    platform: linux/amd64
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
     environment:
       TZ: "Asia/Shanghai"
       POSTGRES_DB: "fastapiadmin_vectors"
@@ -120,7 +120,7 @@ services:
     container_name: jaeger
     image: jaegertracing/all-in-one:1.62
     restart: unless-stopped
-    platform: linux/amd64
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
     profiles: ["observability"]
     environment:
       TZ: "Asia/Shanghai"
@@ -150,7 +150,7 @@ services:
       dockerfile: ./docker/backend/Dockerfile
     image: "backend:${BACKEND_IMAGE_TAG:-3.0.0}"
     restart: unless-stopped
-    platform: linux/amd64
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
     environment:
       TZ: "Asia/Shanghai"
       # 运行环境，对应 backend/env/.env.{dev,prod}
@@ -290,7 +290,7 @@ services:
     container_name: nginx
     image: nginx:1.25-alpine
     restart: unless-stopped
-    platform: linux/amd64
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
     environment:
       TZ: "Asia/Shanghai"
     ports:

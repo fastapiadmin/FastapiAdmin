@@ -149,10 +149,10 @@ cd ../frontend/web && pnpm install && pnpm run dev
 ### 🐳 或者：Docker 一键部署
 
 ```bash
-cp docker/.env.example docker/.env    # 填写 MySQL / Redis 密码
-./deploy.sh local                     # 本机构建并启动全栈（含 Nginx + SSL）
+./deploy.sh local    # 首次自动生成 docker/.env（随机口令）、自签 SSL、构建 Web，再启动全栈
 ```
 
+> 需要本机有 Docker（含 Compose）与 pnpm；部署完成后访问 `https://localhost/web/`（自签证书，浏览器首次需点「继续」）。
 > 端口、SSL 证书、前端构建等细节见 [Docker 部署文档](docker/README.md)。
 
 ## 📦 工程结构

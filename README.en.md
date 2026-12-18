@@ -136,10 +136,10 @@ cd ../frontend/web && pnpm install && pnpm run dev
 ### 🐳 Or: One-Command Docker Deployment
 
 ```bash
-cp docker/.env.example docker/.env    # Fill in MySQL / Redis passwords
-./deploy.sh local                     # Build images and start the full stack locally (Nginx + SSL included)
+./deploy.sh local    # auto-creates docker/.env (random secrets), a self-signed SSL cert and the Web build, then starts the stack
 ```
 
+> Requires Docker (with Compose) and pnpm; then open `https://localhost/web/` (self-signed certificate — accept the browser warning on first visit).
 > For ports, SSL certificates and frontend builds, see the [Docker deployment guide](docker/README.md).
 
 ## 📦 Structure
