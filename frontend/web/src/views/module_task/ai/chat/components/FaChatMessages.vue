@@ -6,6 +6,7 @@
         :key="message.id"
         :message="message"
         @toggle-fold="handleToggleFold(message)"
+        @feedback="handleFeedback(message, $event)"
       />
     </div>
     <div v-if="error" class="error-banner">
@@ -25,6 +26,7 @@ interface Props {
 
 interface Emits {
   (e: "error-close"): void;
+  (e: "feedback", message: ChatMessage, rating: "up" | "down"): void;
 }
 
 const props = defineProps<Props>();
@@ -49,6 +51,10 @@ watch(
 
 const handleToggleFold = (message: ChatMessage) => {
   message.collapsed = !message.collapsed;
+};
+
+const handleFeedback = (message: ChatMessage, rating: "up" | "down") => {
+  emit("feedback", message, rating);
 };
 
 const handleErrorClose = () => {

@@ -58,6 +58,9 @@ def _is_guardrail_block(text: str) -> bool:
 # 流式工具进度控制标记：前端收到后只更新状态，不写入消息正文
 _TOOL_START = "\x1eTOOL_START:"
 _TOOL_END = "\x1eTOOL_END\x1e"
+# 回答结束时告知前端服务端消息 ID（供 👍/👎 反馈与评测回溯，不写入消息正文）
+_MESSAGE_ID_START = "\x1eMESSAGE_ID:"
+_MESSAGE_ID_END = "\x1e"
 
 
 def _session_to_dict(session: TeamSession | dict[str, Any]) -> dict[str, Any]:
@@ -370,6 +373,19 @@ class ChatService:
             await self._close_mcp_toolkits(extensions["mcp_toolkits"])
 
         logger.info("流式生成结束: session_id={} chunk_count={}", session_id, chunk_count)
+
+        # 把本次回答的服务端消息 ID 告知前端，便于 👍/👎 反馈与评测回溯。
+        try:
+            session = await self.get_session(session_id)
+            assistant_messages = [
+                item
+                for item in (session.messages or [])
+                if getattr(item, "role", "") == "assistant" and getattr(item, "id", None)
+            ]
+            if assistant_messages:
+                yield f"{_MESSAGE_ID_START}{assistant_messages[-1].id}{_MESSAGE_ID_END}"
+        except Exception as exc:
+            logger.warning("发送回答消息ID失败: session_id={} error={}", session_id, exc)
 
     def _chat_tools(
         self,

@@ -297,6 +297,24 @@ class AiAnswerEvalSchema(BaseModel):
     criteria: str = Field(default="", max_length=2000)
 
 
+class AiChatFeedbackSchema(BaseModel):
+    """AI 回答反馈（👍/👎）"""
+
+    session_id: str = Field(..., min_length=1, max_length=64)
+    message_id: str = Field(..., min_length=1, max_length=64)
+    question: str = Field(..., min_length=1, max_length=4000)
+    answer: str = Field(..., min_length=1, max_length=30000)
+    rating: Literal["up", "down"]
+    comment: str = Field(default="", max_length=1000)
+
+
+class AiChatFeedbackEvalSchema(BaseModel):
+    """用已收集的回答反馈运行 Agno Eval Suite"""
+
+    feedback_ids: list[int] = Field(..., min_length=1, max_length=20)
+    min_pass_rate: float = Field(default=0.8, ge=0, le=1)
+
+
 class AiMemoryDeleteSchema(BaseModel):
     """删除用户记忆"""
 

@@ -270,6 +270,38 @@ export const AiChatAPI = {
     });
   },
 
+  submitFeedback(body: {
+    session_id: string;
+    message_id: string;
+    question: string;
+    answer: string;
+    rating: "up" | "down";
+    comment?: string;
+  }) {
+    return request<ApiResponse<AiChatFeedback>>({
+      url: `${API_PATH}/feedback`,
+      method: "post",
+      data: body,
+    });
+  },
+
+  listFeedback(params?: { session_id?: string; limit?: number }) {
+    return request<ApiResponse<AiChatFeedback[]>>({
+      url: `${API_PATH}/feedback/list`,
+      method: "get",
+      params,
+    });
+  },
+
+  runFeedbackEval(body: { feedback_ids: number[]; min_pass_rate?: number }) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/feedback/eval`,
+      method: "post",
+      data: body,
+      timeout: 180000,
+    });
+  },
+
   askKnowledge(body: { query: string; limit?: number }) {
     return request<ApiResponse<AiKnowledgeAnswer>>({
       url: `${API_PATH}/knowledge/ask`,
@@ -722,6 +754,19 @@ export interface AiEvalCaseSet {
   name: string;
   cases: Array<{ query: string; expected_title: string }>;
   created_time?: string | null;
+}
+
+export interface AiChatFeedback {
+  id: number;
+  session_id: string;
+  message_id: string;
+  question: string;
+  answer: string;
+  rating: "up" | "down";
+  comment: string;
+  eval_record_id: number | null;
+  created_time?: string | null;
+  updated_time?: string | null;
 }
 
 export interface AiTrace {

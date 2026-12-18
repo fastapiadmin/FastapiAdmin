@@ -41,6 +41,7 @@
             :messages="messages"
             :error="error"
             @error-close="error = ''"
+            @feedback="handleFeedback"
           />
         </div>
         <div class="chat-footer" :class="{ 'is-empty': !messages.length }">
@@ -197,6 +198,9 @@ const WS_URL = import.meta.env.VITE_APP_WS_ENDPOINT?.trim() || undefined;
 
 const TOOL_START = "\x1eTOOL_START:";
 const TOOL_END = "\x1eTOOL_END\x1e";
+// 回答结束时后端回传的服务端消息 ID（用于 👍/👎 反馈与评测回溯）
+const MESSAGE_ID_START = "\x1eMESSAGE_ID:";
+const MESSAGE_ID_END = "\x1e";
 const TOOL_LABELS: Record<string, string> = {
   server_status: "服务器状态",
   cron_jobs: "定时任务",
@@ -292,6 +296,14 @@ const toggleConnection = () => {
 const handleWebSocketMessage = (data: string) => {
   const text = data || "";
   const lastMessage = messages.value[messages.value.length - 1];
+
+  // 服务端消息 ID：只记录到消息上，不写入正文
+  if (text.startsWith(MESSAGE_ID_START)) {
+    if (lastMessage?.type === "assistant") {
+      lastMessage.serverId = text.slice(MESSAGE_ID_START.length).replace(MESSAGE_ID_END, "");
+    }
+    return;
+  }
 
   // 工具调用进度标记：只更新状态，不写入正文
   if (text.startsWith(TOOL_START)) {
@@ -468,9 +480,9 @@ async function loadSessionById(sessionId: string, successMessage?: string) {
     const sessionData = response.data.data || {};
     const runs = sessionData.runs || [];
     const loaded: ChatMessage[] = [];
-    runs.forEach((run: { messages?: { role: string; content: string }[] }) => {
+    runs.forEach((run: { messages?: { id?: string; role: string; content: string }[] }) => {
       const runMessages = run.messages || [];
-      runMessages.forEach((msg: { role: string; content: string }) => {
+      runMessages.forEach((msg: { id?: string; role: string; content: string }) => {
         if (msg.role === "user" || msg.role === "assistant") {
           loaded.push({
             id: generateId(),
@@ -479,6 +491,8 @@ async function loadSessionById(sessionId: string, successMessage?: string) {
             timestamp: Date.now(),
             collapsed: false,
             loading: false,
+            // 加载的历史消息带服务端消息 ID，可继续 👍/👎 反馈
+            serverId: msg.id || undefined,
           });
         }
       });
@@ -495,10 +509,89 @@ async function loadSessionById(sessionId: string, successMessage?: string) {
     error.value = "";
     if (isMobileViewport.value) isSidebarCollapsed.value = true;
     if (successMessage) ElMessage.success(successMessage);
+    void loadSessionFeedback(sessionId);
   } catch {
     if (requestSeq === sessionRequestSeq) ElMessage.error("获取会话详情失败");
   } finally {
     if (requestSeq === sessionRequestSeq) loadingSession.value = false;
+  }
+}
+
+/** 回填当前会话已提交过的回答反馈（👍/👎 状态），失败不影响对话。 */
+async function loadSessionFeedback(sessionId: string) {
+  try {
+    const res = await AiChatAPI.listFeedback({ session_id: sessionId, limit: 200 });
+    if (res.data?.code !== 0) return;
+    if (currentSessionId.value !== sessionId) return;
+    const feedbackByMessageId = new Map<string, "up" | "down">();
+    (res.data.data || []).forEach((item) => feedbackByMessageId.set(item.message_id, item.rating));
+    messages.value.forEach((msg) => {
+      if (msg.serverId) msg.feedback = feedbackByMessageId.get(msg.serverId);
+    });
+  } catch {
+    // 反馈状态回填失败不影响聊天
+  }
+}
+
+/** 提交对某条助手回答的反馈。👎 时让用户补充原因；同一消息重复提交会覆盖旧值。 */
+async function handleFeedback(message: ChatMessage, rating: "up" | "down") {
+  if (!currentSessionId.value || !message.serverId || message.feedbackPending) return;
+  if (message.feedback === rating) return;
+
+  const index = messages.value.indexOf(message);
+  let question = "";
+  for (let i = index - 1; i >= 0; i--) {
+    const candidate = messages.value[i];
+    if (candidate?.type === "user") {
+      question = candidate.content;
+      break;
+    }
+  }
+  if (!question) {
+    ElMessage.warning("未找到对应的提问，无法提交反馈");
+    return;
+  }
+
+  let comment = "";
+  if (rating === "down") {
+    try {
+      const { value } = await ElMessageBox.prompt(
+        "可以补充说明哪里不满意，它会作为评测用例的判定标准（可留空）。",
+        "回答不满意",
+        {
+          confirmButtonText: "提交反馈",
+          cancelButtonText: "取消",
+          inputType: "textarea",
+          inputPlaceholder: "例如：结论正确但没有给出操作步骤",
+        }
+      );
+      comment = (value || "").trim();
+    } catch {
+      // 用户取消了反馈
+      return;
+    }
+  }
+
+  message.feedbackPending = true;
+  try {
+    const res = await AiChatAPI.submitFeedback({
+      session_id: currentSessionId.value,
+      message_id: message.serverId,
+      question,
+      answer: message.content,
+      rating,
+      comment,
+    });
+    if (res.data?.code !== 0) {
+      ElMessage.error(res.data?.msg || "反馈提交失败");
+      return;
+    }
+    message.feedback = rating;
+    ElMessage.success(rating === "up" ? "感谢反馈" : "已记录，这条回答可用于评测");
+  } catch {
+    ElMessage.error("反馈提交失败");
+  } finally {
+    message.feedbackPending = false;
   }
 }
 
