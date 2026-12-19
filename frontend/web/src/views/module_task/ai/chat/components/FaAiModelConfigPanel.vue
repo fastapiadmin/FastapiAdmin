@@ -4,6 +4,7 @@
     :title="$t('common.aiConfig.title')"
     size="min(660px, 96vw)"
     :before-close="handleBeforeClose"
+    :inline="embedded"
   >
     <div v-if="$slots.actions" class="ai-settings-actions">
       <div class="ai-settings-actions__title">功能入口</div>
@@ -277,7 +278,10 @@ const emit = defineEmits<{
   (e: "update:modelValue", value: boolean): void;
 }>();
 
-const props = withDefaults(defineProps<{ modelValue?: boolean }>(), { modelValue: false });
+const props = withDefaults(defineProps<{ modelValue?: boolean; embedded?: boolean }>(), {
+  modelValue: false,
+  embedded: false,
+});
 const drawerVisible = computed({
   get: () => props.modelValue,
   set: (val: boolean) => emit("update:modelValue", val),
@@ -634,22 +638,32 @@ const handleDelete = async (item: AiModelConfigItem) => {
   }
 };
 
-function handleBeforeClose(done: () => void): void {
-  if (!isFormDirty()) {
-    done();
-    return;
+/**
+ * 未保存时请用户确认放弃修改。返回 true 表示可以离开（并已重置表单）。
+ * 内页模式下由父组件在返回对话 / 切换内页 / 切换会话前调用。
+ */
+async function confirmDiscard(): Promise<boolean> {
+  if (!isFormDirty()) return true;
+  try {
+    await ElMessageBox.confirm("当前配置尚未保存，确定关闭配置中心吗？", "放弃修改", {
+      confirmButtonText: "放弃修改",
+      cancelButtonText: "继续编辑",
+      type: "warning",
+    });
+  } catch {
+    return false;
   }
-  ElMessageBox.confirm("当前配置尚未保存，确定关闭配置中心吗？", "放弃修改", {
-    confirmButtonText: "放弃修改",
-    cancelButtonText: "继续编辑",
-    type: "warning",
-  })
-    .then(() => {
-      resetForm();
-      done();
-    })
-    .catch(() => undefined);
+  resetForm();
+  return true;
 }
+
+function handleBeforeClose(done: () => void): void {
+  void confirmDiscard().then((close) => {
+    if (close) done();
+  });
+}
+
+defineExpose({ confirmDiscard });
 
 watch(drawerVisible, (visible) => {
   if (!visible) {

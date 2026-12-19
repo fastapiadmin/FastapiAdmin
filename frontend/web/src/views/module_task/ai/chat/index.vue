@@ -21,7 +21,7 @@
           :thinking-session-id="sendingSessionId"
           @select-session="handleSelectSession"
           @new-session="handleNewSession"
-          @open-config="configDrawerVisible = true"
+          @open-config="handleOpenConfig"
           @open-panel="handleOpenPanel"
         />
       </div>
@@ -40,7 +40,7 @@
         </div>
         <div v-if="activePanel" class="chat-panel">
           <div class="chat-panel__header">
-            <ElButton text size="small" :icon="ArrowLeft" @click="activePanel = null">
+            <ElButton text size="small" :icon="ArrowLeft" @click="handleBackToChat">
               返回对话
             </ElButton>
             <span class="chat-panel__title">
@@ -49,6 +49,7 @@
             </span>
           </div>
           <div class="chat-panel__body">
+            <FaAiModelConfigPanel v-if="activePanel === 'config'" ref="configPanelRef" embedded />
             <FaAiKnowledge v-if="activePanel === 'knowledge'" embedded />
             <FaAiMemory v-if="activePanel === 'memory'" embedded />
             <FaAiTraces v-if="activePanel === 'traces'" embedded />
@@ -109,7 +110,7 @@
               :mode="chatMode"
               @send="handleSendMessage"
               @stop="handleStopMessage"
-              @open-config="configDrawerVisible = true"
+              @open-config="handleOpenConfig"
               @update:mode="chatMode = $event"
               @update:agent-code="handleAgentCodeChange"
               @update:mcp-server-codes="mcpServerCodes = $event"
@@ -123,8 +124,6 @@
         </div>
       </div>
     </div>
-
-    <FaAiModelConfigPanel v-model="configDrawerVisible" />
   </div>
 </template>
 
@@ -155,7 +154,7 @@ import FaAiWorkspaceDrawer from "./components/FaAiWorkspaceDrawer.vue";
 import FaAiTaskCenterDrawer from "./components/FaAiTaskCenterDrawer.vue";
 import FaAiTemplateDrawer from "./components/FaAiTemplateDrawer.vue";
 import type { AiTemplate } from "./templates";
-import { CHAT_PANEL_ITEMS, type ChatPanelKey } from "./panels";
+import { CHAT_PANEL_ALL, type ChatPanelKey } from "./panels";
 
 const props = withDefaults(defineProps<{ standalone?: boolean }>(), { standalone: false });
 const sidebarWidth = computed(() => (props.standalone ? 280 : 220));
@@ -192,20 +191,9 @@ function syncSidebarForViewport() {
   }
   isMobileViewport.value = mobile;
 }
-const configDrawerVisible = ref(false);
-
 const activePanelMeta = computed(
-  () => CHAT_PANEL_ITEMS.find((item) => item.key === activePanel.value) ?? null
+  () => CHAT_PANEL_ALL.find((item) => item.key === activePanel.value) ?? null
 );
-
-function handleOpenPanel(panel: ChatPanelKey) {
-  activePanel.value = panel;
-  if (isMobileViewport.value) isSidebarCollapsed.value = true;
-}
-
-function handlePanelVisibility(visible: boolean) {
-  if (!visible) activePanel.value = null;
-}
 
 // Refs
 const chatMessagesRef = ref<{ scrollToBottom: () => void }>();
@@ -215,9 +203,36 @@ const chatInputRef = ref<{
   refresh: () => void;
 }>();
 const sidebarRef = ref<{ loadSessions: () => void }>();
+const configPanelRef = ref<InstanceType<typeof FaAiModelConfigPanel>>();
 
-watch(configDrawerVisible, (open) => {
-  if (!open) chatInputRef.value?.refresh();
+/** 配置中心改成内页后没有抽屉的 before-close：离开前先让它确认未保存的修改。 */
+async function confirmLeaveConfig(): Promise<boolean> {
+  if (activePanel.value !== "config") return true;
+  return (await configPanelRef.value?.confirmDiscard?.()) ?? true;
+}
+
+async function handleOpenPanel(panel: ChatPanelKey) {
+  if (panel !== activePanel.value && !(await confirmLeaveConfig())) return;
+  activePanel.value = panel;
+  if (isMobileViewport.value) isSidebarCollapsed.value = true;
+}
+
+function handleOpenConfig() {
+  void handleOpenPanel("config");
+}
+
+async function handleBackToChat() {
+  if (!(await confirmLeaveConfig())) return;
+  activePanel.value = null;
+}
+
+function handlePanelVisibility(visible: boolean) {
+  if (!visible) activePanel.value = null;
+}
+
+// 离开配置中心回到对话区后刷新模型下拉（原先抽屉关闭时触发）
+watch(activePanel, (panel, previous) => {
+  if (previous === "config" && panel !== "config") chatInputRef.value?.refresh();
 });
 
 // WebSocket
@@ -634,11 +649,13 @@ async function handleFeedback(message: ChatMessage, rating: "up" | "down") {
 }
 
 const handleSelectSession = async (session: ChatSession) => {
+  if (!(await confirmLeaveConfig())) return;
   activePanel.value = null;
   await loadSessionById(session.id, `已切换到会话：${session.title}`);
 };
 
-function handleOpenTaskSession(sessionId: string) {
+async function handleOpenTaskSession(sessionId: string) {
+  if (!(await confirmLeaveConfig())) return;
   activePanel.value = null;
   void loadSessionById(sessionId);
 }
@@ -647,8 +664,9 @@ function handleAgentCodeChange(value: string | null) {
   agentCode.value = value;
 }
 
-function handleUseTemplate(template: AiTemplate, mode: ChatMode, execute = false) {
+async function handleUseTemplate(template: AiTemplate, mode: ChatMode, execute = false) {
   if (busy() || loadingSession.value) return;
+  if (!(await confirmLeaveConfig())) return;
   activePanel.value = null;
   chatMode.value = mode;
   if (!execute) {
@@ -665,7 +683,7 @@ function handleUseTemplate(template: AiTemplate, mode: ChatMode, execute = false
     ElMessage.warning("当前任务仍在执行，请等待完成后再新建模板任务");
     return;
   }
-  handleNewSession();
+  await handleNewSession();
   chatMode.value = mode;
   void handleSendMessage(template.prompt);
 }
@@ -676,8 +694,9 @@ function busy() {
   return true;
 }
 
-const handleNewSession = () => {
+const handleNewSession = async () => {
   if (busy()) return;
+  if (!(await confirmLeaveConfig())) return;
   activePanel.value = null;
   loadingSession.value = false;
   agentCode.value = null;
@@ -700,7 +719,7 @@ const handleClearChat = async () => {
       confirmButtonText: "开启新对话",
       cancelButtonText: "取消",
     });
-    handleNewSession();
+    await handleNewSession();
   } catch {
     // 用户取消，保留当前上下文。
   }
