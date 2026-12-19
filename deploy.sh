@@ -20,19 +20,21 @@
 #   ./deploy.sh backups             # 列出服务器上的备份
 #   ./deploy.sh rollback web        # 回滚 Web 到最近一次备份
 #   ./deploy.sh rollback app        # 回滚 H5 到最近一次备份
-#   ./deploy.sh local      # 本机 docker compose up -d --build（开发/单机）
+#   ./deploy.sh local      # 本机一键部署：自动生成 .env、自签 SSL、构建 Web，再 docker compose up
 #   ./deploy.sh start|stop|restart|logs|clean  # 服务器容器管理
 #
 # 前置条件：
 #   - 本机 SSH 密钥可免密登录 root@$FA_SERVER
 #   - backend 目标需要本机 docker（Colima / Docker Desktop 均可）
+#   - ./deploy.sh local 另需 openssl、pnpm（Node ≥20）与 Docker Compose（插件或 docker-compose）
 #   - frontend/web、frontend/app 依赖已安装（pnpm install）
 #
-# 环境变量覆盖：FA_SERVER、FA_REMOTE_ROOT、FA_BACKUP_DIR
+# 环境变量覆盖：FA_SERVER、FA_REMOTE_ROOT、FA_BACKUP_DIR、FA_SITE_URL
 # ============================================================================
 set -euo pipefail
 
 SERVER="${FA_SERVER:-8.137.99.5}"
+SITE_URL="${FA_SITE_URL:-https://service.fastapiadmin.com}"
 REMOTE_ROOT="${FA_REMOTE_ROOT:-/home/FastapiAdmin}"
 BACKUP_DIR="${FA_BACKUP_DIR:-/home/FastapiAdmin/backups}"
 BACKUP_KEEP="${FA_BACKUP_KEEP:-5}"      # 每个标签最多保留的备份份数
@@ -44,6 +46,7 @@ SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=15)
 log()  { printf '\033[0;34m[%s]\033[0m %s\n' "$(date +%H:%M:%S)" "$*"; }
 ok()   { printf '\033[0;32m  ✅ %s\033[0m\n' "$*"; }
 die()  { printf '\033[0;31m  ❌ %s\033[0m\n' "$*"; exit 1; }
+help_text() { awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; }
 
 ssh_do() { ssh "${SSH_OPTS[@]}" -i "$KEY" "root@${SERVER}" "$@"; }
 
@@ -65,6 +68,7 @@ bakdir=$(printf '%q' "$BACKUP_DIR")
 bak=\"\$bakdir/$(printf '%q' "$label")-\$(date +%Y%m%d-%H%M%S)\"
 
 rm -rf /tmp/fa-stage && mkdir -p /tmp/fa-stage
+trap 'rm -rf /tmp/fa-stage' EXIT
 tar -xzf - --no-same-owner -C /tmp/fa-stage
 find /tmp/fa-stage \( -name '._*' -o -name '.DS_Store' \) -delete
 [ -f /tmp/fa-stage/index.html ] || { echo 'ERROR: 缺少 index.html，中止'; exit 1; }
@@ -80,15 +84,14 @@ if [ -e \"\$dst\" ]; then
   echo \"  备份 OK: \${bak} （\${old} 文件）\"
 fi
 
-rm -rf \"\$dst\" && mkdir -p \"\$dst\"
-for e in \$(ls -A /tmp/fa-stage); do mv \"/tmp/fa-stage/\$e\" \"\$dst\"/; done
-rm -rf /tmp/fa-stage
+rm -rf \"\$dst\"
+mv /tmp/fa-stage \"\$dst\"
 chown -R root:root \"\$dst\"
 echo \"  上线 OK: \$new 文件, \$(du -sh \"\$dst\" | cut -f1), 属主 \$(stat -c %U:%G \"\$dst\")\"
 "
   log "上传 $(basename "$src") → $dst"
   if ! eval "$tar_cmd" 2>/dev/null | ssh_do "$ssh_cmd"; then
-    die "部署失败：远端未做替换，备份保留，可安全重试"
+    die "部署失败，请查看上面的输出（备份：./deploy.sh backups）"
   fi
   _rotate_backups "$label"
 }
@@ -143,7 +146,7 @@ ensure_jwt_keys() {
       openssl rsa -pubout -in "\$d/jwt_private.pem" -out "\$d/jwt_public.pem"
       chmod 600 "\$d/jwt_private.pem"
       chmod 644 "\$d/jwt_public.pem"
-      echo "  已生成 RS256 密钥: \$d"
+      echo \"  已生成 RS256 密钥: \$d\"
     else
       echo '  RS256 密钥已存在，保留当前 kid/密钥'
     fi
@@ -169,6 +172,101 @@ ensure_local_jwt_keys() {
     chmod 644 "$d/jwt_public.pem"
     log "已生成本地 RS256 密钥: $d"
   fi
+}
+
+# ---------- 本机一键部署 ----------
+# 部分环境没有 docker compose 插件（只有独立的 docker-compose 命令），这里做一次探测回退。
+compose_local() {
+  if docker compose version >/dev/null 2>&1; then
+    docker compose "$@"
+  elif command -v docker-compose >/dev/null 2>&1; then
+    docker-compose "$@"
+  else
+    die "缺少 Docker Compose：请安装 Docker Desktop，或 docker compose 插件 / docker-compose 命令"
+  fi
+}
+
+# 全新 clone 没有 docker/.env：由 .env.example 生成随机口令，并把示例里「线上域名」的默认值
+# 调成本机可访问（ALLOW_LOCALHOST_HOSTS=true）。已存在的 .env 一律不动。
+ensure_local_env() {
+  local root env_file
+  root="$(cd "$(dirname "$0")" && pwd)"
+  env_file="$root/docker/.env"
+  [ -f "$env_file" ] && return 0
+  [ -f "$root/docker/.env.example" ] || die "缺少 docker/.env.example"
+  command -v openssl >/dev/null || die "缺少 openssl，无法生成随机口令"
+  cp "$root/docker/.env.example" "$env_file"
+  chmod 600 "$env_file"
+  awk -v root_pw="$(openssl rand -hex 16)" -v app_pw="$(openssl rand -hex 16)" \
+      -v redis_pw="$(openssl rand -hex 16)" -v vector_pw="$(openssl rand -hex 16)" \
+      -v secret="$(openssl rand -hex 32)" '
+    { gsub(/change_me_root_password/, root_pw)
+      gsub(/change_me_app_password/, app_pw)
+      gsub(/change_me_redis_password/, redis_pw)
+      gsub(/change_me_vector_db_password/, vector_pw)
+      gsub(/change_me_postgres_password/, vector_pw)
+      gsub(/change_me_generate_with_openssl_rand_hex_32/, secret)
+      if ($0 == "ALLOW_LOCALHOST_HOSTS=false") $0 = "ALLOW_LOCALHOST_HOSTS=true"
+      print }' "$env_file" > "$env_file.tmp"
+  mv "$env_file.tmp" "$env_file"
+  case "$(uname -m)" in
+    arm64|aarch64)
+      sed -i.bak 's/^DOCKER_PLATFORM=.*/DOCKER_PLATFORM=linux\/arm64/' "$env_file" && rm -f "$env_file.bak"
+      ;;
+  esac
+  log "已由 .env.example 生成 docker/.env（随机口令；本机访问已放开 localhost）"
+}
+
+# 全新 clone 没有 SSL 证书：生成 localhost 自签证书（浏览器会提示不受信任）。
+ensure_local_ssl() {
+  local ssl
+  ssl="$(cd "$(dirname "$0")" && pwd)/docker/nginx/ssl"
+  if [ -s "$ssl/server.pem" ] && [ -s "$ssl/server.key" ]; then return 0; fi
+  command -v openssl >/dev/null || die "缺少 openssl，无法生成自签 SSL 证书"
+  mkdir -p "$ssl"
+  openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+    -keyout "$ssl/server.key" -out "$ssl/server.pem" \
+    -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" >/dev/null 2>&1 \
+    || die "生成自签 SSL 证书失败"
+  chmod 600 "$ssl/server.key"
+  log "已生成自签 SSL 证书: docker/nginx/ssl/{server.pem,server.key}（仅本机/测试用）"
+}
+
+# 全新 clone 没有 Web 产物：装依赖并构建，然后放到 nginx 的挂载目录。
+ensure_local_web() {
+  local root
+  root="$(cd "$(dirname "$0")" && pwd)"
+  [ -f "$root/docker/nginx/web/dist/index.html" ] && return 0
+  command -v pnpm >/dev/null || die "缺少 pnpm：请先安装 Node.js ≥20 后执行 npm i -g pnpm"
+  log "构建 Web 管理后台（首次需要安装依赖，可能较慢）"
+  ( cd "$root/frontend/web" \
+      && { [ -d node_modules ] || pnpm install --frozen-lockfile; } \
+      && pnpm run build:prod ) || die "Web 构建失败"
+  rm -rf "$root/docker/nginx/web/dist"
+  mkdir -p "$root/docker/nginx/web/dist"
+  cp -a "$root/frontend/web/dist/." "$root/docker/nginx/web/dist/"
+  ok "Web 产物已就绪: docker/nginx/web/dist"
+}
+
+# 本机一键部署：全新 clone 后直接 `./deploy.sh local`（无需手写 .env、证书、前端构建）。
+deploy_local() {
+  command -v docker >/dev/null || die "本机没有 docker（需要 Docker Desktop / Colima 等）"
+  ensure_local_env
+  ensure_local_jwt_keys
+  ensure_local_ssl
+  ensure_local_web
+  log "本机 docker compose up -d --build（等待服务就绪）"
+  ( cd "$(dirname "$0")/docker" && compose_local up -d --build --wait --wait-timeout 300 ) \
+    || die "本机部署失败：docker compose logs 查看服务日志"
+
+  local port code
+  port=$(sed -n 's/^HTTPS_PORT=//p' "$(dirname "$0")/docker/.env" 2>/dev/null | tail -1)
+  port="${port:-443}"
+  code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 "https://localhost:${port}/web/" || true)
+  [ "$code" = "200" ] || die "Web 首页返回 ${code:-无响应}，请查看 docker logs nginx"
+
+  ok "本机部署完成: https://localhost:${port}/web/  （自签证书，浏览器首次访问需点“继续”）"
+  echo "  默认账号 admin / 123456；停止服务: cd docker && docker compose down"
 }
 
 # ---------- 后端镜像 ----------
@@ -316,10 +414,12 @@ print(\"    自检通过:\", len(mods), \"个 ${db} 驱动\")
       echo \"  健康检查: \$st\"
       [ \"\$st\" = healthy ] && break
     done
+    st=\$(docker inspect backend --format '{{.State.Health.Status}}')
+    [ \"\$st\" = healthy ] || { echo '  ERROR: backend 未在健康检查窗口内变为 healthy（docker logs backend 查看）'; exit 1; }
     echo \"  运行用户: \$(docker inspect backend --format '{{.Config.User}}')\"
     docker inspect backend --format '  镜像={{.Config.Image}} 状态={{.State.Status}}'
   "
-  ok "后端已上线（回滚：docker tag backend:prev backend:3.0.0 && docker compose up -d backend）"
+  ok "后端已上线（回滚：./deploy.sh rollback backend）"
 }
 
 # ---------- 验证 ----------
@@ -328,7 +428,7 @@ verify() {
   local fail=0
   for p in "/" "/web/" "/app/" "/api/v1/monitor/health/check"; do
     printf '  %-42s ' "$p"
-    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://service.fastapiadmin.com${p}")
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${SITE_URL}${p}" || true)
     printf 'HTTP %s\n' "$code"
     [ "$code" = "200" ] || fail=1
   done
@@ -412,16 +512,26 @@ _rollback_image() {
     set -e
     cd ${REMOTE_ROOT}/docker
     docker image inspect backend:prev >/dev/null 2>&1 || { echo '  ERROR: backend:prev 不存在'; exit 1; }
-    docker tag backend:prev backend:3.0.0
+    # compose 用的是 .env 里的 BACKEND_IMAGE_TAG，必须把它指回 prev，否则重启还是同一个镜像
+    cur=\$(grep -E '^BACKEND_IMAGE_TAG=' .env | tail -1 | cut -d= -f2-)
+    [ -n \"\$cur\" ] || cur=3.0.0
+    docker tag backend:prev \"backend:\$cur\"
     docker compose up -d --force-recreate backend
-    sleep 30
+    docker compose exec -T nginx nginx -s reload || docker compose restart nginx
+    for i in 1 2 3 4 5 6 7; do
+      sleep 15
+      st=\$(docker inspect backend --format '{{.State.Health.Status}}')
+      echo \"  健康检查: \$st\"
+      [ \"\$st\" = healthy ] && break
+    done
+    st=\$(docker inspect backend --format '{{.State.Health.Status}}')
+    [ \"\$st\" = healthy ] || { echo '  ERROR: 回滚后 backend 未变为 healthy（docker logs backend 查看）'; exit 1; }
     docker inspect backend --format '  已回滚: 镜像={{.Config.Image}} 健康={{.State.Health.Status}}'
   "
 }
 
 _compose() {
-  cd "${REMOTE_ROOT}/docker" 2>/dev/null || die "找不到服务器部署目录: ${REMOTE_ROOT}/docker"
-  docker compose "$@"
+  ssh_do "cd $(printf '%q' "${REMOTE_ROOT}/docker") && docker compose $(printf '%q ' "$@")"
 }
 
 case "${1:-}" in
@@ -436,12 +546,12 @@ case "${1:-}" in
   prune)               prune ;;
   backups)             list_backups ;;
   rollback)            rollback "${2:-}" ;;
-  local)               ensure_local_jwt_keys; ( cd "$(dirname "$0")/docker" && docker compose up -d --build ) ;;
+  local)               deploy_local ;;
   start)               _compose up -d ;;
   stop)                _compose stop ;;
   restart)             _compose restart; _compose ps ;;
   logs)                _compose logs --tail 200 -f ;;
-  clean)               docker image prune -f; docker builder prune -f ;;
-  help|-h|--help)      sed -n '2,35p' "$0"; exit 0 ;;
-  *) sed -n '2,35p' "$0"; exit 1 ;;
+  clean)               ssh_do 'docker image prune -f' ;;
+  help|-h|--help)      help_text; exit 0 ;;
+  *) help_text; exit 1 ;;
 esac

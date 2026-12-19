@@ -20,73 +20,112 @@
           </ElButton>
         </div>
 
+        <div class="workbench-section">
+          <div class="workbench-list">
+            <button
+              v-for="item in CHAT_PANEL_ITEMS"
+              :key="item.key"
+              type="button"
+              class="workbench-item"
+              :class="{ active: activePanel === item.key }"
+              :aria-pressed="activePanel === item.key"
+              @click="handleOpenPanel(item.key)"
+            >
+              <FaSvgIcon :icon="item.icon" class="workbench-item__icon" />
+              <span class="workbench-item__label">{{ item.label }}</span>
+            </button>
+          </div>
+        </div>
+
         <div class="history-section">
-          <div class="search-section">
-            <ElInput
-              v-model="searchQuery"
-              class="fa-input-compact"
-              placeholder="搜索任务/会话"
-              :prefix-icon="Search"
-              clearable
-              @input="handleSearch"
-            />
+          <div class="section-head">
+            <template v-if="showSearch">
+              <ElInput
+                ref="searchInputRef"
+                v-model="searchQuery"
+                class="section-search"
+                size="small"
+                placeholder="搜索任务/会话"
+                :prefix-icon="Search"
+                clearable
+                @input="handleSearch"
+              />
+              <button
+                type="button"
+                class="section-action"
+                aria-label="关闭搜索"
+                title="关闭搜索"
+                @click="closeSearch"
+              >
+                <FaSvgIcon icon="ri:close-line" />
+              </button>
+            </template>
+            <template v-else>
+              <div class="section-caption">会话历史</div>
+              <button
+                type="button"
+                class="section-action"
+                aria-label="搜索会话"
+                title="搜索会话"
+                @click="openSearch"
+              >
+                <FaSvgIcon icon="ri:search-line" />
+              </button>
+            </template>
           </div>
           <div class="history-groups">
-            <div v-for="group in groupedSessions" :key="group.title" class="history-group">
-              <div class="group-title" @click="toggleGroup(group.title)">
-                <span>{{ group.title }}</span>
-                <ElIcon
-                  class="collapse-icon"
-                  :class="{ collapsed: collapsedGroups.has(group.title) }"
+            <div class="session-list">
+              <div
+                v-for="session in filteredSessions"
+                :key="session.id"
+                class="session-item"
+                :class="{ active: currentSessionId === session.id }"
+                @click="handleSelectSession(session)"
+              >
+                <span
+                  v-if="thinkingSessionId === session.id"
+                  class="session-status is-loading"
+                  role="status"
+                  aria-label="模型思考中"
                 >
-                  <ArrowDown />
-                </ElIcon>
-              </div>
-              <div v-show="!collapsedGroups.has(group.title)" class="session-list">
-                <div
-                  v-for="session in group.sessions"
-                  :key="session.id"
-                  class="session-item"
-                  :class="{ active: currentSessionId === session.id }"
-                  @click="handleSelectSession(session)"
-                >
-                  <ElIcon class="session-icon"><ChatLineRound /></ElIcon>
-                  <span class="session-title">
-                    {{ session.title || session.session_data?.session_name || "未命名会话" }}
-                  </span>
-                  <ElDropdown
-                    trigger="click"
-                    @command="(cmd) => handleSessionCommand(cmd, session)"
-                  >
-                    <ElIcon class="more-icon" @click.stop
-                      ><FaSvgIcon icon="ri:more-2-fill"
-                    /></ElIcon>
-                    <template #dropdown>
-                      <ElDropdownMenu>
-                        <div v-hasPerm="['module_task:ai:chat:update']" style="display: contents">
-                          <ElDropdownItem command="rename" class="session-menu-item">
-                            <span class="session-menu-item__inner">
-                              <FaSvgIcon icon="ri:edit-line" />
-                              重命名
-                            </span>
-                          </ElDropdownItem>
-                        </div>
-                        <div v-hasPerm="['module_task:ai:chat:delete']" style="display: contents">
-                          <ElDropdownItem
-                            command="delete"
-                            divided
-                            class="session-menu-item session-menu-item--danger"
-                          >
-                            <span class="session-menu-item__inner">
-                              <FaSvgIcon icon="ri:delete-bin-4-line" />
-                              删除
-                            </span>
-                          </ElDropdownItem>
-                        </div>
-                      </ElDropdownMenu>
-                    </template>
-                  </ElDropdown>
-                </div>
+                  <ElIcon class="is-loading"><Loading /></ElIcon>
+                </span>
+                <span
+                  v-else-if="isUnread(session)"
+                  class="session-status is-done"
+                  role="status"
+                  aria-label="有未读回复"
+                />
+                <span class="session-title">
+                  {{ session.title || session.session_data?.session_name || "未命名会话" }}
+                </span>
+                <ElDropdown trigger="click" @command="(cmd) => handleSessionCommand(cmd, session)">
+                  <ElIcon class="more-icon" @click.stop><FaSvgIcon icon="ri:more-2-fill" /></ElIcon>
+                  <template #dropdown>
+                    <ElDropdownMenu>
+                      <div v-hasPerm="['module_task:ai:chat:update']" style="display: contents">
+                        <ElDropdownItem command="rename" class="session-menu-item">
+                          <span class="session-menu-item__inner">
+                            <FaSvgIcon icon="ri:edit-line" />
+                            重命名
+                          </span>
+                        </ElDropdownItem>
+                      </div>
+                      <div v-hasPerm="['module_task:ai:chat:delete']" style="display: contents">
+                        <ElDropdownItem
+                          command="delete"
+                          divided
+                          class="session-menu-item session-menu-item--danger"
+                        >
+                          <span class="session-menu-item__inner">
+                            <FaSvgIcon icon="ri:delete-bin-4-line" />
+                            删除
+                          </span>
+                        </ElDropdownItem>
+                      </div>
+                    </ElDropdownMenu>
+                  </template>
+                </ElDropdown>
               </div>
             </div>
             <div v-if="filteredSessions.length === 0" class="empty-state">
@@ -121,29 +160,55 @@
 
 <script setup lang="ts">
 import { ElMessage } from "element-plus";
-import { ChatDotRound, ChatLineRound, Setting, Search, ArrowDown } from "@element-plus/icons-vue";
-import { ChatSession, SessionGroup } from "@/api/module_task/ai/chat";
+import { ChatDotRound, Loading, Search, Setting } from "@element-plus/icons-vue";
+import { ChatSession } from "@/api/module_task/ai/chat";
 import AiChatAPI from "@/api/module_task/ai/chat";
 import { confirmDelete, promptAction } from "@/hooks/core/useConfirm";
+import { CHAT_PANEL_ITEMS, type ChatPanelKey } from "../panels";
 
 interface Props {
   currentSessionId?: string | null;
   isCollapsed?: boolean;
   showBrand?: boolean;
+  activePanel?: ChatPanelKey | null;
+  thinkingSessionId?: string | null;
 }
 
 interface Emits {
   (e: "select-session", session: ChatSession): void;
   (e: "new-session"): void;
   (e: "open-config"): void;
+  (e: "open-panel", panel: ChatPanelKey): void;
 }
 
-const { currentSessionId, isCollapsed = false, showBrand = true } = defineProps<Props>();
+const {
+  currentSessionId,
+  isCollapsed = false,
+  showBrand = true,
+  activePanel = null,
+  thinkingSessionId = null,
+} = defineProps<Props>();
 const emit = defineEmits<Emits>();
+
+const handleOpenPanel = (panel: ChatPanelKey) => {
+  emit("open-panel", panel);
+};
 
 const sessions = ref<ChatSession[]>([]);
 const searchQuery = ref("");
-const collapsedGroups = ref<Set<string>>(new Set());
+const showSearch = ref(false);
+const searchInputRef = ref<InstanceType<typeof ElInput>>();
+
+const openSearch = async () => {
+  showSearch.value = true;
+  await nextTick();
+  searchInputRef.value?.focus();
+};
+
+const closeSearch = () => {
+  showSearch.value = false;
+  searchQuery.value = "";
+};
 
 const filteredSessions = computed<ChatSession[]>(() => {
   if (!searchQuery.value.trim()) {
@@ -155,70 +220,57 @@ const filteredSessions = computed<ChatSession[]>(() => {
   );
 });
 
-const groupedSessions = computed<SessionGroup[]>(() => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayStart = today.getTime();
-  const yesterdayStart = todayStart - 24 * 60 * 60 * 1000;
-  const weekAgo = todayStart - 7 * 24 * 60 * 60 * 1000;
-
-  const todaySessions: ChatSession[] = [];
-  const yesterdaySessions: ChatSession[] = [];
-  const weekSessions: ChatSession[] = [];
-  const earlierSessions: ChatSession[] = [];
-
-  filteredSessions.value.forEach((session) => {
-    if (!session.updated_at) return;
-    // Unix 时间戳（秒）转换为毫秒
-    const updatedTime = session.updated_at * 1000;
-
-    if (updatedTime >= todayStart) {
-      todaySessions.push(session);
-    } else if (updatedTime >= yesterdayStart) {
-      yesterdaySessions.push(session);
-    } else if (updatedTime >= weekAgo) {
-      weekSessions.push(session);
-    } else {
-      earlierSessions.push(session);
-    }
-  });
-
-  const groups: SessionGroup[] = [];
-
-  if (todaySessions.length > 0) {
-    groups.push({ id: "today", title: "今天", sessions: todaySessions });
-  }
-
-  if (yesterdaySessions.length > 0) {
-    groups.push({ id: "yesterday", title: "昨天", sessions: yesterdaySessions });
-  }
-
-  if (weekSessions.length > 0) {
-    groups.push({ id: "week", title: "本周", sessions: weekSessions });
-  }
-
-  if (earlierSessions.length > 0) {
-    groups.push({ id: "earlier", title: "更早", sessions: earlierSessions });
-  }
-
-  return groups;
-});
-
 const handleSearch = () => {};
 
-const toggleGroup = (groupTitle: string) => {
-  const newCollapsed = new Set(collapsedGroups.value);
-  if (newCollapsed.has(groupTitle)) {
-    newCollapsed.delete(groupTitle);
-  } else {
-    newCollapsed.add(groupTitle);
+const READ_STATE_KEY = "fa-ai-chat-read-at";
+
+const loadReadState = (): Record<string, number> => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(READ_STATE_KEY) || "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, number>;
+    }
+  } catch {
+    // 本地存储损坏时按未记录处理
   }
-  collapsedGroups.value = newCollapsed;
+  return {};
+};
+
+const readAtMap = ref<Record<string, number>>(loadReadState());
+
+const persistReadState = () => {
+  try {
+    localStorage.setItem(READ_STATE_KEY, JSON.stringify(readAtMap.value));
+  } catch {
+    // 存储不可用时仅保留当前页面内的已读状态
+  }
+};
+
+/** 有回复且在上次查看之后有更新的会话，视为“完成但未读” */
+const isUnread = (session: ChatSession) =>
+  (session.message_count ?? 0) > 0 &&
+  (session.updated_at ?? 0) > (readAtMap.value[session.id] ?? 0);
+
+const markRead = (session: ChatSession) => {
+  if (!session.updated_at) return;
+  if ((readAtMap.value[session.id] ?? 0) >= session.updated_at) return;
+  readAtMap.value[session.id] = session.updated_at;
+  persistReadState();
 };
 
 const handleSelectSession = (session: ChatSession) => {
+  markRead(session);
   emit("select-session", session);
 };
+
+watch(
+  () => currentSessionId,
+  (id) => {
+    if (!id) return;
+    const session = sessions.value.find((item) => item.id === id);
+    if (session) markRead(session);
+  }
+);
 
 const handleNewSession = () => {
   emit("new-session");
@@ -289,6 +341,17 @@ const loadSessions = async () => {
           updated_time: item.updated_at ? new Date(item.updated_at * 1000).toISOString() : null,
           messages: item.messages || [],
         }));
+
+      // 首次见到的历史会话视为已读；之后更新的会话刷新后显示未读圆点
+      let stateChanged = false;
+      for (const session of sessions.value) {
+        if (readAtMap.value[session.id] === undefined && session.updated_at) {
+          readAtMap.value[session.id] = session.updated_at;
+          stateChanged = true;
+        }
+        if (session.id === currentSessionId) markRead(session);
+      }
+      if (stateChanged) persistReadState();
     }
   } catch (error) {
     console.error("加载会话列表失败:", error);
@@ -337,6 +400,49 @@ defineExpose({
   .sidebar-content {
     flex: 1;
 
+    .section-caption {
+      padding: 0 4px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--el-text-color-secondary);
+      user-select: none;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+
+      .section-caption {
+        margin-bottom: 0;
+      }
+    }
+
+    .section-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      font-size: 14px;
+      color: var(--el-text-color-secondary);
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      transition:
+        color 0.16s ease,
+        background-color 0.16s ease;
+
+      &:hover {
+        color: var(--el-color-primary);
+        background: var(--el-fill-color-light);
+      }
+    }
+
     .new-session-section {
       margin-bottom: 16px;
 
@@ -369,134 +475,148 @@ defineExpose({
       }
     }
 
+    .workbench-section {
+      margin-bottom: 18px;
+
+      .workbench-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .workbench-item {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        width: 100%;
+        min-width: 0;
+        padding: 8px 10px;
+        font-size: 13.5px;
+        line-height: 1.4;
+        color: var(--el-text-color-regular);
+        cursor: pointer;
+        background: transparent;
+        border: 0;
+        border-radius: 10px;
+        transition:
+          color 0.16s ease,
+          background-color 0.16s ease;
+
+        &:hover {
+          color: var(--el-color-primary);
+          background: var(--el-fill-color-light);
+        }
+
+        &.active {
+          color: var(--el-color-primary);
+          background: var(--el-color-primary-light-9);
+        }
+
+        .workbench-item__icon {
+          flex-shrink: 0;
+          font-size: 17px;
+        }
+
+        .workbench-item__label {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+    }
+
     .history-section {
-      .search-section {
-        margin-bottom: 16px;
-        transform: translateY(-12px);
+      .section-search {
+        flex: 1;
+        min-width: 0;
       }
 
       .history-groups {
-        .history-group {
-          margin-bottom: 24px;
-
-          &:last-child {
-            margin-bottom: 0;
-          }
-
-          .group-title {
+        .session-list {
+          .session-item {
+            position: relative;
             display: flex;
-            gap: 6px;
+            gap: 10px;
             align-items: center;
-            justify-content: space-between;
-            padding: 0 4px;
-            margin-bottom: 10px;
-            font-size: 12px;
-            font-weight: 500;
-            color: var(--el-text-color-secondary);
+            padding: 4px;
+            margin-bottom: 6px;
             cursor: pointer;
-            user-select: none;
-            transition: color 0.2s;
-
-            &::before {
-              width: 3px;
-              height: 12px;
-              content: "";
-              background: var(--el-color-primary);
-              border-radius: 2px;
-            }
+            border: 1px solid transparent;
+            border-radius: 14px;
+            transition:
+              background-color 0.2s ease,
+              border-color 0.2s ease,
+              color 0.2s ease,
+              box-shadow 0.2s ease,
+              transform 0.2s ease;
 
             &:hover {
-              color: var(--el-text-color-primary);
+              background: var(--el-fill-color-light);
+              border-color: var(--el-border-color-light);
+              transform: translateX(2px);
             }
 
-            .collapse-icon {
-              font-size: 14px;
-              transition: transform 0.2s ease;
-
-              &.collapsed {
-                transform: rotate(-90deg);
-              }
+            &.active {
+              color: var(--el-color-primary);
+              background: var(--el-color-primary-light-9);
+              border-color: var(--el-border-color-light);
+              box-shadow: none;
             }
-          }
 
-          .session-list {
-            .session-item {
-              position: relative;
-              display: flex;
-              gap: 10px;
+            .session-status {
+              display: inline-flex;
+              flex-shrink: 0;
               align-items: center;
+              justify-content: center;
+              width: 16px;
+              height: 16px;
+              font-size: 14px;
+              color: var(--el-color-primary);
+            }
+
+            .session-status.is-done {
+              width: 8px;
+              height: 8px;
+              margin: 0 4px;
+              background: var(--el-color-success);
+              border-radius: 50%;
+            }
+
+            .session-title {
+              flex: 1;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              font-size: 14px;
+              font-weight: 400;
+              white-space: nowrap;
+              transition: font-weight 0.2s;
+            }
+
+            &.active .session-title {
+              font-weight: 500;
+            }
+
+            .more-icon {
+              flex-shrink: 0;
               padding: 4px;
-              margin-bottom: 6px;
-              cursor: pointer;
-              border: 1px solid transparent;
-              border-radius: 14px;
+              font-size: 16px;
+              border-radius: 4px;
+              opacity: 0;
               transition:
-                background-color 0.2s ease,
-                border-color 0.2s ease,
-                color 0.2s ease,
-                box-shadow 0.2s ease,
-                transform 0.2s ease;
+                background-color 0.2s,
+                border-color 0.2s,
+                color 0.2s,
+                box-shadow 0.2s,
+                transform 0.2s;
 
               &:hover {
-                background: var(--el-fill-color-light);
-                border-color: var(--el-border-color-light);
-                transform: translateX(2px);
-              }
-
-              &.active {
                 color: var(--el-color-primary);
-                background: var(--el-color-primary-light-9);
-                border-color: var(--el-border-color-light);
-                box-shadow: none;
+                background: var(--el-fill-color);
               }
+            }
 
-              .session-icon {
-                flex-shrink: 0;
-                font-size: 18px;
-                color: var(--el-text-color-secondary);
-                transition: color 0.2s;
-              }
-
-              &.active .session-icon {
-                color: var(--el-color-primary);
-              }
-
-              .session-title {
-                flex: 1;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                font-size: 14px;
-                font-weight: 400;
-                white-space: nowrap;
-                transition: font-weight 0.2s;
-              }
-
-              &.active .session-title {
-                font-weight: 500;
-              }
-
-              .more-icon {
-                flex-shrink: 0;
-                padding: 4px;
-                font-size: 16px;
-                border-radius: 4px;
-                opacity: 0;
-                transition:
-                  background-color 0.2s,
-                  border-color 0.2s,
-                  color 0.2s,
-                  box-shadow 0.2s,
-                  transform 0.2s;
-
-                &:hover {
-                  color: var(--el-color-primary);
-                  background: var(--el-fill-color);
-                }
-              }
-
-              &:hover .more-icon {
-                opacity: 1;
-              }
+            &:hover .more-icon {
+              opacity: 1;
             }
           }
         }
@@ -524,10 +644,10 @@ defineExpose({
       display: flex;
       gap: 10px;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
       width: 100%;
-      padding: 8px 12px;
-      font-size: 14px;
+      padding: 8px 10px;
+      font-size: 13.5px;
       color: var(--el-text-color-secondary);
       cursor: pointer;
       background: transparent;

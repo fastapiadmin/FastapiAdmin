@@ -52,7 +52,7 @@
 
 ## 🤖 让 AI 在这个项目里干活
 
-把这个仓库交给 AI 时，先让它读 [`AI 快速上手`](./skills/fastapiadmin-dev/references/AI-QUICKSTART.md)，再按任务查 [`SKILL.md`](./skills/fastapiadmin-dev/SKILL.md)：
+把这个仓库交给 AI 时，统一入口是根目录的 [`AGENTS.md`](./AGENTS.md)（Codex、Claude Code、Cursor、Copilot、Trae、CodeBuddy、WorkBuddy 等通用；`CLAUDE.md` 也导入同一份内容）。它会先让 AI 读 [`AI 快速上手`](./skills/fastapiadmin-dev/references/AI-QUICKSTART.md)，再按任务查 [`SKILL.md`](./skills/fastapiadmin-dev/SKILL.md)：
 
 - 工程地图与前后端约定；
 - 本地启动、测试、构建命令；
@@ -61,7 +61,7 @@
 - 生产部署、备份和不可逆操作边界；
 - 当前已统一的账号/角色编码契约。
 
-环境自检：`node skills/fastapiadmin-dev/scripts/validate-skill.mjs` / `node skills/fastapiadmin-dev/scripts/doctor.mjs`；快速上手：`skills/fastapiadmin-dev/references/AI-QUICKSTART.md`。
+环境自检：`node scripts/validate-skills.mjs`（技能布局 + 编辑器入口 + AGENTS.md）/ `node skills/fastapiadmin-dev/scripts/validate-skill.mjs` / `node skills/fastapiadmin-dev/scripts/doctor.mjs`；快速上手：`skills/fastapiadmin-dev/references/AI-QUICKSTART.md`。技能与各编辑器入口的说明见 [`skills/README.md`](./skills/README.md)。
 
 测试覆盖与执行记录见 [`skills/fastapiadmin-dev/references/COVERAGE-PLAN.md`](./skills/fastapiadmin-dev/references/COVERAGE-PLAN.md)。AI 不应只凭“页面能打开”判断功能通过，写操作必须真实执行并清理测试数据。
 
@@ -149,10 +149,10 @@ cd ../frontend/web && pnpm install && pnpm run dev
 ### 🐳 或者：Docker 一键部署
 
 ```bash
-cp docker/.env.example docker/.env    # 填写 MySQL / Redis 密码
-./deploy.sh local                     # 本机构建并启动全栈（含 Nginx + SSL）
+./deploy.sh local    # 首次自动生成 docker/.env（随机口令）、自签 SSL、构建 Web，再启动全栈
 ```
 
+> 需要本机有 Docker（含 Compose）与 pnpm；部署完成后访问 `https://localhost/web/`（自签证书，浏览器首次需点「继续」）。
 > 端口、SSL 证书、前端构建等细节见 [Docker 部署文档](docker/README.md)。
 
 ## 📦 工程结构
@@ -166,8 +166,9 @@ FastapiAdmin/            # Monorepo 全栈工程
 │   └── docs/            # VitePress 官网/文档站
 ├─ docker/               # Docker Compose 一键部署（Nginx + SSL）
 ├─ deploy.sh             # 一键部署脚本
-├─ skills/
-│  └─ fastapiadmin-dev/                    # AI 技能、设计 token、文档与维护脚本
+├─ AGENTS.md             # AI 编码入口（CLAUDE.md 导入同一份）
+├─ skills/                                 # Agent Skills 技能包：skills/<name>/SKILL.md
+├─ .codex/ .trae/ .claude/ ...             # 各编辑器项目级 skills 入口（软链 → skills/）
 └─ LICENSE               # MIT 开源协议
 ```
 

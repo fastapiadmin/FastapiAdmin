@@ -73,9 +73,9 @@ def test_ai_tools_api(test_client, auth_headers) -> None:
 def test_ai_model_probe_api(test_client, auth_headers, monkeypatch: pytest.MonkeyPatch) -> None:
     async def models(base_url, api_key): return [{"id": "m1", "owned_by": "x"}]
     async def probe(base_url, api_key, model_id): return {"ok": True, "model_id": model_id, "latency_ms": 1}
-    import app.modules.task.ai.chat.controller as c
-    monkeypatch.setattr(c, "probe_available_models", models)
-    monkeypatch.setattr(c, "probe_model_connection", probe)
+    import app.modules.task.ai.chat.model_router as model_router
+    monkeypatch.setattr(model_router, "probe_available_models", models)
+    monkeypatch.setattr(model_router, "probe_model_connection", probe)
     a = test_client.post("/api/v1/task/ai/chat/model/available", json={"base_url": "https://x/v1", "api_key": "k"}, headers=auth_headers)
     assert a.status_code == 200 and a.json()["data"][0]["id"] == "m1"
     b = test_client.post("/api/v1/task/ai/chat/model/test", json={"base_url": "https://x/v1", "api_key": "k", "model_id": "m1"}, headers=auth_headers)
@@ -84,7 +84,8 @@ def test_ai_model_probe_api(test_client, auth_headers, monkeypatch: pytest.Monke
 
 def test_ai_chat_permission_helper() -> None:
     from types import SimpleNamespace
-    from app.modules.task.ai.chat.controller import _has_chat_permission
+
+    from app.modules.task.ai.chat.chat_router import _has_chat_permission
     superuser = SimpleNamespace(user=SimpleNamespace(id=1, is_superuser=True), permissions=[])
     normal = SimpleNamespace(user=SimpleNamespace(id=2, is_superuser=False), permissions=["module_task:ai:chat:query"])
     denied = SimpleNamespace(user=SimpleNamespace(id=3, is_superuser=False), permissions=[])
@@ -94,7 +95,7 @@ def test_ai_chat_permission_helper() -> None:
 
 
 def test_ai_chat_endpoint(test_client, auth_headers, monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.task.ai.chat.controller as c
+    import app.modules.task.ai.chat.chat_router as c
     async def cfg(redis, uid): return {"model_id": "m"}
     async def chat(self, **kw): return {"response": "pong", "session_id": "s", "function_calls": None, "action": None}
     monkeypatch.setattr(c, "get_user_model_config", cfg)

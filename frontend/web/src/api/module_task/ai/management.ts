@@ -79,6 +79,7 @@ export interface AiMcpServer {
   url?: string | null;
   allowed_tools: string[];
   tool_permissions: Record<string, string>;
+  confirm_tools: string[];
   timeout_seconds: number;
   status?: number;
   created_time?: string;

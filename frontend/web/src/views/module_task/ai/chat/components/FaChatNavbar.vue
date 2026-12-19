@@ -24,32 +24,22 @@
         {{ metrics.total_tokens }} tokens · {{ formatDuration(metrics.duration) }}
       </span>
       <slot name="actions" />
-      <FaStatusTag
-        class="connection-status"
-        effect="plain"
-        :type="connectionStatus === 'connected' ? 'success' : 'danger'"
+      <ElButton
+        text
+        :loading="connectionStatus === 'connecting'"
+        :title="isConnected ? '点击断开连接' : connectionStatusText"
+        @click="handleToggleConnection"
       >
-        <span class="connection-status__inner">
-          <ElIcon :class="['status-icon', connectionStatus]">
-            <Connection v-if="connectionStatus === 'connected'" />
-            <Loading v-else-if="connectionStatus === 'connecting'" />
-            <FaSvgIcon v-else icon="ri:error-warning-line" />
-          </ElIcon>
-          <span class="status-text">{{ connectionStatusText }}</span>
-        </span>
-      </FaStatusTag>
-      <ElButton text :icon="Setting" @click="handleToggleConnection">
-        {{ isConnected ? "断开连接" : "重新连接" }}
+        <span v-if="isConnected" class="status-dot" />
+        {{ connectionStatus === "disconnected" ? "重新连接" : connectionStatusText }}
       </ElButton>
-      <ElButton v-if="hasMessages" text :icon="Delete" @click="handleClearChat">
-        清空对话
-      </ElButton>
+      <ElButton v-if="hasMessages" text :icon="Plus" @click="handleClearChat"> 新对话 </ElButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Connection, Loading, Delete, Setting } from "@element-plus/icons-vue";
+import { Plus } from "@element-plus/icons-vue";
 import { resolveIconForFaSvgIcon } from "@utils";
 import type { SessionMetrics } from "../types";
 
@@ -158,38 +148,19 @@ const toggleSidebar = () => emit("toggle-sidebar");
   }
 }
 
-.connection-status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 32px;
-  padding: 0 12px;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1;
-
-  .connection-status__inner {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
+.status-dot {
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  background: var(--el-color-success);
+  border-radius: 50%;
+}
+@media (width <= 640px) {
+  .chat-navbar .navbar-usage {
+    display: none;
   }
-
-  .status-icon {
-    &.connected {
-      color: var(--el-color-success);
-    }
-
-    &.connecting {
-      color: var(--el-color-warning);
-    }
-
-    &.disconnected {
-      color: var(--el-color-danger);
-    }
-  }
-
-  .status-text {
-    color: var(--el-text-color-secondary);
+  .chat-navbar .navbar-right {
+    gap: 0;
   }
 }
 </style>

@@ -187,9 +187,15 @@ docker compose exec -T postgres-vector \
 **本机单机部署**（在仓库根目录，使用本机 Docker）：
 
 ```bash
-cp docker/.env.example docker/.env    # 填写 MySQL / Redis 密码
-./deploy.sh local                     # docker compose up -d --build
+./deploy.sh local    # 一键部署：自动生成 .env（随机口令）、自签 SSL、构建 Web，再 docker compose up -d --build
 ```
+
+全新 clone 后无需手写配置：脚本会依次补齐 `docker/.env`（口令随机生成）、`docker/nginx/ssl` 自签证书、
+`docker/nginx/web/dist` 前端产物，然后启动全栈并等待后端健康检查通过。成功后访问 `https://localhost/web/`
+（自签证书，浏览器首次访问需点「继续」）。需要本机有：Docker（含 Compose，插件或 `docker-compose` 均可）、
+openssl、pnpm（Node ≥20）。已有的 `.env` / 证书 / 前端产物不会被覆盖。
+镜像平台默认 `linux/amd64`（x86 服务器）；Apple Silicon（ARM）机器首次生成 `.env` 时会自动设为
+`linux/arm64`，已有 `.env` 可自行加 `DOCKER_PLATFORM=linux/arm64`。
 
 **生产成品部署**（本机构建 → SSH 交付服务器，不在服务器构建源码）：
 
@@ -198,7 +204,7 @@ cp docker/.env.example docker/.env    # 填写 MySQL / Redis 密码
 ./deploy.sh app        # 移动端 H5
 ./deploy.sh backend    # MySQL 版后端镜像
 ./deploy.sh all        # 三样全发
-./deploy.sh verify     # 公网验证
+./deploy.sh verify     # 公网验证（默认 https://service.fastapiadmin.com，可用 FA_SITE_URL 覆盖）
 ./deploy.sh backups    # 查看备份
 ./deploy.sh rollback web|app|backend
 ./deploy.sh prune      # 清理旧备份/镜像
@@ -308,7 +314,7 @@ docker compose logs -f [服务名]
 
 | 问题 | 解决方案 |
 |------|----------|
-| 环境变量文件不存在 | 部署脚本会自动从 `.env.example` 创建，或手动 `cp docker/.env.example docker/.env` |
+| 环境变量文件不存在 | 运行 `./deploy.sh local` 时会从 `.env.example` 自动生成（随机口令）；也可手动 `cp docker/.env.example docker/.env` 后按需修改 |
 | 前端构建失败 | 建议在本地构建前端，将 `dist` 目录复制到 `docker/nginx/web/` 目录 |
 | 容器启动失败 | `cd docker && docker compose logs [服务名]` 查看具体错误 |
 | 数据库连接失败 | 确保 `.env` 中数据库配置正确，MySQL 容器正常运行 |
@@ -336,7 +342,7 @@ git pull && ./deploy.sh local    # 拉取最新代码 → 本机构建并重启�
 
 ## 定时 AI 任务配置
 
-`ai_task.prompt` 使用服务端 OpenAI 兼容接口，不再把密钥打进镜像。生产在 `docker/.env` 中配置：
+`ai_task.prompt` 通过 Agno Agent 使用服务端 OpenAI 兼容接口，不再把密钥打进镜像。生产在 `docker/.env` 中配置：
 
 ```bash
 OPENAI_API_KEY=sk-...

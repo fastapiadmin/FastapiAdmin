@@ -70,11 +70,15 @@ frontend/docs/dist
 !frontend/app/.gitkeep
 
 .plan
-CLAUDE.md
-AGENTS.md
-.codebuddy
+# AGENTS.md / CLAUDE.md 是入库的 AI 入口，不要忽略
+# 本地 agent 状态不入库；仅保留编辑器共享入口（软链 → skills/）
+.codebuddy/*
+!.codebuddy/skills
 .agent
-.workbuddy
+.workbuddy/*
+!.workbuddy/skills
+# 其他目录下的 .workbuddy 状态仍全部忽略
+frontend/app/.workbuddy/
 # AgentTeams 协作运行期状态（本地，不入库）
 .agent-teams/
 

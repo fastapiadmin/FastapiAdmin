@@ -1,8 +1,8 @@
 <template>
-  <div class="knowledge-entry">
-    <ElButton text :icon="Collection" @click="open">知识库</ElButton>
+  <div class="knowledge-entry" :class="{ 'is-embedded': embedded }">
+    <ElButton v-if="!embedded" text :icon="Collection" @click="open">知识库</ElButton>
 
-    <FaDrawer v-model="visible" title="知识库管理" size="min(620px, 94vw)">
+    <FaDrawer v-model="visible" :inline="embedded" title="知识库管理" size="min(620px, 94vw)">
       <ElForm label-position="top" class="knowledge-form" @submit.prevent>
         <ElFormItem label="文档标题">
           <ElInput v-model="form.title" maxlength="200" placeholder="例如：密码重置说明" />
@@ -112,6 +112,60 @@
         </span>
       </div>
 
+      <ElDivider class="knowledge-divider">回答反馈评测</ElDivider>
+      <div class="knowledge-feedback">
+        <div class="knowledge-feedback__head">
+          <span>勾选对话中 👎/👍 反馈作为 Agno Eval 用例</span>
+          <ElButton text size="small" :loading="feedbackLoading" @click="loadFeedbackOptions">
+            刷新反馈
+          </ElButton>
+        </div>
+        <div v-if="!feedbackList.length" class="knowledge-history-empty">
+          暂无反馈，请先在对话回答下方点赞或点踩
+        </div>
+        <div v-else class="knowledge-feedback__list">
+          <ElCheckbox
+            v-for="item in feedbackList"
+            :key="item.id"
+            v-model="item.checked"
+            class="knowledge-feedback__item"
+          >
+            <ElTag size="small" effect="plain" :type="item.rating === 'up' ? 'success' : 'danger'">
+              {{ item.rating === "up" ? "赞" : "踩" }}
+            </ElTag>
+            <span class="knowledge-feedback__question">{{ item.question }}</span>
+          </ElCheckbox>
+        </div>
+        <div class="knowledge-eval">
+          <ElInputNumber
+            v-model="feedbackMinPassRate"
+            size="small"
+            :min="0"
+            :max="1"
+            :step="0.1"
+            :precision="2"
+          />
+          <ElButton
+            size="small"
+            type="primary"
+            :loading="feedbackEvalLoading"
+            :disabled="!checkedFeedbackIds.length"
+            @click="runFeedbackEval"
+          >
+            评测选中反馈（{{ checkedFeedbackIds.length }}）
+          </ElButton>
+        </div>
+        <div v-if="feedbackEvalResult" class="knowledge-eval__result">
+          <ElTag :type="feedbackEvalResult.gate_passed ? 'success' : 'danger'" size="small">
+            {{ feedbackEvalResult.passed }} / {{ feedbackEvalResult.total }} 通过
+          </ElTag>
+          <span>
+            门禁 {{ feedbackEvalResult.gate_passed ? "通过" : "未通过" }} · 阈值
+            {{ Math.round((feedbackEvalResult.min_pass_rate || 0) * 100) }}%
+          </span>
+        </div>
+      </div>
+
       <ElDivider class="knowledge-divider">检索评测</ElDivider>
       <div class="knowledge-eval">
         <ElInput v-model="retrievalQuery" size="small" placeholder="问题" />
@@ -207,6 +261,7 @@ import { Collection, Upload } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import AiChatAPI, {
   type AiAnswerEval,
+  type AiChatFeedback,
   type AiEvalCaseSet,
   type AiEvalRecord,
   type AiKnowledgeDoc,
@@ -216,6 +271,12 @@ import RoleAPI from "@/api/module_system/role";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
 defineOptions({ name: "FaAiKnowledge" });
+
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
+
+onMounted(() => {
+  if (props.embedded) open();
+});
 
 const visible = ref(false);
 const docs = ref<AiKnowledgeDoc[]>([]);
@@ -241,6 +302,15 @@ const suiteCasesText = ref("[]");
 const suiteLoading = ref(false);
 const suiteResult = ref<Record<string, any> | null>(null);
 const evalRecords = ref<AiEvalRecord[]>([]);
+type FeedbackItem = AiChatFeedback & { checked: boolean };
+const feedbackList = ref<FeedbackItem[]>([]);
+const feedbackLoading = ref(false);
+const feedbackEvalLoading = ref(false);
+const feedbackMinPassRate = ref(0.8);
+const feedbackEvalResult = ref<Record<string, any> | null>(null);
+const checkedFeedbackIds = computed(() =>
+  feedbackList.value.filter((item) => item.checked).map((item) => item.id)
+);
 const caseSetName = ref("");
 const caseSets = ref<AiEvalCaseSet[]>([]);
 const form = reactive({
@@ -281,6 +351,44 @@ async function runSuite() {
   }
 }
 
+async function loadFeedbackOptions() {
+  feedbackLoading.value = true;
+  try {
+    const res = await AiChatAPI.listFeedback({ limit: 50 });
+    feedbackList.value = (res.data.data || []).map((item: AiChatFeedback) => ({
+      ...item,
+      checked: item.rating === "down",
+    }));
+  } catch {
+    feedbackList.value = [];
+  } finally {
+    feedbackLoading.value = false;
+  }
+}
+
+async function runFeedbackEval() {
+  const ids = checkedFeedbackIds.value;
+  if (!ids.length) {
+    ElMessage.warning("请先勾选要评测的反馈");
+    return;
+  }
+  feedbackEvalLoading.value = true;
+  feedbackEvalResult.value = null;
+  try {
+    const res = await AiChatAPI.runFeedbackEval({
+      feedback_ids: ids,
+      min_pass_rate: feedbackMinPassRate.value,
+    });
+    feedbackEvalResult.value = res.data.data || null;
+    ElMessage.success("反馈评测完成");
+    await loadEvalRecords();
+  } catch {
+    ElMessage.error("反馈评测失败，请检查模型与反馈内容");
+  } finally {
+    feedbackEvalLoading.value = false;
+  }
+}
+
 async function load() {
   loading.value = true;
   error.value = "";
@@ -313,6 +421,7 @@ function open() {
   void loadRoles();
   void loadEvalRecords();
   void loadCaseSets();
+  void loadFeedbackOptions();
 }
 
 async function submit() {
@@ -562,6 +671,11 @@ async function remove(doc: AiKnowledgeDoc) {
 .knowledge-entry {
   display: inline-flex;
   align-items: center;
+
+  &.is-embedded {
+    display: block;
+    width: 100%;
+  }
 }
 
 .knowledge-form__footer {
@@ -626,6 +740,43 @@ async function remove(doc: AiKnowledgeDoc) {
   display: flex;
   gap: 8px;
   margin-top: 10px;
+}
+
+.knowledge-feedback__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.knowledge-feedback__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.knowledge-feedback__item {
+  height: auto;
+  min-height: 24px;
+  margin-right: 0;
+}
+
+.knowledge-feedback__item :deep(.el-checkbox__label) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.knowledge-feedback__question {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .knowledge-history-empty {

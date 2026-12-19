@@ -13,10 +13,10 @@ description: "Use when the user explicitly wants Matt Pocock-style requirement g
 
 | 技能 | 用途 |
 |---|---|
-| [`grill-me`](./skills/grill-me/SKILL.md) | 多轮追问，澄清需求和方案 |
-| [`grilling`](./skills/grilling/SKILL.md) | `grill-me` 使用的需求追问方法 |
-| [`handoff`](./skills/handoff/SKILL.md) | 将当前会话压缩为下一次 Agent 可继续的交接文档 |
-| [`codebase-design`](./skills/codebase-design/SKILL.md) | 用深模块和清晰接口设计可测试、可维护的模块 |
+| [`grill-me`](../grill-me/SKILL.md) | 多轮追问，澄清需求和方案 |
+| [`grilling`](../grilling/SKILL.md) | `grill-me` 使用的需求追问方法 |
+| [`handoff`](../handoff/SKILL.md) | 将当前会话压缩为下一次 Agent 可继续的交接文档 |
+| [`codebase-design`](../codebase-design/SKILL.md) | 用深模块和清晰接口设计可测试、可维护的模块 |
 
 `grill-me` 需要配合 `grilling` 使用；其余技能可独立使用。
 

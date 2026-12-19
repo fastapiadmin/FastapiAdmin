@@ -1,16 +1,12 @@
 <template>
   <ElScrollbar ref="messagesContainer" class="chat-messages">
-    <WelcomeScreen
-      v-if="messages.length === 0"
-      :mode="mode"
-      @prompt-click="handlePromptClick"
-    />
-    <div v-else class="messages-list">
+    <div class="messages-list">
       <FaMessageItem
         v-for="message in messages"
         :key="message.id"
         :message="message"
         @toggle-fold="handleToggleFold(message)"
+        @feedback="handleFeedback(message, $event)"
       />
     </div>
     <div v-if="error" class="error-banner">
@@ -20,19 +16,17 @@
 </template>
 
 <script setup lang="ts">
-import WelcomeScreen from "./FaWelcomeScreen.vue";
 import FaMessageItem from "./FaMessageItem.vue";
-import type { ChatMessage, ChatMode } from "../types";
+import type { ChatMessage } from "../types";
 
 interface Props {
   messages: ChatMessage[];
   error: string;
-  mode: ChatMode;
 }
 
 interface Emits {
-  (e: "prompt-click", prompt: string): void;
   (e: "error-close"): void;
+  (e: "feedback", message: ChatMessage, rating: "up" | "down"): void;
 }
 
 const props = defineProps<Props>();
@@ -55,12 +49,12 @@ watch(
   { deep: true }
 );
 
-const handlePromptClick = (prompt: string) => {
-  emit("prompt-click", prompt);
-};
-
 const handleToggleFold = (message: ChatMessage) => {
   message.collapsed = !message.collapsed;
+};
+
+const handleFeedback = (message: ChatMessage, rating: "up" | "down") => {
+  emit("feedback", message, rating);
 };
 
 const handleErrorClose = () => {

@@ -1,5 +1,5 @@
 <template>
-  <FaDrawer v-model="visible" title="AI 模板" size="min(620px, 94vw)">
+  <FaDrawer v-model="visible" :inline="embedded" title="AI 模板" size="min(620px, 94vw)">
     <div class="ai-templates">
       <p class="ai-templates__lead">
         选择一个项目内部模板，填入当前输入框后再按需修改；也可以开启下方开关，直接新建任务并执行。
@@ -47,7 +47,10 @@ import { AI_MODE_OPTIONS, AI_MODE_TEMPLATES, type AiTemplate } from "../template
 
 defineOptions({ name: "FaAiTemplateDrawer" });
 
-const props = defineProps<{ modelValue: boolean; initialMode?: ChatMode }>();
+const props = withDefaults(
+  defineProps<{ modelValue?: boolean; initialMode?: ChatMode; embedded?: boolean }>(),
+  { modelValue: false, embedded: false }
+);
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   "use-template": [template: AiTemplate, mode: ChatMode, execute: boolean];
@@ -73,7 +76,8 @@ watch(
       mode.value = props.initialMode || "project";
       autoExecute.value = false;
     }
-  }
+  },
+  { immediate: true }
 );
 </script>
 

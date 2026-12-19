@@ -100,6 +100,7 @@ async def ingest_text(
 
 
 async def _user_role_ids(auth: Any) -> set[int]:
+    """当前用户有效的角色 ID：停用/已删除的角色不再授予文档可见性。"""
     from sqlalchemy import text
 
     from app.core.database import async_db_session
@@ -107,7 +108,11 @@ async def _user_role_ids(auth: Any) -> set[int]:
     async with async_db_session() as db:
         rows = (
             await db.execute(
-                text("SELECT role_id FROM sys_user_roles WHERE user_id = :uid"),
+                text(
+                    "SELECT ur.role_id FROM sys_user_roles ur "
+                    "JOIN sys_role r ON r.id = ur.role_id "
+                    "WHERE ur.user_id = :uid AND r.status = 0 AND r.is_deleted = false"
+                ),
                 {"uid": auth.user.id},
             )
         ).all()
@@ -129,14 +134,23 @@ def _doc_visible(doc: Any, role_ids: set[int]) -> bool:
 async def search_knowledge(
     query: str, limit: int = 5, auth: Any | None = None
 ) -> dict[str, Any]:
+    """按文档可见性过滤后的知识库检索。
+
+    auth 必传：缺失时直接报错（fail-closed），不再返回未过滤的全量文档。
+    """
+    if auth is None or getattr(auth, "user", None) is None:
+        from app.core.exceptions import CustomException
+
+        raise CustomException(msg="知识库检索缺少鉴权上下文")
     knowledge = await get_knowledge()
     count = max(1, min(int(limit or 5), 10))
+    is_superuser = bool(getattr(auth.user, "is_superuser", False))
     # 角色过滤包含数组交集，不能只靠 pgvector 的 JSONB contains；先多取候选，
     # 再按 public / role_ids 精确过滤。
-    fetch_count = count if auth is None or getattr(auth.user, "is_superuser", False) else min(count * 4, 40)
+    fetch_count = count if is_superuser else min(count * 4, 40)
     # Agno 的 asearch 在部分 PgVector/线程组合下会丢失 distance；这里显式走同步 search 的线程池。
     docs = await asyncio.to_thread(knowledge.search, query, max_results=fetch_count)
-    if auth is not None and not getattr(auth.user, "is_superuser", False):
+    if not is_superuser:
         role_ids = await _user_role_ids(auth)
         docs = [doc for doc in docs if _doc_visible(doc, role_ids)][:count]
     return {

@@ -1,8 +1,8 @@
 <template>
-  <div class="memory-entry">
-    <ElButton text :icon="Memo" @click="open">记忆</ElButton>
+  <div class="memory-entry" :class="{ 'is-embedded': embedded }">
+    <ElButton v-if="!embedded" text :icon="Memo" @click="open">记忆</ElButton>
 
-    <FaDrawer v-model="visible" title="AI 记忆" size="min(520px, 92vw)">
+    <FaDrawer v-model="visible" :inline="embedded" title="AI 记忆" size="min(520px, 92vw)">
       <div class="memory-head">
         <span>Agno 会从对话中提取长期偏好和事实，跨会话使用。</span>
         <ElButton text type="danger" :disabled="!items.length" @click="clearAll">全部清除</ElButton>
@@ -29,6 +29,12 @@ import AiChatAPI, { type AiMemory } from "@/api/module_task/ai/chat";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
 defineOptions({ name: "FaAiMemory" });
+
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
+
+onMounted(() => {
+  if (props.embedded) open();
+});
 
 const visible = ref(false);
 const loading = ref(false);
@@ -78,6 +84,11 @@ async function clearAll() {
 .memory-entry {
   display: inline-flex;
   align-items: center;
+
+  &.is-embedded {
+    display: block;
+    width: 100%;
+  }
 }
 
 .memory-head {

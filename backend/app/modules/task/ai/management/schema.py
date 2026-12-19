@@ -117,6 +117,7 @@ class AiMcpCreateSchema(_CodeMixin):
     url: str | None = Field(default=None, max_length=500)
     allowed_tools: list[str] = Field(default_factory=list)
     tool_permissions: dict[str, str] = Field(default_factory=dict)
+    confirm_tools: list[str] = Field(default_factory=list)
     timeout_seconds: int = Field(default=10, ge=1, le=120)
     status: int = Field(default=0, ge=0, le=1)
 
@@ -128,6 +129,8 @@ class AiMcpCreateSchema(_CodeMixin):
             raise ValueError("SSE/HTTP 必须填写地址")
         if self.tool_permissions and not self.allowed_tools:
             raise ValueError("配置工具权限映射时必须同时填写工具白名单")
+        if self.confirm_tools and self.allowed_tools and (set(self.confirm_tools) - set(self.allowed_tools)):
+            raise ValueError("需确认工具必须在工具白名单内")
         return self
 
 
@@ -137,6 +140,12 @@ class AiMcpUpdateSchema(AiMcpCreateSchema):
 
 class AiMcpOutSchema(AiMcpCreateSchema, BaseSchema):
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("confirm_tools", mode="before")
+    @classmethod
+    def _confirm_tools_none(cls, value):
+        """历史行在新增列后为 NULL，输出时按空名单处理。"""
+        return [] if value is None else value
 
 
 class AiMcpQueryParam(BaseQueryParam):

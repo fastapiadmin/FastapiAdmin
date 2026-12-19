@@ -190,7 +190,7 @@ async def _confirm_native(auth: AuthSchema, redis: Any, confirmation_id: str, pa
     from agno.run.requirement import RunRequirement
 
     from app.modules.task.ai.chat.crud import TEAM_ID, ChatSessionCRUD
-    from app.modules.task.ai.chat.service import AgnoFactory
+    from app.modules.task.ai.chat.service import AgnoFactory, ChatService
 
     session_id = str(payload.get("session_id") or "")
     run_id = str(payload.get("run_id") or "")
@@ -198,19 +198,42 @@ async def _confirm_native(auth: AuthSchema, redis: Any, confirmation_id: str, pa
     for requirement in requirements:
         requirement.confirm()
     crud = ChatSessionCRUD(auth)
-    team = AgnoFactory().create_agent(
-        user_id=auth.user.username or "user",
-        team_id=TEAM_ID,
-        session_id=session_id,
-        db=crud.db,
-        model_config=payload.get("model_config"),
-        tools=build_native_tools(auth, session_id=session_id),
-    )
-    result = await team.acontinue_run(
-        run_id=run_id,
-        session_id=session_id,
-        requirements=requirements,
-    )
+    chat = ChatService(auth, redis)
+    extensions: dict[str, Any] = {"skills": None, "mcp_tools": [], "mcp_toolkits": [], "tool_hooks": []}
+    try:
+        # 确认后的继续运行也要带齐同一批工具：MCP 工具由 Agno 按函数名查表，
+        # 只放内置写工具会让已确认的 MCP 调用被当成未知工具拒绝。
+        mode, agent_config, extensions = await chat._prepare_chat(
+            crud,
+            session_id,
+            mode=None,
+            agent_code=None,
+            skill_codes=None,
+            mcp_server_codes=None,
+            use_tools=True,
+        )
+        allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
+        tools = chat._chat_tools(True, session_id=session_id, allowed_tools=allowed_tools)
+        team = AgnoFactory().create_agent(
+            user_id=auth.user.username or "user",
+            team_id=TEAM_ID,
+            session_id=session_id,
+            db=crud.db,
+            model_config=payload.get("model_config"),
+            tools=tools,
+            agent_tools=[*tools, *extensions["mcp_tools"]],
+            agent_skills=extensions["skills"],
+            agent_tool_hooks=extensions["tool_hooks"] or None,
+            mode=mode,
+            agent_config=agent_config,
+        )
+        result = await team.acontinue_run(
+            run_id=run_id,
+            session_id=session_id,
+            requirements=requirements,
+        )
+    finally:
+        await chat._close_mcp_toolkits(extensions["mcp_toolkits"])
     await redis.delete(f"{_CONFIRM_KEY}{confirmation_id}")
     return {
         "tool_name": payload.get("tool_name"),
@@ -246,7 +269,10 @@ async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> di
             await write_approval_audit(auth, "expired", row.tool_name, row.arguments or {}, confirmation_id)
             raise ValueError("确认已过期，请重新发起")
         spec = WRITE_TOOLS.get(row.tool_name)
-        if spec is None or not _check_permission(auth, spec.permission):
+        # 内置写工具按 WRITE_TOOLS 的权限校验；MCP 工具没有内建规格，由续跑时
+        # 按当前会话能力的重新鉴权（_prepare_chat → _permitted_mcp_tools）兜底。
+        is_mcp_tool = str(row.tool_name or "").startswith("mcp_")
+        if (spec is None and not is_mcp_tool) or (spec is not None and not _check_permission(auth, spec.permission)):
             row.status = "rejected"
             row.resolved_at = datetime.now(UTC)
             await write_approval_audit(

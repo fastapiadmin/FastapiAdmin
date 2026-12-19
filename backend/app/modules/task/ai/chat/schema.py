@@ -1,11 +1,23 @@
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.core.base_schema import BaseQueryParam, BaseSchema, UserByQueryParam
 
+ChatMode = Literal["project", "ops", "automation"]
+ChatCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 
-class ChatQuerySchema(BaseModel):
+
+class ChatSelection(BaseModel):
+    """省略时沿用当前会话；空数组仅清空显式选择，不修改专家配置。"""
+
+    mode: ChatMode | None = None
+    agent_code: str | None = Field(None, max_length=64, description="空字符串切换回默认助手")
+    skill_codes: list[ChatCode] | None = Field(None, max_length=100)
+    mcp_server_codes: list[ChatCode] | None = Field(None, max_length=100)
+
+
+class ChatQuerySchema(ChatSelection):
     """WebSocket聊天查询模型"""
 
     message: str | None = Field("", description="消息内容（停止时可为空）")
@@ -13,9 +25,6 @@ class ChatQuerySchema(BaseModel):
     files: list[dict[str, Any]] | None = Field(None, description="文件信息")
     action: str | None = Field(None, description="动作类型：stop=停止生成 | None=对话")
     use_tools: bool = Field(False, description="是否启用只读工具（服务器状态/存储源/任务/Redis 键名）")
-    mode: Literal["project", "ops", "automation"] = Field("project", description="工作模式：project 项目开发 / ops 系统运维 / automation 流程自动化")
-    agent_code: str | None = Field(None, max_length=64, description="自定义智能体编码；不传使用项目内部默认助手")
-    mcp_server_codes: list[str] | None = Field(None, description="临时选择使用的 MCP 服务编码；与专家配置合并")
 
 
 class ChatSessionCreateSchema(BaseModel):
@@ -63,6 +72,9 @@ class ChatSessionOutSchema(BaseModel):
     updated_time: str | None = Field(None, description="更新时间")
     agent_code: str | None = Field(None, description="绑定的专家编码")
     agent_name: str | None = Field(None, description="绑定的专家名称")
+    mode: ChatMode = "project"
+    skill_codes: list[str] = Field(default_factory=list)
+    mcp_server_codes: list[str] = Field(default_factory=list)
 
 
 class ChatSessionQueryParam(BaseQueryParam, UserByQueryParam):
@@ -71,15 +83,12 @@ class ChatSessionQueryParam(BaseQueryParam, UserByQueryParam):
     title: str | None = Field(None, description="会话标题", json_schema_extra={"q": "like"})
 
 
-class AiChatRequestSchema(BaseModel):
+class AiChatRequestSchema(ChatSelection):
     """AI 对话请求模型（非流式）"""
 
     message: str = Field(..., min_length=1, description="用户消息内容")
     session_id: str | None = Field(None, description="会话ID，不传则创建新会话")
     use_tools: bool = Field(False, description="是否启用只读工具（服务器状态/存储源/任务/Redis 键名）")
-    mode: Literal["project", "ops", "automation"] = Field("project", description="工作模式：project 项目开发 / ops 系统运维 / automation 流程自动化")
-    agent_code: str | None = Field(None, max_length=64, description="自定义智能体编码；不传使用项目内部默认助手")
-    mcp_server_codes: list[str] | None = Field(None, description="临时选择使用的 MCP 服务编码；与专家配置合并")
 
     @field_validator("message")
     @classmethod
@@ -286,6 +295,24 @@ class AiAnswerEvalSchema(BaseModel):
     answer: str = Field(..., min_length=1, max_length=30000)
     expected_answer: str = Field(default="", max_length=10000)
     criteria: str = Field(default="", max_length=2000)
+
+
+class AiChatFeedbackSchema(BaseModel):
+    """AI 回答反馈（👍/👎）"""
+
+    session_id: str = Field(..., min_length=1, max_length=64)
+    message_id: str = Field(..., min_length=1, max_length=64)
+    question: str = Field(..., min_length=1, max_length=4000)
+    answer: str = Field(..., min_length=1, max_length=30000)
+    rating: Literal["up", "down"]
+    comment: str = Field(default="", max_length=1000)
+
+
+class AiChatFeedbackEvalSchema(BaseModel):
+    """用已收集的回答反馈运行 Agno Eval Suite"""
+
+    feedback_ids: list[int] = Field(..., min_length=1, max_length=20)
+    min_pass_rate: float = Field(default=0.8, ge=0, le=1)
 
 
 class AiMemoryDeleteSchema(BaseModel):

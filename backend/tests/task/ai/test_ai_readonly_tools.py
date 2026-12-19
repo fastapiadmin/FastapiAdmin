@@ -215,9 +215,12 @@ def test_chat_service_tools_switch_off_keeps_behavior() -> None:
 
 
 def test_ai_tools_router_exposes_tools_listing() -> None:
+    from fastapi.routing import iter_route_contexts
+
     from app.modules.task.ai.chat.controller import ChatRouter
 
-    assert any(str(getattr(route, "path", "")).endswith("/tools") for route in ChatRouter.routes)
+    # FastAPI 的 include_router 是惰性的：要遍历合并后的真实路由，需用 iter_route_contexts。
+    assert any(str(ctx.path or "").endswith("/tools") for ctx in iter_route_contexts(ChatRouter.routes))
     assert ai_tools_pkg is not None
 
 

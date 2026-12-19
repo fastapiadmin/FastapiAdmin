@@ -1,8 +1,10 @@
 <template>
-  <div class="ops-digest">
-    <ElButton text :icon="DataAnalysis" :loading="loading" @click="open"> 值班摘要 </ElButton>
+  <div class="ops-digest" :class="{ 'is-embedded': embedded }">
+    <ElButton v-if="!embedded" text :icon="DataAnalysis" :loading="loading" @click="open">
+      值班摘要
+    </ElButton>
 
-    <FaDrawer v-model="visible" title="AI 运维值班" size="min(620px, 94vw)">
+    <FaDrawer v-model="visible" :inline="embedded" title="AI 运维值班" size="min(620px, 94vw)">
       <div v-if="loading" class="ops-digest__state">正在采集指标并分析…</div>
       <div v-else-if="error" class="ops-digest__state">
         <ElAlert
@@ -94,6 +96,12 @@ import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 
 defineOptions({ name: "FaAiOpsDigest" });
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
+
+onMounted(() => {
+  if (props.embedded) open();
+});
+
 const visible = ref(false);
 const loading = ref(false);
 const error = ref("");
@@ -163,6 +171,11 @@ async function confirmFollowup() {
 .ops-digest {
   display: inline-flex;
   align-items: center;
+
+  &.is-embedded {
+    display: block;
+    width: 100%;
+  }
 }
 
 .ops-digest__state {

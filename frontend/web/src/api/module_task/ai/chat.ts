@@ -47,6 +47,8 @@ export const AiChatAPI = {
     session_id?: string | null;
     use_tools?: boolean;
     mode?: string;
+    skill_codes?: string[];
+    mcp_server_codes?: string[];
     agent_code?: string | null;
   }) {
     return request<ApiResponse<AiChatResponse>>({
@@ -262,6 +264,38 @@ export const AiChatAPI = {
   }) {
     return request<ApiResponse<AiAnswerEval>>({
       url: `${API_PATH}/knowledge/answer/eval`,
+      method: "post",
+      data: body,
+      timeout: 180000,
+    });
+  },
+
+  submitFeedback(body: {
+    session_id: string;
+    message_id: string;
+    question: string;
+    answer: string;
+    rating: "up" | "down";
+    comment?: string;
+  }) {
+    return request<ApiResponse<AiChatFeedback>>({
+      url: `${API_PATH}/feedback`,
+      method: "post",
+      data: body,
+    });
+  },
+
+  listFeedback(params?: { session_id?: string; limit?: number }) {
+    return request<ApiResponse<AiChatFeedback[]>>({
+      url: `${API_PATH}/feedback/list`,
+      method: "get",
+      params,
+    });
+  },
+
+  runFeedbackEval(body: { feedback_ids: number[]; min_pass_rate?: number }) {
+    return request<ApiResponse<Record<string, any>>>({
+      url: `${API_PATH}/feedback/eval`,
       method: "post",
       data: body,
       timeout: 180000,
@@ -556,6 +590,9 @@ export interface SessionMetrics {
 }
 
 export interface ChatSessionDetail {
+  mode?: "project" | "ops" | "automation";
+  skill_codes?: string[];
+  mcp_server_codes?: string[];
   session_id: string;
   agent_id: string | null;
   team_id: string | null;
@@ -717,6 +754,19 @@ export interface AiEvalCaseSet {
   name: string;
   cases: Array<{ query: string; expected_title: string }>;
   created_time?: string | null;
+}
+
+export interface AiChatFeedback {
+  id: number;
+  session_id: string;
+  message_id: string;
+  question: string;
+  answer: string;
+  rating: "up" | "down";
+  comment: string;
+  eval_record_id: number | null;
+  created_time?: string | null;
+  updated_time?: string | null;
 }
 
 export interface AiTrace {

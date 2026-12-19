@@ -10,6 +10,12 @@ export interface ChatMessage {
   collapsed?: boolean;
   toolStatus?: string;
   files?: UploadedFile[];
+  /** 服务端（Agno）消息 ID：用于回答反馈与评测回溯 */
+  serverId?: string;
+  /** 当前用户对该回答的反馈 */
+  feedback?: "up" | "down";
+  /** 反馈提交中 */
+  feedbackPending?: boolean;
 }
 
 // 上传文件类型

@@ -1,5 +1,5 @@
 <template>
-  <FaDrawer v-model="visible" title="AI 任务" size="min(960px, 96vw)">
+  <FaDrawer v-model="visible" :inline="embedded" title="AI 任务" size="min(960px, 96vw)">
     <div class="task-center">
       <div class="task-center__tabs">
         <button
@@ -66,7 +66,11 @@
               v-if="!filteredSessions.length"
               icon="ri:chat-3-line"
               :title="hasChatFilter ? '没有匹配的任务' : '暂无对话任务'"
-              :description="hasChatFilter ? '调整关键词或专家筛选后重试。' : '在 AI 工作台发起一次对话后，任务会出现在这里。'"
+              :description="
+                hasChatFilter
+                  ? '调整关键词或专家筛选后重试。'
+                  : '在 AI 工作台发起一次对话后，任务会出现在这里。'
+              "
               compact
               show-detail
             />
@@ -79,7 +83,10 @@
               @click="selectSession(item.id)"
             >
               <strong>{{ item.title || "未命名任务" }}</strong>
-              <span>{{ item.agent_name || "项目内部助手" }} · {{ item.message_count || 0 }} 条消息</span>
+              <span
+                >{{ item.agent_name || "项目内部助手" }} ·
+                {{ item.message_count || 0 }} 条消息</span
+              >
               <em>{{ formatTime(item.updated_time) }}</em>
             </button>
           </template>
@@ -88,7 +95,11 @@
               v-if="!filteredWorkflowRuns.length"
               icon="ri:flow-chart"
               :title="hasWorkflowFilter ? '没有匹配的工作流任务' : '暂无 AI 工作流任务'"
-              :description="hasWorkflowFilter ? '调整关键词或状态筛选后重试。' : '运行 AI 工作流后，执行结果会出现在这里。'"
+              :description="
+                hasWorkflowFilter
+                  ? '调整关键词或状态筛选后重试。'
+                  : '运行 AI 工作流后，执行结果会出现在这里。'
+              "
               compact
               show-detail
             />
@@ -131,9 +142,7 @@
                     <ElButton size="small" :loading="uploadingAttachment">上传附件</ElButton>
                   </FaUploadBase>
                 </template>
-                <ElButton type="primary" size="small" @click="continueSession">
-                  继续对话
-                </ElButton>
+                <ElButton type="primary" size="small" @click="continueSession"> 继续对话 </ElButton>
               </div>
             </div>
             <div class="task-detail__meta">
@@ -180,9 +189,15 @@
               <span>输入：{{ selectedWorkflow.input_message || "—" }}</span>
               <span>{{ selectedWorkflow.duration_ms }} ms</span>
             </div>
-            <pre class="task-detail__content">{{ selectedWorkflow.content || selectedWorkflow.error || "暂无结果" }}</pre>
+            <pre class="task-detail__content">{{
+              selectedWorkflow.content || selectedWorkflow.error || "暂无结果"
+            }}</pre>
             <div v-if="selectedWorkflow.steps?.length" class="task-detail__steps">
-              <div v-for="step in selectedWorkflow.steps" :key="String(step.step)" class="task-step">
+              <div
+                v-for="step in selectedWorkflow.steps"
+                :key="String(step.step)"
+                class="task-step"
+              >
                 <FaStatusTag
                   :type="step.status === 'success' ? 'success' : 'warning'"
                   :label="String(step.status || 'step')"
@@ -238,7 +253,10 @@ import { useAuth } from "@/hooks/core/useAuth";
 
 defineOptions({ name: "FaAiTaskCenterDrawer" });
 
-const props = defineProps<{ modelValue: boolean }>();
+const props = withDefaults(defineProps<{ modelValue?: boolean; embedded?: boolean }>(), {
+  modelValue: false,
+  embedded: false,
+});
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   "open-session": [sessionId: string];
@@ -269,9 +287,11 @@ const uploadingAttachment = ref(false);
 const canManageArtifacts = computed(() => hasAuth("module_task:ai:chat:update"));
 
 const normalizedKeyword = computed(() => keyword.value.trim().toLowerCase());
-const hasChatFilter = computed(() => Boolean(normalizedKeyword.value || agentFilter.value !== null));
-const hasWorkflowFilter = computed(
-  () => Boolean(normalizedKeyword.value || workflowStatusFilter.value !== null)
+const hasChatFilter = computed(() =>
+  Boolean(normalizedKeyword.value || agentFilter.value !== null)
+);
+const hasWorkflowFilter = computed(() =>
+  Boolean(normalizedKeyword.value || workflowStatusFilter.value !== null)
 );
 const agentOptions = computed(() => {
   const names = new Map<string, string>();
@@ -414,25 +434,41 @@ function copyWorkflowResult() {
 function downloadChatMarkdown() {
   const session = selectedSession.value;
   if (!session) return;
-  downloadText(`${safeFilename(session.title || "对话任务")}.md`, chatMarkdown(), "text/markdown;charset=utf-8");
+  downloadText(
+    `${safeFilename(session.title || "对话任务")}.md`,
+    chatMarkdown(),
+    "text/markdown;charset=utf-8"
+  );
 }
 
 function downloadChatJson() {
   const session = selectedSession.value;
   if (!session) return;
-  downloadText(`${safeFilename(session.title || "对话任务")}.json`, JSON.stringify(session, null, 2), "application/json;charset=utf-8");
+  downloadText(
+    `${safeFilename(session.title || "对话任务")}.json`,
+    JSON.stringify(session, null, 2),
+    "application/json;charset=utf-8"
+  );
 }
 
 function downloadWorkflowMarkdown() {
   const run = selectedWorkflow.value;
   if (!run) return;
-  downloadText(`${safeFilename(run.workflow_name || "AI工作流任务")}.md`, workflowMarkdown(), "text/markdown;charset=utf-8");
+  downloadText(
+    `${safeFilename(run.workflow_name || "AI工作流任务")}.md`,
+    workflowMarkdown(),
+    "text/markdown;charset=utf-8"
+  );
 }
 
 function downloadWorkflowJson() {
   const run = selectedWorkflow.value;
   if (!run) return;
-  downloadText(`${safeFilename(run.workflow_name || "AI工作流任务")}.json`, JSON.stringify(run, null, 2), "application/json;charset=utf-8");
+  downloadText(
+    `${safeFilename(run.workflow_name || "AI工作流任务")}.json`,
+    JSON.stringify(run, null, 2),
+    "application/json;charset=utf-8"
+  );
 }
 
 async function loadArtifacts(taskType: "chat" | "workflow", taskId: string) {
@@ -608,7 +644,8 @@ watch(
       artifacts.value = [];
       void load();
     }
-  }
+  },
+  { immediate: true }
 );
 </script>
 

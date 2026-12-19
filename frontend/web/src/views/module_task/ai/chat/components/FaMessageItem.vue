@@ -60,6 +60,36 @@
             <span></span>
           </div>
         </div>
+        <div v-if="canRate" class="message-feedback">
+          <ElButton
+            text
+            size="small"
+            class="feedback-button"
+            :class="{ 'is-active': message.feedback === 'up' }"
+            :disabled="message.feedbackPending"
+            aria-label="回答有帮助"
+            title="回答有帮助"
+            @click="handleFeedback('up')"
+          >
+            <FaSvgIcon icon="ri:thumb-up-line" />
+          </ElButton>
+          <ElButton
+            text
+            size="small"
+            class="feedback-button"
+            :class="{ 'is-active': message.feedback === 'down' }"
+            :disabled="message.feedbackPending"
+            aria-label="回答没帮助"
+            title="回答没帮助"
+            @click="handleFeedback('down')"
+          >
+            <FaSvgIcon icon="ri:thumb-down-line" />
+          </ElButton>
+          <span v-if="message.feedbackPending" class="feedback-hint">提交中…</span>
+          <span v-else-if="message.feedback" class="feedback-hint">
+            {{ message.feedback === "up" ? "已赞" : "已踩" }}
+          </span>
+        </div>
       </div>
     </div>
   </div>
@@ -77,6 +107,7 @@ interface Props {
 
 interface Emits {
   (e: "toggle-fold"): void;
+  (e: "feedback", rating: "up" | "down"): void;
 }
 
 const props = defineProps<Props>();
@@ -86,8 +117,20 @@ const userStore = useUserStoreHook();
 
 const userName = computed(() => userStore.basicInfo.name || "用户");
 
+const canRate = computed(
+  () =>
+    props.message.type === "assistant" &&
+    !props.message.loading &&
+    Boolean(props.message.serverId) &&
+    Boolean(props.message.content)
+);
+
 const handleToggleFold = () => {
   emit("toggle-fold");
+};
+
+const handleFeedback = (rating: "up" | "down") => {
+  emit("feedback", rating);
 };
 
 const handleCopy = async () => {
@@ -179,6 +222,34 @@ const formatFileSize = (bytes: number): string => {
       display: flex;
       gap: 8px;
       margin-top: 8px;
+    }
+
+    .message-feedback {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      margin-top: 6px;
+
+      .feedback-button {
+        height: 24px;
+        padding: 0 6px;
+        font-size: 14px;
+        color: var(--el-text-color-secondary);
+
+        &:hover,
+        &.is-active {
+          color: var(--el-color-primary);
+        }
+
+        &.is-active {
+          background: var(--el-color-primary-light-9);
+        }
+      }
+
+      .feedback-hint {
+        font-size: 12px;
+        color: var(--el-text-color-secondary);
+      }
     }
 
     .message-body {

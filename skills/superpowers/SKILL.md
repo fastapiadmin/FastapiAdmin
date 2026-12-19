@@ -21,15 +21,15 @@ description: "Use when the user explicitly requests Superpowers workflows or whe
 
 | 技能 | 适用 |
 |---|---|
-| [`brainstorming`](./skills/brainstorming/SKILL.md) | 需求澄清、方案比较、设计定稿 |
-| [`writing-plans`](./skills/writing-plans/SKILL.md) | 把方案拆成可验证的实施计划 |
-| [`executing-plans`](./skills/executing-plans/SKILL.md) | 按计划小步实施、逐步验证 |
-| [`test-driven-development`](./skills/test-driven-development/SKILL.md) | 先写失败测试，再修改实现 |
-| [`systematic-debugging`](./skills/systematic-debugging/SKILL.md) | 先定位根因，再提出修复 |
-| [`requesting-code-review`](./skills/requesting-code-review/SKILL.md) | 提交前请求多维度审查 |
-| [`receiving-code-review`](./skills/receiving-code-review/SKILL.md) | 逐项处理并验证审查意见 |
-| [`verification-before-completion`](./skills/verification-before-completion/SKILL.md) | 没有最新验证证据，不宣称完成 |
-| [`subagent-driven-development`](./skills/subagent-driven-development/SKILL.md) | 将独立任务拆分并交给子 Agent 验证 |
+| [`brainstorming`](../brainstorming/SKILL.md) | 需求澄清、方案比较、设计定稿 |
+| [`writing-plans`](../writing-plans/SKILL.md) | 把方案拆成可验证的实施计划 |
+| [`executing-plans`](../executing-plans/SKILL.md) | 按计划小步实施、逐步验证 |
+| [`test-driven-development`](../test-driven-development/SKILL.md) | 先写失败测试，再修改实现 |
+| [`systematic-debugging`](../systematic-debugging/SKILL.md) | 先定位根因，再提出修复 |
+| [`requesting-code-review`](../requesting-code-review/SKILL.md) | 提交前请求多维度审查 |
+| [`receiving-code-review`](../receiving-code-review/SKILL.md) | 逐项处理并验证审查意见 |
+| [`verification-before-completion`](../verification-before-completion/SKILL.md) | 没有最新验证证据，不宣称完成 |
+| [`subagent-driven-development`](../subagent-driven-development/SKILL.md) | 将独立任务拆分并交给子 Agent 验证 |
 
 ## 项目化命令
 

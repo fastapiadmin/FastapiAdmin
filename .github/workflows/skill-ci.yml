@@ -3,11 +3,19 @@ name: skill
 on:
   push:
     paths:
-      - "skills/fastapiadmin-dev/**"
+      - "skills/**"
+      - "scripts/validate-skills.mjs"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - ".workbuddy/skills"
       - ".github/workflows/skill-ci.yml"
   pull_request:
     paths:
-      - "skills/fastapiadmin-dev/**"
+      - "skills/**"
+      - "scripts/validate-skills.mjs"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - ".workbuddy/skills"
       - ".github/workflows/skill-ci.yml"
   workflow_dispatch:
 
@@ -20,6 +28,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Skills 目录布局
+        run: node scripts/validate-skills.mjs
       - name: Skill 标准结构
         run: node skills/fastapiadmin-dev/scripts/validate-skill.mjs
       - name: 工程结构与工具自检

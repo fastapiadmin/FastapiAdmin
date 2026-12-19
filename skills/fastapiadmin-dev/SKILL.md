@@ -40,7 +40,7 @@ description: "Use this skill when working inside the FastapiAdmin repository: ba
 | --- | --- | --- |
 | `backend/` | 后端服务（入口 `main.py`，本地端口见 `app/config/setting.py` 的 SERVER_PORT，通常 8001） | FastAPI + SQLAlchemy + Alembic + Redis + uv |
 | `frontend/web/` | 管理后台（pnpm 包，Node >= 20） | Vue3 + Vite + TS + Element Plus + Tailwind4 + Pinia |
-| `frontend/app/` | 小程序/移动端 | uni-app（有独立约定，见 `frontend/app/.agents/skills/wot-ui-*`） |
+| `frontend/app/` | 小程序/移动端 | uni-app（约定见 `references/APP-CONVENTIONS.md`） |
 | `frontend/docs/` | 项目文档站（中英双语 `src/guide` 与 `src/en/guide`） | VitePress |
 | `docker/` | 部署（backend/mysql/nginx/redis） | docker-compose |
 | 根目录 | `README.md`、`CONTRIBUTING.md` | 项目总览、贡献规范与部署说明，做大功能前先读 |
@@ -206,7 +206,8 @@ pnpm build:prod
 - 静态前端托管：`register_frontend`（`app/__init__.py`）检查与挂载必须用同一个 `path_conf.FRONTEND_DIST_DIR`（backend/dist）。曾因检查用 path_conf、挂载硬编码 `frontend/web/dist` 导致 500：`check_dir=False` 时启动不报错，**首次请求才炸**，必须看 loguru 日志（`backend/logs/fastapiadmin.log`）才能定位
 - 模板/脚本里不要用 `{% for %}` + `{% set %}` 累计布尔标志：Jinja2 for 块作用域隔离，循环外读到的仍是初值。用过滤器一次性计算，如 `{% set has_x = columns | selectattr('python_type', 'equalto', 'date') | list | length > 0 %}`（代码生成器 schema.py.jinja2 曾因此漏生成 validator import，生成产物 NameError、后端起不来）
 - 跨端需求（web + 小程序）要同时评估 `frontend/web` 与 `frontend/app` 两套代码，API 层各自维护
-- 小程序侧有自己的 skills（`frontend/app/.agents/skills/`），改小程序 UI 时遵循 wot-ui 约定
+- 移动端 `frontend/app` 的约定见 `references/APP-CONVENTIONS.md`（页面/路由、Alova、Pinia persist、全局反馈、UnoCSS + Wot UI v2）
+- 移动端技能：`alova-api-module`、`global-feedback`、`pinia-store-generator`、`uni-page-generator`、`vue-composable-creator`、`wot-router-usage`（见 `skills/README.md`）
 - 文档站改动记得中英两份（`src/guide/` 与 `src/en/guide/`）
 
 ## 9. 前端产物验证（dist）

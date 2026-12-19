@@ -103,6 +103,8 @@ async def test_chat_non_stream(monkeypatch: pytest.MonkeyPatch) -> None:
     async def ensure(crud, sid): return "s1"
     monkeypatch.setattr(mod, "_ensure_session", ensure)
     class Crud:
+        async def get_by_id(self, sid):
+            return SimpleNamespace(session_data={"mode": "project", "skill_codes": [], "mcp_server_codes": []})
         def __init__(self, *a): self.db = object()
     monkeypatch.setattr(mod, "ChatSessionCRUD", Crud)
     class Agent:
@@ -141,6 +143,8 @@ async def test_chat_non_stream_error(monkeypatch: pytest.MonkeyPatch) -> None:
     async def ensure(crud,sid): return "s"
     monkeypatch.setattr(mod,"_ensure_session",ensure)
     class Crud:
+        async def get_by_id(self, sid):
+            return SimpleNamespace(session_data={"mode": "project", "skill_codes": [], "mcp_server_codes": []})
         def __init__(self,*a): self.db=object()
     monkeypatch.setattr(mod,"ChatSessionCRUD",Crud)
     class Agent:
@@ -166,6 +170,8 @@ async def test_chat_non_stream_success(monkeypatch: pytest.MonkeyPatch) -> None:
     async def ensure(crud,sid): return "s"
     monkeypatch.setattr(mod,"_ensure_session",ensure)
     class Crud:
+        async def get_by_id(self, sid):
+            return SimpleNamespace(session_data={"mode": "project", "skill_codes": [], "mcp_server_codes": []})
         def __init__(self,*a): self.db=object()
     monkeypatch.setattr(mod,"ChatSessionCRUD",Crud)
     class Agent:
@@ -192,6 +198,8 @@ async def test_chat_query_stream_branches(monkeypatch: pytest.MonkeyPatch) -> No
     async def ensure(crud,sid): return "s"
     monkeypatch.setattr(mod,"_ensure_session",ensure)
     class Crud:
+        async def get_by_id(self, sid):
+            return SimpleNamespace(session_data={"mode": "project", "skill_codes": [], "mcp_server_codes": []})
         def __init__(self,*a): self.db=object()
     monkeypatch.setattr(mod,"ChatSessionCRUD",Crud)
     class Agent:
