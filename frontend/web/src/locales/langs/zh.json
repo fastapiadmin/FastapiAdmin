@@ -1,4 +1,11 @@
 {
+  "aiSessionMemory": {
+    "choice": "本次对话不读写长期记忆",
+    "disabled": "长期记忆已关闭",
+    "inherited": "长期记忆：跟随平台和智能体设置",
+    "notice": "这不是无痕模式，仍会保留会话历史、摘要和审计记录。",
+    "unconfirmed": "未能确认长期记忆已关闭，消息未发送。"
+  },
   "httpMsg": {
     "unauthorized": "登录已过期，请重新登录",
     "forbidden": "您没有权限执行此操作",
@@ -320,6 +327,16 @@
     "privacy": "隐私",
     "terms": "条款",
     "aiConfig": {
+      "guide": "选择模型 → 填写接口地址和密钥 → 手动测试。知识库和 MCP 为可选项。",
+      "chat": "对话",
+      "knowledge": "知识库",
+      "mcp": "MCP",
+      "configured": "已配置（未验证）",
+      "missing": "缺失",
+      "unknown": "未知",
+      "untested": "未验证",
+      "testFailed": "测试失败，请检查接口、密钥和模型",
+      "noAccess": "没有模型配置查看权限",
       "title": "配置中心",
       "loading": "加载中...",
       "current": "当前使用",

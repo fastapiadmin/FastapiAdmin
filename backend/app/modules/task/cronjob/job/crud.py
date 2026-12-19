@@ -1,6 +1,8 @@
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_crud import CRUDBase
@@ -21,6 +23,11 @@ class JobCRUD(CRUDBase[JobModel, JobCreateSchema, JobUpdateSchema]):
         - db (AsyncSession): 数据库会话
         """
         super().__init__(model=JobModel, auth=auth, db=db)
+
+    async def status_counts(self, since: datetime, until: datetime) -> dict[int, int]:
+        conditions = await self._build_conditions(created_time=("between", (since, until)))
+        stmt = select(JobModel.status, func.count()).where(*conditions).group_by(JobModel.status)
+        return dict((await self.db.execute(stmt)).tuples().all())
 
     async def get_obj_by_id_crud(self, id: int, preload: list[str | Any] | None = None) -> JobModel | None:
         """获取执行日志详情

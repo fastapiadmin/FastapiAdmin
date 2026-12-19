@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable
@@ -12,18 +13,9 @@ from app.core.base_schema import AuthSchema
 from app.core.database import async_db_session
 from app.core.logger import logger
 
-_SENSITIVE_KEYS = {"api_key", "apikey", "password", "token", "access_token", "refresh_token", "secret"}
 
-
-def _redact(value: Any) -> Any:
-    if isinstance(value, dict):
-        return {
-            key: ("******" if str(key).lower() in _SENSITIVE_KEYS else _redact(item))
-            for key, item in value.items()
-        }
-    if isinstance(value, list):
-        return [_redact(item) for item in value]
-    return value
+def _error_code(error: str | None) -> int:
+    return {"PermissionError": 403, "CancelledError": 499}.get(error, 500 if error else 200)
 
 
 async def write_tool_audit(
@@ -42,12 +34,14 @@ async def write_tool_audit(
 
     user = getattr(auth, "user", None)
     username = str(getattr(user, "username", None) or "unknown")
-    payload = json.dumps(_redact(arguments), ensure_ascii=False)
-    response = json.dumps(_redact(result), ensure_ascii=False, default=str)
-    if len(payload) > 2000:
-        payload = "请求参数过长"
-    if len(response) > 2000:
-        response = "响应内容过长"
+    code = _error_code(error)
+    # 列表工具失败时返回单项错误；正常日志行也可能包含 error 字段。
+    if isinstance(result, list) and len(result) == 1 and isinstance(result[0], dict) and set(result[0]) == {"error"}:
+        result = result[0]
+    if isinstance(result, dict) and result.get("error"):
+        code = 403 if result.get("error_code") == 403 else 500
+    # 参数、结果及异常都可能含模型生成的自由文本，审计只保存状态。
+    outcome = {200: "success", 403: "denied", 499: "cancelled", 500: "failed"}[code]
 
     try:
         async with async_db_session() as session, session.begin():
@@ -56,9 +50,9 @@ async def write_tool_audit(
                     username=username,
                     request_path=f"/ai/tool/{tool_name}",
                     request_method="AI",
-                    request_payload=payload,
-                    response_code=500 if error else 200,
-                    response_json=json.dumps({"error": error} if error else {"result": response}, ensure_ascii=False),
+                    request_payload="{}",
+                    response_code=code,
+                    response_json=json.dumps({"status": outcome}),
                     process_time=f"{elapsed:.2f}s",
                     description=(
                         f"AI 工具调用（{'已确认' if confirmed else '自动'}）：{tool_name}"
@@ -81,14 +75,14 @@ def audit_tool(
         started = time.perf_counter()
         try:
             result = await spec.func(*args, **kwargs)
-        except Exception as exc:
+        except (Exception, asyncio.CancelledError) as exc:
             await write_tool_audit(
                 auth,
                 tool_name=spec.name,
                 arguments={"args": args, "kwargs": kwargs},
                 result=None,
                 elapsed=time.perf_counter() - started,
-                error=f"{type(exc).__name__}: {exc}"[:300],
+                error=type(exc).__name__,
                 session_id=session_id,
             )
             raise
@@ -124,9 +118,9 @@ async def write_approval_audit(
                     username=str(getattr(getattr(auth, "user", None), "username", None) or "unknown"),
                     request_path=f"/ai/approval/{action}",
                     request_method="AI",
-                    request_payload=json.dumps(_redact(arguments), ensure_ascii=False)[:2000],
-                    response_code=500 if error else 200,
-                    response_json=json.dumps({"run_id": run_id, "error": error}, ensure_ascii=False),
+                    request_payload="{}",
+                    response_code=410 if action == "expired" else _error_code(error),
+                    response_json=json.dumps({"run_id": run_id, "status": action}),
                     process_time="0s",
                     description=f"AI 工具审批 {action}: {tool_name} | run={run_id}"[:255],
                     request_ip="ai",

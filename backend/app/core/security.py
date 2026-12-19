@@ -7,7 +7,7 @@ from fastapi import Form, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.security.utils import get_authorization_scheme_param
 
-from app.common.enums import RET
+from app.common.enums import RET, EnvironmentEnum
 from app.config.setting import settings
 from app.core.base_schema import JWTPayloadSchema
 from app.core.exceptions import CustomException
@@ -110,8 +110,16 @@ def _read_pem(value: str, path: str) -> str:
 
 
 def validate_jwt_configuration() -> None:
-    """生产启动校验：要求 RS256 密钥存在，避免静默回退 HS256。"""
+    """生产启动校验：强制 RS256 密钥，或要求显式配置强 SECRET_KEY。"""
     if not settings.JWT_REQUIRE_ASYMMETRIC:
+        if settings.ENVIRONMENT == EnvironmentEnum.PROD:
+            secret = (settings.SECRET_KEY or "").strip()
+            default_secret = type(settings).model_fields["SECRET_KEY"].default
+            if len(secret) < 32 or secret == default_secret:
+                raise RuntimeError(
+                    "生产环境未启用 JWT_REQUIRE_ASYMMETRIC 时必须配置强 SECRET_KEY"
+                    "（至少 32 位、不能使用默认值）；或启用 JWT_REQUIRE_ASYMMETRIC=True 并配置 RS256 密钥"
+                )
         return
     private_key, public_key, _ = _asymmetric_keys()
     if not private_key or not public_key:

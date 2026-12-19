@@ -119,9 +119,10 @@ const loading = ref(true);
 const mapLoadError = ref(false);
 let chart: echarts.ECharts | null = null;
 let resizeObserver: ResizeObserver | null = null;
-let mapsRegistered = false;
 let chinaGeo: any = null;
 let worldGeo: any = null;
+const registeredMaps = new Set<MapMode>();
+let worldMapLoading: Promise<void> | null = null;
 
 type MapMode = "china" | "world";
 const mapMode = ref<MapMode>("china");
@@ -585,7 +586,15 @@ function graticuleData() {
 }
 
 function render() {
-  if (!chartRef.value || !mapsRegistered) return;
+  if (!chartRef.value) return;
+  if (!registeredMaps.has(mapMode.value)) {
+    void ensureMap(mapMode.value)
+      .then(() => {
+        if (chartRef.value) render();
+      })
+      .catch((error) => console.error("[OnlineWorldMap] 地图加载失败:", error));
+    return;
+  }
   if (!chart) {
     chart = echarts.init(chartRef.value);
     chart.on("click", (params: any) => {
@@ -771,22 +780,38 @@ function render() {
   chart.setOption(option, { notMerge: true, lazyUpdate: true });
 }
 
-async function registerMaps() {
-  if (mapsRegistered) return;
-  const [china, world] = await Promise.all([
-    import("@/assets/map/china.json"),
-    import("@/assets/map/world.json"),
-  ]);
+async function ensureChinaMap(): Promise<void> {
+  if (registeredMaps.has("china")) return;
+  const china = await import("@/assets/map/china.json");
   chinaGeo = china.default;
-  worldGeo = world.default;
-  mergeChinaOutlyingIslands(worldGeo, chinaGeo);
   echarts.registerMap("china", chinaGeo);
-  echarts.registerMap("world", worldGeo);
-  mapsRegistered = true;
+  registeredMaps.add("china");
 }
 
-onMounted(async () => {
-  await registerMaps();
+async function ensureWorldMap(): Promise<void> {
+  if (registeredMaps.has("world")) return;
+  if (!worldMapLoading) {
+    worldMapLoading = (async () => {
+      // 全球底图需要中国底图的台湾离岛要素补齐，且只在使用全球视图时加载。
+      await ensureChinaMap();
+      const world = await import("@/assets/map/world.json");
+      worldGeo = world.default;
+      mergeChinaOutlyingIslands(worldGeo, chinaGeo);
+      echarts.registerMap("world", worldGeo);
+      registeredMaps.add("world");
+    })().finally(() => {
+      worldMapLoading = null;
+    });
+  }
+  await worldMapLoading;
+}
+
+async function ensureMap(mode: MapMode): Promise<void> {
+  await ensureChinaMap();
+  if (mode === "world") await ensureWorldMap();
+}
+
+onMounted(() => {
   void loadMapUsers();
   resizeObserver = new ResizeObserver(() => chart?.resize());
   if (chartRef.value) resizeObserver.observe(chartRef.value);

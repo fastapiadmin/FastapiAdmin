@@ -130,10 +130,16 @@
             v-model="item.checked"
             class="knowledge-feedback__item"
           >
-            <ElTag size="small" effect="plain" :type="item.rating === 'up' ? 'success' : 'danger'">
-              {{ item.rating === "up" ? "赞" : "踩" }}
-            </ElTag>
-            <span class="knowledge-feedback__question">{{ item.question }}</span>
+            <span class="knowledge-feedback__content">
+              <ElTag
+                size="small"
+                effect="plain"
+                :type="item.rating === 'up' ? 'success' : 'danger'"
+              >
+                {{ item.rating === "up" ? "赞" : "踩" }}
+              </ElTag>
+              <span class="knowledge-feedback__question">{{ item.question }}</span>
+            </span>
           </ElCheckbox>
         </div>
         <div class="knowledge-eval">
@@ -765,7 +771,7 @@ async function remove(doc: AiKnowledgeDoc) {
   margin-right: 0;
 }
 
-.knowledge-feedback__item :deep(.el-checkbox__label) {
+.knowledge-feedback__content {
   display: flex;
   gap: 6px;
   align-items: center;

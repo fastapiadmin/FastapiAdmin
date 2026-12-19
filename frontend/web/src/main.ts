@@ -36,7 +36,7 @@ document.addEventListener("touchstart", function () {}, { passive: false });
   await initPlugins(app);
   // 等首帧路由（含动态路由注册）就绪再挂载，避免深链先渲染首页
   await router.isReady();
-  // 图标集必须在首帧前就绪，否则刷新时顶部按钮/侧栏图标会短暂或持续空白
+  // 启动时只注册常用图标子集，完整图标集遇到未收录图标时再按需加载
   await initIconifyAsync();
   app.mount("#app");
 })();

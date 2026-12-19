@@ -4,7 +4,9 @@ from collections.abc import Callable, Coroutine
 from typing import Any, TypedDict
 
 from fastapi import BackgroundTasks, Request, Response
+from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.setting import settings
 from app.core.database import async_db_session
@@ -29,6 +31,14 @@ _SENSITIVE_KEYS: set[str] = {
     "authorization",
 }
 _REDACTED = "******"
+_LOG_RESPONSE_MAX_LENGTH = 2000
+
+
+def _truncate_log_response(text: str) -> str:
+    """限制操作日志响应体长度，避免大响应整段写入/读取审计表。"""
+    if len(text) <= _LOG_RESPONSE_MAX_LENGTH:
+        return text
+    return f"{text[:_LOG_RESPONSE_MAX_LENGTH]}…（截断，原长 {len(text)}）"
 
 
 def _redact_sensitive(obj: Any) -> Any:
@@ -60,6 +70,17 @@ async def _write_operation_log_async(log_data: OperationLogRecord) -> None:
 
     try:
         async with async_db_session() as session, session.begin():
+            session.add(OperationLogModel(**log_data))
+    except Exception:
+        logger.exception("操作日志写入失败: path={}", log_data.get("request_path"))
+
+
+async def _write_operation_log_in_session(session: AsyncSession, log_data: OperationLogRecord) -> None:
+    """在当前请求事务内写操作日志（SAVEPOINT 隔离，失败不影响业务事务）。"""
+    from app.modules.system.log.model import OperationLogModel  # 延迟导入：core 导入期不依赖业务层
+
+    try:
+        async with session.begin_nested():
             session.add(OperationLogModel(**log_data))
     except Exception:
         logger.exception("操作日志写入失败: path={}", log_data.get("request_path"))
@@ -125,17 +146,27 @@ class OperationLogRoute(APIRoute):
                     "request_method": request.method,
                     "request_payload": log_payload,
                     "response_code": response.status_code,
-                    "response_json": bytes(response_data).decode(),
+                    "response_json": _truncate_log_response(bytes(response_data).decode()),
                     "process_time": f"{(time.perf_counter() - start):.2f}s",
                     "description": (route.summary or "") if route else "",
                     "request_ip": get_client_ip(request),
                 }
-                # 保留控制器已设置的后台任务，再追加操作日志任务，避免覆盖
-                background_tasks = BackgroundTasks()
-                if response.background is not None:
-                    background_tasks.add_task(response.background)
-                background_tasks.add_task(_write_operation_log_async, log_data)
-                response.background = background_tasks
+                db_session = getattr(request.state, "db_session", None)
+                if (
+                    isinstance(db_session, AsyncSession)
+                    and db_session.in_transaction()
+                    and not isinstance(response, StreamingResponse)
+                ):
+                    # 复用请求事务：与业务同一个 commit，避免第二个连接等锁或日志先于业务提交
+                    await _write_operation_log_in_session(db_session, log_data)
+                else:
+                    # 已无可用请求事务（如显式提前 commit）或流式响应：保留原来的后台任务写法。
+                    # 保留控制器已设置的后台任务，再追加操作日志任务，避免覆盖
+                    background_tasks = BackgroundTasks()
+                    if response.background is not None:
+                        background_tasks.add_task(response.background)
+                    background_tasks.add_task(_write_operation_log_async, log_data)
+                    response.background = background_tasks
             except Exception:
                 logger.warning("操作日志采集异常: {}", request.url.path, exc_info=True)
             return response

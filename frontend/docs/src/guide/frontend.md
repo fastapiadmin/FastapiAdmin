@@ -73,7 +73,7 @@ frontend/web/src/
 ```bash
 cd frontend/web
 pnpm install
-pnpm dev              # 开发服务器（默认 5173）
+pnpm dev              # 开发服务器（端口见 .env 的 VITE_PORT，默认 5180）
 
 # 其他脚本
 pnpm build            # 生产构建

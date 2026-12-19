@@ -253,6 +253,18 @@ async function confirm(item: AiToolPending) {
   }
 }
 
+function startPendingPolling() {
+  if (timer) return;
+  void loadPending();
+  timer = setInterval(loadPending, 30000);
+}
+
+function stopPendingPolling() {
+  if (!timer) return;
+  clearInterval(timer);
+  timer = undefined;
+}
+
 onMounted(() => {
   if (props.embedded) {
     openDrawer();
@@ -262,9 +274,10 @@ onMounted(() => {
   timer = setInterval(loadPending, 30000);
 });
 
-onUnmounted(() => {
-  if (timer) clearInterval(timer);
-});
+// 多标签页用 KeepAlive 缓存，切走后暂停轮询，切回时立即刷新一次。
+onActivated(startPendingPolling);
+onDeactivated(stopPendingPolling);
+onUnmounted(stopPendingPolling);
 </script>
 
 <style lang="scss" scoped>

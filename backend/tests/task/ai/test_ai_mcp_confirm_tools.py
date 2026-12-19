@@ -194,6 +194,8 @@ async def test_confirm_native_rebuilds_mcp_capabilities(monkeypatch) -> None:
 
     monkeypatch.setattr(chat_crud, "ChatSessionCRUD", FakeCrud)
 
+    kit = SimpleNamespace(tool_name_prefix="mcp_demo", include_tools=None, functions={"mcp_demo_write": object()})
+
     class FakeChatService:
         def __init__(self, auth, redis):
             self.auth = auth
@@ -201,15 +203,15 @@ async def test_confirm_native_rebuilds_mcp_capabilities(monkeypatch) -> None:
 
         async def _prepare_chat(self, crud, session_id, **kwargs):
             calls["prepare"] = (session_id, kwargs)
-            return "project", {"tool_keys": ["allowed_tool"]}, {
+            return "project", {"code": "expert", "tool_keys": ["allowed_tool"]}, {
                 "skills": "SKILLS",
                 "mcp_tools": ["MCP_TOOL"],
-                "mcp_toolkits": ["KIT"],
+                "mcp_toolkits": [kit],
                 "tool_hooks": ["HOOK"],
             }
 
-        def _chat_tools(self, enabled, session_id=None, allowed_tools=None):
-            calls["chat_tools"] = (enabled, session_id, allowed_tools)
+        def _chat_tools(self, enabled, session_id=None, allowed_tools=None, agent_code=None):
+            calls["chat_tools"] = (enabled, session_id, allowed_tools, agent_code)
             return ["TOOL"]
 
         async def _close_mcp_toolkits(self, toolkits):
@@ -220,7 +222,8 @@ async def test_confirm_native_rebuilds_mcp_capabilities(monkeypatch) -> None:
     class FakeTeam:
         async def acontinue_run(self, **kwargs):
             calls["continue"] = kwargs
-            return SimpleNamespace(content="继续完成")
+            tool = SimpleNamespace(tool_call_id="call", tool_name="mcp_demo_write", result="ok")
+            return SimpleNamespace(status="COMPLETED", tools=[tool], content="继续完成")
 
     class FakeFactory:
         def create_agent(self, **kwargs):
@@ -244,7 +247,8 @@ async def test_confirm_native_rebuilds_mcp_capabilities(monkeypatch) -> None:
     payload = {
         "session_id": "s1",
         "run_id": "run-1",
-        "requirements": [{"tool_execution": {"tool_name": "mcp_demo_write"}}],
+        "tool_name": "mcp_demo_write",
+        "requirements": [{"tool_execution": {"tool_name": "mcp_demo_write", "tool_call_id": "call"}}],
         "model_config": None,
     }
 
@@ -253,15 +257,15 @@ async def test_confirm_native_rebuilds_mcp_capabilities(monkeypatch) -> None:
     assert result["status"] == "success"
     assert result["result"] == "继续完成"
     assert confirmed == ["confirmed"]
-    assert calls["chat_tools"] == (True, "s1", {"allowed_tool"})
+    assert calls["chat_tools"] == (True, "s1", {"allowed_tool"}, "expert")
     create = calls["create"]
     assert create["tools"] == ["TOOL"]
     assert create["agent_tools"] == ["TOOL", "MCP_TOOL"]
     assert create["agent_skills"] == "SKILLS"
     assert create["agent_tool_hooks"] == ["HOOK"]
     assert create["mode"] == "project"
-    assert create["agent_config"] == {"tool_keys": ["allowed_tool"]}
-    assert calls["closed"] == ["KIT"]
+    assert create["agent_config"] == {"code": "expert", "tool_keys": ["allowed_tool"]}
+    assert calls["closed"] == [kit]
     assert redis.deleted == ["ai:tool-confirm:run-1"]
 
 
@@ -273,7 +277,7 @@ def _pending_row(tool_name: str):
         user_id=1,
         tool_name=tool_name,
         arguments={"x": 1},
-        requirements=[],
+        requirements=[{"tool_execution": {"tool_name": tool_name}}],
         model_config=None,
         session_id="s1",
         status="pending",
@@ -324,6 +328,10 @@ async def _run_confirm_tool(monkeypatch, row):
     monkeypatch.setattr(audit_module, "write_approval_audit", fake_audit)
     monkeypatch.setattr(write_tools, "_confirm_native", fake_confirm)
     auth = SimpleNamespace(user=SimpleNamespace(id=1, is_superuser=True), permissions=[])
+    async def load(user_id):
+        return auth
+
+    monkeypatch.setattr("app.modules.task.ai.management.auth.load_auth_for_user", load)
     try:
         return await write_tools.confirm_tool(auth, FakeRedis(), "run-1"), calls, row
     except Exception as exc:  # noqa: BLE001 - 测试要把异常当结果断言

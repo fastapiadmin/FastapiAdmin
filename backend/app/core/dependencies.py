@@ -22,14 +22,25 @@ from app.core.redis_crud import RedisCURD
 from app.core.security import OAuth2Schema, decode_access_token
 
 
-async def db_getter() -> AsyncGenerator[AsyncSession, None]:
+async def db_getter(request: Request) -> AsyncGenerator[AsyncSession, None]:
     """数据库会话 — 请求级生命周期管理。
 
-    一个 HTTP 请求内所有 SQL 共享同一个事务：要么全成功，要么全失败。
-    读操作也走这个事务（牺牲一点 MVCC 隔离换取读已写一致性）。
+    正常的请求事务在第一个 SQL 执行时自动开始，请求正常结束后提交；
+    发生异常时回滚本轮事务。这样既保留请求级事务，也允许服务在需要时
+    显式 ``commit()`` 释放 SQLite 写锁，然后继续开始下一轮事务。
+    会话同时挂到 request.state，供操作日志等请求级收尾逻辑复用同一事务。
     """
-    async with async_db_session() as session, session.begin():
-        yield session
+    async with async_db_session() as session:
+        request.state.db_session = session
+        try:
+            yield session
+            if session.in_transaction():
+                await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            request.state.db_session = None
 
 
 async def redis_getter(request: Request) -> Redis:
@@ -45,12 +56,17 @@ async def redis_getter(request: Request) -> Redis:
 
 
 async def get_current_user(
-    db: AsyncSession = Depends(db_getter),
     redis: Redis = Depends(redis_getter),
     token: str = Depends(OAuth2Schema),
 ) -> AuthSchema:
-    """获取当前用户"""
-    return await _authenticate(token, db, redis)
+    """获取当前用户。
+
+    认证使用独立的短生命周期数据库会话：请求/慢外部调用（LLM、模型探测等）
+    不应因鉴权查询而全程占用连接池连接，也不应让认证事务跨过业务处理。
+    需要数据库的端点应自行通过 ``Depends(db_getter)`` 获取请求级会话。
+    """
+    async with async_db_session() as db:
+        return await _authenticate(token, db, redis)
 
 
 WS_TOKEN_SUBPROTOCOL = "access_token"

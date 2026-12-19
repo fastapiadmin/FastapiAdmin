@@ -1,6 +1,8 @@
+import asyncio
 import re
 from typing import Any
 
+import httpx
 from agno.agent import Agent
 from agno.guardrails import PIIDetectionGuardrail, PromptInjectionGuardrail
 from agno.models.openai.like import OpenAILike
@@ -8,6 +10,38 @@ from agno.team import Team
 
 from app.config.setting import settings
 from app.core.logger import logger
+
+
+class _ChatClient(httpx.AsyncClient):
+    """每轮 Team 独享；只重发首个 JSON 请求，不重放 Agno 运行或迭代响应流。"""
+
+    def __init__(self) -> None:
+        super().__init__(follow_redirects=False)
+        self._first = True
+        self._response: httpx.Response | None = None
+
+    async def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        first, self._first = self._first, False
+        if first and request.method == "POST" and isinstance(request.stream, httpx.ByteStream):
+            try:
+                response = await super().send(request, **kwargs)
+            except httpx.ConnectTimeout:
+                pass
+            else:
+                if response.status_code not in {429, 500, 502, 503, 504}:
+                    self._response = response
+                    return response
+                await response.aclose()
+            await asyncio.sleep(0.25)
+        self._response = await super().send(request, **kwargs)
+        return self._response
+
+    async def aclose(self) -> None:
+        try:
+            if self._response is not None:
+                await self._response.aclose()
+        finally:
+            await super().aclose()
 
 
 class AgnoFactory:
@@ -107,6 +141,7 @@ class AgnoFactory:
         agent_skills: Any | None = None,
         agent_tools: list[Any] | None = None,
         agent_tool_hooks: list[Any] | None = None,
+        chat_retry: bool | None = None,
     ) -> Team:
         """创建带 Agent 的 Team 实例。
 
@@ -118,6 +153,7 @@ class AgnoFactory:
         - model_config (dict | None): 运行时模型配置，覆盖系统默认。
             支持字段：base_url, api_key, model_id, temperature。
         - tools (list[Any] | None): 需要注入给 Agent 的工具（**只读工具**，由调用方按开关决定）。
+        - chat_retry: 普通聊天 True、审批续跑 False，其他调用保持 SDK 原行为。
 
         返回:
         - Team: 配置好的 Team。
@@ -160,6 +196,15 @@ class AgnoFactory:
             instructions.insert(0, custom_instructions)
         if mode and mode in self.MODE_INSTRUCTIONS:
             instructions.append(self.MODE_INSTRUCTIONS[mode])
+
+        if chat_retry is not None:
+            # Agno 3.3.3 Team、成员及模型默认不重试；SDK 则默认重试两次。
+            model.max_retries = 0
+            if reasoning := team_kwargs.get("reasoning_model"):
+                # 推理先于主请求，无法证明后续请求无副作用。
+                reasoning.max_retries = 0
+            elif chat_retry:
+                model.http_client = _ChatClient()
 
         # 创建 Team
         fastapiadmin_team = Team(

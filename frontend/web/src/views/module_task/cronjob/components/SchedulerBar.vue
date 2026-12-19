@@ -160,14 +160,23 @@ async function handleRefresh() {
 
 let statusTimer: number | undefined;
 
-onMounted(() => {
+function startStatusPolling() {
+  if (statusTimer) return;
   void loadStatus();
   statusTimer = window.setInterval(loadStatus, 30000);
-});
+}
 
-onUnmounted(() => {
-  if (statusTimer) window.clearInterval(statusTimer);
-});
+function stopStatusPolling() {
+  if (!statusTimer) return;
+  window.clearInterval(statusTimer);
+  statusTimer = undefined;
+}
+
+onMounted(startStatusPolling);
+// 多标签页用 KeepAlive 缓存，切走后暂停轮询，切回时立即刷新一次。
+onActivated(startStatusPolling);
+onDeactivated(stopStatusPolling);
+onUnmounted(stopStatusPolling);
 </script>
 
 <style scoped lang="scss">

@@ -86,6 +86,7 @@ def setup_logger() -> None:
         "websockets",
         "sqlalchemy",
         "aiomysql",
+        "aiosqlite",
         "tzlocal",
         # OpenAI/HTTP 客户端的 DEBUG 会打印请求头（含 Authorization），必须压到 WARNING
         "openai",

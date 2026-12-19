@@ -8,6 +8,7 @@ from redis.asyncio import Redis
 
 from app.common.response import ResponseSchema, SuccessResponse
 from app.core.base_schema import AuthSchema
+from app.core.concurrency import AI_CHAT_CONCURRENCY
 from app.core.dependencies import AuthPermission, redis_getter
 from app.core.router_class import OperationLogRoute
 
@@ -18,10 +19,20 @@ from .schema import (
     AiModelProbeSchema,
     AiModelTestResultSchema,
     AiModelTestSchema,
+    AiReadinessSchema,
 )
 from .service import AiModelConfigService, probe_available_models, probe_model_connection
 
 router = APIRouter(route_class=OperationLogRoute)
+
+
+@router.get("/readiness", summary="获取本地 AI 配置状态", response_model=ResponseSchema[AiReadinessSchema])
+async def ai_readiness_controller(
+    redis: Annotated[Redis, Depends(redis_getter)],
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+) -> JSONResponse:
+    result = await AiModelConfigService(auth, redis).readiness()
+    return SuccessResponse(data=result.model_dump(), msg="获取本地 AI 配置状态成功")
 
 
 @router.get("/model", summary="获取 AI 模型配置列表", response_model=ResponseSchema[AiModelConfigListResponse])
@@ -86,6 +97,7 @@ async def activate_model_config_controller(
 )
 async def list_available_models_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     data: Annotated[AiModelProbeSchema, Body(description="接口地址与密钥")],
 ) -> JSONResponse:
     result = await probe_available_models(data.base_url, data.api_key)
@@ -99,6 +111,7 @@ async def list_available_models_controller(
 )
 async def test_model_connection_controller(
     auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:update"]))],
+    _concurrency: AI_CHAT_CONCURRENCY,
     data: Annotated[AiModelTestSchema, Body(description="接口地址、密钥与模型 ID")],
 ) -> JSONResponse:
     result = await probe_model_connection(data.base_url, data.api_key, data.model_id)

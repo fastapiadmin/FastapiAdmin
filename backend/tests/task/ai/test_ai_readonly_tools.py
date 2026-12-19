@@ -52,9 +52,17 @@ class _FakeRedis:
         return None
 
 
+@pytest.fixture(autouse=True)
+def current_identity(monkeypatch):
+    async def load(user_id):
+        return SimpleNamespace(user=SimpleNamespace(id=user_id, is_superuser=True), permissions=[])
+
+    monkeypatch.setattr("app.modules.task.ai.management.auth.load_auth_for_user", load)
+
+
 def _authorized_tools(redis=None):
     auth = SimpleNamespace(
-        user=SimpleNamespace(is_superuser=False),
+        user=SimpleNamespace(id=7, is_superuser=False),
         permissions=[
             "module_monitor:server:query",
             "module_monitor:cache:query",
@@ -90,6 +98,7 @@ def test_tool_list_is_readonly_and_has_no_injected_params() -> None:
         "list_online_users",
         "search_knowledge",
         "redis_keys",
+        "query_metric",
     ]
     forbidden = {"auth", "self", "cls", "redis", "db"}
     expected_permissions = {
@@ -107,6 +116,7 @@ def test_tool_list_is_readonly_and_has_no_injected_params() -> None:
         "list_online_users": "module_monitor:online:query",
         "search_knowledge": "module_task:ai:chat:query",
         "redis_keys": "module_monitor:cache:query",
+        "query_metric": "module_task:ai:chat:query",
     }
     for tool in tools:
         assert tool.description.strip()
@@ -136,30 +146,17 @@ async def test_server_status_error_is_converted(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(registry_module.ServerService, "get_server_monitor_info", staticmethod(_boom))
     tools = {tool.name: tool for tool in _authorized_tools()}  # type: ignore[arg-type]
     result = await tools["server_status"].func()
-    assert "error" in result and "psutil broken" in result["error"]
+    assert "error" in result and "psutil broken" not in result["error"]
 
 
 async def test_cron_jobs_returns_compact_rows(monkeypatch: pytest.MonkeyPatch) -> None:
-    class _FakeResult:
-        def scalars(self) -> "_FakeResult":
-            return self
+    from contextlib import nullcontext
+    from unittest.mock import AsyncMock, Mock
 
-        def all(self) -> list[SimpleNamespace]:
-            return [
-                SimpleNamespace(job_name="sync", trigger_type="cron", next_run_time="2026-01-01 00:00", status=0),
-            ]
-
-    class _FakeSession:
-        async def execute(self, stmt: Any) -> _FakeResult:
-            return _FakeResult()
-
-        async def __aenter__(self) -> "_FakeSession":
-            return self
-
-        async def __aexit__(self, *args: Any) -> bool:
-            return False
-
-    monkeypatch.setattr(registry_module, "async_db_session", lambda: _FakeSession())
+    row = SimpleNamespace(job_name="sync", trigger_type="cron", next_run_time="2026-01-01 00:00", status=0)
+    page = AsyncMock(return_value=SimpleNamespace(items=[row]))
+    monkeypatch.setattr(registry_module, "JobService", Mock(return_value=SimpleNamespace(get_job_log_page=page)))
+    monkeypatch.setattr(registry_module, "async_db_session", nullcontext)
     tools = {tool.name: tool for tool in _authorized_tools()}  # type: ignore[arg-type]
     rows = await tools["cron_jobs"].func(limit=5)
     assert rows == [{"job_name": "sync", "trigger_type": "cron", "next_run_time": "2026-01-01 00:00", "status": 0}]
@@ -210,7 +207,7 @@ def test_chat_service_tools_switch_off_keeps_behavior() -> None:
     setattr(service, "redis", None)
     assert service._chat_tools(False) == []
     enabled = service._chat_tools(True)
-    assert len(enabled) == 19
+    assert len(enabled) == 20
     assert all(callable(item) or hasattr(item, "requires_confirmation") for item in enabled)
 
 
@@ -242,7 +239,7 @@ def test_readonly_tools_require_matching_permissions() -> None:
     auth = SimpleNamespace(user=SimpleNamespace(is_superuser=False), permissions=["module_monitor:server:query"])
     assert [tool.name for tool in build_readonly_tools(auth, None)] == ["server_status"]
     superuser = SimpleNamespace(user=SimpleNamespace(is_superuser=True), permissions=[])
-    assert len(build_readonly_tools(superuser, None)) == 14
+    assert len(build_readonly_tools(superuser, None)) == 15
 
 
 async def test_audit_wrapper_records_result(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -270,3 +267,30 @@ async def test_audit_wrapper_records_result(monkeypatch: pytest.MonkeyPatch) -> 
     assert captured["result"] == 2
     assert captured["error"] is None
     assert captured["session_id"] == "session-1"
+
+
+async def test_metric_audit_codes(monkeypatch):
+    from contextlib import nullcontext
+
+    from app.modules.task.ai.tools import audit
+
+    codes = []
+    session = SimpleNamespace(begin=nullcontext, add=lambda row: codes.append(row.response_code))
+    monkeypatch.setattr(audit, "async_db_session", lambda: nullcontext(session))
+    monkeypatch.setattr(registry_module, "async_db_session", nullcontext)
+    auth = SimpleNamespace(user=SimpleNamespace(id=1, is_superuser=False), permissions=["module_task:ai:chat:query", "module_monitor:online:query"])
+    current = SimpleNamespace(user=auth.user, permissions=auth.permissions.copy())
+
+    async def load(user_id):
+        return current
+
+    monkeypatch.setattr("app.modules.task.ai.management.auth.load_auth_for_user", load)
+    spec = next(s for s in build_readonly_tools(auth, None) if s.name == "query_metric")
+    tool = audit.audit_tool(spec, auth)
+    await tool()
+    current.permissions.remove("module_monitor:online:query")
+    assert "error" in await tool("login_overview")
+    current.permissions.append("module_monitor:online:query")
+    result = await tool("login_overview")
+    assert codes == [200, 403, 500]
+    assert "Redis" not in result["error"]

@@ -186,24 +186,21 @@ async function sendMessage() {
   messages.value.push(aiMsg)
   scrollToBottom()
 
-  try {
-    await streamChat.sendMessage({ message: text, session_id: String(sid) }, {
-      onChunk: (chunk) => {
-        aiMsg.content += chunk
-        scrollToBottom()
-      },
-      onDone: () => {
-        if (!aiMsg.content)
-          aiMsg.content = t('chat.noReply')
-      },
-      onError: (err) => {
-        aiMsg.content = err || t('chat.requestFailed')
-      },
-    })
-  }
-  finally {
-    streaming.value = false
-  }
+  // isStreaming 只由 useAiChat 在 [DONE]/[STOPPED]/错误/断线时维护；
+  // sendMessage() 在“发送完成”后就返回，这里不能提前把它清掉。
+  await streamChat.sendMessage({ message: text, session_id: String(sid) }, {
+    onChunk: (chunk) => {
+      aiMsg.content += chunk
+      scrollToBottom()
+    },
+    onDone: () => {
+      if (!aiMsg.content)
+        aiMsg.content = t('chat.noReply')
+    },
+    onError: (err) => {
+      aiMsg.content = err || t('chat.requestFailed')
+    },
+  })
 }
 
 /** 停止当前生成 */

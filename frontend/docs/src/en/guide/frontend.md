@@ -73,7 +73,7 @@ Only variables prefixed with `VITE_` are injected into frontend code:
 ```bash
 cd frontend/web
 pnpm install
-pnpm dev              # Dev server (default 5173)
+pnpm dev              # Dev server (port from VITE_PORT in .env, default 5180)
 
 # Other scripts
 pnpm build            # Production build

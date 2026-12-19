@@ -13,7 +13,8 @@
       </div>
     </div>
 
-    <div v-if="loading" class="ai-settings-loading">
+    <ElText v-if="!canRead">{{ $t("common.aiConfig.noAccess") }}</ElText>
+    <div v-else-if="loading" class="ai-settings-loading">
       <ElIcon class="is-loading"><Loading /></ElIcon>
       <span>{{ $t("common.aiConfig.loading") }}</span>
     </div>
@@ -28,10 +29,19 @@
                 <ElText strong>{{ activeModelName }}</ElText>
               </ElSpace>
             </ElCol>
-            <ElCol :span="12" class="text-right">
+            <ElCol v-if="canEdit" :span="12" class="text-right">
               <ElButton type="primary" :icon="Plus" @click="startCreate">添加模型</ElButton>
             </ElCol>
           </ElRow>
+          <ElSpace wrap>
+            <ElText v-for="key in capabilities" :key="key" size="small">
+              {{ $t(`common.aiConfig.${key}`) }}:
+              {{ $t(`common.aiConfig.${readiness?.[key] ?? "unknown"}`) }}
+            </ElText>
+          </ElSpace>
+          <div v-if="canEdit">
+            <ElText type="info" size="small">{{ $t("common.aiConfig.guide") }}</ElText>
+          </div>
         </ElCard>
 
         <ElScrollbar v-if="items.length" class="ai-list-scroll w-full">
@@ -67,7 +77,7 @@
                     {{ providerLabel(item) }} · {{ item.model_id }}
                   </ElText>
                 </ElCol>
-                <ElCol :span="4" class="ai-model-col">
+                <ElCol v-if="canEdit" :span="4" class="ai-model-col">
                   <ElSpace :size="2" :wrap="false">
                     <ElButton
                       class="ai-model-action ai-model-action--edit"
@@ -99,17 +109,19 @@
         </ElScrollbar>
 
         <ElEmpty v-else class="ai-list-empty-state w-full" description="还没有模型配置">
-          <ElButton type="primary" :icon="Plus" @click="startCreate">添加模型</ElButton>
+          <ElButton v-if="canEdit" type="primary" :icon="Plus" @click="startCreate"
+            >添加模型</ElButton
+          >
         </ElEmpty>
 
         <div ref="addFormSlot" class="ai-form-slot w-full" />
 
-        <ElRow v-if="activeId" justify="end">
+        <ElRow v-if="activeId && canEdit" justify="end">
           <ElButton text @click="handleUseDefault">恢复系统默认</ElButton>
         </ElRow>
       </div>
 
-      <Teleport v-if="formTarget" :to="formTarget">
+      <Teleport v-if="canEdit && formTarget" :to="formTarget">
         <ElCard
           shadow="never"
           class="ai-inline-form-card"
@@ -245,6 +257,12 @@
             </ElForm>
 
             <ElRow justify="end" :gutter="8" class="ai-form-actions">
+              <ElText role="status" size="small">{{
+                testResult || $t("common.aiConfig.untested")
+              }}</ElText>
+              <ElButton :loading="testing" @click="testConnection">{{
+                $t("common.aiConfig.testConnection")
+              }}</ElButton>
               <ElButton @click="backToList">取消</ElButton>
               <ElButton type="primary" :loading="saving" @click="handleSave">
                 <FaSvgIcon icon="ri:check-line" class="mr-1" />
@@ -267,11 +285,23 @@ import AiChatAPI, {
   type AiModelConfigItem,
   type AiModelConfigList,
   type AiModelOption,
+  type AiReadiness,
 } from "@/api/module_task/ai/chat";
+import { useAuth } from "@/hooks/core/useAuth";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
+const { hasAuth } = useAuth();
+const canRead = computed(() => hasAuth(["module_task:ai:chat:query", "module_task:ai:run:query"]));
+const canEdit = computed(() => canRead.value && hasAuth("module_task:ai:chat:update"));
+const capabilities = ["chat", "knowledge", "mcp"] as const;
+const readiness = ref<AiReadiness>();
+const testing = ref(false);
+const testResult = ref("");
+let revision = 0;
+let listRevision = 0;
+let readinessRevision = 0;
 
 const emit = defineEmits<{
   (e: "changed"): void;
@@ -328,6 +358,49 @@ const form = reactive<AiModelConfigItem>({
 
 const probingModels = ref(false);
 const availableModels = ref<AiModelOption[]>([]);
+
+function invalidateTest() {
+  revision++;
+  testing.value = false;
+  probingModels.value = false;
+  testResult.value = "";
+}
+watch([form, providerKey, activeId, canEdit], invalidateTest, { flush: "sync" });
+
+async function testConnection() {
+  if (!canEdit.value || testing.value) return;
+  const { base_url, api_key, model_id } = form;
+  if (!base_url.trim() || !api_key.trim() || !model_id.trim()) {
+    ElMessage.warning(t("common.aiConfig.needAll"));
+    return;
+  }
+  const current = revision;
+  testing.value = true;
+  testResult.value = "";
+  try {
+    const { data } = await AiChatAPI.testModelConnection({ base_url, api_key, model_id });
+    if (current !== revision) return;
+    testResult.value =
+      data.code === 0 && data.data?.ok
+        ? t("common.aiConfig.connected", { ms: data.data.latency_ms })
+        : t("common.aiConfig.testFailed");
+  } catch {
+    if (current === revision) testResult.value = t("common.aiConfig.testFailed");
+  } finally {
+    if (current === revision) testing.value = false;
+  }
+}
+
+async function refreshReadiness() {
+  const current = ++readinessRevision;
+  readiness.value = undefined;
+  try {
+    const { data } = await AiChatAPI.getReadiness();
+    if (current === readinessRevision && data.code === 0) readiness.value = data.data;
+  } catch {
+    // 状态不可读时保持未知，不阻断模型配置。
+  }
+}
 
 const PROVIDERS = [
   {
@@ -420,18 +493,22 @@ function isFormDirty(): boolean {
 }
 
 const loadList = async () => {
+  if (!canRead.value) return;
+  const current = ++listRevision;
+  void refreshReadiness();
   loading.value = true;
   try {
     const res = await AiChatAPI.getModelConfig();
+    if (current !== listRevision) return;
     if (res.data?.code === 0 && res.data.data) {
       const data: AiModelConfigList = res.data.data;
       items.value = data.items || [];
       activeId.value = data.active_id;
     }
   } catch {
-    ElMessage.error(t("common.aiConfig.loadFailed"));
+    if (current === listRevision) ElMessage.error(t("common.aiConfig.loadFailed"));
   } finally {
-    loading.value = false;
+    if (current === listRevision) loading.value = false;
   }
 };
 
@@ -511,6 +588,8 @@ const handleProviderChange = (key: string): void => {
 };
 
 async function fetchAvailableModels() {
+  if (!canEdit.value || probingModels.value) return;
+  const current = revision;
   if (!form.base_url || !form.api_key) {
     ElMessage.warning(t("common.aiConfig.needBase"));
     return;
@@ -521,6 +600,7 @@ async function fetchAvailableModels() {
       base_url: form.base_url,
       api_key: form.api_key,
     });
+    if (current !== revision) return;
     availableModels.value = res.data.data || [];
     if (!form.model_id && availableModels.value.length) {
       form.model_id = availableModels.value[0]!.id;
@@ -534,7 +614,7 @@ async function fetchAvailableModels() {
   } catch {
     // 统一错误提示由 http 层处理
   } finally {
-    probingModels.value = false;
+    if (current === revision) probingModels.value = false;
   }
 }
 
@@ -581,11 +661,12 @@ const handleSave = async () => {
 };
 
 const handleActivate = async (item: AiModelConfigItem) => {
-  if (item.id === activeId.value) return;
+  if (!canEdit.value || item.id === activeId.value) return;
   try {
     const res = await AiChatAPI.activateModelConfig(item.id);
     if (res.data?.code === 0) {
       activeId.value = item.id;
+      void refreshReadiness();
       emit("changed");
     } else {
       ElMessage.error(res.data?.msg || t("common.aiConfig.switchFailed"));
@@ -600,6 +681,7 @@ const handleUseDefault = async () => {
     const res = await AiChatAPI.activateModelConfig("");
     if (res.data?.code === 0) {
       activeId.value = null;
+      void refreshReadiness();
       emit("changed");
       ElMessage.success(t("common.aiConfig.restore"));
     } else {
@@ -665,18 +747,26 @@ function handleBeforeClose(done: () => void): void {
 
 defineExpose({ confirmDiscard });
 
-watch(drawerVisible, (visible) => {
-  if (!visible) {
-    resetForm();
-    formTarget.value = null;
-    view.value = "list";
-  }
-});
-
-onMounted(async () => {
-  await loadList();
-  if (!items.value.length) startCreate();
-});
+watch(
+  () => (props.embedded || drawerVisible.value) && canRead.value,
+  async (visible, _, onCleanup) => {
+    if (!visible) return;
+    let closed = false;
+    onCleanup(() => {
+      closed = true;
+      listRevision++;
+      readinessRevision++;
+      invalidateTest();
+      resetForm();
+      formTarget.value = null;
+      view.value = "list";
+      items.value = [];
+    });
+    await loadList();
+    if (!closed && canEdit.value && !items.value.length) startCreate();
+  },
+  { immediate: true }
+);
 </script>
 
 <style scoped lang="scss">

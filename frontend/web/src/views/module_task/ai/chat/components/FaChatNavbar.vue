@@ -6,16 +6,8 @@
         :aria-label="props.isSidebarCollapsed ? '展开侧栏' : '折叠侧栏'"
         @click="toggleSidebar"
       >
-        <FaSvgIcon
-          v-if="!props.isSidebarCollapsed"
-          :icon="resolveIconForFaSvgIcon('layout_leftbar_close_line')"
-          class="size-6"
-        />
-        <FaSvgIcon
-          v-else
-          :icon="resolveIconForFaSvgIcon('layout_leftbar_open_line')"
-          class="size-6"
-        />
+        <FaSvgIcon v-if="!props.isSidebarCollapsed" icon="ri:sidebar-fold-line" class="size-6" />
+        <FaSvgIcon v-else icon="ri:sidebar-unfold-line" class="size-6" />
       </button>
     </div>
 
@@ -40,7 +32,6 @@
 
 <script setup lang="ts">
 import { Plus } from "@element-plus/icons-vue";
-import { resolveIconForFaSvgIcon } from "@utils";
 import type { SessionMetrics } from "../types";
 
 interface Props {

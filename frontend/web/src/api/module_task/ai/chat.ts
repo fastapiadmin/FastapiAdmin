@@ -1,4 +1,5 @@
 import { request } from "@utils";
+import type { ExtendedRequestConfig } from "@/utils/http";
 
 const API_PATH = "/task/ai/chat";
 
@@ -18,7 +19,7 @@ export const AiChatAPI = {
     });
   },
 
-  createSession(body: { title: string }) {
+  createSession(body: { title: string; disable_memory?: boolean }) {
     return request<ApiResponse<ChatSession>>({
       url: `${API_PATH}/create`,
       method: "post",
@@ -413,6 +414,13 @@ export const AiChatAPI = {
   },
 
   // ============ AI 模型配置 ============ //
+  getReadiness() {
+    return request<ApiResponse<AiReadiness>>({
+      url: `${API_PATH}/readiness`,
+      method: "get",
+    });
+  },
+
   getModelConfig() {
     return request<ApiResponse<AiModelConfigList>>({
       url: `${API_PATH}/model`,
@@ -461,10 +469,21 @@ export const AiChatAPI = {
 
   /** 测试接口连通性（按填写中的参数探测，不落库） */
   testModelConnection(body: { base_url: string; api_key: string; model_id: string }) {
-    return request<ApiResponse<AiModelTestResult>>({
+    const config: ExtendedRequestConfig = {
       url: `${API_PATH}/model/test`,
       method: "post",
+      showErrorMessage: false,
       data: body,
+    };
+    return request<ApiResponse<AiModelTestResult>>(config);
+  },
+
+  /** 在系统工单里确认或拒绝 AI 待确认项 */
+  decideHitlTicket(ticketId: number, approved: boolean) {
+    return request<ApiResponse<{ status?: string; tool_name?: string }>>({
+      url: `${API_PATH}/hitl/tickets/${ticketId}/decision`,
+      method: "post",
+      data: { approved },
     });
   },
 };
@@ -473,6 +492,8 @@ export interface AiModelOption {
   id: string;
   owned_by?: string | null;
 }
+
+export type AiReadiness = Record<"chat" | "knowledge" | "mcp", "configured" | "missing" | "unknown">;
 
 export interface AiModelTestResult {
   ok: boolean;
@@ -527,6 +548,7 @@ export interface AiTaskArtifact {
 }
 
 export interface ChatSession {
+  disable_memory?: boolean;
   session_id: string;
   agent_id: string | null;
   team_id: string | null;
@@ -590,6 +612,7 @@ export interface SessionMetrics {
 }
 
 export interface ChatSessionDetail {
+  disable_memory?: boolean;
   mode?: "project" | "ops" | "automation";
   skill_codes?: string[];
   mcp_server_codes?: string[];

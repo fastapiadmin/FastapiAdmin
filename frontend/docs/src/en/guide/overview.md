@@ -61,11 +61,11 @@ FastapiAdmin/
 |------|------------|
 | Backend Framework | FastAPI / Uvicorn / Pydantic 2.0 / Alembic |
 | ORM | SQLAlchemy 2.0 |
-| Scheduled Tasks | APScheduler |
+| Scheduled Tasks | DBOS |
 | Auth | PyJWT |
 | Frontend Framework | Vue3 / Vite / Pinia / TypeScript |
 | Web UI | Element Plus |
-| Mobile | UniApp / Wot Design Uni |
+| Mobile | UniApp / Wot UI |
 | Database | MySQL / PostgreSQL / SQLite |
 | Cache | Redis |
 | Deployment | Docker / Nginx / Docker Compose |

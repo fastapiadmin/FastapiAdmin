@@ -2,7 +2,7 @@
 layout: doc
 outline: "deep"
 title: FastApp 移动端开发指南
-description: FastApp 移动端开发指南,基于 UniApp + Vue3 + Wot Design Uni 实现 H5、微信小程序、Android/iOS App 三端统一开发,涵盖环境配置、组件使用、API 接入与发布流程。
+description: FastApp 移动端开发指南,基于 UniApp + Vue3 + Wot UI 实现 H5、微信小程序、Android/iOS App 三端统一开发,涵盖环境配置、组件使用、API 接入与发布流程。
 ---
 # FastApp 移动端开发指南
 
@@ -33,94 +33,41 @@ description: FastApp 移动端开发指南,基于 UniApp + Vue3 + Wot Design Uni
 | 技术 | 版本 | 说明 |
 |------|------|------|
 | Uni App | 3.0.0+ | 跨平台移动端开发框架 |
-| Vue3 | 3.5.22+ | 前端框架（Composition API） |
-| TypeScript | 5.9.2+ | 类型系统 |
-| Vite | 6.0+ | 构建工具 |
-| Pinia | 2.1+ | 状态管理 |
-| Wot Design Uni | 1.9.1+ | UI 组件库 |
-| UnoCSS | 0.58+ | 原子化 CSS 引擎 |
-| VueUse | 10.7+ | Vue Composition API 工具集合 |
-| @stomp/stompjs | 7.0+ | WebSocket 消息协议库 |
+| Vue3 | 3.4.38+ | 前端框架（Composition API） |
+| TypeScript | 5.5.4+ | 类型系统 |
+| Vite | 5.2.8+ | 构建工具 |
+| Pinia | 2.3.1+ | 状态管理 |
+| Wot UI | 2.2.0+ | UI 组件库 |
+| UnoCSS | 66.0.0+ | 原子化 CSS 引擎 |
+| VueUse | 11.0.3+ | Vue Composition API 工具集合 |
+| Alova | 3.5.1+ | 请求与状态管理 |
 
 ## 📁项目结构
 
 ```
-FastApp/
-├─ public/             # 静态资源
-│  └─ favicon.ico      # 网站图标
-├─ src/                # 源代码
-│  ├─ api/             # API 接口
-│  │  ├─ auth.ts       # 认证相关接口
-│  │  ├─ file.ts       # 文件相关接口
-│  │  └─ user.ts       # 用户相关接口
-│  ├─ components/      # 组件
-│  │  ├─ cu-date-query/ # 日期查询组件
-│  │  ├─ cu-picker/     # 选择器组件
-│  │  ├─ qiun-error/    # 错误提示组件
-│  │  └─ qiun-loading/  # 加载组件
-│  ├─ composables/     # 组合式函数
-│  │  ├─ useNavigationBar.ts # 导航栏管理
-│  │  ├─ useStomp.ts   # WebSocket 管理
-│  │  └─ useTabbar.ts  # 标签栏管理
-│  ├─ constants/       # 常量定义
-│  │  ├─ index.ts      # 常量定义
-│  │  └─ storage.constant.ts # 存储键名
-│  ├─ enums/           # 枚举定义
-│  │  ├─ api-code.enum.ts # API 错误码
-│  │  └─ api-header.enum.ts # API 头部
-│  ├─ layouts/         # 布局组件
-│  │  ├─ default.vue   # 默认布局
-│  │  └─ tabbar.vue    # 标签栏布局
-│  ├─ pages/           # 页面文件
-│  │  ├─ index/        # 首页
-│  │  │  ├─ data.ts     # 数据定义
-│  │  │  ├─ index.vue   # 首页组件
-│  │  │  └─ types.ts    # 类型定义
-│  │  ├─ login/        # 登录页
-│  │  │  └─ index.vue   # 登录组件
-│  │  ├─ mine/         # 个人中心
-│  │  │  ├─ about/      # 关于页面
-│  │  │  ├─ faq/        # FAQ页面
-│  │  │  ├─ feedback/   # 反馈页面
-│  │  │  ├─ profile/    # 个人资料
-│  │  │  ├─ settings/   # 设置页面
-│  │  │  └─ index.vue   # 个人中心组件
-│  │  └─ work/         # 工作台
-│  │     ├─ data.ts     # 数据定义
-│  │     ├─ index.vue   # 工作台组件
-│  │     └─ types.ts    # 类型定义
-│  ├─ router/          # 路由配置
-│  │  └─ index.ts      # 路由配置文件
-│  ├─ static/          # 静态资源
-│  │  ├─ icons/        # 图标
-│  │  ├─ images/       # 图片
-│  │  └─ logo.svg      # Logo
-│  ├─ store/           # 状态管理
-│  │  ├─ modules/      # 模块
-│  │  │  ├─ theme.store.ts # 主题管理
-│  │  │  └─ user.store.ts # 用户管理
-│  │  └─ index.ts      # 状态管理配置
-│  ├─ styles/          # 样式文件
-│  │  └─ index.scss    # 全局样式
-│  ├─ types/           # TypeScript 类型定义
-│  ├─ utils/           # 工具函数
-│  │  ├─ auth.ts       # 认证工具
-│  │  ├─ color.ts      # 颜色工具
-│  │  ├─ index.ts      # 工具函数
-│  │  ├─ request.ts    # 请求工具
-│  │  └─ storage.ts    # 存储工具
-│  ├─ App.vue          # 应用根组件
-│  ├─ main.ts          # 应用入口文件
-│  ├─ manifest.json    # 应用配置文件
-│  ├─ pages.json       # 页面路由配置
-│  └─ theme.json       # 主题配置
-├─ .env.development    # 开发环境配置
-├─ .env.production     # 生产环境配置
-├─ package.json        # 项目依赖
-├─ pages.config.ts     # 页面配置
-├─ tsconfig.json       # TypeScript 配置
-├─ unocss.config.ts    # UnoCSS 配置
-└─ vite.config.ts      # Vite 配置
+frontend/app/
+├─ src/
+│  ├─ api/module_<模块>/        # 按业务划分的 API（module_ai、module_monitor、module_system）
+│  ├─ components/               # 通用组件（GlobalToast、SkeletonPage、fa-puzzle-captcha 等）
+│  ├─ composables/              # useAiChat、useListPage、useTabbarActive、useWxLogin 等
+│  ├─ http/                     # http 实例、拦截器与请求适配
+│  ├─ layouts/                  # default.vue、tabbar.vue
+│  ├─ pages/                    # 主包页面：index、work、mine、login
+│  ├─ subPages/                 # 分包页面：module_ai、module_system、about、setting
+│  ├─ router/index.ts           # 路由与登录守卫
+│  ├─ store/                    # userStore.ts、configStore.ts、themeStore.ts、persist.ts
+│  ├─ locales/                  # i18n 文案
+│  ├─ styles/                   # 全局样式
+│  ├─ types/、utils/            # 公共类型与工具
+│  ├─ pages.json                # 由 definePage 自动生成，勿手改
+│  └─ main.ts、App.vue
+├─ pages.config.ts              # uni-pages 配置
+├─ manifest.config.ts           # manifest 配置入口
+├─ vite.config.ts
+├─ uno.config.ts
+├─ tsconfig.json
+├─ package.json
+└─ scripts/                     # 构建辅助脚本（如 patch-mp-app-json.mjs）
 ```
 
 ## 🔧环境搭建
@@ -198,303 +145,138 @@ pnpm run dev:mp-qq
 
 ### 1. 创建新页面
 
-1. **在 `pages.json` 中添加页面配置**：
+页面路由由 `@uni-helper/vite-plugin-uni-pages` 从页面中的 `definePage(...)` 自动生成到 `src/pages.json`，**不要手改生成的 `src/pages.json`**。主包页面放在 `src/pages/<页面>/index.vue`，业务分包页面放在 `src/subPages/<模块>/<页面>/index.vue`（分包根目录在 `vite.config.ts` 中配置）。
 
-```json
-{
-  "pages": [
-    {
-      "path": "pages/index/index",
-      "style": {
-        "navigationBarTitleText": "首页"
-      }
-    },
-    // 其他页面...
-  ]
-}
+```ts
+// src/pages/about/index.vue
+definePage({
+  name: 'about',
+  style: { navigationBarTitleText: '关于' },
+})
 ```
 
-2. **创建页面文件**：
-
-```
-FastApp/src/pages/
-└─ new-page/
-   ├─ index.vue      # 页面组件
-   ├─ data.ts        # 数据定义（可选）
-   └─ types.ts       # 类型定义（可选）
-```
-
-3. **页面示例**：
-
-```vue
-<template>
-  <view class="page">
-    <view class="title">新页面</view>
-    <view class="content">
-      <text>{{ message }}</text>
-    </view>
-  </view>
-</template>
-
-<script setup lang="ts">
-import { ref } from 'vue';
-
-const message = ref('Hello FastApp!');
-</script>
-
-<style scoped>
-.page {
-  padding: 20rpx;
-}
-
-.title {
-  font-size: 32rpx;
-  font-weight: bold;
-  margin-bottom: 20rpx;
-}
-
-.content {
-  font-size: 28rpx;
-  color: #666;
-}
-</style>
-```
+需要 tabBar 等布局时显式声明 `layout: 'tabbar'`。标题需要国际化时，在页面内调用 `useI18nNavTitle('...')`，不要把文案写进路由配置。新增或修改 `definePage` 后请重启/重新构建开发服务，让 `pages.json` 重新生成。
 
 ### 2. 路由管理
 
-#### 页面跳转
+页面内使用 `@wot-ui/router` 的 `useRouter()`，优先按路由 `name` 跳转：
 
-```typescript
-// 普通跳转
-uni.navigateTo({
-  url: '/pages/new-page/index'
-});
+```ts
+const router = useRouter()
 
-// 带参数跳转
-uni.navigateTo({
-  url: '/pages/new-page/index?id=1&name=test'
-});
-
-// 重定向跳转
-uni.redirectTo({
-  url: '/pages/new-page/index'
-});
-
-// 跳转到 tabBar 页面
-uni.switchTab({
-  url: '/pages/index/index'
-});
-
-// 关闭所有页面，打开新页面
-uni.reLaunch({
-  url: '/pages/new-page/index'
-});
+router.push({ name: 'work-ticket-detail', query: { id: String(id) } }) // 普通页面
+router.pushTab({ name: 'home' })                                      // tabBar 页面
+router.replace({ name: 'login' })                                     // 替换当前页
 ```
 
-#### 接收参数
+路由守卫里的重定向必须显式带 `navType: 'replace'`（见 `src/router/index.ts`）：wot-ui router 会沿用原导航类型（例如 `pushTab`），否则会对非 tabBar 页执行 `switchTab` 而报错。
 
-```typescript
-// 在页面 onLoad 生命周期中接收参数
-import { onLoad } from '@dcloudio/uni-app';
-
-onLoad((options) => {
-  console.log('参数：', options);
-  // options.id, options.name
-});
-```
+`useTabbarActive(route, tabKey, onActive?)` 只在当前页匹配 `route` 的 `onShow` 时执行回调，适合刷新 tab 数据（如切回首页时静默刷新工作台与公告）。
 
 ## 📡API 调用
 
-### 1. 封装的 API 工具
+### 1. 请求层
 
-FastApp 使用封装的 `request.ts` 工具进行 API 调用，支持自动添加认证 token、错误处理等功能。
+移动端统一使用 `src/http` 导出的 Alova 实例 `http`（底层是 `@alova/adapter-uniapp`）：
+
+```ts
+import { http } from '@/http'
+```
+
+- `beforeRequest` 自动注入 `Authorization`；401 的 token 刷新与登录跳转由 http 层统一处理。
+- 响应已由 http 层解包（如 `PageResult<T>`）。
+- 业务错误默认由 http 层统一提示；需要页面自行处理时传 `meta: { silent: true }`。
+
+不要在页面里直接调用 `uni.request`，也不要手动拼 `/api/v1` 前缀。
 
 ### 2. API 接口定义
 
-API 接口定义在 `src/api` 目录下，按模块分类：
+接口文件放在 `src/api/module_<模块>/<功能>.ts` 下，例如 `src/api/module_system/notice.ts`：
 
-```typescript
-// src/api/user.ts 示例
-import request from '../utils/request';
+```ts
+import { http } from '@/http'
 
-export const userApi = {
-  // 获取用户信息
-  getUserInfo: () => {
-    return request({
-      url: '/api/v1/user/info',
-      method: 'GET'
-    });
+export const NoticeAPI = {
+  getPage(params?: Record<string, unknown>) {
+    return http.Get<PageResult<NoticeItem>>('/system/notice/list', params)
   },
-  
-  // 更新用户信息
-  updateUserInfo: (data: any) => {
-    return request({
-      url: '/api/v1/user/update',
-      method: 'POST',
-      data
-    });
-  }
-};
+  markRead(noticeIds?: number[]) {
+    return http.Post('/system/notice/read', noticeIds ? { notice_ids: noticeIds } : {})
+  },
+}
 ```
+
+`src/api` **不在**自动导入范围内，必须显式 `import`。
 
 ### 3. 调用 API
 
-```typescript
-import { userApi } from '../api/user';
+```ts
+import { NoticeAPI } from '@/api/module_system/notice'
 
-// 调用 API
-const getUserInfo = async () => {
-  try {
-    const res = await userApi.getUserInfo();
-    console.log('用户信息：', res.data);
-  } catch (error) {
-    console.error('获取用户信息失败：', error);
-  }
-};
-
-// 调用更新用户信息 API
-const updateUser = async () => {
-  try {
-    const res = await userApi.updateUserInfo({
-      name: '新名字',
-      avatar: '新头像'
-    });
-    console.log('更新成功：', res.data);
-  } catch (error) {
-    console.error('更新失败：', error);
-  }
-};
+const res = await NoticeAPI.getPage({ page_no: 1, page_size: 10 })
 ```
+
+分页列表优先使用 `useListPage`，统一处理分页、loading、刷新与加载更多。
 
 ### 4. WebSocket 实时通信
 
-FastApp 集成了 `@stomp/stompjs` 库，支持 WebSocket 实时通信，通过封装的 `useStomp` 组合式函数可以方便地使用：
+AI 流式对话使用 WebSocket，封装在 `src/composables/useAiChat.ts`，**项目没有使用 STOMP**：
 
-```typescript
-// 使用 WebSocket
-import { useStomp } from '../composables/useStomp';
+```ts
+import { useAiChat } from '@/composables/useAiChat'
 
-const {
-  connect,
-  disconnect,
-  subscribe,
-  send,
-  isConnected
-} = useStomp();
+const streamChat = useAiChat()
 
-// 连接 WebSocket
-const initWebSocket = () => {
-  connect({
-    url: 'ws://localhost:8001/ws',
-    onConnect: () => {
-      console.log('WebSocket 连接成功');
-      // 订阅消息
-      subscribe('/topic/messages', (message) => {
-        console.log('收到消息：', message);
-      });
-    },
-    onError: (error) => {
-      console.error('WebSocket 连接失败：', error);
-    }
-  });
-};
+await streamChat.sendMessage(
+  { message: '你好', session_id: '1' },
+  {
+    onChunk: chunk => { /* 追加到 AI 消息 */ },
+    onDone: () => { /* 收到 [DONE] / [STOPPED] */ },
+    onError: msg => { /* 展示错误 */ },
+  },
+)
 
-// 发送消息
-const sendMessage = () => {
-  if (isConnected.value) {
-    send('/app/message', {
-      content: 'Hello WebSocket!'
-    });
-  }
-};
-
-// 断开连接
-const closeWebSocket = () => {
-  disconnect();
-};
+streamChat.stop()          // 停止本次生成
+onUnload(() => streamChat.close())
 ```
+
+- 地址由 `VITE_APP_WS_ENDPOINT`（未配置时从 `VITE_API_BASE_URL` 推导）加 `/ai/chat/ws?token=...` 组成；小程序不支持自定义 WebSocket subprotocol，因此 token 走 query。
+- 协议：发送 `{"message":"...","session_id":"..."}` 或 `{"action":"stop"}`；接收内容分片、`[DONE]` 与 `[STOPPED]`。
+- `isStreaming` 由 `useAiChat` 在 `[DONE]`、`[STOPPED]`、错误和断线时维护。`sendMessage()` 在“发送完成”后就返回，**不要在页面的 `finally` 里提前把它置为 `false`**，否则停止按钮会立即消失。
 
 ## 🔐认证管理
 
-### 1. 登录流程
+### 1. 登录
 
-```typescript
-import { authApi } from '../api/auth';
-import { useUserStore } from '../store/modules/user.store';
+登录统一走 `useUserStore()`：`login()` 会调用登录接口、保存 access/refresh token 并拉取当前用户信息；成功后只需要跳转。
 
-const userStore = useUserStore();
+```ts
+import { useUserStore } from '@/store/userStore'
 
-const login = async (username: string, password: string) => {
-  try {
-    const res = await authApi.login({
-      username,
-      password
-    });
-    
-    // 保存 token
-    userStore.setToken(res.data.token);
-    
-    // 获取用户信息
-    await userStore.getUserInfo();
-    
-    // 跳转到首页
-    uni.switchTab({ url: '/pages/index/index' });
-  } catch (error) {
-    console.error('登录失败：', error);
-  }
-};
+const userStore = useUserStore()
+await userStore.login({ username, password, captcha_key, captcha })
+uni.reLaunch({ url: '/pages/index/index' })
 ```
 
-### 2. 登出流程
+微信登录请使用 `useWxLogin()` 或 `userStore.wxLogin(...)` / `wxPhoneLogin(...)`，不要在页面里自行保存 token。
 
-```typescript
-import { useUserStore } from '../store/modules/user.store';
+### 2. 退出登录
 
-const userStore = useUserStore();
-
-const logout = () => {
-  // 清除 token 和用户信息
-  userStore.logout();
-  
-  // 跳转到登录页
-  uni.redirectTo({ url: '/pages/login/index' });
-};
+```ts
+await userStore.logout() // 调用注销接口，清理本地登录状态并 reLaunch 到登录页
 ```
 
 ### 3. 权限控制
 
-可以使用全局路由守卫或页面级权限检查来实现权限控制：
-
-```typescript
-// 在页面 onLoad 中检查权限
-import { onLoad } from '@dcloudio/uni-app';
-import { useUserStore } from '../store/modules/user.store';
-
-const userStore = useUserStore();
-
-onLoad(() => {
-  // 检查是否登录
-  if (!userStore.token) {
-    uni.redirectTo({ url: '/pages/login/index' });
-    return;
-  }
-  
-  // 检查用户权限
-  if (!userStore.hasPermission('required_permission')) {
-    uni.showToast({
-      title: '权限不足',
-      icon: 'none'
-    });
-    uni.navigateBack();
-  }
-});
-```
+- 页面访问由 `src/router/index.ts` 的登录守卫加后端接口鉴权控制，前端没有 `hasPermission` 之类的权限助手。
+- 读取令牌使用 `userStore.getAccessToken()` / `getRefreshToken()`；不存在 `userStore.token` 字段。
+- 当前移动端没有按钮级权限指令；如需新增，请以真实的 `UserInfo` 字段与后端返回的权限为依据。
 
 ## 🎨UI 组件
 
-### 1. 使用 Wot Design Uni
+### 1. 使用 Wot UI
 
-FastApp 使用 **Wot Design Uni** 作为 UI 组件库，提供了丰富的移动端组件：
+FastApp 使用 **Wot UI** 作为 UI 组件库，提供了丰富的移动端组件：
 
 ```vue
 <template>
@@ -768,14 +550,11 @@ proxy: {
 项目集成了完善的代码规范工具：
 
 ```bash
-# ESLint 检查并自动修复
-pnpm run lint:eslint
+# ESLint 检查
+pnpm run lint
 
-# Prettier 格式化
-pnpm run lint:prettier
-
-# Stylelint 检查样式
-pnpm run lint:stylelint
+# ESLint 自动修复
+pnpm run lint:fix
 
 # TypeScript 类型检查
 pnpm run type-check
@@ -789,15 +568,16 @@ pnpm run type-check
 - uni-app API（`uni.request`, `uni.navigateTo` 等）
 - Pinia（`defineStore`, `storeToRefs` 等）
 - 路由（`useRouter`, `useRoute` 等）
-- 组件库工具（`useToast`, `useMessage` 等）
+- 组件库工具（`useToast`, `useDialog`, `useNotify` 等）
 - `src/composables` 目录下的组合式函数
 - `src/utils` 目录下的工具函数
-- `src/api` 目录下的 API 函数
+- `src/store` 目录下的 Pinia store
+- 注意：`src/api` 目录下的 API 函数**不会**自动导入，需显式 `import`
 
 ## 📚参考文档
 
 - **Uni App 官方文档**：[https://uniapp.dcloud.io/](https://uniapp.dcloud.io/)
-- **Wot Design Uni 文档**：[https://wot-design-uni.webapp.plus/](https://wot-design-uni.webapp.plus/)
+- **Wot UI 文档**：[https://wot-ui.cn/](https://wot-ui.cn/)
 - **Vue3 官方文档**：[https://cn.vuejs.org/](https://cn.vuejs.org/)
 - **TypeScript 官方文档**：[https://www.typescriptlang.org/](https://www.typescriptlang.org/)
 - **微信小程序开发文档**：[https://developers.weixin.qq.com/miniprogram/dev/framework/](https://developers.weixin.qq.com/miniprogram/dev/framework/)

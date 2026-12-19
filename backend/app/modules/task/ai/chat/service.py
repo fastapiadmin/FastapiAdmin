@@ -10,11 +10,14 @@ from typing import Any
 
 import httpx
 from agno.exceptions import InputCheckError
+from agno.run.base import RunStatus
 from agno.run.team import RunPausedEvent, TeamRunOutput
 from agno.session.team import TeamSession
+from agno.team import Team
 from redis.asyncio import Redis
 
 from app.common.enums import RET, RedisInitKeyConfig
+from app.config.setting import settings
 from app.core.base_schema import AuthSchema, PageResultSchema
 from app.core.exceptions import CustomException
 from app.core.logger import logger
@@ -25,12 +28,14 @@ from app.utils.crypto_util import CryptoUtil
 from .crud import TEAM_ID, ChatSessionCRUD
 from .schema import (
     AiModelConfigSchema,
+    AiReadinessSchema,
     ChatMode,
     ChatQuerySchema,
     ChatSessionCreateSchema,
     ChatSessionOutSchema,
     ChatSessionQueryParam,
     ChatSessionUpdateSchema,
+    ReadinessStatus,
 )
 
 # 导航建议：页面关键词/匹配词 -> 路由
@@ -76,6 +81,7 @@ def _session_to_dict(session: TeamSession | dict[str, Any]) -> dict[str, Any]:
         "workflow_id": getattr(session, "workflow_id", None),
         "user_id": getattr(session, "user_id", None),
         "session_data": getattr(session, "session_data", None),
+        "metadata": getattr(session, "metadata", None),
         "runs": getattr(session, "runs", []),
         "summary": getattr(session, "summary", None),
         "created_at": getattr(session, "created_at", None),
@@ -162,6 +168,18 @@ def _unix_to_datetime(timestamp: int | None) -> str | None:
         return None
 
 
+def _memory_disabled(metadata: Any) -> bool:
+    """旧会话缺字段时继承；异常元数据不能静默恢复记忆。"""
+    if metadata is None:
+        return False
+    if isinstance(metadata, str):
+        try:
+            metadata = json.loads(metadata)
+        except ValueError:
+            return True
+    return not isinstance(metadata, dict) or metadata.get("disable_memory", False) is not False
+
+
 def _format_session_data(session: TeamSession | dict[str, Any], with_messages: bool = True) -> dict[str, Any]:
     """格式化会话数据，补充前端需要的字段。
 
@@ -184,6 +202,7 @@ def _format_session_data(session: TeamSession | dict[str, Any], with_messages: b
     result = {
         **session_dict,
         "session_data": session_data,
+        "disable_memory": _memory_disabled(session_dict.get("metadata")),
         "id": session_dict.get("session_id"),
         "title": session_name or str(session_dict.get("session_id", ""))[:8] or "未命名会话",
         "created_time": _unix_to_datetime(session_dict.get("created_at")),
@@ -216,12 +235,30 @@ async def _ensure_session(crud: ChatSessionCRUD, session_id: str | None) -> str:
     return session.session_id
 
 
+async def _close_chat_client(agent: Any) -> None:
+    for model in (getattr(agent, "model", None), getattr(agent, "reasoning_model", None)):
+        client = getattr(model, "async_client", None)
+        if client is not None:
+            await client.close()
+        elif getattr(model, "http_client", None) is not None:
+            await model.http_client.aclose()
+
+
 class ChatService:
     """聊天会话管理模块服务层"""
 
     def __init__(self, auth: AuthSchema, redis: Any | None = None) -> None:
         self.auth = auth
         self.redis = redis
+        self._stream_run_id: str | None = None
+
+    async def cancel_stream(self) -> None:
+        """先通知 Team 及其成员；取消 asyncio 任务后 Agno 会清除运行注册。"""
+        if run_id := self._stream_run_id:
+            try:
+                await Team.acancel_run(run_id)
+            except Exception:
+                logger.warning("Agno 运行取消通知失败: run_id={}", run_id)
 
     async def _prepare_chat(
         self, crud: ChatSessionCRUD, sid: str, *, mode: ChatMode | None, agent_code: str | None,
@@ -242,6 +279,7 @@ class ChatService:
         skills = list(dict.fromkeys((data.get("skill_codes") or []) if skill_codes is None else skill_codes))
         servers = list(dict.fromkeys((data.get("mcp_server_codes") or []) if mcp_server_codes is None else mcp_server_codes))
         extensions = await self._build_agent_extensions(config, sid, use_tools, servers, skills)
+        extensions["enable_memory"] = False if _memory_disabled(getattr(session, "metadata", None)) else None
         updated = {**data, "mode": selected_mode, "skill_codes": skills, "mcp_server_codes": servers}
         if config:
             updated.update(agent_code=config["code"], agent_name=config["name"])
@@ -281,8 +319,9 @@ class ChatService:
                 mcp_server_codes=query.mcp_server_codes, use_tools=query.use_tools,
             )
             allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
-            tools = self._chat_tools(query.use_tools, session_id=session_id, allowed_tools=allowed_tools)
+            tools = self._chat_tools(query.use_tools, session_id=session_id, allowed_tools=allowed_tools, agent_code=(agent_config or {}).get("code"))
             agent = AgnoFactory().create_agent(
+                chat_retry=True,
                 user_id=self.auth.user.username or "user",
                 team_id=TEAM_ID,
                 session_id=session_id,
@@ -294,6 +333,7 @@ class ChatService:
                 agent_tool_hooks=extensions["tool_hooks"] or None,
                 mode=mode,
                 agent_config=agent_config,
+                enable_memory=extensions.get("enable_memory"),
             )
         except CustomException as exc:
             await self._close_mcp_toolkits(extensions["mcp_toolkits"])
@@ -307,14 +347,20 @@ class ChatService:
 
         logger.info("开始流式生成: session_id={} message={!r}", session_id, message[:80])
         chunk_count = 0
+        run_id = str(uuid.uuid4())
+        self._stream_run_id = run_id
+        stream = None
         try:
-            stream = agent.arun(input=message, stream=True)
+            stream = agent.arun(input=message, stream=True, run_id=run_id)
             if hasattr(stream, "__aiter__"):
                 async for chunk in stream:  # type: ignore[union-attr]
                     if stop_event is not None and stop_event.is_set():
                         logger.info("用户主动停止生成: session_id={}", session_id)
                         return
                     event = str(getattr(chunk, "event", "") or "")
+                    if event in {"TeamRunError", "RunError"}:
+                        yield "抱歉，AI 服务暂时不可用，请稍后重试"
+                        return
                     if isinstance(chunk, RunPausedEvent) or event in {"TeamRunPaused", "RunPaused"}:
                         from app.modules.task.ai.tools.write_tools import save_paused_approval
 
@@ -358,7 +404,7 @@ class ChatService:
                 result: Any = stream
                 if result and getattr(result, "content", None):
                     yield str(result.content)
-        except asyncio.CancelledError:
+        except (asyncio.CancelledError, GeneratorExit):
             logger.info("生成任务被取消: session_id={}", session_id)
             raise
         except InputCheckError:
@@ -370,7 +416,13 @@ class ChatService:
             yield "抱歉，AI 服务暂时不可用，请稍后重试"
             return
         finally:
-            await self._close_mcp_toolkits(extensions["mcp_toolkits"])
+            self._stream_run_id = None
+            try:
+                if hasattr(stream, "aclose"):
+                    await stream.aclose()
+            finally:
+                await _close_chat_client(agent)
+                await self._close_mcp_toolkits(extensions["mcp_toolkits"])
 
         logger.info("流式生成结束: session_id={} chunk_count={}", session_id, chunk_count)
 
@@ -392,6 +444,7 @@ class ChatService:
         enabled: bool,
         session_id: str | None = None,
         allowed_tools: set[str] | None = None,
+        agent_code: str | None = None,
     ) -> list[Any]:
         """按工具权限逐项授权；关闭时不注入任何工具。
 
@@ -406,14 +459,14 @@ class ChatService:
         from app.modules.task.ai.tools.registry import build_readonly_tools
         from app.modules.task.ai.tools.write_tools import build_native_tools
 
-        readonly_specs = build_readonly_tools(self.auth, self.redis)
+        readonly_specs = build_readonly_tools(self.auth, self.redis, agent_code=agent_code)
         if allowed_tools is not None:
             readonly_specs = [spec for spec in readonly_specs if spec.name in allowed_tools]
         readonly = [
             audit_tool(spec, self.auth, session_id=session_id)
             for spec in readonly_specs
         ]
-        native = build_native_tools(self.auth, session_id=session_id)
+        native = build_native_tools(self.auth, session_id=session_id, agent_code=agent_code)
         if allowed_tools is not None:
             native = [tool for tool in native if getattr(tool, "name", None) in allowed_tools]
         return [*readonly, *native]
@@ -496,6 +549,7 @@ class ChatService:
         from agno.tools.mcp import MCPTools
 
         from app.modules.task.ai.tools.audit import write_tool_audit
+        from app.modules.task.ai.tools.registry import current_tool_auth
 
         mcp_by_code = {row.code: row for row in mcp_rows}
         prefixes: set[str] = set()
@@ -531,25 +585,57 @@ class ChatService:
                 function_call: Any,
                 arguments: dict[str, Any],
             ) -> Any:
-                if not any(function_name.startswith(prefix) for prefix in prefixes):
+                if not function_name.startswith("mcp_"):
                     result = function_call(**arguments)
                     return await result if inspect.isawaitable(result) else result
                 started = time.perf_counter()
                 try:
+                    matches = [code for code in mcp_by_code if function_name.startswith(f"mcp_{code}_")]
+                    if len(matches) != 1 or f"mcp_{matches[0]}" not in prefixes:
+                        raise PermissionError("MCP 工具来源不明确")
+                    code = matches[0]
+                    original = function_name.removeprefix(f"mcp_{code}_")
+                    current = await current_tool_auth(self.auth.user.id, "module_task:ai:chat:query")
+                    if config.get("code"):
+                        latest_config = await ChatService(current, self.redis)._load_agent_config(config["code"])
+                        if not latest_config or (code not in (extra_mcp_codes or []) and code not in (latest_config.get("mcp_server_codes") or [])):
+                            raise PermissionError("智能体未授权该 MCP 服务")
+                    if code in (extra_mcp_codes or []) and not current.user.is_superuser and not (
+                        {"*:*:*", "module_task:ai:mcp:query"} & set(current.permissions or [])
+                    ):
+                        raise PermissionError("无权选择 MCP 服务")
+                    async with async_db_session() as db:
+                        latest = (await db.execute(select(AiMcpServerModel).where(
+                            AiMcpServerModel.code == code,
+                            AiMcpServerModel.status == 0,
+                            AiMcpServerModel.is_deleted.is_(False),
+                        ))).scalar_one_or_none()
+                    if latest is None or any(
+                        getattr(latest, key, None) != getattr(mcp_by_code[code], key, None)
+                        for key in ("id", "transport", "command", "url", "confirm_tools")
+                    ):
+                        raise PermissionError("MCP 服务已变更")
+                    allowed = ChatService(current, self.redis)._permitted_mcp_tools(latest)
+                    if not original or (allowed is not None and original not in allowed):
+                        raise PermissionError("MCP 工具未授权")
                     result = function_call(**arguments)
                     if inspect.isawaitable(result):
                         result = await result
-                except Exception as exc:
+                except (Exception, asyncio.CancelledError) as exc:
                     await write_tool_audit(
                         self.auth,
                         tool_name=function_name,
                         arguments=arguments,
                         result=None,
                         elapsed=time.perf_counter() - started,
-                        error=f"{type(exc).__name__}: {exc}"[:300],
+                        error=type(exc).__name__,
                         session_id=session_id,
                     )
-                    raise
+                    if isinstance(exc, asyncio.CancelledError):
+                        raise
+                    from agno.exceptions import StopAgentRun
+
+                    raise StopAgentRun("MCP 工具执行未完成") from None
                 await write_tool_audit(
                     self.auth,
                     tool_name=function_name,
@@ -652,14 +738,16 @@ class ChatService:
         sid = await _ensure_session(crud, session_id)
 
         extensions = {"mcp_toolkits": []}
+        agent = None
         try:
             mode, agent_config, extensions = await self._prepare_chat(
                 crud, sid, mode=mode, agent_code=agent_code, skill_codes=skill_codes,
                 mcp_server_codes=mcp_server_codes, use_tools=use_tools,
             )
             allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
-            tools = self._chat_tools(use_tools, session_id=sid, allowed_tools=allowed_tools)
+            tools = self._chat_tools(use_tools, session_id=sid, allowed_tools=allowed_tools, agent_code=(agent_config or {}).get("code"))
             agent = AgnoFactory().create_agent(
+                chat_retry=True,
                 user_id=self.auth.user.username or "user",
                 team_id=TEAM_ID,
                 session_id=sid,
@@ -671,8 +759,11 @@ class ChatService:
                 agent_tool_hooks=extensions["tool_hooks"] or None,
                 mode=mode,
                 agent_config=agent_config,
+                enable_memory=extensions.get("enable_memory"),
             )
             response: TeamRunOutput = await agent.arun(input=message)
+            if getattr(response, "status", None) == RunStatus.error:
+                raise RuntimeError("模型请求失败")
         except CustomException:
             raise
         except InputCheckError:
@@ -692,6 +783,7 @@ class ChatService:
                 "action": None,
             }
         finally:
+            await _close_chat_client(agent)
             await self._close_mcp_toolkits(extensions["mcp_toolkits"])
 
         if getattr(response, "is_paused", False):
@@ -796,8 +888,9 @@ class ChatService:
         if not session_ids:
             raise CustomException(msg="删除失败，删除对象不能为空")
         crud = ChatSessionCRUD(self.auth)
+        existing = await crud.get_existing_ids(session_ids)
         for session_id in session_ids:
-            if not await crud.get_by_id(session_id=session_id):
+            if session_id not in existing:
                 raise CustomException(msg=f"会话不存在: {session_id}", code=RET.NOT_FOUND.code)
         await crud.delete(session_ids=session_ids)
 
@@ -1009,6 +1102,37 @@ class AiModelConfigService:
 
     async def get_active(self) -> dict[str, Any] | None:
         return await get_user_model_config(self.redis, self._user_id)
+
+    async def readiness(self) -> AiReadinessSchema:
+        """按模型工厂的优先级检查配置，不构建客户端或加载向量模型。"""
+        config = await self.get_active() or {}
+        chat = (
+            config.get("api_key") or settings.OPENAI_API_KEY,
+            config.get("base_url") or settings.OPENAI_BASE_URL,
+            config.get("model_id") or settings.OPENAI_MODEL,
+        )
+        knowledge = (settings.VECTOR_DATABASE_URL, settings.VECTOR_TABLE_NAME, settings.FASTEMBED_MODEL)
+        return AiReadinessSchema(
+            chat="configured" if all(value.strip() for value in chat) else "missing",
+            knowledge="configured" if all(value.strip() for value in knowledge) and settings.FASTEMBED_DIMENSIONS > 0 else "missing",
+            mcp=await self._mcp_readiness(),
+        )
+
+    async def _mcp_readiness(self) -> ReadinessStatus:
+        if not self.auth.user.is_superuser and "module_task:ai:mcp:query" not in (self.auth.permissions or []):
+            return "unknown"
+        from app.core.database import async_db_session
+        from app.modules.task.ai.management.service import AiMcpQueryParam, AiMcpService
+
+        try:
+            async with async_db_session() as db:
+                page = await AiMcpService(self.auth, db).page(1, 1, AiMcpQueryParam(status=0))
+                if not page.items:
+                    return "missing"
+                return "configured" if page.items[0].status == 0 else "unknown"
+        except Exception:  # noqa: BLE001 - 可选服务配置不可读不影响对话，不向用户返回异常内容
+            logger.warning("无法读取 MCP 本地配置状态")
+            return "unknown"
 
     async def create(self, config: AiModelConfigSchema) -> dict[str, Any]:
         return await create_user_model_config(self.redis, self._user_id, config)

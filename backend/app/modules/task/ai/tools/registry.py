@@ -11,10 +11,9 @@
 
 import inspect
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import wraps
 from typing import Any
-
-from sqlalchemy import select
 
 from app.core.base_schema import AuthSchema
 from app.core.database import async_db_session
@@ -36,7 +35,6 @@ from app.modules.system.ticket.schema import TicketQueryParam
 from app.modules.system.ticket.service import TicketService
 from app.modules.system.user.schema import UserQueryParam
 from app.modules.system.user.service import UserService
-from app.modules.task.cronjob.job.model import JobModel
 from app.modules.task.cronjob.job.schema import JobQueryParam
 from app.modules.task.cronjob.job.service import JobService
 from app.modules.task.orchestration.schema import OrchestrationQueryParam
@@ -93,8 +91,8 @@ def _envelope(items: list[dict[str, Any]], total: int, summary: dict[str, Any] |
 
 
 def _error(action: str, exc: BaseException) -> dict[str, Any]:
-    logger.warning(f"AI 只读工具[{action}]失败: {type(exc).__name__}: {exc}")
-    return {"error": f"{action}失败: {type(exc).__name__}: {exc}"[:300]}
+    logger.warning("AI 只读工具[{}]失败: {}", action, type(exc).__name__)
+    return {"error": f"{action}失败，请稍后重试"}
 
 
 def _has_permission(auth: AuthSchema | None, permission: str) -> bool:
@@ -107,7 +105,52 @@ def _has_permission(auth: AuthSchema | None, permission: str) -> bool:
     return permission in (getattr(auth, "permissions", None) or [])
 
 
-def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[ReadonlyToolSpec]:
+async def current_tool_auth(user_id: int, permission: str) -> AuthSchema:
+    from app.modules.task.ai.management.auth import load_auth_for_user
+
+    if not user_id or not permission:
+        raise PermissionError("缺少工具授权信息")
+    try:
+        current = await load_auth_for_user(user_id)
+    except ValueError as exc:
+        raise PermissionError("账号不可用") from exc
+    if current.user.id != user_id or not _has_permission(current, permission) or not _has_permission(current, "module_task:ai:chat:query"):
+        raise PermissionError("没有执行该工具的权限")
+    return current
+
+
+async def check_agent_tool(current: AuthSchema, agent_code: str | None, name: str) -> None:
+    if agent_code:
+        from app.modules.task.ai.chat.service import ChatService
+
+        config = await ChatService(current, None)._load_agent_config(agent_code)
+        if not config or name not in (config.get("tool_keys") or []):
+            raise PermissionError("智能体未授权该工具")
+
+
+def build_readonly_tools(auth: AuthSchema, redis: Any | None = None, *, agent_code: str | None = None) -> list[ReadonlyToolSpec]:
+    """注册只确定可见性；执行时用最新授权重新绑定服务闭包，不共享可变身份。"""
+    def guarded(spec: ReadonlyToolSpec) -> ReadonlyToolSpec:
+        @wraps(spec.func)
+        async def invoke(*args: Any, **kwargs: Any) -> Any:
+            try:
+                current = await current_tool_auth(getattr(auth.user, "id", None), spec.permission)
+                await check_agent_tool(current, agent_code, spec.name)
+            except PermissionError:
+                return {"error": "无权执行该工具", "error_code": 403}
+            except Exception:
+                return {"error": "授权核验失败", "error_code": 500}
+            if spec.name == "query_metric":  # 保留注册时和调用时的指标交集
+                return await spec.func(*args, **kwargs)
+            fresh = next(item for item in _readonly_specs(current, redis) if item.name == spec.name)
+            return await fresh.func(*args, **kwargs)
+
+        return replace(spec, func=invoke)
+
+    return [guarded(spec) for spec in _readonly_specs(auth, redis)]
+
+
+def _readonly_specs(auth: AuthSchema, redis: Any | None) -> list[ReadonlyToolSpec]:
     """构造当前用户可用的只读工具列表；按接口权限逐项授权。"""
 
     async def server_status() -> dict[str, Any]:
@@ -127,14 +170,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         try:
             count = max(1, min(int(limit or 20), _MAX_JOBS))
             async with async_db_session() as db:
-                rows = (
-                    await db.execute(
-                        select(JobModel)
-                        .where(JobModel.is_deleted.is_(False))
-                        .order_by(JobModel.id.desc())
-                        .limit(count)
-                    )
-                ).scalars().all()
+                page = await JobService(auth, db).get_job_log_page(1, count, JobQueryParam(), order_by=[{"id": "desc"}])
             return [
                 {
                     "job_name": row.job_name,
@@ -142,7 +178,7 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                     "next_run_time": row.next_run_time,
                     "status": row.status,
                 }
-                for row in rows
+                for row in page.items
             ]
         except Exception as exc:
             return [_error("列出定时任务", exc)]
@@ -386,6 +422,33 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
         except Exception as exc:
             return _error("检索知识库", exc)
 
+    async def query_metric(metric: str = "", days: int = 7) -> dict[str, Any]:
+        from app.modules.task.ai.management.auth import load_auth_for_user
+
+        # 长连接的握手权限可能已过期，取注册时与当前授权的交集。
+        if not _has_permission(auth, "module_task:ai:chat:query") or not getattr(auth.user, "id", None):
+            return {"error": "无权使用指标查询", "error_code": 403}
+        try:
+            current = await load_auth_for_user(auth.user.id)
+        except ValueError:
+            return {"error": "账号不可用", "error_code": 403}
+        except Exception:
+            return {"error": "授权核验失败", "error_code": 500}
+        if not _has_permission(current, "module_task:ai:chat:query"):
+            return {"error": "无权使用指标查询", "error_code": 403}
+        visible = [item for item in available_metrics(current) if item["code"] in registered_codes]
+        if not metric:
+            return {"metrics": visible, "hint": "传入 metric 指标编码查询；days 为统计窗口天数（1~90）"}
+        if not any(item["code"] == metric for item in visible):
+            return {"error": "指标不存在或未授权", "error_code": 403, "metrics": visible}
+        try:
+            async with async_db_session() as db:
+                return await run_metric(current, db, redis, metric, days)
+        except PermissionError:
+            return {"error": "无权查看指标", "error_code": 403}
+        except Exception:
+            return {"error": "指标查询失败，请稍后重试", "error_code": 500}
+
     async def redis_keys(pattern: str = "*", limit: int = 50) -> dict[str, Any]:
         """按模式浏览 Redis 键名（只返回键名，不读取值）。"""
         if redis is None:
@@ -522,6 +585,21 @@ def build_readonly_tools(auth: AuthSchema, redis: Any | None = None) -> list[Rea
                 "按模式浏览 Redis 键名（只读，不读取值）",
                 redis_keys,
                 permission="module_monitor:cache:query",
+            )
+        )
+    # 受控数据分析：工具本身的开关是 AI 聊天权限；具体能查哪些指标由各指标权限决定。
+    from app.modules.task.ai.tools.metrics import available_metrics, run_metric
+
+    if _has_permission(auth, "module_task:ai:chat:query") and (visible := available_metrics(auth)):
+        registered_codes = {item["code"] for item in visible}
+        choices = "、".join(f"{item['code']}（{item['title']}）" for item in visible)
+        query_metric.__doc__ = f"只读统计。metric 可选：{choices}；留空列出可用指标。days 为统计窗口天数（1~90）。"
+        tools.append(
+            ReadonlyToolSpec(
+                "query_metric",
+                query_metric.__doc__,
+                query_metric,
+                permission="module_task:ai:chat:query",
             )
         )
     _assert_no_injected_params(tools)

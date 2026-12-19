@@ -114,6 +114,9 @@ class TicketService:
         )
         return [TicketOutSchema.model_validate(obj) for obj in obj_list]
 
+    async def closed_count(self) -> int:
+        return await TicketCRUD(self.auth, self.db).count(status=("eq", 3))
+
     async def stats(self) -> TicketStatsSchema:
         """按状态聚合工单数量（待处理/处理中/已完成，已关闭不计入）。
 

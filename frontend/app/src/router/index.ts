@@ -48,7 +48,7 @@ router.beforeEach((to, from, next) => {
 
 // 导航完成钩子：预留页面切换记录 / 埋点上报 / 动态标题等能力，按需启用
 router.afterEach((to, from) => {
-  if (to.path && from.path && to.path !== from.path) {
+  if (import.meta.env.DEV && to.path && from.path && to.path !== from.path) {
     console.log(`📍 页面切换: ${from.path} → ${to.path}`)
   }
 })

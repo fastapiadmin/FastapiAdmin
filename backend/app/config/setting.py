@@ -281,7 +281,6 @@ class Settings(BaseSettings):
         ".jpeg",
         ".png",
         ".ico",
-        ".svg",
         ".xls",
         ".xlsx",
     ]

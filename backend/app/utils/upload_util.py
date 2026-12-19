@@ -65,7 +65,6 @@ MIME_TYPE_MAPPING = {
     "image/png": ".png",
     "image/gif": ".gif",
     "image/webp": ".webp",
-    "image/svg+xml": ".svg",
     "image/x-icon": ".ico",
     "image/bmp": ".bmp",
     "application/vnd.ms-excel": ".xls",
@@ -75,6 +74,12 @@ MIME_TYPE_MAPPING = {
     "application/pdf": ".pdf",
     "text/plain": ".txt",
     "text/csv": ".csv",
+}
+
+# 内容探测无法区分的同族扩展名（合法上传不能因别名或 OLE 容器被误拒）
+MIME_TYPE_COMPATIBLE_EXTENSIONS = {
+    "image/jpeg": {".jpg", ".jpeg"},
+    "application/msword": {".doc", ".xls"},
 }
 
 
@@ -229,8 +234,9 @@ class UploadUtil:
         detected_type = cls.detect_file_type(content)
         if detected_type:
             expected_ext = MIME_TYPE_MAPPING.get(detected_type, "")
-            if expected_ext and expected_ext != claimed_extension.lower():
-                logger.warning(f"文件类型不匹配: 声明扩展名={claimed_extension}, 检测类型={detected_type}")
+            compatible_exts = MIME_TYPE_COMPATIBLE_EXTENSIONS.get(detected_type, {expected_ext})
+            if expected_ext and claimed_extension.lower() not in compatible_exts:
+                raise CustomException(msg=f"文件内容与扩展名不匹配: 声明={claimed_extension}, 检测={expected_ext}")
         return True
 
     @staticmethod

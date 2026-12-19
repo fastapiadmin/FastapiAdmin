@@ -20,6 +20,7 @@
     "clean:cache": "pnpx rimraf node_modules/.cache node_modules/.vite",
     "prepare": "husky",
     "icon": "esno ./scripts/icon.ts",
+    "icons:gen": "node scripts/generate-icon-subsets.mjs",
     "preview": "vite preview",
     "type-check": "vue-tsc --noEmit",
     "test": "vitest run",

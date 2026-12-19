@@ -6,6 +6,15 @@ from app.core.base_schema import BaseQueryParam, BaseSchema, UserByQueryParam
 
 ChatMode = Literal["project", "ops", "automation"]
 ChatCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+ReadinessStatus = Literal["configured", "missing", "unknown"]
+
+
+class AiReadinessSchema(BaseModel):
+    """仅本地配置状态，不代表远端连通性。"""
+
+    chat: ReadinessStatus
+    knowledge: ReadinessStatus
+    mcp: ReadinessStatus
 
 
 class ChatSelection(BaseModel):
@@ -27,8 +36,8 @@ class ChatQuerySchema(ChatSelection):
     use_tools: bool = Field(False, description="是否启用只读工具（服务器状态/存储源/任务/Redis 键名）")
 
 
-class ChatSessionCreateSchema(BaseModel):
-    """创建会话模型"""
+class ChatSessionUpdateSchema(BaseModel):
+    """仅允许重命名，不修改会话的记忆选择。"""
 
     title: str = Field(..., min_length=1, max_length=200, description="会话标题")
 
@@ -41,8 +50,10 @@ class ChatSessionCreateSchema(BaseModel):
         return v
 
 
-class ChatSessionUpdateSchema(ChatSessionCreateSchema):
-    """更新会话模型（重命名，字段与创建一致）"""
+class ChatSessionCreateSchema(ChatSessionUpdateSchema):
+    """创建会话时可禁用长期记忆，否则继承平台设置。"""
+
+    disable_memory: bool = Field(False, description="此会话不读写长期记忆")
 
 
 class ChatSessionMessageSchema(BaseModel):
@@ -72,6 +83,7 @@ class ChatSessionOutSchema(BaseModel):
     updated_time: str | None = Field(None, description="更新时间")
     agent_code: str | None = Field(None, description="绑定的专家编码")
     agent_name: str | None = Field(None, description="绑定的专家名称")
+    disable_memory: bool = Field(False, description="此会话已选择禁用长期记忆")
     mode: ChatMode = "project"
     skill_codes: list[str] = Field(default_factory=list)
     mcp_server_codes: list[str] = Field(default_factory=list)
@@ -192,6 +204,12 @@ class AiToolConfirmSchema(BaseModel):
     """确认 Agno 暂停的写工具"""
 
     confirmation_id: str = Field(..., min_length=8, max_length=64, description="确认令牌")
+
+
+class AiHitlTicketDecisionSchema(BaseModel):
+    """通过系统工单确认或拒绝 AI 待确认项"""
+
+    approved: bool = Field(..., description="True 确认并恢复执行；False 拒绝并关闭")
 
 
 class AiToolPendingSchema(BaseModel):

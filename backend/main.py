@@ -162,5 +162,35 @@ def dbos_versions(
         stop_dbos()
 
 
+
+@fastapiadmin_cli.command(
+    name="eval-gate",
+    help="运行 AI 评测基线（Agno Eval Suite）并按通过率门禁退出；uv run main.py eval-gate --env=dev",
+)
+def eval_gate(
+    env: Annotated[EnvironmentEnum, typer.Option("--env", help="运行环境 (dev, prod)")] = EnvironmentEnum.DEV,
+    username: Annotated[str, typer.Option("--username", help="执行评测的用户，决定模型配置与 Agent 上下文")] = "super",
+    team_code: Annotated[str, typer.Option("--team-code", help="用指定 Team 运行；不传用默认助手")] = "",
+    min_pass_rate: Annotated[float, typer.Option("--min-pass-rate", help="门禁通过率阈值")] = 0.8,
+    limit: Annotated[int, typer.Option("--limit", help="只跑前 N 条用例；0 表示全部")] = 0,
+) -> None:
+    """运行固定基线用例，通过率低于阈值时以非零退出码结束。"""
+    import asyncio
+
+    os.environ["ENVIRONMENT"] = env.value
+
+    from app.modules.task.ai.chat.eval_gate import run_gate_cli
+
+    code = asyncio.run(
+        run_gate_cli(
+            username=username,
+            team_code=team_code,
+            min_pass_rate=min_pass_rate,
+            limit=limit,
+        )
+    )
+    raise typer.Exit(code=code)
+
+
 if __name__ == "__main__":
     fastapiadmin_cli()

@@ -112,7 +112,10 @@ export default ({ mode }: { mode: string }) => {
             if (id.includes("highlight.js") || id.includes("highlightjs")) return "highlight";
             if (id.includes("xgplayer")) return "xgplayer";
             if (id.includes("markdown-it")) return "markdown";
-            if (id.includes("@iconify-json")) return "iconify-icons";
+            if (id.includes("@iconify-json")) {
+              const iconSet = id.match(/@iconify-json[/\\]([^/\\]+)/)?.[1];
+              return iconSet ? `iconify-${iconSet}` : "iconify-icons";
+            }
             if (id.includes("xlsx")) return "xlsx";
             if (id.includes("crypto-js")) return "crypto";
             if (id.includes("dayjs")) return "dayjs";

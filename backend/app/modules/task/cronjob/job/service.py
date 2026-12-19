@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.setting import settings
@@ -20,6 +22,9 @@ class JobService:
     def __init__(self, auth: AuthSchema, db: AsyncSession) -> None:
         self.auth = auth
         self.db = db
+
+    async def status_counts(self, since: datetime, until: datetime) -> dict[int, int]:
+        return await JobCRUD(self.auth, self.db).status_counts(since, until)
 
     async def get_job_log_detail(self, id: int) -> JobOutSchema:
         obj = await JobCRUD(self.auth, self.db).get_obj_by_id_crud(id=id)

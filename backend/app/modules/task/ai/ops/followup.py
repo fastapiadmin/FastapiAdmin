@@ -123,6 +123,30 @@ async def start_followup(auth: AuthSchema, redis: Any) -> dict[str, Any]:
         "step_id": requirement.step_id,
         "digest": digest,
     }
+    # 桥接系统工单：暂停时生成一张「AI 待确认」工单，确认 / 拒绝后回写状态。
+    async with async_db_session() as db, db.begin():
+        from app.modules.task.ai.chat.hitl_ticket import create_hitl_ticket
+
+        ticket_id = await create_hitl_ticket(
+            auth,
+            db,
+            kind="followup",
+            run_id=result.run_id,
+            title="【AI 待确认】创建运维跟进工单",
+            summary="AI 运维值班待确认：创建跟进工单",
+            content="\n".join(
+                [
+                    "来源：AI 运维值班（Agno HumanReview）",
+                    f"摘要：{digest.get('summary') or '-'}",
+                    f"风险：{digest.get('risk') or 'unknown'}",
+                    f"会话：{session_id}",
+                    f"运行：{result.run_id}",
+                    "处理方式：在这张工单里点「确认执行 / 拒绝」，或在 AI 助手「待确认操作」中确认。",
+                ]
+            ),
+        )
+        if ticket_id:
+            payload["ticket_id"] = ticket_id
     await redis.set(
         f"{_CONFIRM_PREFIX}{result.run_id}",
         json.dumps(payload, ensure_ascii=False),
@@ -183,6 +207,33 @@ async def confirm_followup(auth: AuthSchema, redis: Any, run_id: str) -> dict[st
         step_requirements=[StepRequirement(step_id=payload["step_id"], confirmed=True)],
     )
     await redis.delete(key)
+    if payload.get("ticket_id"):
+        async with async_db_session() as db, db.begin():
+            from app.modules.task.ai.chat.hitl_ticket import close_hitl_ticket
+
+            await close_hitl_ticket(
+                auth, db, payload.get("ticket_id"), approved=True, reply="已在 AI 助手确认并创建跟进工单"
+            )
     logger.info("AI 运维跟进已确认: run_id={} user={}", run_id, auth.user.username)
     content = getattr(result, "content", None)
     return {"run_id": run_id, "status": "completed", "result": content}
+
+
+async def reject_followup(auth: AuthSchema, redis: Any, run_id: str) -> dict[str, Any]:
+    """拒绝 AI 运维跟进的待确认项（不创建跟进工单）。"""
+    key = f"{_CONFIRM_PREFIX}{run_id}"
+    raw = await redis.get(key)
+    if not raw:
+        raise ValueError("确认已过期，请重新发起")
+    payload = json.loads(raw)
+    if payload.get("user_id") != str(auth.user.id):
+        raise PermissionError("确认不属于当前用户")
+    await redis.delete(key)
+    if payload.get("ticket_id"):
+        async with async_db_session() as db, db.begin():
+            from app.modules.task.ai.chat.hitl_ticket import close_hitl_ticket
+
+            await close_hitl_ticket(
+                auth, db, payload.get("ticket_id"), approved=False, reply="用户已拒绝创建跟进工单"
+            )
+    return {"run_id": run_id, "status": "rejected"}

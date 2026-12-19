@@ -26,7 +26,7 @@ def test_chat_tools_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     import app.modules.task.ai.tools.registry as reg
     class Spec:
         def __init__(self, func): self.func = func
-    monkeypatch.setattr(reg, "build_readonly_tools", lambda auth, redis: [Spec("fn")])
+    monkeypatch.setattr(reg, "build_readonly_tools", lambda auth, redis, agent_code=None: [Spec("fn")])
     tools = svc._chat_tools(True)
     assert len(tools) == 6
     assert all(callable(tool) or hasattr(tool, "requires_confirmation") for tool in tools)
@@ -84,6 +84,7 @@ async def test_chat_session_service_missing_branches(monkeypatch: pytest.MonkeyP
         def __init__(self, *a): pass
         async def get_by_id(self, **kw): return None
         async def rename(self, **kw): return None
+        async def get_existing_ids(self, session_ids): return set()
         async def delete(self, **kw): return None
     import app.modules.task.ai.chat.service as mod
     monkeypatch.setattr(mod, "ChatSessionCRUD", CRUD)
@@ -127,6 +128,7 @@ async def test_chat_session_service_success(monkeypatch: pytest.MonkeyPatch) -> 
         async def list_page(self,**kw): return ([{}], 2)
         async def create(self,**kw): return {}
         async def rename(self,**kw): self.renamed=True
+        async def get_existing_ids(self, session_ids): return set(session_ids)
         async def delete(self,**kw): self.deleted=True
     monkeypatch.setattr(mod, "ChatSessionCRUD", C)
     s=ChatService.__new__(ChatService); s.auth=object(); s.redis=None
@@ -136,6 +138,35 @@ async def test_chat_session_service_success(monkeypatch: pytest.MonkeyPatch) -> 
     assert page.total == 2
     await s.update("s", ChatSessionUpdateSchema(title="n"))
     await s.delete(["s"])
+
+
+
+async def test_chat_session_service_delete_batches_validation(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.task.ai.chat.service as mod
+
+    calls = []
+
+    class CRUD:
+        def __init__(self, *a):
+            pass
+
+        async def get_existing_ids(self, session_ids):
+            calls.append(("check", tuple(session_ids)))
+            return {"a", "b"}
+
+        async def delete(self, **kw):
+            calls.append(("delete", tuple(kw["session_ids"])))
+
+    monkeypatch.setattr(mod, "ChatSessionCRUD", CRUD)
+    svc = ChatService.__new__(ChatService); svc.auth = object(); svc.redis = None
+
+    with pytest.raises(CustomException, match="会话不存在: missing"):
+        await svc.delete(["a", "b", "missing"])
+    assert calls == [("check", ("a", "b", "missing"))]
+
+    calls.clear()
+    await svc.delete(["a", "b"])
+    assert calls == [("check", ("a", "b")), ("delete", ("a", "b"))]
 
 
 async def test_chat_non_stream_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -423,7 +454,7 @@ async def test_ensure_session_and_tools(monkeypatch: pytest.MonkeyPatch) -> None
     s.redis = None
     assert s._chat_tools(False)==[]
     import app.modules.task.ai.tools.registry as reg
-    monkeypatch.setattr(reg,"build_readonly_tools",lambda auth,redis: [SimpleNamespace(func="f")])
+    monkeypatch.setattr(reg, "build_readonly_tools", lambda auth, redis, agent_code=None: [SimpleNamespace(func="f")])
     tools = s._chat_tools(True)
     assert len(tools) == 6
     assert all(callable(tool) or hasattr(tool, "requires_confirmation") for tool in tools)

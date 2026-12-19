@@ -1,3 +1,4 @@
+import inspect
 import json
 import threading
 import time
@@ -76,6 +77,16 @@ def _row_session_name(row: dict[str, Any]) -> str:
     return ""
 
 
+def _session_list_kwargs(db: Any) -> dict[str, Any]:
+    """获取关闭 runs 加载的查询参数（MySQL 的 get_sessions 没有 include_runs 参数）。"""
+    try:
+        if "include_runs" in inspect.signature(db.get_sessions).parameters:
+            return {"include_runs": False}
+    except (TypeError, ValueError):
+        pass
+    return {}
+
+
 class ChatSessionCRUD:
     """聊天会话数据层 - 使用 agno 异步数据库存储"""
 
@@ -128,19 +139,24 @@ class ChatSessionCRUD:
             }.get(column, "updated_at")
             sort_order = direction if direction in ("asc", "desc") else "desc"
 
-        # 标题搜索为低频操作：agno 未实现该过滤，需全量拉取当前用户会话后内存过滤+分页
-        fetch_page = page_no if not title else None
-        fetch_limit = page_size if not title else None
+        # 标题过滤交给 agno 的 filter_expr（在 SQL 中按 JSON 的 session_name 过滤），
+        # 这样 count / 分页 / 排序都不必把全部会话及其 runs 拉进内存。
+        keyword = (title or "").strip()
+        filter_expr = (
+            {"op": "CONTAINS", "key": "session_name", "value": keyword} if keyword else None
+        )
 
         try:
             result = await self.db.get_sessions(
                 session_type=self.SESSION_TYPE,
                 user_id=self.user_id,
-                limit=fetch_limit,
-                page=fetch_page,
+                limit=page_size,
+                page=page_no,
                 sort_by=sort_by,
                 sort_order=sort_order,
                 deserialize=False,
+                filter_expr=filter_expr,
+                **_session_list_kwargs(self.db),
             )
         except Exception as e:
             logger.error(f"获取会话列表失败: {e}")
@@ -153,11 +169,6 @@ class ChatSessionCRUD:
         else:
             rows, total = list(result or []), len(result or [])
 
-        if title:
-            keyword = title.strip().lower()
-            filtered = [r for r in rows if keyword in _row_session_name(r).lower()]
-            start = (page_no - 1) * page_size
-            return filtered[start : start + page_size], len(filtered)
         return rows, total
 
     async def create(self, data: ChatSessionCreateSchema) -> TeamSession:
@@ -169,6 +180,7 @@ class ChatSessionCRUD:
             user_id=self.user_id,
             team_id=self.team_id,
             session_data=session_data,
+            metadata={"disable_memory": data.disable_memory},
             created_at=now,
             updated_at=now,
         )
@@ -241,12 +253,39 @@ class ChatSessionCRUD:
         if result is None:
             raise CustomException(msg="会话不存在", code=RET.NOT_FOUND.code)
 
-    async def delete(self, session_ids: list[str]) -> None:
-        """批量删除会话"""
-        for session_id in session_ids:
+    async def get_existing_ids(self, session_ids: list[str]) -> set[str]:
+        """批量查询当前用户拥有的会话 ID，避免删除前逐条 get_by_id。"""
+        if not session_ids:
+            return set()
+        existing: set[str] = set()
+        # Agno 的 IN 过滤每次最多 100 个值
+        for start in range(0, len(session_ids), 100):
+            chunk = session_ids[start : start + 100]
             try:
-                await self.db.delete_session(session_id=session_id, user_id=self.user_id)
+                result = await self.db.get_sessions(
+                    session_type=self.SESSION_TYPE,
+                    user_id=self.user_id,
+                    filter_expr={"op": "IN", "key": "session_id", "values": chunk},
+                    deserialize=False,
+                    **_session_list_kwargs(self.db),
+                )
             except Exception as e:
-                logger.error(f"删除会话失败: {session_id} - {e}")
-                # agno/SQLite 侧删除失败属内部故障，按 500 返回（session_ids 为客户端参数，但失败原因在服务端）
+                logger.error(f"批量查询会话失败: {e}")
                 raise
+            rows = result[0] if isinstance(result, tuple) else result
+            for row in rows or []:
+                sid = row.get("session_id") if isinstance(row, dict) else getattr(row, "session_id", None)
+                if isinstance(sid, str):
+                    existing.add(sid)
+        return existing
+
+    async def delete(self, session_ids: list[str]) -> None:
+        """批量删除会话（单次 SQL，由 Agno 级联删除 runs/transcripts）。"""
+        if not session_ids:
+            return
+        try:
+            await self.db.delete_sessions(session_ids=session_ids, user_id=self.user_id)
+        except Exception as e:
+            logger.error(f"批量删除会话失败: {e}")
+            # agno/SQLite 侧删除失败属内部故障，按 500 返回（session_ids 为客户端参数，但失败原因在服务端）
+            raise

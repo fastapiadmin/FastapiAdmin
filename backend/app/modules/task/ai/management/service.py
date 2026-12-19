@@ -505,7 +505,12 @@ class AiMcpService(_BaseService):
         since = datetime.now(UTC) - timedelta(days=days)
         rows = (
             await self.db.execute(
-                select(OperationLogModel)
+                select(
+                    OperationLogModel.request_path,
+                    OperationLogModel.response_code,
+                    OperationLogModel.process_time,
+                    OperationLogModel.created_time,
+                )
                 .where(
                     OperationLogModel.request_path.like("/ai/tool/mcp_%"),
                     OperationLogModel.created_time >= since,
@@ -513,7 +518,7 @@ class AiMcpService(_BaseService):
                 .order_by(desc(OperationLogModel.id))
                 .limit(5000)
             )
-        ).scalars().all()
+        ).all()
         server_rows = (
             await self.db.execute(
                 select(AiMcpServerModel.code, AiMcpServerModel.name).where(AiMcpServerModel.is_deleted.is_(False))
@@ -522,28 +527,28 @@ class AiMcpService(_BaseService):
         server_names = {str(code): str(name) for code, name in server_rows}
         grouped: dict[str, dict[str, Any]] = {}
         daily: dict[str, dict[str, Any]] = {}
-        for row in rows:
+        for request_path, response_code, process_time, created_time in rows:
             item = grouped.setdefault(
-                row.request_path,
-                {"path": row.request_path, "calls": 0, "success": 0, "errors": 0, "total_ms": 0.0, "last_time": None},
+                request_path,
+                {"path": request_path, "calls": 0, "success": 0, "errors": 0, "total_ms": 0.0, "last_time": None},
             )
-            if row.created_time:
-                day = row.created_time.date().isoformat()
+            if created_time:
+                day = created_time.date().isoformat()
                 daily_item = daily.setdefault(day, {"date": day, "calls": 0, "errors": 0})
                 daily_item["calls"] += 1
             item["calls"] += 1
-            if row.response_code and 200 <= int(row.response_code) < 300:
+            if response_code and 200 <= int(response_code) < 300:
                 item["success"] += 1
             else:
                 item["errors"] += 1
-                if row.created_time:
-                    daily.setdefault(row.created_time.date().isoformat(), {"date": row.created_time.date().isoformat(), "calls": 0, "errors": 0})["errors"] += 1
+                if created_time:
+                    daily.setdefault(created_time.date().isoformat(), {"date": created_time.date().isoformat(), "calls": 0, "errors": 0})["errors"] += 1
             try:
-                item["total_ms"] += float(str(row.process_time or "0").rstrip("s")) * 1000
+                item["total_ms"] += float(str(process_time or "0").rstrip("s")) * 1000
             except ValueError:
                 pass
-            if item["last_time"] is None and row.created_time:
-                item["last_time"] = row.created_time.isoformat()
+            if item["last_time"] is None and created_time:
+                item["last_time"] = created_time.isoformat()
         items = []
         for item in grouped.values():
             raw = item["path"].removeprefix("/ai/tool/mcp_")
@@ -707,6 +712,50 @@ class AiWorkflowService(_BaseService):
             "requires_user_input": bool(getattr(requirement, "requires_user_input", False)),
             "requires_output_review": bool(getattr(requirement, "requires_output_review", False)),
         }
+
+    async def _create_workflow_hitl_ticket(
+        self,
+        workflow: AiWorkflowModel,
+        run_id: str | None,
+        session_id: str,
+        requirements: list[dict[str, Any]],
+    ) -> None:
+        """AI Workflow 暂停时创建「AI 待确认」工单，供系统工单里确认 / 拒绝。"""
+        if not run_id:
+            return
+        from app.modules.task.ai.chat.hitl_ticket import create_hitl_ticket
+
+        requirement = requirements[0] if requirements else {}
+        message = requirement.get("confirmation_message") or "流程有待确认的操作"
+        content = "\n".join(
+            [
+                "来源：AI Workflow（Agno HumanReview）",
+                f"工作流：{workflow.name}（{workflow.code}）",
+                f"步骤：{requirement.get('step_name') or requirement.get('step_id') or '-'}",
+                f"确认提示：{message}",
+                f"会话：{session_id}",
+                f"运行：{run_id}",
+                "处理方式：在这张工单里点「确认执行 / 拒绝」，或在 AI 助手「待确认操作」中确认。",
+            ]
+        )
+        await create_hitl_ticket(
+            self.auth,
+            self.db,
+            kind="workflow",
+            run_id=str(run_id),
+            title=f"【AI 待确认】{workflow.name}"[:200],
+            summary=f"AI Workflow 待确认：{workflow.name}"[:255],
+            content=content,
+        )
+
+    async def _close_workflow_hitl_ticket(self, run_id: str | None, reply: str) -> None:
+        if not run_id:
+            return
+        from app.modules.task.ai.chat.hitl_ticket import close_hitl_ticket_by_mark
+
+        await close_hitl_ticket_by_mark(
+            self.auth, self.db, kind="workflow", run_id=str(run_id), approved=True, reply=reply
+        )
 
     async def _build_engine(
         self,
@@ -1094,6 +1143,12 @@ class AiWorkflowService(_BaseService):
                 agno_run_id=getattr(result, "run_id", None),
                 requirements=[self._requirement_dict(item) for item in requirements],
             )
+            await self._create_workflow_hitl_ticket(
+                workflow,
+                getattr(result, "run_id", None),
+                workflow_session,
+                [self._requirement_dict(item) for item in requirements],
+            )
             return {
                 "workflow_code": code,
                 "session_id": workflow_session,
@@ -1142,6 +1197,24 @@ class AiWorkflowService(_BaseService):
         redis: Any = None,
     ) -> dict[str, Any]:
         workflow = await AiWorkflowCRUD(self.auth, self.db).get_or_404(id=id)
+        runs = await AiWorkflowRunCRUD(self.auth, self.db).get_list(
+            search={"agno_run_id": run_id, "status": "paused"},
+            order_by=[{"id": "desc"}],
+        )
+        run = runs[0] if runs else None
+        if run is None:
+            raise ValueError("AI Workflow 待确认记录不存在或已处理")
+        if run.workflow_id != id:
+            raise ValueError("AI Workflow 待确认记录与当前工作流不匹配")
+        if run.session_id != session_id:
+            raise ValueError("AI Workflow 待确认记录与会话不匹配")
+        step_ids = {
+            str(item.get("step_id"))
+            for item in (run.requirements or [])
+            if isinstance(item, dict) and item.get("step_id")
+        }
+        if step_id not in step_ids:
+            raise ValueError("AI Workflow 待确认步骤不匹配")
         started = time.perf_counter()
         engine, outputs, state = await self._build_engine(workflow, session_id, "", redis)
         try:
@@ -1154,8 +1227,13 @@ class AiWorkflowService(_BaseService):
             await self._save_run(workflow, session_id, "", "failed", None, outputs, str(exc), started)
             raise
 
+        # 恢复已成功完成，旧暂停项不再进入待确认列表；若再次暂停，由下方 _save_run 写入新记录。
+        run.status = "resumed"
+        await self.db.flush()
+
         requirements = list(getattr(result, "step_requirements", None) or [])
         if getattr(result, "is_paused", False):
+            new_run_id = getattr(result, "run_id", run_id) or run_id
             await self._save_run(
                 workflow,
                 session_id,
@@ -1165,8 +1243,15 @@ class AiWorkflowService(_BaseService):
                 outputs,
                 None,
                 started,
-                agno_run_id=getattr(result, "run_id", run_id),
+                agno_run_id=new_run_id,
                 requirements=[self._requirement_dict(item) for item in requirements],
+            )
+            await self._close_workflow_hitl_ticket(run_id, "已确认上一步；流程进入下一步，仍待确认")
+            await self._create_workflow_hitl_ticket(
+                workflow,
+                new_run_id,
+                session_id,
+                [self._requirement_dict(item) for item in requirements],
             )
             return {
                 "workflow_code": workflow.code,
@@ -1190,6 +1275,9 @@ class AiWorkflowService(_BaseService):
             None,
             started,
             agno_run_id=getattr(result, "run_id", run_id),
+        )
+        await self._close_workflow_hitl_ticket(
+            getattr(result, "run_id", run_id) or run_id, "已确认并恢复 AI Workflow"
         )
         return {
             "workflow_code": workflow.code,

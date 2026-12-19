@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Query, Security
+from fastapi import APIRouter, Body, Depends, Path, Query, Security
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,7 @@ from app.modules.system.log.schema import OperationLogOutSchema, OperationLogQue
 from app.modules.system.log.service import OperationLogService
 
 from .schema import (
+    AiHitlTicketDecisionSchema,
     AiOpsDigestSchema,
     AiOpsFollowupConfirmSchema,
     AiOpsFollowupPendingSchema,
@@ -238,3 +239,26 @@ async def confirm_ai_tool_controller(
     except ValueError as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="工具执行成功")
+
+
+@router.post(
+    "/hitl/tickets/{ticket_id}/decision",
+    summary="在系统工单里确认或拒绝 AI 待确认项",
+    response_model=ResponseSchema[dict],
+)
+async def decide_hitl_ticket_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:create"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+    redis: Annotated[Redis, Depends(redis_getter)],
+    ticket_id: Annotated[int, Path(ge=1)],
+    data: Annotated[AiHitlTicketDecisionSchema, Body(description="确认结果")],
+) -> JSONResponse:
+    from app.modules.task.ai.chat.hitl_ticket import decide_hitl_ticket
+
+    try:
+        result = await decide_hitl_ticket(auth, db, redis, ticket_id, data.approved)
+    except PermissionError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    except ValueError as exc:
+        raise CustomException(msg=str(exc)) from exc
+    return SuccessResponse(data=result, msg="AI 待确认项已处理")

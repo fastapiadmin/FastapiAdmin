@@ -165,3 +165,43 @@ async def test_online_list_uses_index_without_scan(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(RedisCURD, "scan_keys", staticmethod(no_scan))
     result = await OnlineService.get_online_list(FakeRedis())  # type: ignore[arg-type]
     assert [item["name"] for item in result] == ["Alice"]
+
+
+async def test_online_list_batches_access_token_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.redis_crud import RedisCURD
+
+    mget_calls = []
+    removed = []
+
+    class FakeRedis:
+        async def smembers(self, key):
+            return {b"a", b"b"}
+
+        async def srem(self, *args):
+            removed.extend(args)
+
+        async def mget(self, *keys):
+            mget_calls.append(keys)
+            if keys and keys[0].startswith("access_token:"):
+                return [b"token" if key.endswith(":a") else None for key in keys]
+            return [
+                json.dumps(
+                    {
+                        "user_id": 1 if key.endswith(":a") else 2,
+                        "session_id": key.split(":")[-1],
+                        "login_time": "1" if key.endswith(":a") else "2",
+                    }
+                )
+                for key in keys
+            ]
+
+    async def get(key):
+        return "1" if key.endswith(":ready") else None
+
+    monkeypatch.setattr(RedisCURD, "get", staticmethod(get))
+    result = await OnlineService.get_online_list(FakeRedis())  # type: ignore[arg-type]
+
+    assert [item["session_id"] for item in result] == ["a"]
+    assert "b" in removed
+    assert len(mget_calls) == 2
+    assert len(mget_calls[1]) == 2 and all(k.startswith("access_token:") for k in mget_calls[1])

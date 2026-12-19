@@ -6,11 +6,13 @@ import UserAPI from '@/api/module_system/user'
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from '@/constants'
 import { Storage } from '@/utils/storage'
 
+/** 登录进行中标记只保存在内存里，不能随 Pinia 状态持久化（否则中断的登录会卡住下次启动） */
+let loginInProgress = false
+
 export const useUserStore = defineStore('appUserInfo', {
   state: () => ({
     // userInfo 由 persist 插件自动持久化（存储 key 即 store id：appUserInfo），无需手动读写 Storage
     userInfo: null as UserInfo | null,
-    isLoggingIn: false,
   }),
 
   getters: {
@@ -73,10 +75,10 @@ export const useUserStore = defineStore('appUserInfo', {
     },
 
     async handleLogin(loginFn: () => Promise<LoginResult>, loginType: string): Promise<LoginResult> {
-      if (this.isLoggingIn)
+      if (loginInProgress)
         throw new Error('登录中，请稍后')
 
-      this.isLoggingIn = true
+      loginInProgress = true
       try {
         const result = await loginFn()
         this.setAccessToken(result.access_token)
@@ -92,7 +94,7 @@ export const useUserStore = defineStore('appUserInfo', {
         throw error
       }
       finally {
-        this.isLoggingIn = false
+        loginInProgress = false
       }
     },
 

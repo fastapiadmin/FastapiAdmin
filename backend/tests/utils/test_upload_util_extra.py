@@ -66,5 +66,27 @@ def test_upload_validators() -> None:
 
 
 def test_content_type_mismatch() -> None:
+    from app.core.exceptions import CustomException
+
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 32
-    assert UploadUtil.validate_file_content_type(png, ".jpg") is True
+    with pytest.raises(CustomException, match="不匹配"):
+        UploadUtil.validate_file_content_type(png, ".jpg")
+    assert UploadUtil.validate_file_content_type(png, ".png") is True
+
+
+def test_content_type_allows_jpeg_alias() -> None:
+    jpeg = b"\xff\xd8\xff" + b"0" * 32
+    assert UploadUtil.validate_file_content_type(jpeg, ".jpeg") is True
+    assert UploadUtil.validate_file_content_type(jpeg, ".jpg") is True
+
+
+def test_content_type_allows_ole_xls() -> None:
+    ole = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"0" * 32
+    assert UploadUtil.validate_file_content_type(ole, ".xls") is True
+
+
+def test_svg_upload_rejected() -> None:
+    from app.core.exceptions import CustomException
+
+    with pytest.raises(CustomException):
+        UploadUtil.validate_file_extension(".svg")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable
@@ -22,6 +23,7 @@ from app.modules.system.ticket.service import TicketCommentService, TicketServic
 from app.modules.task.cronjob.job.service import JobService
 
 from .audit import write_tool_audit
+from .registry import check_agent_tool, current_tool_auth
 
 _CONFIRM_KEY = "ai:tool-confirm:"
 _CONFIRM_TTL = 300
@@ -168,22 +170,81 @@ async def save_paused_approval(
     arguments = getattr(tool, "tool_args", {}) or {}
     payload = json.loads(json.dumps([item.to_dict() for item in requirements], ensure_ascii=False, default=str))
     async with async_db_session() as db, db.begin():
-        db.add(
-            AiToolApprovalModel(
-                user_id=int(auth.user.id),
-                agno_run_id=run_id,
-                session_id=session_id,
-                tool_name=tool_name,
-                arguments=arguments,
-                requirements=payload,
-                model_config=model_config,
-                summary=f"Agno 待确认：{tool_name}",
-                status="pending",
-                expires_at=datetime.now(UTC) + timedelta(seconds=_CONFIRM_TTL),
-            )
+        from app.modules.task.ai.chat.hitl_ticket import create_hitl_ticket
+
+        row = AiToolApprovalModel(
+            user_id=int(auth.user.id),
+            agno_run_id=run_id,
+            session_id=session_id,
+            tool_name=tool_name,
+            arguments=arguments,
+            requirements=payload,
+            model_config=model_config,
+            summary=f"Agno 待确认：{tool_name}",
+            status="pending",
+            expires_at=datetime.now(UTC) + timedelta(seconds=_CONFIRM_TTL),
+        )
+        db.add(row)
+        await db.flush()
+        # 桥接系统工单：暂停时生成一张「AI 待确认」工单，确认/拒绝后回写状态。
+        row.ticket_id = await create_hitl_ticket(
+            auth,
+            db,
+            kind="tool",
+            run_id=run_id,
+            title=f"【AI 待确认】{tool_name}",
+            summary=f"AI 写操作待确认：{tool_name}",
+            content=_approval_ticket_content(tool_name, arguments, session_id, run_id),
         )
     await write_approval_audit(auth, "requested", tool_name, arguments, run_id)
     return True
+
+
+def _approval_ticket_content(
+    tool_name: str, arguments: dict[str, Any], session_id: str | None, run_id: str
+) -> str:
+    try:
+        args = json.dumps(arguments, ensure_ascii=False, indent=2, default=str)[:2000]
+    except (TypeError, ValueError):
+        args = str(arguments)[:2000]
+    return "\n".join(
+        [
+            "来源：AI 智能助手（Agno 待确认）",
+            f"操作：{tool_name}",
+            f"会话：{session_id or '-'}",
+            f"运行：{run_id}",
+            "参数：",
+            args,
+            "",
+            "处理方式：在这张工单里点「确认执行 / 拒绝」，或在 AI 助手「待确认操作」中确认。",
+        ]
+    )
+
+
+def _check_continuation(result: Any, expected: set[tuple[str, str]]) -> None:
+    """Agno 可能以正常返回值表示失败，或由成员消化工具异常后继续生成。"""
+    from agno.run.base import RunStatus
+
+    status = getattr(result, "status", None)
+    if status == RunStatus.paused:
+        raise ValueError("运行再次暂停，请核实执行情况")
+    if status != RunStatus.completed:
+        raise ValueError("运行未完成，请核实执行情况")
+    completed = set()
+    runs = [result]
+    while runs:
+        run = runs.pop()
+        runs.extend(getattr(run, "member_responses", None) or [])
+        for tool in getattr(run, "tools", None) or []:
+            key = (tool.tool_call_id, tool.tool_name)
+            if key not in expected:
+                continue
+            if run.status != RunStatus.completed or getattr(tool, "tool_call_error", False) or getattr(tool, "confirmed", None) is False:
+                raise ValueError("工具执行未完成，请核实执行情况")
+            if getattr(tool, "result", None) is not None:
+                completed.add(key)
+    if completed != expected:
+        raise ValueError("无法确认工具执行结果，请核实执行情况")
 
 
 async def _confirm_native(auth: AuthSchema, redis: Any, confirmation_id: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -194,9 +255,17 @@ async def _confirm_native(auth: AuthSchema, redis: Any, confirmation_id: str, pa
 
     session_id = str(payload.get("session_id") or "")
     run_id = str(payload.get("run_id") or "")
-    requirements = [RunRequirement.from_dict(item) for item in payload.get("requirements") or []]
-    for requirement in requirements:
-        requirement.confirm()
+    raw = payload.get("requirements") or []
+    names = [(item.get("tool_execution") or {}).get("tool_name") for item in raw]
+    if not names or names[0] != payload.get("tool_name"):
+        raise PermissionError("待确认操作不匹配")
+    for name in names:
+        if not isinstance(name, str) or not name:
+            raise PermissionError("待确认操作无效")
+        if not name.startswith("mcp_"):
+            spec = WRITE_TOOLS.get(name)
+            if not spec or not _check_permission(auth, spec.permission):
+                raise PermissionError("没有执行该工具的权限")
     crud = ChatSessionCRUD(auth)
     chat = ChatService(auth, redis)
     extensions: dict[str, Any] = {"skills": None, "mcp_tools": [], "mcp_toolkits": [], "tool_hooks": []}
@@ -213,25 +282,49 @@ async def _confirm_native(auth: AuthSchema, redis: Any, confirmation_id: str, pa
             use_tools=True,
         )
         allowed_tools = set(agent_config.get("tool_keys") or []) if agent_config else None
-        tools = chat._chat_tools(True, session_id=session_id, allowed_tools=allowed_tools)
+        tools = chat._chat_tools(True, session_id=session_id, allowed_tools=allowed_tools, agent_code=(agent_config or {}).get("code"))
+        for name in names:
+            if name.startswith("mcp_"):
+                kits = [kit for kit in extensions["mcp_toolkits"] if name.startswith(kit.tool_name_prefix + "_")]
+                if len(kits) != 1:
+                    raise PermissionError("MCP 工具不可用")
+                kit = kits[0]
+                original = name.removeprefix(kit.tool_name_prefix + "_")
+                if kit.include_tools is not None and original not in kit.include_tools:
+                    raise PermissionError("MCP 工具未授权")
+                if not kit.functions:
+                    await kit.connect()
+                if name not in kit.functions:
+                    raise PermissionError("MCP 工具不可用")
+            elif allowed_tools is not None and name not in allowed_tools:
+                raise PermissionError("智能体未授权该工具")
+        expected = {(item["tool_execution"].get("tool_call_id"), name) for item, name in zip(raw, names, strict=True)}
+        if len(expected) != len(raw) or not all(call_id for call_id, _ in expected):
+            raise PermissionError("待确认操作标识无效")
+        requirements = [RunRequirement.from_dict(item) for item in raw]
+        for requirement in requirements:
+            requirement.confirm()
         team = AgnoFactory().create_agent(
             user_id=auth.user.username or "user",
             team_id=TEAM_ID,
             session_id=session_id,
             db=crud.db,
             model_config=payload.get("model_config"),
+            chat_retry=False,
             tools=tools,
             agent_tools=[*tools, *extensions["mcp_tools"]],
             agent_skills=extensions["skills"],
             agent_tool_hooks=extensions["tool_hooks"] or None,
             mode=mode,
             agent_config=agent_config,
+            enable_memory=extensions.get("enable_memory"),
         )
         result = await team.acontinue_run(
             run_id=run_id,
             session_id=session_id,
             requirements=requirements,
         )
+        _check_continuation(result, expected)
     finally:
         await chat._close_mcp_toolkits(extensions["mcp_toolkits"])
     await redis.delete(f"{_CONFIRM_KEY}{confirmation_id}")
@@ -249,6 +342,68 @@ async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> di
 
     from app.core.database import async_db_session
     from app.modules.task.ai.chat.approval_model import AiToolApprovalModel
+    from app.modules.task.ai.chat.hitl_ticket import close_hitl_ticket
+    from app.modules.task.ai.tools.audit import write_approval_audit
+
+    error = None
+    async with async_db_session() as db, db.begin():
+        row = (await db.execute(select(AiToolApprovalModel).where(
+            AiToolApprovalModel.agno_run_id == confirmation_id,
+            AiToolApprovalModel.is_deleted.is_(False),
+        ).with_for_update())).scalar_one_or_none()
+        if row is None or (row.user_id != auth.user.id and not auth.user.is_superuser):
+            raise ValueError("确认已过期或不属于当前用户")
+        if row.status != "pending":
+            raise ValueError("确认已处理或已过期")
+        tool_name = row.tool_name
+        expires = row.expires_at
+        if expires.tzinfo is None:  # SQLite/MySQL 返回无时区的 UTC 值
+            expires = expires.replace(tzinfo=UTC)
+        if expires <= datetime.now(UTC):
+            status = "expired"
+            reply = "确认已过期，请重新发起"
+            error = ValueError(reply)
+        else:
+            try:
+                owner = await current_tool_auth(row.user_id, "module_task:ai:chat:query")
+                if tool_name not in WRITE_TOOLS and not tool_name.startswith("mcp_"):
+                    raise PermissionError("未知工具")
+                result = await _confirm_native(owner, redis, confirmation_id, {
+                    "user_id": str(row.user_id), "run_id": row.agno_run_id,
+                    "session_id": row.session_id, "requirements": row.requirements,
+                    "model_config": row.model_config, "tool_name": tool_name,
+                })
+            except (Exception, asyncio.CancelledError) as exc:
+                status = "rejected"
+                reply = "操作未完成，请核实执行情况"
+                error = ValueError(reply)
+                if isinstance(exc, PermissionError):
+                    reply = "无执行权限，已拒绝该 AI 操作"
+                    error = PermissionError(reply)
+                elif isinstance(exc, asyncio.CancelledError):
+                    error = exc
+            else:
+                status = "approved"
+                reply = "已在 AI 助手确认并执行该操作"
+        row.status = status
+        row.resolved_at = datetime.now(UTC)
+        await close_hitl_ticket(auth, db, getattr(row, "ticket_id", None), approved=status == "approved", reply=reply)
+    # 离开事务后再抛错，避免撤权拒绝及工单关闭随异常回滚。
+    await write_approval_audit(auth, status, tool_name, {}, confirmation_id, type(error).__name__ if error else None)
+    if error is not None:
+        raise error
+    return result
+
+
+async def reject_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> dict[str, Any]:
+    """明确拒绝一个待确认的 AI 写操作（不执行工具）。"""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.core.database import async_db_session
+    from app.modules.task.ai.chat.approval_model import AiToolApprovalModel
+    from app.modules.task.ai.chat.hitl_ticket import close_hitl_ticket
     from app.modules.task.ai.tools.audit import write_approval_audit
 
     async with async_db_session() as db, db.begin():
@@ -256,55 +411,27 @@ async def confirm_tool(auth: AuthSchema, redis: Any, confirmation_id: str) -> di
             await db.execute(
                 select(AiToolApprovalModel).where(
                     AiToolApprovalModel.agno_run_id == confirmation_id,
-                    AiToolApprovalModel.user_id == auth.user.id,
                     AiToolApprovalModel.is_deleted.is_(False),
-                )
+                ).with_for_update()
             )
         ).scalar_one_or_none()
-        if row is None:
+        if row is None or (row.user_id != auth.user.id and not auth.user.is_superuser):
             raise ValueError("确认已过期或不属于当前用户")
-        if row.status != "pending" or row.expires_at <= datetime.now(UTC):
-            row.status = "expired"
-            row.resolved_at = datetime.now(UTC)
-            await write_approval_audit(auth, "expired", row.tool_name, row.arguments or {}, confirmation_id)
-            raise ValueError("确认已过期，请重新发起")
-        spec = WRITE_TOOLS.get(row.tool_name)
-        # 内置写工具按 WRITE_TOOLS 的权限校验；MCP 工具没有内建规格，由续跑时
-        # 按当前会话能力的重新鉴权（_prepare_chat → _permitted_mcp_tools）兜底。
-        is_mcp_tool = str(row.tool_name or "").startswith("mcp_")
-        if (spec is None and not is_mcp_tool) or (spec is not None and not _check_permission(auth, spec.permission)):
-            row.status = "rejected"
-            row.resolved_at = datetime.now(UTC)
-            await write_approval_audit(
-                auth, "rejected", row.tool_name, row.arguments or {}, confirmation_id, "permission denied"
-            )
-            raise PermissionError("没有执行该工具的权限")
-        payload = {
-            "native": True,
-            "user_id": str(auth.user.id),
-            "run_id": row.agno_run_id,
-            "session_id": row.session_id,
-            "requirements": row.requirements or [],
-            "model_config": row.model_config,
-            "tool_name": row.tool_name,
-            "arguments": row.arguments or {},
-        }
-        try:
-            result = await _confirm_native(auth, redis, confirmation_id, payload)
-        except Exception as exc:
-            row.status = "rejected"
-            row.resolved_at = datetime.now(UTC)
-            await write_approval_audit(
-                auth, "rejected", row.tool_name, row.arguments or {}, confirmation_id, str(exc)[:300]
-            )
-            raise
-        row.status = "approved"
+        if row.status != "pending":
+            raise ValueError("确认已处理或已过期")
+        row.status = "rejected"
         row.resolved_at = datetime.now(UTC)
-        await write_approval_audit(auth, "approved", row.tool_name, row.arguments or {}, confirmation_id)
-        return result
+        await write_approval_audit(
+            auth, "rejected", row.tool_name, row.arguments or {}, confirmation_id, "PermissionError"
+        )
+        await close_hitl_ticket(auth, db, getattr(row, "ticket_id", None), approved=False, reply="用户已拒绝该 AI 操作")
+        tool_name = row.tool_name
+    if redis is not None:
+        await redis.delete(f"{_CONFIRM_KEY}{confirmation_id}")
+    return {"tool_name": tool_name, "status": "rejected"}
 
 
-def build_native_tools(auth: AuthSchema, session_id: str | None = None) -> list[Any]:
+def build_native_tools(auth: AuthSchema, session_id: str | None = None, *, agent_code: str | None = None) -> list[Any]:
     """把真实写工具暴露给 Agno，由 Function.requires_confirmation 暂停。"""
     tools: list[Function] = []
     for spec in WRITE_TOOLS.values():
@@ -312,26 +439,32 @@ def build_native_tools(auth: AuthSchema, session_id: str | None = None) -> list[
             continue
 
         async def entrypoint(_spec=spec, **kwargs: Any) -> Any:
-            data = _spec.input_schema(**kwargs).model_dump(mode="json")
             started = time.perf_counter()
             try:
-                result = await _spec.handler(auth, data)
-            except Exception as exc:
+                current = await current_tool_auth(auth.user.id, _spec.permission)
+                await check_agent_tool(current, agent_code, _spec.name)
+                data = _spec.input_schema(**kwargs).model_dump(mode="json")
+                result = await _spec.handler(current, data)
+            except (Exception, asyncio.CancelledError) as exc:
                 await write_tool_audit(
                     auth,
                     tool_name=_spec.name,
-                    arguments=data,
+                    arguments={},
                     result=None,
                     elapsed=time.perf_counter() - started,
-                    error=f"{type(exc).__name__}: {exc}"[:300],
+                    error=type(exc).__name__,
                     confirmed=True,
                     session_id=session_id,
                 )
-                raise
+                if isinstance(exc, asyncio.CancelledError):
+                    raise
+                from agno.exceptions import StopAgentRun
+
+                raise StopAgentRun("工具执行未完成") from None
             await write_tool_audit(
                 auth,
                 tool_name=_spec.name,
-                arguments=data,
+                arguments={},
                 result=result,
                 elapsed=time.perf_counter() - started,
                 confirmed=True,

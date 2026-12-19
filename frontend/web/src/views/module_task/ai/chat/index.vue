@@ -96,6 +96,21 @@
               type="error"
               @close="error = ''"
             />
+            <div
+              class="flex flex-wrap items-center gap-x-2 text-xs text-[var(--el-text-color-secondary)]"
+            >
+              <ElCheckbox
+                v-if="!currentSessionId"
+                v-model="disableMemory"
+                :disabled="creating || loadingSession"
+              >
+                {{ $t("aiSessionMemory.choice") }}
+              </ElCheckbox>
+              <span v-else>{{
+                $t(disableMemory ? "aiSessionMemory.disabled" : "aiSessionMemory.inherited")
+              }}</span>
+              <span v-if="disableMemory">{{ $t("aiSessionMemory.notice") }}</span>
+            </div>
             <FaChatInput
               ref="chatInputRef"
               :empty="!messages.length"
@@ -135,6 +150,7 @@ defineOptions({
 
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ArrowLeft } from "@element-plus/icons-vue";
+import { useI18n } from "vue-i18n";
 import AiChatAPI, { type ChatSession } from "@/api/module_task/ai/chat";
 import type { SessionMetrics } from "./types";
 import { Auth } from "@utils/auth";
@@ -176,6 +192,8 @@ const connectionStatus = ref<"connected" | "connecting" | "disconnected">("disco
 const error = ref("");
 const sessionMetrics = ref<SessionMetrics | null>(null);
 const currentSessionId = ref<string | null>(null);
+const disableMemory = ref(false);
+const { t } = useI18n();
 const MOBILE_BREAKPOINT = 800;
 const isSidebarCollapsed = ref(false);
 const isMobileViewport = ref(window.innerWidth <= MOBILE_BREAKPOINT);
@@ -505,10 +523,15 @@ const handleStopMessage = () => {
 const createNewSession = async (firstMessage: string): Promise<boolean> => {
   try {
     const title = firstMessage.slice(0, 20) + (firstMessage.length > 20 ? "..." : "");
-    const res = await AiChatAPI.createSession({ title });
+    const res = await AiChatAPI.createSession({ title, disable_memory: disableMemory.value });
 
     if (res.data?.code === 0 || res.data?.success) {
       if (!res.data.data?.id) throw new Error("未返回会话 ID");
+      if (disableMemory.value && res.data.data.disable_memory !== true) {
+        ElMessage.error(t("aiSessionMemory.unconfirmed"));
+        return false;
+      }
+      disableMemory.value = res.data.data.disable_memory === true;
       currentSessionId.value = res.data.data.id;
       sidebarRef.value?.loadSessions();
       return true;
@@ -553,6 +576,7 @@ async function loadSessionById(sessionId: string, successMessage?: string) {
 
     if (currentSessionId.value !== sessionId) chatInputRef.value?.reset();
     currentSessionId.value = sessionId;
+    disableMemory.value = sessionData.disable_memory === true;
     chatMode.value = sessionData.mode ?? "project";
     skillCodes.value = sessionData.skill_codes ?? [];
     mcpServerCodes.value = sessionData.mcp_server_codes ?? [];
@@ -683,7 +707,9 @@ async function handleUseTemplate(template: AiTemplate, mode: ChatMode, execute =
     ElMessage.warning("当前任务仍在执行，请等待完成后再新建模板任务");
     return;
   }
+  const draftDisableMemory = !currentSessionId.value && disableMemory.value;
   await handleNewSession();
+  disableMemory.value = draftDisableMemory;
   chatMode.value = mode;
   void handleSendMessage(template.prompt);
 }
@@ -706,6 +732,7 @@ const handleNewSession = async () => {
   chatInputRef.value?.reset();
   sessionRequestSeq++;
   currentSessionId.value = null;
+  disableMemory.value = false;
   messages.value = [];
   sessionMetrics.value = null;
   error.value = "";

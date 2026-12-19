@@ -230,6 +230,31 @@
             </template>
           </FaDescriptions>
 
+          <!-- AI 待确认：Agno 暂停项可在工单里直接确认 / 拒绝 -->
+          <div
+            v-if="isHitlTicket"
+            class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[calc(var(--custom-radius)/3+2px)] border border-(--el-color-warning-light-5) bg-(--el-color-warning-light-9) p-3"
+          >
+            <div class="text-sm text-(--el-text-color-primary)">
+              <FaSvgIcon icon="ri:robot-2-line" class="mr-1.5" />
+              这是 AI 暂停等待确认的工单：确认后 Agno 会继续执行，拒绝会取消该操作。
+            </div>
+            <div v-if="!hitlResolved" class="flex gap-2">
+              <ElButton type="primary" :loading="hitlSubmitting" @click="handleHitlDecision(true)">
+                确认执行
+              </ElButton>
+              <ElButton
+                type="danger"
+                plain
+                :loading="hitlSubmitting"
+                @click="handleHitlDecision(false)"
+              >
+                拒绝
+              </ElButton>
+            </div>
+            <FaStatusTag v-else type="info" label="已处理" />
+          </div>
+
           <!-- ── 评论区 ── -->
           <ElDivider content-position="left">
             <span
@@ -426,10 +451,12 @@ import {
   ElRadio,
   ElDivider,
   ElInput,
+  ElMessage,
   ElMessageBox,
   ElScrollbar,
 } from "element-plus";
 import DOMPurify from "dompurify";
+import { AiChatAPI } from "@/api/module_task/ai/chat";
 import FaForm from "@/components/forms/fa-form/index.vue";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
 import FaCardGrid from "@/components/cards/fa-card-grid/index.vue";
@@ -660,6 +687,14 @@ const detailFormData = ref<TicketTable & { reply_content?: string }>(
   {} as TicketTable & { reply_content?: string }
 );
 
+const hitlSubmitting = ref(false);
+const isHitlTicket = computed(
+  () =>
+    typeof detailFormData.value.description === "string" &&
+    detailFormData.value.description.startsWith("ai-hitl:")
+);
+const hitlResolved = computed(() => Number(detailFormData.value.status ?? 0) >= 2);
+
 const ticketDetailItems: import("@/components/display/fa-descriptions/index.vue").DescriptionsItem[] =
   [
     { label: "工单标题", prop: "title", span: 4 },
@@ -782,6 +817,40 @@ async function handleDialogConfirm() {
     // 接口错误由全局拦截器处理
   } finally {
     submitLoading.value = false;
+  }
+}
+
+/** 在工单详情里确认 / 拒绝 AI 待确认项（Agno 暂停项） */
+async function handleHitlDecision(approved: boolean) {
+  const id = detailFormData.value.id;
+  if (!id || hitlSubmitting.value) return;
+  try {
+    await ElMessageBox.confirm(
+      approved ? "确认后 Agno 会恢复并继续执行待确认的操作。" : "拒绝后该操作会被取消，无法恢复。",
+      approved ? "确认执行" : "拒绝执行",
+      {
+        type: approved ? "warning" : "error",
+        confirmButtonText: approved ? "确认" : "拒绝",
+        cancelButtonText: "取消",
+      }
+    );
+  } catch {
+    return;
+  }
+  hitlSubmitting.value = true;
+  try {
+    await AiChatAPI.decideHitlTicket(id, approved);
+    ElMessage.success(approved ? "已确认执行" : "已拒绝");
+    await fetchData();
+    const detail = await TicketAPI.detailTicket(id);
+    const data = (detail as unknown as { data?: { data?: TicketTable } }).data?.data;
+    if (data) {
+      Object.assign(detailFormData.value, data);
+    }
+  } catch {
+    // 接口错误由全局拦截器处理
+  } finally {
+    hitlSubmitting.value = false;
   }
 }
 

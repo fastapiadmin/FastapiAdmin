@@ -263,10 +263,19 @@ async def websocket_chat_controller(websocket: WebSocket) -> None:
 
     await websocket.accept(subprotocol=subprotocol)
 
-    # 跨消息循环共享的停止信号：客户端发送 stop 时 set，生成器检测到后退出
-    stop_event = asyncio.Event()
-    # 标记当前是否在生成中，便于 stop 校验
-    is_generating = asyncio.Event()
+    active: asyncio.Task[None] | None = None
+    incoming: asyncio.Task[str] | None = None
+    session_id: str | None = None
+
+    async def generate(query: ChatQuerySchema) -> None:
+        model_config = await get_user_model_config(redis, auth.user.id)
+        stream = chat_service.chat_query(query=query, model_config=model_config)
+        try:
+            async for chunk in stream:
+                if chunk:
+                    await websocket.send_text(chunk)
+        finally:
+            await stream.aclose()
 
     try:
         redis = websocket.app.state.redis
@@ -277,7 +286,16 @@ async def websocket_chat_controller(websocket: WebSocket) -> None:
         # 消息循环
         while True:
             try:
-                data = await websocket.receive_text()
+                if incoming is None:
+                    incoming = asyncio.create_task(websocket.receive_text())
+                if active is not None:
+                    await asyncio.wait((incoming, active), return_when=asyncio.FIRST_COMPLETED)
+                    if active.done():
+                        await active
+                        active = None
+                        await websocket.send_text("[DONE]")
+                data = await incoming
+                incoming = None
                 try:
                     message_data = json.loads(data)
                     query = ChatQuerySchema(**message_data)
@@ -292,47 +310,20 @@ async def websocket_chat_controller(websocket: WebSocket) -> None:
 
                 # 处理停止指令
                 if query.action == "stop":
-                    if is_generating.is_set():
-                        stop_event.set()
-                        logger.info("收到停止指令: session={}", query.session_id)
+                    if active is not None and query.session_id == session_id:
+                        await chat_service.cancel_stream()
+                        active.cancel()
+                        await asyncio.gather(active, return_exceptions=True)
+                        active = None
                         await websocket.send_text("[STOPPED]")
-                    else:
+                    elif active is None and query.session_id is None:
                         await websocket.send_text("当前没有正在进行的生成任务")
                     continue
 
-                # 对话指令
-                logger.info("收到聊天查询: session_id={}", query.session_id)
-
-                is_generating.set()
-                stop_event.clear()
-                # 读取用户的 AI 模型配置（每次可动态切换）
-                model_config = await get_user_model_config(redis, auth.user.id)
-
-                stream = chat_service.chat_query(
-                    query=query,
-                    stop_event=stop_event,
-                    model_config=model_config,
-                )
-                try:
-                    async for chunk in stream:
-                        if not chunk:
-                            continue
-                        try:
-                            await websocket.send_text(chunk)
-                        except RuntimeError:
-                            # 客户端已断开：通知生成器停止并关闭底层 LLM 流，避免继续消耗配额
-                            logger.warning("WebSocket连接已关闭，停止发送消息")
-                            return
-                finally:
-                    is_generating.clear()
-                    stop_event.set()
-                    await stream.aclose()
-
-                # 告知前端生成结束
-                try:
-                    await websocket.send_text("[DONE]")
-                except RuntimeError:
-                    return
+                # 同一连接只允许一个生成任务，防止多个会话的输出交错。
+                if active is None:
+                    session_id = query.session_id
+                    active = asyncio.create_task(generate(query))
 
             except WebSocketDisconnect:
                 logger.info("WebSocket连接已断开: {}", websocket.client)
@@ -346,3 +337,10 @@ async def websocket_chat_controller(websocket: WebSocket) -> None:
         # 未知异常
         logger.exception("WebSocket未知异常: {}", e)
         await _send_error_and_close(websocket, "服务器内部错误")
+    finally:
+        if active is not None and not active.done():
+            await chat_service.cancel_stream()
+        tasks = [task for task in (incoming, active) if task is not None]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

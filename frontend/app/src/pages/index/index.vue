@@ -209,16 +209,28 @@ async function loadNotices() {
   catch { /* silent */ }
 }
 
+/** 首次 onReady 完成前 onShow 会先触发，用该标记避免首屏加载两次 */
+let homeReady = false
+
+function refreshHome() {
+  return Promise.all([loadData(), loadNotices()])
+}
+
 onReady(() => {
-  Promise.all([loadData(), loadNotices()])
+  homeReady = true
+  void refreshHome()
 })
 
 onPullDownRefresh(async () => {
-  await Promise.all([loadData(), loadNotices()])
+  await refreshHome()
   uni.stopPullDownRefresh()
 })
 
-useTabbarActive('pages/index/index', 'index')
+useTabbarActive('pages/index/index', 'index', () => {
+  // 切回首页 Tab 时后台刷新数据，避免一直显示上次进入时的旧统计和旧公告
+  if (homeReady)
+    void refreshHome()
+})
 
 /** 星期名称常量：日期格式化是本地化逻辑而非模板文案，script 中不走 i18n */
 const WEEK_ZH = ['日', '一', '二', '三', '四', '五', '六']

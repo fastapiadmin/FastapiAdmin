@@ -1,4 +1,11 @@
 {
+  "aiSessionMemory": {
+    "choice": "Don’t read or write long-term memory in this chat",
+    "disabled": "Long-term memory is off",
+    "inherited": "Long-term memory follows platform and agent settings",
+    "notice": "This is not a private session. Chat history, summaries and audit records are still retained.",
+    "unconfirmed": "Could not confirm that long-term memory is off. Your message was not sent."
+  },
   "httpMsg": {
     "unauthorized": "Unauthorized access, please login again",
     "forbidden": "Access to this resource is forbidden",
@@ -320,6 +327,16 @@
     "privacy": "Privacy",
     "terms": "Terms",
     "aiConfig": {
+      "guide": "Choose a model, enter the endpoint and key, then test manually. Knowledge and MCP are optional.",
+      "chat": "Chat",
+      "knowledge": "Knowledge",
+      "mcp": "MCP",
+      "configured": "Configured (untested)",
+      "missing": "Missing",
+      "unknown": "Unknown",
+      "untested": "Untested",
+      "testFailed": "Test failed. Check the endpoint, key and model.",
+      "noAccess": "You cannot view model settings.",
       "title": "Configuration",
       "loading": "Loading...",
       "current": "In use",

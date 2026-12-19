@@ -244,3 +244,20 @@ async def run_feedback_eval_controller(
     except RuntimeError as exc:
         raise CustomException(msg=str(exc)) from exc
     return SuccessResponse(data=result, msg="反馈评测完成")
+
+
+@router.get(
+    "/knowledge/eval/golden",
+    summary="查询内置 AI 评测基线用例",
+    response_model=ResponseSchema[dict],
+)
+async def golden_cases_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:ai:chat:query", "module_task:ai:run:query"]))],
+) -> JSONResponse:
+    from app.modules.task.ai.chat.eval_gate import DEFAULT_GATE_NAME, load_golden_cases
+
+    cases = load_golden_cases()
+    return SuccessResponse(
+        data={"name": DEFAULT_GATE_NAME, "count": len(cases), "cases": cases},
+        msg="查询评测基线成功",
+    )

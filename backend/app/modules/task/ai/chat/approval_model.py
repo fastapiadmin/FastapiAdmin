@@ -23,3 +23,4 @@ class AiToolApprovalModel(ModelMixin):
     status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ticket_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, comment="AI 待确认工单 ID")

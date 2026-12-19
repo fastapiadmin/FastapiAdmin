@@ -32,7 +32,7 @@ async def test_session_crud_errors(monkeypatch: pytest.MonkeyPatch) -> None:
         async def get_sessions(self, **k): raise RuntimeError("x")
         async def upsert_session(self, **k): raise RuntimeError("x")
         async def rename_session(self, **k): raise RuntimeError("x")
-        async def delete_session(self, **k): raise RuntimeError("x")
+        async def delete_sessions(self, **k): raise RuntimeError("x")
     crud.db = DB()
     with pytest.raises(Exception):
         await crud.page(1, 10, None)
@@ -48,7 +48,7 @@ async def test_create_none_and_delete_error(monkeypatch: pytest.MonkeyPatch) -> 
     crud = C.ChatSessionCRUD(SimpleNamespace(user=SimpleNamespace(id=1, username="u")))
     class DB:
         async def upsert_session(self, **k): return None
-        async def delete_session(self, **k): raise RuntimeError("x")
+        async def delete_sessions(self, **k): raise RuntimeError("x")
     crud.db = DB()
     with pytest.raises(RuntimeError):
         await crud.create(C.ChatSessionCreateSchema(title="t"))

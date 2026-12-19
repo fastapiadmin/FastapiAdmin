@@ -182,6 +182,9 @@ class OrchestrationService:
             from .dbos_workflows import start_canvas_run, wait_canvas_run
 
             workflow_id = start_canvas_run(graph.model_dump(), self._auth_payload())
+            # 等待工作流期间不占着请求数据库连接/事务：提交后连接归还连接池，
+            # 结果写入时由同一个会话自动开启下一轮事务。
+            await self.db.commit()
             result = await asyncio.to_thread(wait_canvas_run, workflow_id)
         except GraphValidationError as exc:
             raise CustomException(msg="运行前校验未通过：" + "；".join(exc.errors[:8])) from exc
