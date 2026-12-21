@@ -67,17 +67,19 @@ main.ts 启动
 
 ## 常用脚本
 
-| 命令                                          | 说明                                                          |
-| --------------------------------------------- | ------------------------------------------------------------- |
-| `pnpm dev`                                    | 本地开发（读取 `.env` + `.env.dev`）                          |
-| `pnpm dev:force`                              | 强制预打包依赖后启动（缓存异常时）                            |
-| `pnpm build`                                  | `vue-tsc` 类型检查 + 生产构建，产物在 **`dist/`**             |
-| `pnpm build:dev` / `build:test` / `build:pro` | 按 mode 构建（需对应 env 文件）                               |
-| `pnpm preview`                                | 本地预览构建结果                                              |
-| `pnpm type-check`                             | 仅 TypeScript 检查                                            |
-| `pnpm lint`                                   | ESLint + Prettier + Stylelint                                 |
-| `pnpm clean:dev`                              | 执行 `scripts/clean-dev.ts`（清理演示等，使用前阅读脚本说明） |
-| `pnpm clean:cache`                            | 清理 Vite 等缓存                                              |
+| 命令               | 说明                                                          |
+| ------------------ | ------------------------------------------------------------- |
+| `pnpm dev`         | 本地开发（读取 `.env` + `.env.development`）                  |
+| `pnpm dev:force`   | 强制预打包依赖后启动（缓存异常时）                            |
+| `pnpm build`       | `vue-tsc` 类型检查 + 生产构建，产物在 **`dist/`**             |
+| `pnpm build:prod`  | 正式构建（关闭演示账号入口）                                  |
+| `pnpm build:demo`  | 演示构建（开启演示账号入口，使用生产构建优化）                |
+| `pnpm build:dev`   | 开发模式构建                                                  |
+| `pnpm preview`     | 本地预览构建结果                                              |
+| `pnpm type-check`  | 仅 TypeScript 检查                                            |
+| `pnpm lint`        | ESLint + Prettier + Stylelint                                 |
+| `pnpm clean:dev`   | 执行 `scripts/clean-dev.ts`（清理演示等，使用前阅读脚本说明） |
+| `pnpm clean:cache` | 清理 Vite 等缓存                                              |
 
 ## 目录结构（src）
 

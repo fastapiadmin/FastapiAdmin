@@ -10,6 +10,7 @@
 |---|---|
 | [`fastapiadmin-dev`](./fastapiadmin-dev/SKILL.md) | FastapiAdmin 全栈总入口：工程结构、全栈流程、部署、测试、踩坑 |
 | [`element-plus`](./element-plus/SKILL.md) | Element Plus 组件选择、props/slots、Fa 封装、样式门禁与检查点 |
+| [`frontend-polish`](./frontend-polish/SKILL.md) | FastapiAdmin Web 页面视觉打磨：token 化间距/字体/颜色、状态与边界数据、深浅主题、可访问性与验收清单 |
 | [`fastapi`](./fastapi/SKILL.md) | FastAPI 模块、async SQLAlchemy、权限、迁移、测试与后端约定 |
 | [`webapp-testing`](./webapp-testing/SKILL.md) | 第三方：Playwright 浏览器验证、截图、控制台与前端交互测试 |
 | [`security-and-hardening`](./security-and-hardening/SKILL.md) | 第三方：认证、权限、输入、上传、SSRF、依赖与 LLM 安全约束 |

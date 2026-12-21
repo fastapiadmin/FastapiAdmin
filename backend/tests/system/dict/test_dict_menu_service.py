@@ -97,8 +97,8 @@ async def test_menu_parent_scope(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def test_menu_crud_branches(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.modules.system.menu.schema import MenuCreateSchema, MenuOutSchema, MenuUpdateSchema
     import app.modules.system.menu.service as mod
+    from app.modules.system.menu.schema import MenuCreateSchema, MenuOutSchema, MenuUpdateSchema
     menu = MenuOutSchema(id=1, name="n", type=1, order=1, title="t", status=0, parent_id=None, route_name="n", route_path="/n", component_path="n/index", redirect="/n")
     class M:
         def __init__(self, *a): pass
@@ -212,8 +212,10 @@ async def test_menu_update_missing_parent(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 async def test_dict_init_cache_with_type(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.modules.system.dict.service as mod
     from types import SimpleNamespace
+
+    import app.modules.system.dict.service as mod
+
     class S:
         async def __aenter__(self): return self
         async def __aexit__(self, *a): return False
@@ -236,6 +238,56 @@ async def test_dict_init_cache_with_type(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(mod, "DictDataCRUD", D)
     await mod.DictDataService.init_cache(object())
     assert written and written[0].endswith(":1:t")
+
+
+async def test_dict_init_cache_batches_dict_data_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.system.dict.service as mod
+    from app.common.enums import RedisInitKeyConfig
+    from app.core.redis_crud import RedisCURD
+
+    class S:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        def begin(self): return self
+
+    class Ctx:
+        async def __aenter__(self): return S()
+        async def __aexit__(self, *a): return False
+
+    class T:
+        def __init__(self, *a): pass
+        async def get_list(self): return [
+            SimpleNamespace(dict_type="t1", status=0),
+            SimpleNamespace(dict_type="t2", status=0),
+        ]
+
+    data_queries = []
+
+    class D:
+        def __init__(self, *a): pass
+        async def get_list(self, **kw):
+            data_queries.append(kw)
+            return [
+                SimpleNamespace(dict_sort=1, dict_label="A", dict_value="a", dict_type="t1", dict_type_id=1, status=0),
+                SimpleNamespace(dict_sort=2, dict_label="B", dict_value="b", dict_type="t2", dict_type_id=2, status=0),
+            ]
+
+    written = []
+
+    async def set_(key, value, expire=None):
+        written.append(key)
+
+    monkeypatch.setattr(RedisCURD, "set", staticmethod(set_))
+    monkeypatch.setattr(mod, "async_db_session", lambda: Ctx())
+    monkeypatch.setattr(mod, "DictTypeCRUD", T)
+    monkeypatch.setattr(mod, "DictDataCRUD", D)
+    await mod.DictDataService.init_cache(object())
+
+    assert len(data_queries) == 1
+    assert set(written) == {
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t1",
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t2",
+    }
 
 
 async def test_menu_detail_parent_name(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -289,8 +341,8 @@ async def test_menu_scope_parent_missing(monkeypatch: pytest.MonkeyPatch) -> Non
 
 async def test_menu_batch_edges(monkeypatch: pytest.MonkeyPatch) -> None:
     import app.modules.system.menu.service as mod
-    from app.modules.system.menu.schema import MenuCreateSchema, MenuOutSchema, MenuUpdateSchema
     from app.core.base_schema import BatchSetAvailable
+    from app.modules.system.menu.schema import MenuCreateSchema, MenuOutSchema, MenuUpdateSchema
     base=MenuOutSchema(id=1,name="p",type=1,order=1,route_name="p",route_path="/p",component_path="p",redirect="/p")
     class M:
         def __init__(self,*a): self.set_calls=[]

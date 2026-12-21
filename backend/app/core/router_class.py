@@ -29,7 +29,24 @@ _SENSITIVE_KEYS: set[str] = {
     "client_secret",
     "secret_key",
     "authorization",
+    "private_key",
+    "session",
+    "cookie",
+    "set_cookie",
+    "config_value",
 }
+_SENSITIVE_KEY_SUFFIXES: tuple[str, ...] = (
+    "password",
+    "passwd",
+    "secret",
+    "token",
+    "api_key",
+    "apikey",
+    "private_key",
+    "access_key",
+    "cookie",
+    "authorization",
+)
 _REDACTED = "******"
 _LOG_RESPONSE_MAX_LENGTH = 2000
 
@@ -41,10 +58,16 @@ def _truncate_log_response(text: str) -> str:
     return f"{text[:_LOG_RESPONSE_MAX_LENGTH]}…（截断，原长 {len(text)}）"
 
 
+def _is_sensitive_key(key: Any) -> bool:
+    """识别常见的敏感键名变体（如 ``X-API-Key``、``clientSecret``）。"""
+    normalized = str(key).strip().lower().replace("-", "_")
+    return normalized in _SENSITIVE_KEYS or normalized.endswith(_SENSITIVE_KEY_SUFFIXES)
+
+
 def _redact_sensitive(obj: Any) -> Any:
     """递归脱敏 dict/list 中的敏感字段（键名匹配不区分大小写）。"""
     if isinstance(obj, dict):
-        return {k: (_REDACTED if str(k).lower() in _SENSITIVE_KEYS else _redact_sensitive(v)) for k, v in obj.items()}
+        return {k: (_REDACTED if _is_sensitive_key(k) else _redact_sensitive(v)) for k, v in obj.items()}
     if isinstance(obj, list):
         return [_redact_sensitive(item) for item in obj]
     return obj
@@ -112,7 +135,7 @@ class OperationLogRoute(APIRoute):
                     try:
                         form_data = await request.form()
                         # 过滤 UploadFile 对象并脱敏凭据字段
-                        oper_param["form"] = {k: (_REDACTED if k.lower() in _SENSITIVE_KEYS else v) for k, v in form_data.items() if not hasattr(v, "read")}
+                        oper_param["form"] = {k: (_REDACTED if _is_sensitive_key(k) else v) for k, v in form_data.items() if not hasattr(v, "read")}
                     except Exception:
                         oper_param["form"] = {}
                 else:
@@ -121,7 +144,7 @@ class OperationLogRoute(APIRoute):
                         try:
                             oper_param["body"] = _redact_sensitive(json.loads(payload.decode()))
                         except (json.JSONDecodeError, UnicodeDecodeError):
-                            oper_param["body"] = payload.decode("utf-8", errors="ignore")
+                            oper_param["body"] = f"<非 JSON 请求体，已省略（{len(payload)} 字节）>"
 
                 if request.path_params:
                     oper_param["path_params"] = dict(request.path_params)

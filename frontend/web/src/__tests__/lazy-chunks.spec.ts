@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { isIconReady } from "@/plugins/iconify";
 import { ComponentLoader } from "@/router/route-loader";
@@ -22,5 +24,12 @@ describe("lazy chunks", () => {
   it("serves referenced icons from the generated subset", () => {
     expect(isIconReady("ri:play-circle-line")).toBe(true);
     expect(isIconReady("ri:missing-subset-icon")).toBe(false);
+  });
+
+  it("does not statically import heavy chart or editor modules from the plugin entry", () => {
+    const source = readFileSync(path.resolve(process.cwd(), "src/plugins/index.ts"), "utf-8");
+    expect(source).not.toMatch(/from\s+["']\.\/(?:echarts|codemirror|terminal)["']/);
+    expect(source).not.toMatch(/export\s+\*\s+from\s+["']\.\/echarts["']/);
+    expect(source).not.toMatch(/\binit(?:CodeMirror|Terminal)\b/);
   });
 });

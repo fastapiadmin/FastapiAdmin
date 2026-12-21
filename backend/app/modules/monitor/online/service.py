@@ -95,6 +95,7 @@ class OnlineService:
         redis: Redis,
         search: OnlineQueryParam | None = None,
         db: AsyncSession | None = None,
+        only_session_ids: set[str] | None = None,
     ) -> list[dict]:
         members = await OnlineService._members(redis)
         ready = await RedisCURD(redis).get(OnlineService._ONLINE_READY)
@@ -111,9 +112,20 @@ class OnlineService:
             keys = list(dict.fromkeys(scanned + [f"{RedisInitKeyConfig.USER_SESSION.key}:{sid}" for sid in members]))
         else:
             keys = [f"{RedisInitKeyConfig.USER_SESSION.key}:{sid}" for sid in members]
-        sessions = await RedisCURD(redis).mget(keys)
         key_strings = [key.decode() if isinstance(key, bytes) else str(key) for key in keys]
         session_ids = [key.split(":")[-1] for key in key_strings]
+        if only_session_ids is not None:
+            selected = [
+                (key, sid)
+                for key, sid in zip(key_strings, session_ids, strict=True)
+                if sid in only_session_ids
+            ]
+            key_strings = [key for key, _ in selected]
+            session_ids = [sid for _, sid in selected]
+            keys = key_strings
+            if not keys:
+                return []
+        sessions = await RedisCURD(redis).mget(keys)
         token_flags = await OnlineService._access_token_flags(redis, session_ids)
         online_users: list[dict] = []
         stale_session_ids: list[str] = []
@@ -236,7 +248,23 @@ class OnlineService:
     async def get_current_user_sessions(
         redis: Redis, user_id: int, db: AsyncSession | None = None
     ) -> list[dict]:
-        """获取当前用户的在线会话列表"""
+        """获取当前用户的在线会话列表；优先只处理用户会话索引中的会话。"""
+        try:
+            members = await redis.smembers(f"{RedisInitKeyConfig.USER_SESSIONS.key}:{user_id}")
+        except (AttributeError, TypeError):
+            members = None
+        except Exception:
+            logger.exception("读取用户会话索引失败，回退全量在线列表")
+            members = None
+        session_ids = {
+            member.decode() if isinstance(member, bytes) else str(member)
+            for member in (members or [])
+        }
+        if session_ids:
+            sessions = await OnlineService.get_online_list(
+                redis, db=db, only_session_ids=session_ids
+            )
+            return [s for s in sessions if s.get("user_id") == user_id]
         all_online = await OnlineService.get_online_list(redis, db=db)
         return [s for s in all_online if s.get("user_id") == user_id]
 

@@ -1,7 +1,7 @@
 """模块边界架构守卫：controller 跨 feature 只走 service，service 不得反向依赖 controller。
 
 仓库是 feature-first 结构，一个 feature 就是 ``app/modules/<domain>/<feature>`` 目录
-（例如 ``task/ai/chat``、``system/user``）。本文件用 AST 静态扫描 ``controller.py`` /
+（例如 ``ai/chat``、``system/user``）。本文件用 AST 静态扫描 ``controller.py`` /
 ``*_router.py`` 与 ``service.py`` / ``*_service.py``：
 
 1. controller 跨 feature 的 import 只允许指向对方的 ``service`` 模块，不得直接 import
@@ -27,36 +27,36 @@ LEGACY_CROSS_FEATURE_IMPORTS: dict[tuple[str, str], str] = {
         "app.modules.system.user.crud",
     ): "手机验证码登录按手机号查用户（controller 内一次只读查询）；后续应下沉 UserService",
     (
-        "app/modules/task/ai/chat/ops_router.py",
+        "app/modules/ai/chat/ops_router.py",
         "app.modules.system.log.schema",
     ): "AI 工具审计复用操作日志查询参数 OperationLogQueryParam（纯 schema 类型）",
     (
-        "app/modules/task/ai/chat/ops_router.py",
-        "app.modules.task.ai.management.model",
+        "app/modules/ai/chat/ops_router.py",
+        "app.modules.ai.management.model",
     ): "待审批聚合直接只读查询 paused 的 AiWorkflowRun；后续应改走 AiWorkflowService",
     (
-        "app/modules/task/ai/chat/ops_router.py",
-        "app.modules.task.ai.ops.followup",
+        "app/modules/ai/chat/ops_router.py",
+        "app.modules.ai.ops.followup",
     ): "HITL 待确认列表的 ops 函数模块（list_pending_followups 等）",
     (
-        "app/modules/task/ai/chat/ops_router.py",
-        "app.modules.task.ai.ops.workflow",
+        "app/modules/ai/chat/ops_router.py",
+        "app.modules.ai.ops.workflow",
     ): "运维 digest / followup 的 ops 入口函数模块",
     (
-        "app/modules/task/ai/chat/ops_router.py",
-        "app.modules.task.ai.tools.registry",
+        "app/modules/ai/chat/ops_router.py",
+        "app.modules.ai.tools.registry",
     ): "只读 AI 工具清单（build_readonly_tools），供 /tools 列表接口使用",
     (
-        "app/modules/task/ai/chat/ops_router.py",
-        "app.modules.task.ai.tools.write_tools",
+        "app/modules/ai/chat/ops_router.py",
+        "app.modules.ai.tools.write_tools",
     ): "待确认写操作队列（list_pending_tools / confirm_tool）",
     (
-        "app/modules/task/ai/management/controller.py",
+        "app/modules/ai/management/controller.py",
         "app.modules.system.dept.model",
     ): "部门选项树一次只读查询（组装 label 路径）；后续应改走 DeptService 选项接口",
     (
-        "app/modules/task/ai/management/controller.py",
-        "app.modules.task.ai.tools.registry",
+        "app/modules/ai/management/controller.py",
+        "app.modules.ai.tools.registry",
     ): "查询可用只读工具的清单（build_readonly_tools）",
     (
         "app/modules/task/orchestration/controller.py",
@@ -74,7 +74,7 @@ def _service_files() -> list[Path]:
 
 
 def _feature(path: Path) -> str:
-    """feature = 文件所在目录相对 app/modules 的路径，例如 task/ai/chat。"""
+    """feature = 文件所在目录相对 app/modules 的路径，例如 ai/chat。"""
     return "/".join(path.relative_to(MODULES).with_suffix("").parts[:-1])
 
 

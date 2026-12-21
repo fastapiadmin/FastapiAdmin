@@ -32,9 +32,10 @@ export default ({ mode }: { mode: string }) => {
    * `build:prod` 显式传 `--mode production`；仓库中不存在 `--mode prod` 的脚本。
    * 历史写法 `mode === "prod"` 与任何实际脚本都不匹配，恒为 false，导致
    * minify / terserOptions.drop_console / gzip-brotli 预压缩 / 剔除 vue-devtools 全部失效。
+   * `demo` 模式是演示构建，同样启用生产构建的压缩与裁剪优化。
    * 这里同时接受 `"production"` 与 `"prod"`，兼容两种模式名。
    */
-  const isProduction = mode === "production" || mode === "prod";
+  const isProduction = mode === "production" || mode === "prod" || mode === "demo";
 
   return defineConfig({
     define: {
@@ -50,7 +51,8 @@ export default ({ mode }: { mode: string }) => {
           target: env.VITE_API_BASE_URL,
           secure: false,
           changeOrigin: true,
-          // rewrite: (path: string) => path.replace(new RegExp("^" + env.VITE_APP_BASE_API), ""),
+          ws: true,
+          rewrite: (path: string) => path.replace(new RegExp("^" + env.VITE_APP_BASE_API), ""),
         },
       },
     },

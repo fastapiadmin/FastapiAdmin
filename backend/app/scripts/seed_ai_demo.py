@@ -7,18 +7,18 @@ import asyncio
 from sqlalchemy import select
 
 from app.core.database import async_db_session
-from app.modules.system.dept.model import DeptModel  # noqa: F401  # 注册关系
-from app.modules.system.menu.model import MenuModel  # noqa: F401  # 注册关系
-from app.modules.system.position.model import PositionModel  # noqa: F401  # 注册关系
-from app.modules.system.role.model import RoleModel  # noqa: F401  # 注册关系
-from app.modules.system.user.model import UserModel  # noqa: F401  # 注册关系
-from app.modules.task.ai.management.model import (
+from app.modules.ai.management.model import (
     AiAgentModel,
     AiMcpServerModel,
     AiSkillModel,
     AiTeamModel,
     AiWorkflowModel,
 )
+from app.modules.system.dept.model import DeptModel  # noqa: F401  # 注册关系
+from app.modules.system.menu.model import MenuModel  # noqa: F401  # 注册关系
+from app.modules.system.position.model import PositionModel  # noqa: F401  # 注册关系
+from app.modules.system.role.model import RoleModel  # noqa: F401  # 注册关系
+from app.modules.system.user.model import UserModel  # noqa: F401  # 注册关系
 
 
 async def _ensure(db, model, code: str, values: dict) -> None:

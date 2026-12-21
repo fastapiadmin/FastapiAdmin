@@ -246,6 +246,13 @@ export const staticRoutes: AppRouteRecordRaw[] = [
         meta: { hidden: true, title: "工单中心", keepAlive: true },
       },
       {
+        // 站内消息对所有登录用户开放；入口在顶栏铃铛，不依赖菜单权限
+        path: "messages",
+        name: "MessageCenter",
+        component: () => import("@views/module_system/message/index.vue"),
+        meta: { hidden: true, title: "消息中心", keepAlive: true },
+      },
+      {
         path: "dashboard",
         name: "Dashboard",
         redirect: "/dashboard/workplace",

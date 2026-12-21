@@ -21,10 +21,10 @@
 - 返回 error 不得写为成功。
 
 ### Task 1: 聚合与列权限
-- [ ] tests/task/ai/test_ai_metrics.py 用内存库覆盖 `assert result['total'] == 1`、`assert 'enabled' not in result`，检查 SQL 无禁用列；任务日志断言 `assert len(job_selects) == 1`。运行 `.venv/bin/python -m pytest tests/task/ai/test_ai_metrics.py -q` 验红。
-- [ ] app/modules/system/user/service.py 增加 `async def summary_counts(self, since: datetime) -> dict[str, int]`，按 `_allowed_user_columns` 允许 status、created_time 分别取数；app/modules/task/cronjob/job/service.py 增加 `async def status_counts(self, since: datetime) -> dict[int, int]`，在同模块 crud.py 按现有条件分组。工单已关闭计数走 app/modules/system/ticket/service.py。app/modules/task/ai/tools/metrics.py 仅调用服务，保持六态补零。复跑验绿。
+- [ ] tests/ai/test_ai_metrics.py 用内存库覆盖 `assert result['total'] == 1`、`assert 'enabled' not in result`，检查 SQL 无禁用列；任务日志断言 `assert len(job_selects) == 1`。运行 `.venv/bin/python -m pytest tests/ai/test_ai_metrics.py -q` 验红。
+- [ ] app/modules/system/user/service.py 增加 `async def summary_counts(self, since: datetime) -> dict[str, int]`，按 `_allowed_user_columns` 允许 status、created_time 分别取数；app/modules/task/cronjob/job/service.py 增加 `async def status_counts(self, since: datetime) -> dict[int, int]`，在同模块 crud.py 按现有条件分组。工单已关闭计数走 app/modules/system/ticket/service.py。app/modules/ai/tools/metrics.py 仅调用服务，保持六态补零。复跑验绿。
 
 ### Task 2: Agno 与审计
-- [ ] tests/task/ai/test_ai_metrics.py 验证 `assert 'job_status' not in function.description`（仅用户权限），撤权返回错误；tests/task/ai/test_ai_readonly_tools.py 验证 `assert codes == [200, 403, 500]`。运行 `.venv/bin/python -m pytest tests/task/ai -q` 验红。
-- [ ] app/modules/task/ai/tools/registry.py 按 available_metrics 生成 query_metric 描述，执行时再鉴权；app/modules/task/ai/tools/audit.py 将拒绝和执行异常区别记录，隐藏内部异常。复跑验绿。
+- [ ] tests/ai/test_ai_metrics.py 验证 `assert 'job_status' not in function.description`（仅用户权限），撤权返回错误；tests/ai/test_ai_readonly_tools.py 验证 `assert codes == [200, 403, 500]`。运行 `.venv/bin/python -m pytest tests/ai -q` 验红。
+- [ ] app/modules/ai/tools/registry.py 按 available_metrics 生成 query_metric 描述，执行时再鉴权；app/modules/ai/tools/audit.py 将拒绝和执行异常区别记录，隐藏内部异常。复跑验绿。
 - [ ] 更新平台规划；运行 `.venv/bin/python -m pytest -q`、改动文件 Ruff 与 `git diff --check`，记录退出码与跳过项。

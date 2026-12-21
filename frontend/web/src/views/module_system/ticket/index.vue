@@ -456,7 +456,7 @@ import {
   ElScrollbar,
 } from "element-plus";
 import DOMPurify from "dompurify";
-import { AiChatAPI } from "@/api/module_task/ai/chat";
+import { AiChatAPI } from "@/api/module_ai/chat";
 import FaForm from "@/components/forms/fa-form/index.vue";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
 import FaCardGrid from "@/components/cards/fa-card-grid/index.vue";

@@ -20,7 +20,7 @@ def schedule_name(node_id: int) -> str:
     return f"node-{node_id}"
 
 
-def _context(node: NodeModel) -> dict:
+def _context(node: NodeModel, *, trigger_type: str = "cron") -> dict:
     args = [arg.strip() for arg in str(node.args or "").split(",") if arg.strip()]
     kwargs = json.loads(node.kwargs) if (node.kwargs or "").strip() else {}
     if not isinstance(kwargs, dict):
@@ -30,6 +30,7 @@ def _context(node: NodeModel) -> dict:
         "func": node.func,
         "args": args,
         "kwargs": kwargs,
+        "trigger_type": trigger_type if trigger_type in {"cron", "manual"} else "cron",
     }
 
 
@@ -102,4 +103,21 @@ async def sync_all_node_schedules() -> int:
                 count += 1
         except Exception as exc:  # noqa: BLE001
             logger.error("DBOS schedule 同步失败: node={} error={}", node.id, exc)
+    # DBOS 中残留的 node-* 可能来自节点被硬删除、早期版本或异常中断。
+    # 只清理应用自己的节点 schedule，绝不能动 dbos-history-cleanup 等系统 schedule。
+    try:
+        existing = DBOS.list_schedules()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("DBOS schedule 孤儿清理跳过（无法读取调度列表）: {}", exc)
+        return count
+    expected = {schedule_name(int(node.id)) for node in nodes}
+    for item in existing:
+        name = str(item.get("schedule_name") or "")
+        if not name.startswith("node-") or name in expected:
+            continue
+        try:
+            DBOS.delete_schedule(name)
+            logger.info("清理无主 DBOS schedule: {}", name)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("清理无主 DBOS schedule 失败: name={} error={}", name, exc)
     return count

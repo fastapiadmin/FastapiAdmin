@@ -92,19 +92,28 @@ def upgrade() -> None:
         "OR component_path LIKE 'module_task/storage/%'"
     )
 
-    op.execute("SET @task_id = (SELECT id FROM sys_menu WHERE route_name = 'Task' LIMIT 1)")
-    op.execute(
-        "INSERT INTO sys_menu "
-        "(uuid, name, type, `order`, permission, icon, route_name, route_path, component_path, redirect, "
-        " hidden, keep_alive, always_show, title, params, affix, link, is_iframe, is_hide_tab, "
-        " active_path, show_badge, show_text_badge, scope, status, description, parent_id, "
-        " is_deleted, created_time, updated_time, deleted_time) "
-        "VALUES ('workflow-menu', '流程编排', 2, 2, 'module_task:workflow:query', 'ri:git-branch-line', "
-        " 'Workflow', 'workflow', 'module_task/workflow/index', NULL, "
-        " 0, 1, 0, '流程编排', NULL, 0, NULL, 0, 0, NULL, 0, NULL, 'web', 0, "
-        " '审批与条件流程编排，可发起实例并处理待办', @task_id, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL)"
+    bind = op.get_bind()
+    order_column = bind.dialect.identifier_preparer.quote("order")
+    task_id = bind.execute(
+        sa.text("SELECT id FROM sys_menu WHERE route_name = 'Task' LIMIT 1")
+    ).scalar()
+    bind.execute(
+        sa.text(
+            "INSERT INTO sys_menu "
+            f"(uuid, name, type, {order_column}, permission, icon, route_name, route_path, component_path, redirect, "
+            " hidden, keep_alive, always_show, title, params, affix, link, is_iframe, is_hide_tab, "
+            " active_path, show_badge, show_text_badge, scope, status, description, parent_id, "
+            " is_deleted, created_time, updated_time, deleted_time) "
+            "VALUES ('workflow-menu', '流程编排', 2, 2, 'module_task:workflow:query', 'ri:git-branch-line', "
+            " 'Workflow', 'workflow', 'module_task/workflow/index', NULL, "
+            " FALSE, TRUE, FALSE, '流程编排', NULL, FALSE, NULL, FALSE, FALSE, NULL, FALSE, NULL, 'web', 0, "
+            " '审批与条件流程编排，可发起实例并处理待办', :task_id, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL)"
+        ),
+        {"task_id": task_id},
     )
-    op.execute("SET @wf_id = LAST_INSERT_ID()")
+    workflow_menu_id = bind.execute(
+        sa.text("SELECT id FROM sys_menu WHERE uuid = 'workflow-menu' LIMIT 1")
+    ).scalar()
 
     children = [
         ("查询", 1, "module_task:workflow:query"),
@@ -115,15 +124,25 @@ def upgrade() -> None:
         ("审批", 6, "module_task:workflow:execute"),
     ]
     for order, (name, index, permission) in enumerate(children, start=1):
-        op.execute(
-            "INSERT INTO sys_menu "
-            "(uuid, name, type, `order`, permission, icon, route_name, route_path, component_path, redirect, "
-            " hidden, keep_alive, always_show, title, params, affix, link, is_iframe, is_hide_tab, "
-            " active_path, show_badge, show_text_badge, scope, status, description, parent_id, "
-            " is_deleted, created_time, updated_time, deleted_time) "
-            f"VALUES ('workflow-menu-{index}', '{name}', 3, {order}, '{permission}', NULL, NULL, NULL, NULL, NULL, "
-            " 0, 1, 0, '{name}', NULL, 0, NULL, 0, 0, NULL, 0, NULL, 'web', 0, '{name}流程', @wf_id, "
-            " 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL)"
+        bind.execute(
+            sa.text(
+                "INSERT INTO sys_menu "
+                f"(uuid, name, type, {order_column}, permission, icon, route_name, route_path, component_path, redirect, "
+                " hidden, keep_alive, always_show, title, params, affix, link, is_iframe, is_hide_tab, "
+                " active_path, show_badge, show_text_badge, scope, status, description, parent_id, "
+                " is_deleted, created_time, updated_time, deleted_time) "
+                "VALUES (:uuid, :name, 3, :order, :permission, NULL, NULL, NULL, NULL, NULL, "
+                " FALSE, TRUE, FALSE, :name, NULL, FALSE, NULL, FALSE, FALSE, NULL, FALSE, NULL, 'web', 0, :description, :parent_id, "
+                " FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL)"
+            ),
+            {
+                "uuid": f"workflow-menu-{index}",
+                "name": name,
+                "order": order,
+                "permission": permission,
+                "description": f"{name}流程",
+                "parent_id": workflow_menu_id,
+            },
         )
 
 

@@ -66,6 +66,14 @@
               <span class="text-sm">{{ $t("topBar.user.userCenter") }}</span>
             </li>
             <li
+              v-if="showDemoLogin"
+              class="flex items-center p-2 mb-3 select-none rounded-md cursor-pointer last:mb-0 hover:bg-(--el-color-primary)/10"
+              @click="switchAccount"
+            >
+              <FaSvgIcon icon="ri:switch-line" class="mr-2 text-base" />
+              <span class="text-sm">{{ $t("topBar.user.switchAccount") }}</span>
+            </li>
+            <li
               class="flex items-center p-2 mb-3 select-none rounded-md cursor-pointer last:mb-0 hover:bg-(--el-color-primary)/10"
               @click="toGithub()"
             >
@@ -105,13 +113,14 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { ElMessageBox } from "element-plus";
 import { useUserStore } from "@stores";
-import { WEB_LINKS, mittBus } from "@utils";
+import { WEB_LINKS, isDemoLoginEnabled, mittBus } from "@utils";
 
 defineOptions({ name: "FaUserMenu" });
 
 const router = useRouter();
 const { t } = useI18n();
 const userStore = useUserStore();
+const showDemoLogin = isDemoLoginEnabled();
 
 const { info: userInfo } = storeToRefs(userStore);
 const userMenuPopover = ref();
@@ -160,6 +169,26 @@ function handleLogout(): void {
       // 用户取消
     }
   }, 200);
+}
+
+async function switchAccount(): Promise<void> {
+  closeUserMenu();
+  try {
+    await ElMessageBox.confirm(t("topBar.user.switchAccountTips"), t("common.tips"), {
+      confirmButtonText: t("common.confirm"),
+      cancelButtonText: t("common.cancel"),
+      customClass: "login-out-dialog",
+    });
+  } catch {
+    return;
+  }
+
+  try {
+    await userStore.logout({ navigate: false });
+  } catch {
+    // 登出接口失败时本地登录态已清理，仍继续进入登录页
+  }
+  await router.push({ name: "Login" });
 }
 
 function closeUserMenu(): void {

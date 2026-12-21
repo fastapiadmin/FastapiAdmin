@@ -41,6 +41,8 @@
     },
     "user": {
       "userCenter": "User center",
+      "switchAccount": "Switch account",
+      "switchAccountTips": "Switching accounts will log you out. Continue?",
       "changeLog": "Release notes",
       "paramConfig": "Config center",
       "docs": "Document",
@@ -375,6 +377,8 @@
       "needBaseUrl": "Enter a Base URL",
       "needHttp": "Must start with http:// or https://",
       "needKey": "Enter an API Key",
+      "keySavedPlaceholder": "Saved — leave blank to keep it",
+      "keySavedHint": "The saved key is hidden for security. Leave this blank to keep using it.",
       "needModel": "Enter a Model ID",
       "needTemp": "Set a temperature",
       "systemDefault": "System default",
@@ -967,7 +971,8 @@
   },
   "route": {
     "dashboard": "Dashboard",
-    "document": "Document"
+    "document": "Document",
+    "消息中心": "Message Center"
   },
   "sizeSelect": {
     "tooltip": "Layout Size",
@@ -988,5 +993,26 @@
     "pageError": "Sorry, the page you visited does not exist.",
     "networkError": "Sorry, the server reported an error.",
     "returnToHome": "Return to home"
+  },
+  "messageCenter": {
+    "title": "Message Center",
+    "subtitle": "Workflow approvals and results will be notified here",
+    "all": "All messages",
+    "unread": "Unread",
+    "unreadWithCount": "Unread ({count})",
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark as read",
+    "empty": "No messages",
+    "emptyDesc": "Approval or workflow result notifications will appear here",
+    "loadFailed": "Failed to load messages. Please try again.",
+    "retry": "Reload",
+    "view": "View",
+    "markAllSuccess": "All messages marked as read",
+    "types": {
+      "workflow_approval": "Pending approval",
+      "workflow_result": "Workflow result",
+      "system": "System"
+    },
+    "read": "Read"
   }
 }

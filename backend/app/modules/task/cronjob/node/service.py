@@ -4,7 +4,7 @@ from typing import Any
 
 from croniter import croniter
 from dbos import DBOS
-from sqlalchemy import false, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_schema import AuthSchema, PageResultSchema
@@ -146,18 +146,21 @@ class NodeService:
     async def delete(self, ids: list[int]) -> None:
         if not ids:
             raise CustomException(msg="删除失败，删除对象不能为空")
+        # 先完整校验再注销调度器：避免后续节点不存在时，前面已注销的 schedule
+        # 无法随数据库事务一起回滚。
+        nodes = []
         for mid in ids:
             exist_obj = await NodeCRUD(self.auth, self.db).get_obj_by_id_crud(id=mid)
             if not exist_obj:
                 raise CustomException(msg="删除失败，该节点不存在")
-            unregister_node_job(node_id=mid)
+            nodes.append(exist_obj)
+        for node in nodes:
+            unregister_node_job(node_id=int(node.id))
         await NodeCRUD(self.auth, self.db).delete_obj_crud(ids=ids)
 
     async def clear(self) -> None:
-        from .dbos_schedules import delete_node_schedule
-
-        for obj in await NodeCRUD(self.auth, self.db).get_obj_list_crud():
-            delete_node_schedule(int(obj.id))
+        # clear 的语义是清空「回收站」里的软删除节点（见 BaseCRUD.clear）；
+        # 在用的 schedule 必须在软删除时由 delete 负责，不能在这里连带删除。
         await NodeCRUD(self.auth, self.db).clear_obj_crud()
 
     async def execute(self, id: int) -> NodeRunResultSchema:
@@ -182,6 +185,9 @@ class NodeService:
             if status == 1:
                 unregister_node_job(node_id=mid)
             else:
+                # 先同步内存中的目标状态；register 会按 node.status 判断是否注册。
+                # 若不更新，这里拿到的仍是停用时的旧值，启用会变成再次注销。
+                obj.status = status
                 try:
                     register_node_job(obj)
                 except (ValueError, CustomException) as e:
@@ -198,6 +204,32 @@ class NodeService:
         if not items:
             return
         from ..job.model import JobModel  # 延迟导入：避免模块级相互依赖
+
+        node_ids = [str(item.id) for item in items if item.id is not None]
+        latest_by_node: dict[str, Any] = {}
+        if node_ids:
+            latest_times = (
+                select(
+                    JobModel.job_id.label("job_id"),
+                    func.max(JobModel.created_time).label("latest_time"),
+                )
+                .where(JobModel.job_id.in_(node_ids), JobModel.is_deleted.is_(False))
+                .group_by(JobModel.job_id)
+                .subquery()
+            )
+            rows = (
+                await self.db.execute(
+                    select(JobModel)
+                    .join(
+                        latest_times,
+                        (JobModel.job_id == latest_times.c.job_id)
+                        & (JobModel.created_time == latest_times.c.latest_time),
+                    )
+                    .where(JobModel.is_deleted.is_(False))
+                )
+            ).scalars().all()
+            for row in rows:
+                latest_by_node.setdefault(str(row.job_id), row)
 
         schedules = _dbos_schedules()
         for item in items:
@@ -217,13 +249,7 @@ class NodeService:
                 _warn_unschedulable_node(node_id=node_id, name=item.name, reason=reason)
             elif schedulable:
                 _clear_unschedulable_warning(node_id)
-            stmt = (
-                select(JobModel)
-                .where(JobModel.job_id == node_id, JobModel.is_deleted == false())
-                .order_by(JobModel.created_time.desc())
-                .limit(1)
-            )
-            row = (await self.db.execute(stmt)).scalars().first()
+            row = latest_by_node.get(node_id)
             if row:
                 item.last_run_time = (to_local_datetime(row.created_time).strftime("%Y-%m-%d %H:%M:%S") if row.created_time and to_local_datetime(row.created_time) else None)
                 item.last_run_status = row.status
@@ -287,10 +313,12 @@ def _validate_node_plan(
         raise ValueError("无效的 Cron 表达式，DBOS 使用 5 或 6 段：秒 分 时 日 月 周")
     parsed = [field if field != "?" else "*" for field in fields]
     try:
-        croniter(" ".join(parsed))
+        iterator = croniter(" ".join(parsed), second_at_beginning=True)
+        first = iterator.get_next(datetime)
+        second = iterator.get_next(datetime)
     except (KeyError, ValueError):
         raise ValueError(f"Cron表达式不正确: {cron_expr}")
-    if len(fields) == 6 and all(field == "*" for field in fields[:5]) and fields[5] == "*":
+    if (second - first).total_seconds() <= 1:
         raise ValueError("Cron表达式不允许每秒执行，请指定具体秒数")
 
 
@@ -316,9 +344,14 @@ def run_node_once(node: NodeModel) -> str:
     """
     if not node.func or not node.func.strip():
         raise ValueError("任务代码块不能为空")
+    from app.core.handler_registry import describe_schedulability
+
+    schedulable, reason = describe_schedulability(node.func)
+    if not schedulable:
+        raise ValueError(reason or "当前任务不可调度")
     from app.modules.task.orchestration.dbos_workflows import scheduled_node
 
     from .dbos_schedules import _context
 
-    DBOS.start_workflow(scheduled_node, datetime.now(UTC), _context(node))
+    DBOS.start_workflow(scheduled_node, datetime.now(UTC), _context(node, trigger_type="manual"))
     return f"{node.id}{_MANUAL_JOB_PREFIX}{datetime.now():%Y%m%d%H%M%S}"

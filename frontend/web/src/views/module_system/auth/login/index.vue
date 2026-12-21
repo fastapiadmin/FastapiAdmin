@@ -188,7 +188,7 @@ import AuthAPI, {
 
 import UserAPI, { type ForgetPasswordForm, type RegisterForm } from "@/api/module_system/user";
 import { useConfigStore, useAppStore, useSettingsStore, useUserStore } from "@stores";
-import { Auth, HttpError, openOAuthLoginPopup } from "@utils";
+import { Auth, HttpError, isDemoLoginEnabled, openOAuthLoginPopup } from "@utils";
 import { ElMessage } from "element-plus";
 import type { FormRules } from "element-plus";
 import type { Account, AccountKey } from "./types";
@@ -501,7 +501,7 @@ watch(authPanel, (panel) => {
   isClickPass.value = false;
 });
 
-const showDemoLogin = import.meta.env.VITE_APP_SHOW_DEMO_LOGIN === "true";
+const showDemoLogin = isDemoLoginEnabled();
 
 const accounts = computed<Account[]>(() =>
   !showDemoLogin

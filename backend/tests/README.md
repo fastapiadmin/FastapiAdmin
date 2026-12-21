@@ -4,7 +4,7 @@
 
 | 目录 | 对应代码 |
 | --- | --- |
-| `tests/task/ai/` | `app/modules/task/ai/` |
+| `tests/ai/` | `app/modules/ai/` |
 | `tests/task/cronjob/` | `app/modules/task/cronjob/` |
 | `tests/system/auth/` | `app/modules/system/auth/` |
 | `tests/system/user/` | `app/modules/system/user/` |
@@ -23,7 +23,7 @@
 - 只跑某个模块的测试：
 
   ```bash
-  .venv/bin/python -m pytest tests/task/ai -q
+  .venv/bin/python -m pytest tests/ai -q
   ```
 
 - 改动共享基础（core / conftest / 模型基类）或提交前再跑全量：

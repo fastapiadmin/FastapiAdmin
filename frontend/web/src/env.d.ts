@@ -27,9 +27,8 @@ interface ImportMetaEnv {
   /** WebSocket/SSE 可选端点；留空自动同源 */
   VITE_APP_WS_ENDPOINT?: string;
 
-  /** 登录页演示账号快捷选择（构建期开关） */
+  /** 登录页演示账号快捷选择、头像菜单“切换账号”（构建期开关，仅开发/演示开启） */
   VITE_APP_SHOW_DEMO_LOGIN: string;
-
 
   /** 应用部署基础路径 */
   VITE_BASE_URL: string;

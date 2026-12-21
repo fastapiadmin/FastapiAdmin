@@ -34,8 +34,9 @@ GROUPS = [
 
 def upgrade() -> None:
     bind = op.get_bind()
+    order_column = bind.dialect.identifier_preparer.quote("order")
     system_id = bind.execute(
-        text("SELECT id FROM sys_menu WHERE name='系统管理' AND scope='web' AND is_deleted=0 LIMIT 1")
+        text("SELECT id FROM sys_menu WHERE name='系统管理' AND scope='web' AND is_deleted=false LIMIT 1")
     ).scalar()
     if system_id is None:
         return
@@ -45,7 +46,7 @@ def upgrade() -> None:
         text(
             "SELECT DISTINCT rm.role_id FROM sys_role_menus rm "
             "JOIN sys_menu m ON m.id=rm.menu_id "
-            "WHERE m.parent_id=:sid AND m.is_deleted=0"
+            "WHERE m.parent_id=:sid AND m.is_deleted=false"
         ),
         {'sid': system_id},
     ).fetchall()]
@@ -53,20 +54,20 @@ def upgrade() -> None:
     catalog_ids = {}
     for route_name, title, path, icon, order, children in GROUPS:
         existing = bind.execute(
-            text("SELECT id FROM sys_menu WHERE route_name=:rn AND scope='web' AND is_deleted=0 LIMIT 1"),
+            text("SELECT id FROM sys_menu WHERE route_name=:rn AND scope='web' AND is_deleted=false LIMIT 1"),
             {'rn': route_name},
         ).scalar()
         if existing is None:
             bind.execute(
                 text(
                     "INSERT INTO sys_menu "
-                    "(uuid, name, type, `order`, permission, icon, route_name, route_path, component_path, redirect, "
+                    f"(uuid, name, type, {order_column}, permission, icon, route_name, route_path, component_path, redirect, "
                     " hidden, keep_alive, always_show, title, params, affix, link, is_iframe, is_hide_tab, "
                     " active_path, show_badge, show_text_badge, scope, status, description, parent_id, "
                     " is_deleted, created_time, updated_time, deleted_time) "
                     "VALUES (:uuid, :title, 1, :ord, NULL, :icon, :rn, :path, NULL, :redirect, "
-                    " 0, 1, 1, :title, NULL, 0, NULL, 0, 0, NULL, 0, NULL, 'web', 0, '系统管理分组', :pid, "
-                    " 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL)"
+                    " FALSE, TRUE, TRUE, :title, NULL, FALSE, NULL, FALSE, FALSE, NULL, FALSE, NULL, 'web', 0, '系统管理分组', :pid, "
+                    " FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL)"
                 ),
                 {
                     'uuid': f'system-menu-{route_name.lower()}', 'title': title, 'ord': order,
@@ -83,7 +84,7 @@ def upgrade() -> None:
             bind.execute(
                 text(
                     "UPDATE sys_menu SET name=:title, title=:title, icon=:icon, route_path=:path, "
-                    "`order`=:ord, parent_id=:pid, redirect=:redirect WHERE id=:id"
+                    f"{order_column}=:ord, parent_id=:pid, redirect=:redirect WHERE id=:id"
                 ),
                 {'title': title, 'icon': icon, 'path': path, 'ord': order, 'pid': system_id,
                  'redirect': children[0][1], 'id': catalog_id},
@@ -103,8 +104,8 @@ def upgrade() -> None:
         for child_route, child_path, child_order in children:
             bind.execute(
                 text(
-                    "UPDATE sys_menu SET parent_id=:pid, route_path=:path, `order`=:ord "
-                    "WHERE route_name=:rn AND parent_id=:sid AND scope='web' AND is_deleted=0"
+                    f"UPDATE sys_menu SET parent_id=:pid, route_path=:path, {order_column}=:ord "
+                    "WHERE route_name=:rn AND parent_id=:sid AND scope='web' AND is_deleted=false"
                 ),
                 {'pid': catalog_id, 'path': child_path, 'ord': child_order, 'rn': child_route, 'sid': system_id},
             )

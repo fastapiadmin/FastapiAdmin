@@ -11,7 +11,7 @@
 **Spec:** ../specs/2026-12-19-ai-reliability-design.md
 
 ## Global Constraints
-仅本地假服务；不外发、不提交、不部署。不改定时任务、移动端。路径以 B=backend/app/modules/task/ai、T=backend/tests/task/ai、W=frontend/web/src/views/module_task/ai/chat 为基准。各项先在 backend 用 `AGNO_TELEMETRY=false .venv/bin/python -m pytest tests/task/ai/<测试文件> -q` 验红，改后同命令验绿。
+仅本地假服务；不外发、不提交、不部署。不改定时任务、移动端。路径以 B=backend/app/modules/ai、T=backend/tests/ai、W=frontend/web/src/views/module_ai/chat 为基准。各项先在 backend 用 `AGNO_TELEMETRY=false .venv/bin/python -m pytest tests/ai/<测试文件> -q` 验红，改后同命令验绿。
 
 ## Review Focus
 - 旧连接角色撤销和管理员代批不能借权。
@@ -27,7 +27,7 @@
 ### Task 2: 配置引导
 - [ ] T/test_ai_readiness.py：无配置、无权、仅对话可用；`assert probe.call_count == 0`，无凭据回传。跑红。
 - [ ] B/chat/{model_router,schema,service}.py：`GET /readiness`（模型路由相对路径），返回 chat/knowledge/mcp 的 configured/missing/unknown；沿用模型配置权限。复跑。
-- [ ] frontend/web/src/api/module_task/ai/chat.ts 与 W/components/FaAiModelConfigPanel.vue 接入状态及现有手动测试；中英文同步，Vitest 断言打开不探测、点击才测试。
+- [ ] frontend/web/src/api/module_ai/chat.ts 与 W/components/FaAiModelConfigPanel.vue 接入状态及现有手动测试；中英文同步，Vitest 断言打开不探测、点击才测试。
 
 ### Task 3: 运行可靠性
 - [ ] T/test_ai_chat_retry.py：本地模型首请求 429 再成功 `assert calls == 2`，401、输出后失败、工具后失败、取消 `assert calls == 1`；验证停止后可再发。跑红。
@@ -36,7 +36,7 @@
 ### Task 4: 长期记忆
 - [ ] T/test_ai_session_memory.py：新会话禁用、切换恢复、审批、老客户端，断言 `team.update_memory_on_run is False` 且无注入或记忆工具；旧请求继承。跑红。
 - [ ] B/chat/{schema,crud,service}.py、B/tools/write_tools.py：创建时持久化 `disable_memory: bool = False`，按归属读取，普通与恢复统一传 `enable_memory=False` 或 `None`。复跑。
-- [ ] W/index.vue、frontend/web/src/api/module_task/ai/chat.ts 及中英文词条：新会话选项与历史状态，Vitest 验证刷新和切换不串值。
+- [ ] W/index.vue、frontend/web/src/api/module_ai/chat.ts 及中英文词条：新会话选项与历史状态，Vitest 验证刷新和切换不串值。
 
 ### Task 5: 集成验收
 - [ ] 后端全量 pytest、增量 Ruff，Web `pnpm run type-check`、`pnpm test`、`pnpm build:prod`、样式边界，复核 diff、未跟踪文件及跳过项。独立审查后回归，不同步部署产物。

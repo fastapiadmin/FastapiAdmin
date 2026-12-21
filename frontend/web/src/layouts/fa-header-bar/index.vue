@@ -172,6 +172,29 @@
           </FaIconButton>
         </ElTooltip>
 
+        <!-- 站内消息中心 -->
+        <ElTooltip
+          v-if="shouldShowNotification"
+          :content="$t('messageCenter.title')"
+          placement="bottom"
+        >
+          <FaIconButton
+            icon="ri:notification-3-line"
+            :aria-label="$t('messageCenter.title')"
+            class="message-button relative"
+            @click="openMessageCenter"
+          >
+            <ElBadge
+              v-if="messageStore.unread > 0"
+              :value="messageStore.unread > 99 ? '99+' : messageStore.unread"
+              :max="99"
+              class="absolute top-0 right-0"
+            >
+              <div class="size-1.5"></div>
+            </ElBadge>
+          </FaIconButton>
+        </ElTooltip>
+
         <!-- AI 智能助手 -->
         <ElTooltip v-if="shouldShowAiAssistant" content="AI 智能助手" placement="bottom">
           <FaIconButton
@@ -246,6 +269,7 @@ import {
   useMenuStore,
   useUserStore,
   useNoticeStore,
+  useMessageStore,
   useConfigStore,
   refreshAppCaches,
 } from "@stores";
@@ -271,6 +295,7 @@ const userStore = useUserStore();
 const menuStore = useMenuStore();
 const configStore = useConfigStore();
 const noticeStore = useNoticeStore();
+const messageStore = useMessageStore();
 
 /** 租户配置：logo_url / name */
 const headerLogoSrc = computed(() => {
@@ -315,6 +340,10 @@ function openAiAssistant(): void {
   settingStore.aiAssistantOpen = true;
 }
 
+function openMessageCenter(): void {
+  void router.push({ name: "MessageCenter" });
+}
+
 // 菜单类型判断
 const isLeftMenu = computed(() => menuType.value === MenuTypeEnum.LEFT);
 const isDualMenu = computed(() => menuType.value === MenuTypeEnum.DUAL_MENU);
@@ -327,6 +356,8 @@ onMounted(() => {
   initLanguage();
   document.addEventListener("click", bodyCloseNotice);
   noticeStore.getNotice();
+  void messageStore.refreshUnread();
+  messageStore.startStream();
 });
 
 onUnmounted(() => {

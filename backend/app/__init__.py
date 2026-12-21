@@ -22,14 +22,14 @@ from .utils.console import console_end, console_start
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     from app.core.database import async_engine
-    from app.core.dbos import start_dbos, stop_dbos
+    from app.core.dbos import start_dbos_async, stop_dbos
     from app.core.permission_cache import bind_permission_cache_redis, clear_permission_cache
     from app.core.redis_crud import redis_connect
     from app.core.security import validate_jwt_configuration
+    from app.modules.ai.chat.crud import init_agno_tables
+    from app.modules.ai.chat.tracing import setup_agno_tracing
     from app.modules.system.dict.service import DictDataService
     from app.modules.system.params.service import ParamsService
-    from app.modules.task.ai.chat.crud import init_agno_tables
-    from app.modules.task.ai.chat.tracing import setup_agno_tracing
     from app.scripts.initialize import InitializeData
 
     validate_jwt_configuration()
@@ -47,12 +47,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     logger.info("✅ Redis系统参数 初始化完成")
     await DictDataService.init_cache(redis=app.state.redis)
     logger.info("✅ Redis数据字典 初始化完成")
-    await asyncio.to_thread(start_dbos)
+    # 必须在当前事件循环内 launch，DBOS 才会把队列 workflow 提交到 FastAPI 的循环；
+    # 若放进 to_thread，异步 workflow 在 DBOS 自带的后台 loop 运行，会和请求共用
+    # 同一个 asyncpg 连接池并触发 “Future attached to a different loop”。
+    await start_dbos_async()
     from app.modules.task.cronjob.node.dbos_schedules import sync_all_node_schedules
 
     synced = await sync_all_node_schedules()
     logger.info(f"✅ DBOS 定时调度 初始化完成（{synced} 个节点）")
-    from app.modules.task.ai.management.worker import set_main_loop, set_main_redis
+    from app.modules.ai.management.worker import set_main_loop, set_main_redis
 
     set_main_loop(asyncio.get_running_loop())
     set_main_redis(app.state.redis)

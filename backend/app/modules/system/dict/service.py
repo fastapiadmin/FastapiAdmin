@@ -235,15 +235,19 @@ class DictTypeService:
         # 收集所有 dict_type 及具体字典数据，删除失败时精确提示
         dict_types = {obj.dict_type for obj in existing if obj.id in ids}
         dict_data_labels: dict[str, list[str]] = {}
-        for dt in dict_types:
-            rows = await DictDataCRUD(self.auth, self.db).get_list(search={"dict_type": dt})
-            if rows:
-                dict_data_labels[dt] = [
+        rows = (
+            await DictDataCRUD(self.auth, self.db).get_list(search={"dict_type": ("in", sorted(dict_types))})
+            if dict_types
+            else []
+        )
+        for row in rows:
+            dt = getattr(row, "dict_type", None)
+            if dt:
+                dict_data_labels.setdefault(dt, []).append(
                     getattr(row, "dict_label", None)
                     or getattr(row, "dict_value", None)
                     or str(getattr(row, "id", ""))
-                    for row in rows
-                ]
+                )
 
         messages: list[str] = []
         for nid in ids:
@@ -259,11 +263,11 @@ class DictTypeService:
             raise CustomException(msg="；".join(messages) + "，请先删除字典数据")
         # 验证通过后统一删除 Redis 缓存
         existing_dict_types = {obj.dict_type for obj in existing if obj.id in ids}
-        for dt in existing_dict_types:
-            redis_key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{dt}"
+        redis_keys = [f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{dt}" for dt in sorted(existing_dict_types)]
+        if redis_keys:
             try:
-                await RedisCURD(redis).delete(redis_key)
-                logger.info(f"删除字典类型缓存: {dt}")
+                await RedisCURD(redis).delete(*redis_keys)
+                logger.info(f"删除字典类型缓存: {', '.join(sorted(existing_dict_types))}")
             except Exception as e:
                 logger.error(f"删除字典类型缓存失败: {e}")
                 raise
@@ -275,12 +279,14 @@ class DictTypeService:
         if redis is None:
             return
         types = await DictTypeCRUD(self.auth, self.db).get_list(search={"id": ("in", data.ids)})
-        for item in types:
-            key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{item.dict_type}"
-            if data.status == 0:
-                await DictDataService(self.auth, self.db)._refresh_dict_cache(redis, item.dict_type)
-            else:
-                await RedisCURD(redis).delete(key)
+        dict_types = sorted({item.dict_type for item in types if getattr(item, "dict_type", None)})
+        if not dict_types:
+            return
+        if data.status == 0:
+            await DictDataService(self.auth, self.db)._refresh_dict_caches(redis, dict_types)
+        else:
+            keys = [f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{dt}" for dt in dict_types]
+            await RedisCURD(redis).delete(*keys)
 
 class DictDataService:
     """字典数据管理服务
@@ -367,14 +373,21 @@ class DictDataService:
                     logger.warning("未找到任何字典类型数据")
                     return
 
+                grouped_rows: dict[str, list] = {}
+                all_rows = await DictDataCRUD(init_auth, session).get_list()
+                for row in all_rows:
+                    if not row or getattr(row, "status", 0) != 0:
+                        continue
+                    dict_type = getattr(row, "dict_type", None)
+                    if dict_type:
+                        grouped_rows.setdefault(dict_type, []).append(row)
+
                 for obj in obj_list:
                     dict_type = obj.dict_type
                     try:
-                        dict_data_list = await DictDataCRUD(init_auth, session).get_list(search={"dict_type": dict_type})
                         dict_data = [
                             DictDataOutSchema.model_validate(row).model_dump(mode="json")
-                            for row in dict_data_list
-                            if row and getattr(row, "status", 0) == 0
+                            for row in grouped_rows.get(dict_type, [])
                         ]
                         redis_key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{dict_type}"
                         value = json.dumps(dict_data, ensure_ascii=False)
@@ -454,15 +467,35 @@ class DictDataService:
         - redis (Redis): Redis 客户端
         - dict_type (str): 字典类型
         """
-        redis_key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{dict_type}"
-        dict_data_list = await DictDataCRUD(self.auth, self.db).get_list(search={"dict_type": dict_type})
-        dict_data = [
-            DictDataOutSchema.model_validate(row).model_dump(mode="json")
-            for row in dict_data_list
-            if row and getattr(row, "status", 0) == 0
-        ]
-        value = json.dumps(dict_data, ensure_ascii=False)
-        await RedisCURD(redis).set(key=redis_key, value=value, expire=None)
+        await self._refresh_dict_caches(redis, [dict_type])
+
+    async def _refresh_dict_caches(self, redis: Redis, dict_types: list[str] | set[str]) -> None:
+        """批量刷新多个字典类型的 Redis 缓存。
+
+        参数:
+        - redis (Redis): Redis 客户端
+        - dict_types: 需要刷新的字典类型集合。
+        """
+        types = sorted({dict_type for dict_type in dict_types if dict_type})
+        if not types:
+            return
+        dict_data_list = await DictDataCRUD(self.auth, self.db).get_list(
+            search={"dict_type": ("in", types)}
+        )
+        grouped: dict[str, list] = {}
+        for row in dict_data_list:
+            if row and getattr(row, "status", 0) == 0:
+                dict_type = getattr(row, "dict_type", None)
+                if dict_type in types:
+                    grouped.setdefault(dict_type, []).append(row)
+        for dict_type in types:
+            dict_data = [
+                DictDataOutSchema.model_validate(row).model_dump(mode="json")
+                for row in grouped.get(dict_type, [])
+            ]
+            redis_key = f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:{dict_type}"
+            value = json.dumps(dict_data, ensure_ascii=False)
+            await RedisCURD(redis).set(key=redis_key, value=value, expire=None)
 
     async def create(self, redis: Redis, data: DictDataCreateSchema) -> DictDataOutSchema:
         """创建数据字典数据
@@ -564,10 +597,10 @@ class DictDataService:
             if obj.id in ids:
                 type_groups.setdefault(obj.dict_type, []).append(obj.id)
         await DictDataCRUD(self.auth, self.db).delete(ids=ids)
-        for dt in type_groups:
+        if type_groups:
             try:
-                await self._refresh_dict_cache(redis, dt)
-                logger.info(f"删除字典数据并刷新缓存: dict_type={dt}")
+                await self._refresh_dict_caches(redis, list(type_groups))
+                logger.info(f"删除字典数据并刷新缓存: dict_types={','.join(sorted(type_groups))}")
             except Exception as e:
                 logger.error(f"删除字典数据刷新缓存失败: {e}")
                 raise
@@ -578,5 +611,4 @@ class DictDataService:
         if redis is None:
             return
         rows = await DictDataCRUD(self.auth, self.db).get_list(search={"id": ("in", data.ids)})
-        for dict_type in {row.dict_type for row in rows}:
-            await self._refresh_dict_cache(redis, dict_type)
+        await self._refresh_dict_caches(redis, {row.dict_type for row in rows})

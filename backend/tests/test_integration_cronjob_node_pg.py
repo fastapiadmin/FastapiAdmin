@@ -22,6 +22,24 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _dbos_runtime(tmp_path_factory):
+    """集成测试使用临时 DBOS SQLite 系统库，避免污染本地日志库。"""
+    from app.core import dbos as dbos_runtime
+
+    original_url = settings.DBOS_SYSTEM_DATABASE_URL
+    if not original_url:
+        dbos_path = tmp_path_factory.mktemp("dbos") / "system.sqlite"
+        settings.DBOS_SYSTEM_DATABASE_URL = f"sqlite:///{dbos_path}"
+    dbos_runtime.start_dbos()
+    try:
+        yield
+    finally:
+        dbos_runtime.stop_dbos()
+        if not original_url:
+            settings.DBOS_SYSTEM_DATABASE_URL = original_url
+
+
 @asynccontextmanager
 async def _db() -> AsyncIterator[AsyncSession]:
     engine = create_async_engine(settings.ASYNC_DB_URI, poolclass=NullPool)
@@ -119,7 +137,9 @@ async def test_cron_job_api(test_client, auth_headers) -> None:
     base = next(p for p in paths if p.endswith("/cronjob/job/scheduler/status")).rsplit("/scheduler/status", 1)[0]
     assert test_client.get(f"{base}/scheduler/status", headers=auth_headers).status_code == 200
     assert test_client.get(f"{base}/scheduler/jobs", headers=auth_headers).status_code == 200
-    assert test_client.get(f"{base}/scheduler/console", headers=auth_headers).status_code == 200
+    for removed in ("/scheduler/console", "/scheduler/jobs/clear", "/task/pause/1", "/task/resume/1", "/task/run/1", "/task/remove/1"):
+        assert test_client.post(f"{base}{removed}", headers=auth_headers).status_code == 404
+        assert test_client.request("DELETE", f"{base}{removed}", headers=auth_headers).status_code == 404
     assert test_client.get(f"{base}/log/list", params={"page_no": 1, "page_size": 10}, headers=auth_headers).status_code == 200
     assert test_client.get(f"{base}/log/detail/99999999", headers=auth_headers).status_code in (400, 404)
     assert test_client.request("DELETE", f"{base}/log/delete", json=[], headers=auth_headers).status_code == 400
@@ -148,24 +168,3 @@ async def test_cron_node_api(test_client, auth_headers) -> None:
         assert test_client.request("DELETE", f"{base}/delete", json=[nid, created_id], headers=auth_headers).status_code == 200
     finally:
         await _cleanup(name)
-
-
-async def test_cron_job_control_routes(test_client, auth_headers, monkeypatch: pytest.MonkeyPatch) -> None:
-    from unittest.mock import AsyncMock, MagicMock
-    import app.modules.task.cronjob.job.controller as c
-    for name in ("start_scheduler", "shutdown_scheduler"):
-        monkeypatch.setattr(c.JobService, name, staticmethod(AsyncMock()))
-    for name in ("pause_scheduler", "resume_scheduler", "clear_scheduler_jobs", "pause_job", "resume_job", "run_job_now", "modify_job", "remove_job"):
-        monkeypatch.setattr(c.JobService, name, staticmethod(MagicMock()))
-    paths = test_client.get("/openapi.json").json()["paths"]
-    base = next(p for p in paths if p.endswith("/cronjob/job/scheduler/status")).rsplit("/scheduler/status", 1)[0]
-    assert test_client.post(f"{base}/scheduler/start", headers=auth_headers).status_code == 200
-    assert test_client.post(f"{base}/scheduler/pause", headers=auth_headers).status_code == 200
-    assert test_client.post(f"{base}/scheduler/resume", headers=auth_headers).status_code == 200
-    assert test_client.post(f"{base}/scheduler/shutdown", headers=auth_headers).status_code == 200
-    assert test_client.delete(f"{base}/scheduler/jobs/clear", headers=auth_headers).status_code == 200
-    assert test_client.post(f"{base}/task/pause/1", headers=auth_headers).status_code == 200
-    assert test_client.post(f"{base}/task/resume/1", headers=auth_headers).status_code == 200
-    assert test_client.post(f"{base}/task/run/1", headers=auth_headers).status_code == 200
-    assert test_client.put(f"{base}/task/modify/1", json={"name": "n"}, headers=auth_headers).status_code == 200
-    assert test_client.delete(f"{base}/task/remove/1", headers=auth_headers).status_code == 200

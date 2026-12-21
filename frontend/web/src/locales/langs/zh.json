@@ -41,6 +41,8 @@
     },
     "user": {
       "userCenter": "个人中心",
+      "switchAccount": "切换账号",
+      "switchAccountTips": "切换账号将退出当前登录，确定继续吗？",
       "changeLog": "更新日志",
       "paramConfig": "配置中心",
       "docs": "使用文档",
@@ -375,6 +377,8 @@
       "needBaseUrl": "请输入 Base URL",
       "needHttp": "必须以 http:// 或 https:// 开头",
       "needKey": "请输入 API Key",
+      "keySavedPlaceholder": "已保存，留空则不修改",
+      "keySavedHint": "出于安全考虑不回显密钥，留空将使用已保存的密钥。",
       "needModel": "请输入模型 ID",
       "needTemp": "请设置温度",
       "systemDefault": "系统默认",
@@ -967,7 +971,8 @@
   },
   "route": {
     "dashboard": "首页",
-    "document": "项目文档"
+    "document": "项目文档",
+    "消息中心": "消息中心"
   },
   "sizeSelect": {
     "tooltip": "布局大小",
@@ -988,5 +993,26 @@
     "pageError": "抱歉，您访问的页面不存在。",
     "networkError": "抱歉，服务器报告错误。",
     "returnToHome": "返回首页"
+  },
+  "messageCenter": {
+    "title": "消息中心",
+    "subtitle": "流程审批与处理结果都会在这里通知你",
+    "all": "全部消息",
+    "unread": "未读消息",
+    "unreadWithCount": "未读（{count}）",
+    "markAllRead": "全部标为已读",
+    "markRead": "标为已读",
+    "empty": "暂无消息",
+    "emptyDesc": "有审批待办或流程结果时，会在这里提醒你",
+    "loadFailed": "消息加载失败，请重试",
+    "retry": "重新加载",
+    "view": "查看详情",
+    "markAllSuccess": "已全部标为已读",
+    "types": {
+      "workflow_approval": "待审批",
+      "workflow_result": "流程结果",
+      "system": "系统消息"
+    },
+    "read": "已读"
   }
 }

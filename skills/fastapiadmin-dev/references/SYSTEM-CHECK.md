@@ -238,7 +238,7 @@ admin 登录 → 查询操作日志 → 删除 ID 1599 → HTTP 200
 /system/role /system/dept /system/position /system/dict
 /system/param /system/notice /system/ticket /system/log
 /monitor/online /monitor/server /monitor/cache
-/generator/gencode /task/cronjob /task/workflow /task/ai/memory
+/generator/gencode /task/cronjob /task/workflow /ai/memory
 ```
 
 均能加载真实页面数据；`/monitor/server` 的 404 关键词是页面文本误报，实际显示服务器资源、磁盘、Python 环境，不是路由 404。

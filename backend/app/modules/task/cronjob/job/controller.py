@@ -20,9 +20,12 @@ from .service import JobService
 CronJobRouter = APIRouter(route_class=OperationLogRoute, prefix="/cronjob/job", tags=["定时任务管理"])
 
 
-@CronJobRouter.get("/scheduler/status", summary="获取调度器状态", response_model=ResponseSchema[SchedulerStatusSchema], dependencies=[Security(AuthPermission(["module_task:cronjob:job:query"]))])
-async def get_scheduler_status_controller() -> JSONResponse:
-    data: SchedulerStatusSchema = JobService.get_scheduler_status()
+@CronJobRouter.get("/scheduler/status", summary="获取调度器状态", response_model=ResponseSchema[SchedulerStatusSchema])
+async def get_scheduler_status_controller(
+    auth: Annotated[AuthSchema, Security(AuthPermission(["module_task:cronjob:job:query"]))],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+) -> JSONResponse:
+    data: SchedulerStatusSchema = await JobService(auth, db).get_scheduler_status()
     return SuccessResponse(data=data, msg="获取调度器状态成功")
 
 
@@ -30,50 +33,6 @@ async def get_scheduler_status_controller() -> JSONResponse:
 async def get_scheduler_jobs_controller() -> JSONResponse:
     data: list[SchedulerJobSchema] = JobService.get_scheduler_jobs()
     return SuccessResponse(data=data, msg="获取调度器任务列表成功")
-
-
-@CronJobRouter.delete("/scheduler/jobs/clear", summary="清空所有任务", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:task"]))])
-async def clear_jobs_controller() -> JSONResponse:
-    JobService.clear_scheduler_jobs()
-    return SuccessResponse(msg="已清空所有任务")
-
-
-@CronJobRouter.get("/scheduler/console", summary="获取调度器控制台信息", response_model=ResponseSchema[str], dependencies=[Security(AuthPermission(["module_task:cronjob:job:query"]))])
-async def get_scheduler_console_controller() -> JSONResponse:
-    console_output = JobService.get_scheduler_console()
-    return SuccessResponse(data=console_output, msg="获取控制台信息成功")
-
-
-@CronJobRouter.post("/task/pause/{job_id}", summary="暂停任务", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:task"]))])
-async def pause_job_controller(
-    job_id: Annotated[str, Path(description="调度器任务ID")],
-) -> JSONResponse:
-    JobService.pause_job(job_id=job_id)
-    return SuccessResponse(msg="暂停任务成功")
-
-
-@CronJobRouter.post("/task/resume/{job_id}", summary="恢复任务", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:task"]))])
-async def resume_job_controller(
-    job_id: Annotated[str, Path(description="调度器任务ID")],
-) -> JSONResponse:
-    JobService.resume_job(job_id=job_id)
-    return SuccessResponse(msg="恢复任务成功")
-
-
-@CronJobRouter.post("/task/run/{job_id}", summary="立即执行任务", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:task"]))])
-async def run_job_controller(
-    job_id: Annotated[str, Path(description="调度器任务ID")],
-) -> JSONResponse:
-    JobService.run_job_now(job_id=job_id)
-    return SuccessResponse(msg="立即执行任务成功")
-
-
-@CronJobRouter.delete("/task/remove/{job_id}", summary="移除任务", response_model=ResponseSchema[None], dependencies=[Security(AuthPermission(["module_task:cronjob:job:delete"]))])
-async def remove_job_controller(
-    job_id: Annotated[str, Path(description="调度器任务ID")],
-) -> JSONResponse:
-    JobService.remove_job(job_id=job_id)
-    return SuccessResponse(msg="移除任务成功")
 
 
 @CronJobRouter.get("/log/list", summary="查询执行日志列表", response_model=ResponseSchema[PageResultSchema[JobOutSchema]])

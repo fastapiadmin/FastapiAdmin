@@ -869,7 +869,6 @@ const dialogVisible = reactive({
   type: "create" as "create" | "update" | "detail",
 });
 
-
 const rules: FormRules = {
   name: [{ required: true, message: "请输入节点名称", trigger: "blur" }],
   code: [
@@ -1079,8 +1078,6 @@ defineExpose({ refreshData });
   width: 100%;
 }
 
-
-
 .node-form__hint {
   font-size: 12px;
   line-height: 1.6;
@@ -1117,8 +1114,6 @@ defineExpose({ refreshData });
   align-items: center;
   min-width: 0;
 }
-
-
 
 .cronjob-card__identity {
   display: flex;

@@ -16,8 +16,10 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("UPDATE sys_menu SET `order`=99 WHERE name='项目官网' AND scope='web' AND is_deleted=0")
+    order_column = op.get_bind().dialect.identifier_preparer.quote("order")
+    op.execute(f"UPDATE sys_menu SET {order_column}=99 WHERE name='项目官网' AND scope='web' AND is_deleted=false")
 
 
 def downgrade() -> None:
-    op.execute("UPDATE sys_menu SET `order`=3 WHERE name='项目官网' AND scope='web' AND is_deleted=0")
+    order_column = op.get_bind().dialect.identifier_preparer.quote("order")
+    op.execute(f"UPDATE sys_menu SET {order_column}=3 WHERE name='项目官网' AND scope='web' AND is_deleted=false")

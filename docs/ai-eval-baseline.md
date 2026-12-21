@@ -1,6 +1,6 @@
 # AI 评测基线与发布门禁
 
-固定用例在 `backend/app/modules/task/ai/chat/golden_cases.json`，用 Agno Eval Suite
+固定用例在 `backend/app/modules/ai/chat/golden_cases.json`，用 Agno Eval Suite
 原生运行器（`AgnoFactory` 模型 + `arun_cases`）评测，覆盖基础问答、指令遵循、
 代码常识、安全拒答与事实谨慎五类。
 
@@ -33,7 +33,7 @@ uv run main.py eval-gate --env=dev
 - `input`：发给 Agent 的输入。
 - `criteria`：给 Agno AgentAsJudgeEval 的评分标准。
 
-改完用例后跑一遍 `pytest tests/task/ai/test_ai_eval_gate.py -q` 校验结构。
+改完用例后跑一遍 `pytest tests/ai/test_ai_eval_gate.py -q` 校验结构。
 
 ## 接口
 

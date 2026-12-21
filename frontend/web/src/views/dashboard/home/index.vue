@@ -5,7 +5,9 @@
       <template v-else>
         <ElRow :gutter="16">
           <ElCol :xs="24" :md="canLogins ? 16 : 24">
-            <Banner class="mb-4" />
+            <div class="mb-4">
+              <Banner />
+            </div>
             <CardList v-if="canMonitor" />
 
             <ElCard

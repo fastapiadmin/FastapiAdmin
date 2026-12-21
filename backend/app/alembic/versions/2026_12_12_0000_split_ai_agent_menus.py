@@ -55,6 +55,7 @@ def upgrade() -> None:
     if context.is_offline_mode():
         return
     bind = op.get_bind()
+    order_column = bind.dialect.identifier_preparer.quote("order")
     metadata = sa.MetaData()
     menu = sa.Table("sys_menu", metadata, autoload_with=bind)
     task_parent = bind.execute(
@@ -65,7 +66,7 @@ def upgrade() -> None:
     # 原来的 AI 智能体中心就是“智能体”页面
     bind.execute(
         sa.text(
-            "UPDATE sys_menu SET name='智能体', title='智能体', `order`=31 "
+            f"UPDATE sys_menu SET name='智能体', title='智能体', {order_column}=31 "
             "WHERE route_name='AiAgentCenter'"
         )
     )

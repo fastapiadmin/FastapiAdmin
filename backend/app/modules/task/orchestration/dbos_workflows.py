@@ -18,7 +18,8 @@ from fastapi.encoders import jsonable_encoder
 
 from app.core.base_schema import AuthSchema, CoreUserSchema
 from app.core.handler_registry import list_handlers, resolve_handler
-from app.modules.task.ai.management.context import reset_execution_auth, set_execution_auth
+from app.core.logger import logger
+from app.modules.ai.management.context import reset_execution_auth, set_execution_auth
 from app.modules.task.orchestration.graph_validation import (
     MAX_NODE_SECONDS,
     GraphValidationError,
@@ -41,6 +42,20 @@ def _restore_auth(payload: dict[str, Any] | None):
         menu_ids=list(payload.get("menu_ids") or []),
     )
     return set_execution_auth(auth)
+
+
+def _auth_user_id(auth_payload: dict[str, Any] | None) -> int | None:
+    """从工作流输入里取发起人 ID（auth_payload 只带最小用户快照）。"""
+    if not isinstance(auth_payload, dict):
+        return None
+    user = auth_payload.get("user")
+    if not isinstance(user, dict):
+        return None
+    user_id = user.get("id")
+    try:
+        return int(user_id) if user_id is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 CANVAS_RESULT_EVENT = "canvas_result"
@@ -101,6 +116,8 @@ async def execute_canvas(
     if errors:
         raise GraphValidationError(errors)
 
+    workflow_id = DBOS.workflow_id() or ""
+    requester_id = _auth_user_id(auth_payload)
     nodes = {node.id: node for node in graph.nodes}
     start = next(node for node in graph.nodes if node.type == "start")
     results: dict[str, dict[str, Any]] = {
@@ -163,6 +180,14 @@ async def execute_canvas(
                         "description": node.data.description or "",
                         "timeout_seconds": timeout_seconds,
                     },
+                )
+                await notify_workflow_approval_pending(
+                    workflow_id,
+                    run_id,
+                    node.id,
+                    node.data.label,
+                    node.data.description or "",
+                    requester_id,
                 )
                 try:
                     decision = await DBOS.recv_async(
@@ -254,6 +279,7 @@ async def execute_canvas(
         await DBOS.set_event_async(CANVAS_RESULT_EVENT, encoded)
     if run_id is not None:
         await persist_canvas_run(run_id, encoded)
+        await notify_workflow_finished(workflow_id, run_id, requester_id, status, error)
     if status == "failed":
         raise RuntimeError(error or "画布运行失败")
     return encoded
@@ -282,6 +308,10 @@ def ensure_dbos_history_cleanup_schedule() -> None:
     from app.config.setting import settings
 
     if settings.DBOS_HISTORY_RETENTION_DAYS < 1:
+        try:
+            DBOS.delete_schedule("dbos-history-cleanup")
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("关闭历史清理时移除旧 schedule 失败: {}", exc)
         return
     DBOS.apply_schedules(
         [
@@ -332,6 +362,115 @@ async def persist_canvas_run(run_id: int, result: dict[str, Any]) -> None:
             orchestration.last_run_id = run.id
             orchestration.last_run_status = run.status
             orchestration.last_run_at = run.ended_at
+
+
+async def _create_workflow_approval_messages(
+    workflow_id: str,
+    run_id: int,
+    node_id: str,
+    node_label: str | None,
+    description: str | None,
+    requester_id: int | None,
+) -> int:
+    """给拥有审批权限的启用用户写站内待审批消息（幂等）。"""
+    from app.core.database import async_db_session
+    from app.modules.system.message.service import MessageService
+    from app.modules.task.orchestration.model import OrchestrationRunModel
+
+    async with async_db_session() as session, session.begin():
+        run = await session.get(OrchestrationRunModel, run_id)
+        if run is None:
+            return 0
+        recipients = await MessageService.permission_recipient_ids(session, "module_task:workflow:approve")
+        if not recipients:
+            return 0
+        label = node_label or "人工审批"
+        content = f"流程「{run.orchestration_name}」的「{label}」正在等待审批。"
+        if description:
+            content = f"{content}\n{description}"
+        return await MessageService.create_messages(
+            session,
+            recipients,
+            title=f"待审批：{label}",
+            content=content,
+            message_type="workflow_approval",
+            biz_type="workflow_approval",
+            biz_id=f"{workflow_id}:{node_id}",
+            link="/task/workflow",
+            dedupe_key=f"workflow_approval_pending:{run_id}:{node_id}",
+        )
+
+
+@DBOS.step()
+async def notify_workflow_approval_pending(
+    workflow_id: str,
+    run_id: int | None,
+    node_id: str,
+    node_label: str | None,
+    description: str | None,
+    requester_id: int | None,
+) -> None:
+    """DBOS step：通知有审批权限的用户。任何异常只记录，不影响流程运行。"""
+    if run_id is None or not workflow_id:
+        return
+    try:
+        await _create_workflow_approval_messages(workflow_id, run_id, node_id, node_label, description, requester_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("流程待审批站内消息通知失败（不影响流程）: {}", exc)
+
+
+async def _create_workflow_result_message(
+    workflow_id: str,
+    run_id: int,
+    requester_id: int | None,
+    status: str,
+    error: str | None,
+) -> int:
+    """给流程发起人写一条运行结果站内消息（失败也发，超时/拒绝会体现在 error）。"""
+    if requester_id is None:
+        return 0
+    from app.core.database import async_db_session
+    from app.modules.system.message.service import MessageService
+    from app.modules.task.orchestration.model import OrchestrationRunModel
+
+    async with async_db_session() as session, session.begin():
+        run = await session.get(OrchestrationRunModel, run_id)
+        if run is None:
+            return 0
+        if status == "success":
+            title = "流程运行成功"
+            content = f"流程「{run.orchestration_name}」已运行完成。"
+        else:
+            title = "流程运行失败"
+            content = f"流程「{run.orchestration_name}」运行失败：{error or '未知错误'}"
+        return await MessageService.create_messages(
+            session,
+            [requester_id],
+            title=title,
+            content=content,
+            message_type="workflow_result",
+            biz_type="workflow_run",
+            biz_id=workflow_id,
+            link="/task/workflow",
+            dedupe_key=f"workflow_run_finished:{run_id}",
+        )
+
+
+@DBOS.step()
+async def notify_workflow_finished(
+    workflow_id: str,
+    run_id: int | None,
+    requester_id: int | None,
+    status: str,
+    error: str | None,
+) -> None:
+    """DBOS step：通知流程发起人本次运行结果。"""
+    if run_id is None or requester_id is None:
+        return
+    try:
+        await _create_workflow_result_message(workflow_id, run_id, requester_id, status, error)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("流程结果站内消息通知失败（不影响流程）: {}", exc)
 
 
 @DBOS.workflow()
@@ -484,6 +623,7 @@ async def record_scheduled_node_run(
     status: int,
     result: Any = None,
     error: str | None = None,
+    trigger_type: str = "cron",
 ) -> None:
     """把定时任务执行结果写入现有 task_corn_job 表。"""
     import json
@@ -496,7 +636,7 @@ async def record_scheduled_node_run(
             JobModel(
                 job_id=str(node_id),
                 job_name=None,
-                trigger_type="cron",
+                trigger_type=trigger_type if trigger_type in {"cron", "manual"} else "cron",
                 status=status,
                 result=json.dumps(result, ensure_ascii=False, default=str) if result is not None else None,
                 error=error,
@@ -511,10 +651,11 @@ async def scheduled_node(scheduled_time: datetime, context: dict[str, Any]) -> A
     func = str(context["func"])
     args = list(context.get("args") or [])
     kwargs = dict(context.get("kwargs") or {})
+    trigger_type = str(context.get("trigger_type") or "cron")
     try:
         output = await execute_scheduled_node(func, args, kwargs)
-        await record_scheduled_node_run(node_id, 2, output, None)
+        await record_scheduled_node_run(node_id, 2, output, None, trigger_type)
         return output
     except Exception as exc:  # noqa: BLE001
-        await record_scheduled_node_run(node_id, 3, None, str(exc))
+        await record_scheduled_node_run(node_id, 3, None, str(exc), trigger_type)
         raise

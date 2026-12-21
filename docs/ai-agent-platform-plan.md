@@ -35,10 +35,10 @@ FastapiAdmin
 
 ```text
 任务管理
-├─ 智能体        /task/ai/agent
-├─ 智能团队      /task/ai/team
-├─ 技能          /task/ai/skill
-├─ MCP 服务      /task/ai/mcp
+├─ 智能体        /ai/agent
+├─ 智能团队      /ai/team
+├─ 技能          /ai/skill
+├─ MCP 服务      /ai/mcp
 ├─ 流程编排
 └─ 定时任务
 ```
@@ -46,11 +46,11 @@ FastapiAdmin
 四个 AI 页面分别对应独立路由页，共用同一套管理组件与 CRUD 骨架：
 
 ```text
-frontend/web/src/views/module_task/ai/agent/index.vue
-frontend/web/src/views/module_task/ai/team/index.vue
-frontend/web/src/views/module_task/ai/skill/index.vue
-frontend/web/src/views/module_task/ai/mcp/index.vue
-frontend/web/src/views/module_task/ai/agent/components/AiManagementView.vue
+frontend/web/src/views/module_ai/agent/index.vue
+frontend/web/src/views/module_ai/team/index.vue
+frontend/web/src/views/module_ai/skill/index.vue
+frontend/web/src/views/module_ai/mcp/index.vue
+frontend/web/src/views/module_ai/agent/components/AiManagementView.vue
 ```
 
 页面统一使用：
@@ -278,7 +278,7 @@ task_orchestration_run
 实际实现：
 
 ```text
-app/modules/task/ai/management/
+app/modules/ai/management/
   ├─ model.py         # Agent / Team / Skill / MCP 定义
   ├─ service.py       # CRUD + TeamRuntime + MCP 过滤/测试/统计
   ├─ skill_loader.py   # DB → Agno Skills
@@ -413,7 +413,7 @@ agno.tools.mcp.MCPTools
 ### P0-3：受控 AI 数据分析 —— 白名单指标 MVP（2026-12-19）
 
 - 工具：`query_metric(metric, days=7)`。只读工具，需要 `module_task:ai:chat:query` 才会注册进 `build_readonly_tools`。
-- 语义层：`backend/app/modules/task/ai/tools/metrics.py`。模型只能选指标编码 + 统计窗口，不能拼 SQL，也不能指定任意表/列。
+- 语义层：`backend/app/modules/ai/tools/metrics.py`。模型只能选指标编码 + 统计窗口，不能拼 SQL，也不能指定任意表/列。
 - Agno 工具描述只列注册时有权查看的指标。每次调用（含列清单）重新加载用户授权，取注册范围与当前权限的交集；撤权后旧连接不能继续取数。审计区分成功（200）、拒绝（403）和执行失败（500）。
 - 聚合通过业务 Service 取数，只返回统计值。用户与工单沿用数据范围和软删除过滤；在线概览和任务日志为系统级统计。任务日志用一条分组查询统计六种状态，缺少的状态补零。
 - 用户概况保留可见范围内的总数。只有允许 `status`、`created_time` 时才分别查询并返回启停数量、窗口新增数；未授权字段省略，不视为零。窗口截止于当前 UTC 时间。

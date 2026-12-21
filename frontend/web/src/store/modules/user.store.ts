@@ -6,6 +6,7 @@ import { router } from "@/router";
 import { useWorktabStore } from "./worktab.store";
 import { useMenuStore } from "./menu.store";
 import { useConfigStore } from "./config.store";
+import { useMessageStore } from "./message.store";
 import { Auth, setPageTitle, StorageConfig } from "@utils";
 import AuthAPI, { type LoginFormData } from "@/api/module_system/auth";
 import UserAPI from "@/api/module_system/user";
@@ -352,6 +353,7 @@ export const useUserStore = defineStore(
      */
     function resetAllState() {
       Auth.clearAuth();
+      useMessageStore().reset();
       info.value = {};
       routeList.value = [];
       hasGetRoute.value = false;

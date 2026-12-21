@@ -179,7 +179,7 @@ def eval_gate(
 
     os.environ["ENVIRONMENT"] = env.value
 
-    from app.modules.task.ai.chat.eval_gate import run_gate_cli
+    from app.modules.ai.chat.eval_gate import run_gate_cli
 
     code = asyncio.run(
         run_gate_cli(

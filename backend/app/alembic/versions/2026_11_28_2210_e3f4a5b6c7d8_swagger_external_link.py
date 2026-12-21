@@ -16,6 +16,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    order_column = op.get_bind().dialect.identifier_preparer.quote("order")
     # The embedded Swagger page is replaced by a type=4 external-link menu.
     op.execute(
         "DELETE FROM sys_role_menus WHERE menu_id IN ("
@@ -30,14 +31,14 @@ def upgrade() -> None:
     )
     op.execute(
         "INSERT INTO sys_menu "
-        "(uuid, name, type, `order`, permission, icon, route_name, route_path, component_path, redirect, "
+        f"(uuid, name, type, {order_column}, permission, icon, route_name, route_path, component_path, redirect, "
         " hidden, keep_alive, always_show, title, params, affix, link, is_iframe, is_hide_tab, "
         " active_path, show_badge, show_text_badge, scope, status, description, parent_id, "
         " is_deleted, created_time, updated_time, deleted_time) "
         "VALUES ('swagger-api-docs-menu', 'API 文档', 4, 3, NULL, 'ri:book-open-line', 'ApiDocs', '/api-docs', NULL, NULL, "
-        " 0, 0, 0, 'API 文档', NULL, 0, 'https://service.fastapiadmin.com/docs', 0, 0, "
-        " NULL, 0, NULL, 'web', 0, 'FastAPI Swagger 文档外链示例（type=4 外链菜单）', NULL, "
-        " 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL)"
+        " FALSE, FALSE, FALSE, 'API 文档', NULL, FALSE, 'https://service.fastapiadmin.com/docs', FALSE, FALSE, "
+        " NULL, FALSE, NULL, 'web', 0, 'FastAPI Swagger 文档外链示例（type=4 外链菜单）', NULL, "
+        " FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL)"
     )
 
 

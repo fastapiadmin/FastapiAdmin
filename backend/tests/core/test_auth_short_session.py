@@ -46,7 +46,7 @@ def test_current_user_does_not_depend_on_request_db_getter() -> None:
 
 
 def test_model_probe_routes_use_ai_concurrency_limiter() -> None:
-    from app.modules.task.ai.chat import model_router
+    from app.modules.ai.chat import model_router
 
     paths = {"/model/available", "/model/test"}
     routes = [route for route in model_router.router.routes if getattr(route, "path", "") in paths]

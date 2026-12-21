@@ -41,6 +41,36 @@ async def test_online_list_and_filters(monkeypatch: pytest.MonkeyPatch) -> None:
     assert await OnlineService.get_online_list(object(), OnlineQueryParam(name="zzz")) == []
 
 
+async def test_current_user_sessions_uses_user_index(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.redis_crud import RedisCURD
+
+    class FakeRedis:
+        async def smembers(self, key):
+            if key == "online_sessions":
+                return {b"a", b"b"}
+            if key == "user_sessions:7":
+                return {b"a"}
+            return set()
+
+    async def mget(keys):
+        assert keys == ["user_session:a"]
+        return [json.dumps({"user_id": 7, "name": "Alice", "session_id": "a", "login_time": "1"})]
+
+    async def exists(_key):
+        return True
+
+    async def get(key):
+        return "1" if key.endswith(":ready") else None
+
+    monkeypatch.setattr(RedisCURD, "mget", staticmethod(mget))
+    monkeypatch.setattr(RedisCURD, "exists", staticmethod(exists))
+    monkeypatch.setattr(RedisCURD, "get", staticmethod(get))
+
+    result = await OnlineService.get_current_user_sessions(FakeRedis(), 7)  # type: ignore[arg-type]
+
+    assert [item["session_id"] for item in result] == ["a"]
+
+
 async def test_online_invalid_token_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.core.redis_crud import RedisCURD
     deleted = []
@@ -69,8 +99,9 @@ async def test_delete_clear_online(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def test_build_login_trend(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.modules.monitor.online.service import OnlineService as S
     from datetime import timedelta
+
+    from app.modules.monitor.online.service import OnlineService as S
     today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     week = today - timedelta(days=6)
 
@@ -89,6 +120,7 @@ async def test_build_login_trend(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def test_dashboard_stats(monkeypatch: pytest.MonkeyPatch) -> None:
     from datetime import datetime
+
     from app.modules.monitor.online.service import OnlineService
     async def online(_redis, db=None): return [{"id": 1}, {"id": 2}]
     monkeypatch.setattr(OnlineService, "get_online_list", staticmethod(online))

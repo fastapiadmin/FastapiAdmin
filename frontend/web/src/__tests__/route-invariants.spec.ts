@@ -133,6 +133,15 @@ describe("静态路由 — 中间层不挂组件（深度跳级的前提）", ()
   });
 });
 
+describe("静态公开路由 — 初载权限校验放行", () => {
+  it("不在菜单中的 messages / tickets 可直接打开（F5 不返回首页）", async () => {
+    const { RoutePermissionValidator } = await import("@/router/guards");
+    expect(RoutePermissionValidator.hasPermission("/messages", [])).toBe(true);
+    expect(RoutePermissionValidator.hasPermission("/tickets", [])).toBe(true);
+    expect(RoutePermissionValidator.hasPermission("/not-in-menu", [])).toBe(false);
+  });
+});
+
 // ══════════════════ 后端菜单数据 ══════════════════
 // `vitest` 下 `import.meta.url` 不可用于定位文件（fileURLToPath 会抛 scheme 错误），
 // 因此以运行目录（frontend/web）为基准向上找仓库根下的数据文件。
