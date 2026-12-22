@@ -14,11 +14,20 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.logger import logger
+from app.utils.ssrf_guard import validate_outbound_url
 
 from .base import HandlerParam, HandlerSpec
 
 _ALLOWED_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 _MAX_BODY = 64 * 1024
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """重定向到内网/保留地址时立即拒绝，不跟随跳转。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        validate_outbound_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def _parse_json_mapping(value: Any) -> dict[str, str]:
@@ -56,6 +65,7 @@ def http_request(
     url = (url or "").strip()
     if not url.startswith(("http://", "https://")):
         raise ValueError("url 必须是 http:// 或 https:// 地址")
+    validate_outbound_url(url)
     verb = (method or "GET").strip().upper()
     if verb not in _ALLOWED_METHODS:
         raise ValueError(f"不支持的 method: {verb}")
@@ -68,7 +78,8 @@ def http_request(
     request = urllib.request.Request(url, data=data, headers=request_headers, method=verb)
     started = time.perf_counter()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        opener = urllib.request.build_opener(_SafeRedirectHandler())
+        with opener.open(request, timeout=timeout) as response:
             status = int(response.status)
             raw = response.read(_MAX_BODY)
             response_headers = dict(response.headers.items())

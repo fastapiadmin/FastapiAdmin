@@ -153,17 +153,21 @@
           </template>
         </ElDropdown>
 
-        <!-- 通知按钮 -->
-        <ElTooltip v-if="shouldShowNotification" content="通知中心" placement="bottom">
+        <!-- 站内消息中心 -->
+        <ElTooltip
+          v-if="shouldShowNotification"
+          :content="$t('messageCenter.title')"
+          placement="bottom"
+        >
           <FaIconButton
-            icon="ri:notification-2-line"
-            aria-label="通知中心"
-            class="notice-button relative"
-            @click="visibleNotice"
+            icon="ri:notification-3-line"
+            :aria-label="$t('messageCenter.title')"
+            class="message-button relative"
+            @click="visibleMessageCenter"
           >
             <ElBadge
-              v-if="noticeStore.total > 0"
-              :value="noticeStore.total > 99 ? '99+' : noticeStore.total"
+              v-if="messageStore.unread > 0"
+              :value="messageStore.unread > 99 ? '99+' : messageStore.unread"
               :max="99"
               class="absolute top-0 right-0"
             >
@@ -230,8 +234,8 @@
     <!-- 标签页 -->
     <FaWorkTab />
 
-    <!-- 通知 -->
-    <FaNotification v-model:value="showNotice" />
+    <!-- 站内消息弹窗 -->
+    <FaNotification v-model:value="showMessagePanel" />
   </div>
 </template>
 
@@ -245,13 +249,14 @@ import {
   useSettingsStore,
   useMenuStore,
   useUserStore,
-  useNoticeStore,
+  useMessageStore,
   useConfigStore,
   refreshAppCaches,
 } from "@stores";
 import AppConfig from "@/config";
 import { languageOptions } from "@/locales";
 import { mittBus, normalizeBrandName, themeAnimation } from "@utils";
+import { unlockMessageSound } from "@utils/message-sound";
 import { useCommon } from "@/hooks/core/useCommon";
 import { useHeaderBar } from "@/hooks/core/useHeaderBar";
 import { ElMessage } from "element-plus";
@@ -270,7 +275,7 @@ const settingStore = useSettingsStore();
 const userStore = useUserStore();
 const menuStore = useMenuStore();
 const configStore = useConfigStore();
-const noticeStore = useNoticeStore();
+const messageStore = useMessageStore();
 
 /** 租户配置：logo_url / name */
 const headerLogoSrc = computed(() => {
@@ -305,14 +310,29 @@ const { menuOpen, systemThemeColor, showSettingGuide, menuType, isDark, tabStyle
 const { language } = storeToRefs(userStore);
 const { visibleMenus: menuList } = storeToRefs(menuStore);
 
-const showNotice = ref(false);
-
 const shouldShowAiAssistant = computed(
   () => settingStore.showAiAssistant && Boolean(userStore.basicInfo?.id)
 );
 
 function openAiAssistant(): void {
   settingStore.aiAssistantOpen = true;
+}
+
+const showMessagePanel = ref(false);
+
+/** 切换消息弹窗显示状态 */
+function visibleMessageCenter(): void {
+  showMessagePanel.value = !showMessagePanel.value;
+}
+
+/** 点击页面其他区域关闭消息弹窗 */
+function bodyCloseMessageCenter(e: MouseEvent): void {
+  if (!showMessagePanel.value) return;
+  const target = e.target as HTMLElement | null;
+  if (!target) return;
+  if (!target.closest(".message-button") && !target.closest(".fa-notification-panel")) {
+    showMessagePanel.value = false;
+  }
 }
 
 // 菜单类型判断
@@ -325,12 +345,17 @@ const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
 
 onMounted(() => {
   initLanguage();
-  document.addEventListener("click", bodyCloseNotice);
-  noticeStore.getNotice();
+  void messageStore.refreshUnread();
+  messageStore.startStream();
+  document.addEventListener("click", bodyCloseMessageCenter);
+  window.addEventListener("pointerdown", unlockMessageSound, { capture: true, passive: true });
+  window.addEventListener("keydown", unlockMessageSound, { capture: true, passive: true });
 });
 
 onUnmounted(() => {
-  document.removeEventListener("click", bodyCloseNotice);
+  document.removeEventListener("click", bodyCloseMessageCenter);
+  window.removeEventListener("pointerdown", unlockMessageSound, true);
+  window.removeEventListener("keydown", unlockMessageSound, true);
 });
 
 /**
@@ -409,31 +434,6 @@ const openSetting = (): void => {
  */
 const openSearchDialog = (): void => {
   mittBus.emit("openSearchDialog");
-};
-
-/**
- * 点击页面其他区域关闭通知面板
- * @param {Event} e - 点击事件对象
- */
-const bodyCloseNotice = (e: any): void => {
-  if (!showNotice.value) return;
-
-  const target = e.target as HTMLElement;
-
-  // 检查是否点击了通知按钮或通知面板内部
-  const isNoticeButton = target.closest(".notice-button");
-  const isNoticePanel = target.closest(".fa-notification-panel");
-
-  if (!isNoticeButton && !isNoticePanel) {
-    showNotice.value = false;
-  }
-};
-
-/**
- * 切换通知面板显示状态
- */
-const visibleNotice = (): void => {
-  showNotice.value = !showNotice.value;
 };
 </script>
 
@@ -558,10 +558,6 @@ const visibleNotice = (): void => {
 /* 会话列表 hover 边框变主题色 */
 .search-bar-trigger:hover {
   border-color: var(--el-color-primary);
-}
-
-.notice-button:hover :deep(.fa-svg-icon) {
-  animation: shake 0.5s ease-in-out;
 }
 
 /* iPad breakpoint adjustments */

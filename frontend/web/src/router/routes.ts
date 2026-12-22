@@ -14,21 +14,6 @@ import { defineComponent, h, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { $t } from "@/locales";
 import LayoutComponent from "@/layouts/index.vue";
-import DashboardWorkplace from "@views/dashboard/workplace/index.vue";
-import DashboardAnalysis from "@views/dashboard/analysis/index.vue";
-import DashboardCache from "@views/module_monitor/cache/index.vue";
-import RedirectView from "@views/redirect/index.vue";
-import LoginView from "@views/module_system/auth/login/index.vue";
-import Exception401 from "@views/exception/401/index.vue";
-import Exception403 from "@views/exception/403/index.vue";
-import Exception404 from "@views/exception/404/index.vue";
-import Exception500 from "@views/exception/500/index.vue";
-import DashboardHome from "@views/dashboard/home/index.vue";
-import FastlinkProfile from "@views/fastlink/current/profile.vue";
-import FastlinkChangelog from "@views/fastlink/changelog/index.vue";
-import FastlinkPricing from "@views/fastlink/pricing/index.vue";
-import FastlinkTutorial from "@views/fastlink/tutorial/index.vue";
-import FastlinkFachat from "@views/fastlink/fachat/index.vue";
 
 // ──────── IframeRouteManager ────────
 
@@ -118,13 +103,13 @@ export const dashboardLayoutChildren: AppRouteRecordRaw[] = [
   {
     path: "workplace",
     name: "DashboardWorkplace",
-    component: DashboardWorkplace,
+    component: () => import("@views/dashboard/workplace/index.vue"),
     meta: { title: "menus.dashboard.workplace", icon: "ri:bar-chart-box-line", keepAlive: true },
   },
   {
     path: "analysis",
     name: "DashboardAnalysis",
-    component: DashboardAnalysis,
+    component: () => import("@views/dashboard/analysis/index.vue"),
     meta: {
       title: "menus.dashboard.analysis",
       icon: "ri:align-item-bottom-line",
@@ -134,7 +119,7 @@ export const dashboardLayoutChildren: AppRouteRecordRaw[] = [
   {
     path: "cache",
     name: "DashboardCache",
-    component: DashboardCache,
+    component: () => import("@views/module_monitor/cache/index.vue"),
     meta: { title: "menus.dashboard.cache", icon: "ri:database-2-line", keepAlive: true },
   },
 ];
@@ -204,7 +189,7 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     children: [
       {
         path: "/redirect/:path(.*)",
-        component: RedirectView,
+        component: () => import("@views/redirect/index.vue"),
       },
     ],
   },
@@ -213,32 +198,32 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     path: "/login",
     name: "Login",
     meta: { hidden: true, isHideTab: true, title: "menus.login.title" },
-    component: LoginView,
+    component: () => import("@views/module_system/auth/login/index.vue"),
   },
   // 异常页：不在侧栏菜单显示（hidden），也不进入工作标签栏（isHideTab）
   {
     path: "/401",
     name: "401",
     meta: { hidden: true, isHideTab: true, title: "401" },
-    component: Exception401,
+    component: () => import("@views/exception/401/index.vue"),
   },
   {
     path: "/403",
     name: "403",
-    component: Exception403,
+    component: () => import("@views/exception/403/index.vue"),
     meta: { hidden: true, isHideTab: true, title: "403" },
   },
   {
     path: "/404",
     name: "404",
     meta: { hidden: true, isHideTab: true, title: "404" },
-    component: Exception404,
+    component: () => import("@views/exception/404/index.vue"),
   },
   {
     path: "/500",
     name: "500",
     meta: { hidden: true, isHideTab: true, title: "500" },
-    component: Exception500,
+    component: () => import("@views/exception/500/index.vue"),
   },
   // 根 Layout：存放壳层路由（home/dashboard/fastlink）
   {
@@ -250,7 +235,7 @@ export const staticRoutes: AppRouteRecordRaw[] = [
       {
         path: "home",
         name: HOME_ROUTE_NAME,
-        component: DashboardHome,
+        component: () => import("@views/dashboard/home/index.vue"),
         meta: HOME_MENU_META,
       },
       {
@@ -259,6 +244,13 @@ export const staticRoutes: AppRouteRecordRaw[] = [
         name: "PublicTicket",
         component: () => import("@views/module_system/ticket/index.vue"),
         meta: { hidden: true, title: "工单中心", keepAlive: true },
+      },
+      {
+        // 站内消息对所有登录用户开放；入口在顶栏铃铛，不依赖菜单权限
+        path: "messages",
+        name: "MessageCenter",
+        component: () => import("@views/module_system/message/index.vue"),
+        meta: { hidden: true, title: "消息中心", keepAlive: true },
       },
       {
         path: "dashboard",
@@ -277,7 +269,7 @@ export const staticRoutes: AppRouteRecordRaw[] = [
             path: "profile",
             name: "FastlinkProfile",
             meta: { title: $t("menus.system.userCenter"), icon: "ri:user-line", hidden: true },
-            component: FastlinkProfile,
+            component: () => import("@views/fastlink/current/profile.vue"),
           },
           {
             path: "changelog",
@@ -289,7 +281,7 @@ export const staticRoutes: AppRouteRecordRaw[] = [
               keepAlive: true,
               isHideTab: true,
             },
-            component: FastlinkChangelog,
+            component: () => import("@views/fastlink/changelog/index.vue"),
           },
           {
             path: "pricing",
@@ -301,7 +293,7 @@ export const staticRoutes: AppRouteRecordRaw[] = [
               keepAlive: true,
               isHideTab: true,
             },
-            component: FastlinkPricing,
+            component: () => import("@views/fastlink/pricing/index.vue"),
           },
           {
             path: "tutorial",
@@ -313,7 +305,7 @@ export const staticRoutes: AppRouteRecordRaw[] = [
               keepAlive: true,
               isHideTab: true,
             },
-            component: FastlinkTutorial,
+            component: () => import("@views/fastlink/tutorial/index.vue"),
           },
           {
             path: "fachat",
@@ -325,7 +317,7 @@ export const staticRoutes: AppRouteRecordRaw[] = [
               keepAlive: true,
               isHideTab: true,
             },
-            component: FastlinkFachat,
+            component: () => import("@views/fastlink/fachat/index.vue"),
           },
         ],
       },
@@ -350,7 +342,7 @@ export const staticRoutes: AppRouteRecordRaw[] = [
   {
     path: "/:pathMatch(.*)*",
     name: "CatchAll404",
-    component: Exception404,
+    component: () => import("@views/exception/404/index.vue"),
     meta: { hidden: true, isHideTab: true, title: "404" },
   },
 ];

@@ -25,6 +25,9 @@ def _svc(monkeypatch, crud, type_crud=None):
     async def refresh(redis, dt): refresh.calls.append(dt)
     refresh.calls = []
     s._refresh_dict_cache = refresh
+
+    async def refresh_many(redis, dts): refresh.calls.extend(sorted(dts))
+    s._refresh_dict_caches = refresh_many
     return s
 
 
@@ -83,6 +86,46 @@ async def test_dict_data_set_available(monkeypatch: pytest.MonkeyPatch) -> None:
     await s.set_available(BatchSetAvailable(ids=[1], status=1))
 
 
+async def test_dict_data_set_available_batches_cache_refresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.system.dict.service as mod
+    from app.common.enums import RedisInitKeyConfig
+    from app.core.base_schema import BatchSetAvailable
+    from app.core.redis_crud import RedisCURD
+
+    queries = []
+
+    class C:
+        def __init__(self, *a): pass
+        async def set(self, **kw): pass
+        async def get_list(self, **kw):
+            queries.append(kw.get("search"))
+            if (kw.get("search") or {}).get("id"):
+                return [SimpleNamespace(dict_type=t) for t in ("t1", "t1", "t2")]
+            return [
+                SimpleNamespace(dict_sort=1, dict_label="A", dict_value="a", dict_type="t1", dict_type_id=1, status=0),
+                SimpleNamespace(dict_sort=2, dict_label="B", dict_value="b", dict_type="t2", dict_type_id=2, status=0),
+            ]
+
+    monkeypatch.setattr(mod, "DictDataCRUD", C)
+    s = DictDataService.__new__(DictDataService)
+    s.auth = object()
+    s.db = object()
+    written = []
+
+    async def set_(key, value, expire=None):
+        written.append(key)
+
+    monkeypatch.setattr(RedisCURD, "set", staticmethod(set_))
+    await s.set_available(BatchSetAvailable(ids=[1, 2, 3], status=0), redis=object())
+
+    assert len(queries) == 2
+    assert queries[1] == {"dict_type": ("in", ["t1", "t2"])}
+    assert set(written) == {
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t1",
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t2",
+    }
+
+
 async def test_dict_data_update_value_duplicate(monkeypatch: pytest.MonkeyPatch) -> None:
     class C:
         def __init__(self, *a): self.obj = _obj(dict_label="A", dict_value="a")
@@ -124,9 +167,54 @@ async def test_delete_cache_failure(monkeypatch: pytest.MonkeyPatch) -> None:
         async def delete(self,**kw): pass
     s=_svc(monkeypatch,C)
     async def bad(redis,dt): raise RuntimeError()
-    s._refresh_dict_cache=bad
+    s._refresh_dict_caches=bad
     with pytest.raises(RuntimeError):
         await s.delete(object(),[1])
+
+
+async def test_dict_data_delete_batches_cache_refresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.modules.system.dict.service as mod
+    from app.common.enums import RedisInitKeyConfig
+    from app.core.redis_crud import RedisCURD
+
+    queries: list[dict | None] = []
+
+    class C:
+        def __init__(self, *a): pass
+
+        async def get_list(self, **kw):
+            queries.append(kw.get("search"))
+            if (kw.get("search") or {}).get("id"):
+                return [
+                    _obj(id=1, dict_type="t1"),
+                    _obj(id=2, dict_type="t1"),
+                    _obj(id=3, dict_type="t2"),
+                ]
+            return [
+                _obj(id=1, dict_type="t1"),
+                _obj(id=2, dict_type="t2"),
+            ]
+
+        async def delete(self, **kw): pass
+
+    monkeypatch.setattr(mod, "DictDataCRUD", C)
+    written: list[str] = []
+
+    async def set_(key, value, expire=None):
+        written.append(key)
+
+    monkeypatch.setattr(RedisCURD, "set", staticmethod(set_))
+    s = DictDataService.__new__(DictDataService)
+    s.auth = object()
+    s.db = object()
+    await s.delete(object(), [1, 2, 3])
+
+    assert len(queries) == 2
+    assert queries[1] == {"dict_type": ("in", ["t1", "t2"])}
+    assert set(written) == {
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t1",
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t2",
+    }
 
 
 async def test_update_old_type_cache_failure(monkeypatch: pytest.MonkeyPatch) -> None:

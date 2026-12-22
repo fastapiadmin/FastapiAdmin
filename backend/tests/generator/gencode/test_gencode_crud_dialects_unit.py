@@ -109,3 +109,31 @@ async def test_delete_columns_by_table() -> None:
     crud.delete = delete
     await crud.delete_gen_table_column_by_table_id_crud([1])
     assert called["ids"] == [1, 2]
+
+
+async def test_update_gen_table_columns_bulk_groups_fields() -> None:
+    from app.modules.generator.gencode.schema import GenTableColumnSchema
+
+    class DB:
+        def __init__(self):
+            self.calls = []
+
+        async def execute(self, stmt, params=None):
+            self.calls.append((stmt, params))
+
+        async def flush(self):
+            pass
+
+    db = DB()
+    crud = GenTableColumnCRUD(SimpleNamespace(user=SimpleNamespace(id=7)), db)
+    await crud.update_gen_table_columns_bulk([
+        (1, GenTableColumnSchema(column_comment="x")),
+        (2, GenTableColumnSchema(column_comment="y")),
+        (3, GenTableColumnSchema(column_comment="z", sort=2)),
+    ])
+    assert len(db.calls) == 2
+    first = db.calls[0][1]
+    assert [row["id"] for row in first] == [1, 2]
+    assert all(row["updated_id"] == 7 and "column_comment" in row and "sort" not in row for row in first)
+    second = db.calls[1][1]
+    assert second == [{"id": 3, "column_comment": "z", "sort": 2, "updated_id": 7}]

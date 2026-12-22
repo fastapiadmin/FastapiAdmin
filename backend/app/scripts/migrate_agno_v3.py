@@ -14,7 +14,7 @@ import asyncio
 
 from agno.db.migrations.manager import MigrationManager
 
-from app.modules.task.ai.chat.crud import _get_agno_db
+from app.modules.ai.chat.crud import _get_agno_db
 
 
 async def main() -> None:

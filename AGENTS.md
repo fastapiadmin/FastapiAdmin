@@ -12,6 +12,7 @@ FastapiAdmin 的 AI 编码入口。根目录的 `AGENTS.md` 是各编辑器 AI �
 | --- | --- |
 | 后端：FastAPI / SQLAlchemy / Alembic / 权限 / 迁移 / 测试 | [`skills/fastapi/SKILL.md`](skills/fastapi/SKILL.md) |
 | Web 前端：Element Plus / 表格 / 对话框 / 样式 | [`skills/element-plus/SKILL.md`](skills/element-plus/SKILL.md) |
+| Web 页面视觉打磨 / “去 AI 味” / 设计评审 | [`skills/frontend-polish/SKILL.md`](skills/frontend-polish/SKILL.md) |
 | 移动端 frontend/app（uni-app）：页面 / 路由 / 请求 / 状态 / 全局反馈 | [`skills/fastapiadmin-dev/references/APP-CONVENTIONS.md`](skills/fastapiadmin-dev/references/APP-CONVENTIONS.md) + [`skills/alova-api-module/SKILL.md`](skills/alova-api-module/SKILL.md)、[`skills/uni-page-generator/SKILL.md`](skills/uni-page-generator/SKILL.md) 等 |
 | 用 Playwright 在浏览器中验证页面 | [`skills/webapp-testing/SKILL.md`](skills/webapp-testing/SKILL.md) |
 | 安全审计 / 输入与鉴权 | [`skills/security-and-hardening/SKILL.md`](skills/security-and-hardening/SKILL.md) |
@@ -29,7 +30,7 @@ FastapiAdmin 的 AI 编码入口。根目录的 `AGENTS.md` 是各编辑器 AI �
 | `docker/` | 部署编排 | docker compose |
 
 - 后端模块在 `backend/app/modules/<模块>/<功能>/`，包含 `controller.py`、`service.py`、`crud.py`、`model.py`、`schema.py`；路由注册在 `backend/app/api/v1/routers.py`。新增模块后需要重启后端。
-- 后端测试在 `backend/tests/`，按 `app/` 的模块路径镜像（`tests/task/ai/` ↔ `app/modules/task/ai/`），约定见 [`backend/tests/README.md`](backend/tests/README.md)。
+- 后端测试在 `backend/tests/`，按 `app/` 的模块路径镜像（`tests/ai/` ↔ `app/modules/ai/`），约定见 [`backend/tests/README.md`](backend/tests/README.md)。
 - Web 的 API 在 `frontend/web/src/api/module_x/`，页面在 `frontend/web/src/views/module_x/`；列表/表单优先复用 `useTable`、`FaTable`、`FaSearchBar`、`useCrudForm`、`FaDialog` 等现成 hooks 与组件。
 - 移动端 `frontend/app` 的约定见 [`skills/fastapiadmin-dev/references/APP-CONVENTIONS.md`](skills/fastapiadmin-dev/references/APP-CONVENTIONS.md)：`src/pages` 主包 + `src/subPages` 分包、`definePage` 路由、`src/api/module_<模块>/`（Alova）、`src/store/{name}Store.ts`（Pinia）、全局反馈用 `useGlobalToast` / `useGlobalMessage`。对应技能：`alova-api-module`、`global-feedback`、`pinia-store-generator`、`uni-page-generator`、`vue-composable-creator`、`wot-router-usage`。
 - 各编辑器入口（`.codex/skills`、`.trae/skills`、`.claude/skills`、`.cursor/skills`、`.agents/skills`、`.github/skills`、`.codebuddy/skills`、`.workbuddy/skills`）都是指向 `skills/` 的相对软链。**只改 `skills/`，不要往入口里复制内容**。

@@ -89,6 +89,48 @@ async def test_delete_dict_type(monkeypatch: pytest.MonkeyPatch) -> None:
     await s3.delete(object(), [1])
 
 
+async def test_delete_dict_type_batches_data_query_and_cache_delete(monkeypatch: pytest.MonkeyPatch) -> None:
+    data_queries = []
+
+    class C:
+        def __init__(self, *a): pass
+
+        async def get_list(self, **kw):
+            return [
+                SimpleNamespace(id=1, dict_type="t1"),
+                SimpleNamespace(id=2, dict_type="t2"),
+            ]
+
+        async def delete(self, **kw): pass
+
+    class D:
+        def __init__(self, *a): pass
+
+        async def get_list(self, **kw):
+            data_queries.append(kw.get("search"))
+            return []
+
+    s = _svc(monkeypatch, C, D)
+    from app.common.enums import RedisInitKeyConfig
+    from app.core.redis_crud import RedisCURD
+
+    deleted = []
+
+    async def delete_(*keys):
+        deleted.append(keys)
+        return True
+
+    monkeypatch.setattr(RedisCURD, "delete", staticmethod(delete_))
+    await s.delete(object(), [1, 2])
+
+    assert data_queries == [{"dict_type": ("in", ["t1", "t2"])}]
+    assert len(deleted) == 1
+    assert set(deleted[0]) == {
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t1",
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t2",
+    }
+
+
 async def test_dict_type_set_available(monkeypatch: pytest.MonkeyPatch) -> None:
     class C:
         def __init__(self, *a): pass
@@ -96,6 +138,77 @@ async def test_dict_type_set_available(monkeypatch: pytest.MonkeyPatch) -> None:
     s = _svc(monkeypatch, C)
     from app.core.base_schema import BatchSetAvailable
     await s.set_available(BatchSetAvailable(ids=[1], status=1))
+
+
+async def test_dict_type_set_available_batches_enabled_cache_refresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.common.enums import RedisInitKeyConfig
+    from app.core.base_schema import BatchSetAvailable
+    from app.core.redis_crud import RedisCURD
+
+    class C:
+        def __init__(self, *a): pass
+        async def set(self, **kw): pass
+        async def get_list(self, **kw):
+            return [
+                SimpleNamespace(id=1, dict_type="t1"),
+                SimpleNamespace(id=2, dict_type="t2"),
+            ]
+
+    data_queries = []
+
+    class D:
+        def __init__(self, *a): pass
+        async def get_list(self, **kw):
+            data_queries.append(kw.get("search"))
+            return [
+                SimpleNamespace(dict_sort=1, dict_label="A", dict_value="a", dict_type="t1", dict_type_id=1, status=0),
+                SimpleNamespace(dict_sort=2, dict_label="B", dict_value="b", dict_type="t2", dict_type_id=2, status=0),
+            ]
+
+    s = _svc(monkeypatch, C, D)
+    written = []
+
+    async def set_(key, value, expire=None):
+        written.append(key)
+
+    monkeypatch.setattr(RedisCURD, "set", staticmethod(set_))
+    await s.set_available(BatchSetAvailable(ids=[1, 2], status=0), redis=object())
+
+    assert data_queries == [{"dict_type": ("in", ["t1", "t2"])}]
+    assert set(written) == {
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t1",
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t2",
+    }
+
+
+async def test_dict_type_set_available_batches_disabled_cache_delete(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.common.enums import RedisInitKeyConfig
+    from app.core.base_schema import BatchSetAvailable
+    from app.core.redis_crud import RedisCURD
+
+    class C:
+        def __init__(self, *a): pass
+        async def set(self, **kw): pass
+        async def get_list(self, **kw):
+            return [
+                SimpleNamespace(id=1, dict_type="t1"),
+                SimpleNamespace(id=2, dict_type="t2"),
+            ]
+
+    deleted = []
+
+    async def delete_(*keys):
+        deleted.append(keys)
+
+    monkeypatch.setattr(RedisCURD, "delete", staticmethod(delete_))
+    s = _svc(monkeypatch, C)
+    await s.set_available(BatchSetAvailable(ids=[1, 2], status=1), redis=object())
+
+    assert len(deleted) == 1
+    assert set(deleted[0]) == {
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t1",
+        f"{RedisInitKeyConfig.SYSTEM_DICT.key}:1:t2",
+    }
 
 
 async def test_update_type_no_cascade(monkeypatch: pytest.MonkeyPatch) -> None:

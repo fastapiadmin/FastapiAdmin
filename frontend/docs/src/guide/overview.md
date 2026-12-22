@@ -79,12 +79,12 @@ FastapiAdmin/
 |----------|---------------------|---------------------|
 | 后端框架 | FastAPI / Uvicorn / Pydantic 2.0 / Alembic | 现代、高性能的异步框架，强制类型约束，数据迁移。 |
 | ORM      | SQLAlchemy 2.0      | 强大的 ORM 库。 |
-| 定时任务 | APScheduler         | 轻松实现定时任务。 |
+| 定时任务 | DBOS                | 持久化工作流与定时任务调度。 |
 | 权限认证 | PyJWT               | 实现 JWT 认证。 |
 | 前端框架 | Vue3 / Vite5 / Pinia / TypeScript | 快速开发 Vue3 应用。 |
 | 前端工具 | ESLint / Prettier / Stylelint | 代码质量和风格工具。 |
 | 移动端框架 | UniApp / Vue3 / TypeScript | 跨平台移动应用开发。 |
-| UI 库    | ElementPlus (Web) / Wot Design Uni (移动端) | 企业级 UI 组件库。 |
+| UI 库    | ElementPlus (Web) / Wot UI (移动端) | 企业级 UI 组件库。 |
 | CSS 框架 | UnoCSS / SCSS       | 原子化 CSS 和预处理器。 |
 | 数据库   | MySQL / PostgreSQL / SQLite | 关系型数据库支持。 |
 | 缓存     | Redis               | 强大的缓存数据库。 |

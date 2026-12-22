@@ -28,7 +28,7 @@ def _get_or_create(bind, menu, *, uuid: str, route_name: str | None, values: dic
             sa.select(menu.c.id).where(
                 menu.c.route_name == route_name,
                 menu.c.scope == "web",
-                menu.c.is_deleted == 0,
+                menu.c.is_deleted.is_(False),
             ).limit(1)
         ).scalar()
     if row is not None:
@@ -36,7 +36,7 @@ def _get_or_create(bind, menu, *, uuid: str, route_name: str | None, values: dic
     values = {
         **values,
         "uuid": uuid,
-        "is_deleted": 0,
+        "is_deleted": False,
         "created_time": sa.func.now(),
         "updated_time": sa.func.now(),
     }
@@ -60,9 +60,9 @@ def upgrade() -> None:
             "name": "监控管理", "title": "监控管理", "type": 1, "order": 2,
             "permission": None, "icon": "ri:computer-line", "route_name": "Monitor",
             "route_path": "/monitor", "component_path": None, "redirect": "/monitor/online",
-            "hidden": 0, "keep_alive": 1, "always_show": 1, "params": None,
-            "affix": 0, "link": None, "is_iframe": 0, "is_hide_tab": 0,
-            "active_path": None, "show_badge": 0, "show_text_badge": None,
+            "hidden": False, "keep_alive": True, "always_show": True, "params": None,
+            "affix": False, "link": None, "is_iframe": False, "is_hide_tab": False,
+            "active_path": None, "show_badge": False, "show_text_badge": None,
             "scope": "web", "status": 0, "description": "监控管理", "parent_id": None,
         },
     )
@@ -83,9 +83,9 @@ def upgrade() -> None:
                 "name": title, "title": title, "type": 2, "order": order,
                 "permission": permission, "icon": icon, "route_name": route_name,
                 "route_path": path, "component_path": component, "redirect": None,
-                "hidden": 0, "keep_alive": 1, "always_show": 0, "params": None,
-                "affix": 0, "link": None, "is_iframe": 0, "is_hide_tab": 0,
-                "active_path": None, "show_badge": 0, "show_text_badge": None,
+                "hidden": False, "keep_alive": True, "always_show": False, "params": None,
+                "affix": False, "link": None, "is_iframe": False, "is_hide_tab": False,
+                "active_path": None, "show_badge": False, "show_text_badge": None,
                 "scope": "web", "status": 0, "description": title, "parent_id": parent_id,
             },
         )
@@ -105,16 +105,16 @@ def upgrade() -> None:
                 "name": title, "title": title, "type": 3, "order": order,
                 "permission": permission, "icon": None, "route_name": None,
                 "route_path": None, "component_path": None, "redirect": None,
-                "hidden": 0, "keep_alive": 1, "always_show": 0, "params": None,
-                "affix": 0, "link": None, "is_iframe": 0, "is_hide_tab": 0,
-                "active_path": None, "show_badge": 0, "show_text_badge": None,
+                "hidden": False, "keep_alive": True, "always_show": False, "params": None,
+                "affix": False, "link": None, "is_iframe": False, "is_hide_tab": False,
+                "active_path": None, "show_badge": False, "show_text_badge": None,
                 "scope": "web", "status": 0, "description": title, "parent_id": pid,
             },
         )
 
     # 监控页原先由静态壳层对所有角色可见；恢复页面菜单后同步保留该可见性。
     role_ids = [row.id for row in bind.execute(
-        sa.select(role.c.id).where(role.c.status == 0, role.c.is_deleted == 0)
+        sa.select(role.c.id).where(role.c.status == 0, role.c.is_deleted.is_(False))
     ).all()]
     visible_ids = [parent_id, *page_ids.values()]
     for role_id in role_ids:

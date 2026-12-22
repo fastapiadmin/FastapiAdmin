@@ -63,7 +63,7 @@
 | ElSelect | 26 | 58 | src/components/forms/fa-form/index.vue<br>src/components/forms/fa-search-bar/index.vue<br>src/components/modal/fa-export-dialog/index.vue<br>… | 扫描通过：使用 options/clearable/filterable 等 props；未发现页面级样式覆盖 |
 | ElSkeleton | 4 | 10 | src/components/cards/fa-card-grid/index.vue<br>src/components/display/fa-skeleton/index.vue<br>src/components/skeleton/fa-dashboard-skeleton/index.vue<br>… | 扫描通过：表格骨架使用 ElSkeletonItem |
 | ElSkeletonItem | 24 | 25 | src/components/cards/fa-card-grid/index.vue<br>src/components/skeleton/fa-dashboard-skeleton/index.vue<br>src/components/tables/fa-table/index.vue | 扫描通过：表格骨架使用 variant/rect |
-| ElSlider | 1 | 5 | src/components/forms/fa-form/index.vue<br>src/components/forms/fa-search-bar/index.vue<br>src/views/module_task/ai/chat/components/FaAiModelConfigPanel.vue | 扫描通过：搜索栏 componentMap 使用 |
+| ElSlider | 1 | 5 | src/components/forms/fa-form/index.vue<br>src/components/forms/fa-search-bar/index.vue<br>src/views/module_ai/chat/components/FaAiModelConfigPanel.vue | 扫描通过：搜索栏 componentMap 使用 |
 | ElSpace | 7 | 14 | src/components/tables/fa-table-header-left/index.vue<br>src/views/fastlink/tutorial/index.vue<br>src/views/module_generator/gencode/components/FaGenColumnsStep.vue<br>… | 扫描通过：使用 wrap/size props |
 | ElStep | 3 | 3 | src/views/module_generator/gencode/components/FaGenCodeDrawer.vue | 扫描通过：使用 active/finish-status/simple |
 | ElSteps | 1 | 2 | src/views/module_generator/gencode/components/FaGenCodeDrawer.vue | 扫描通过：仅使用 active/finish-status/simple props |
@@ -75,8 +75,8 @@
 | ElTabs | 7 | 15 | src/components/others/fa-cron/index.vue<br>src/components/others/fa-icon-select/index.vue<br>src/views/fastlink/tutorial/index.vue<br>… | 扫描通过：tutorial 的 .el-tab-pane 仅做布局并注明例外 |
 | ElTag | 18 | 43 | src/components/display/fa-descriptions/index.vue<br>src/components/display/fa-status-tag/index.vue<br>src/components/forms/fa-search-bar/FaUserTableSelect.vue<br>… | 扫描通过：使用 type/effect/size props |
 | ElText | 8 | 16 | src/components/modal/fa-import-dialog/index.vue<br>src/views/fastlink/tutorial/index.vue<br>src/views/module_system/menu/index.vue | 扫描通过：使用 type/size/truncated props |
-| ElTimeline | 2 | 4 | src/components/cards/fa-timeline-list-card/index.vue<br>src/views/module_task/ai/memory/index.vue | 已修复：icon 改组件绑定；使用 color 与 --el-timeline-node-color |
-| ElTimelineItem | 2 | 4 | src/components/cards/fa-timeline-list-card/index.vue<br>src/views/module_task/ai/memory/index.vue | 已修复：icon 改组件绑定；使用 color 与 --el-timeline-node-color |
+| ElTimeline | 2 | 4 | src/components/cards/fa-timeline-list-card/index.vue<br>src/views/module_ai/memory/index.vue | 已修复：icon 改组件绑定；使用 color 与 --el-timeline-node-color |
+| ElTimelineItem | 2 | 4 | src/components/cards/fa-timeline-list-card/index.vue<br>src/views/module_ai/memory/index.vue | 已修复：icon 改组件绑定；使用 color 与 --el-timeline-node-color |
 | ElTimePicker | 0 | 4 | src/components/forms/fa-form/index.vue<br>src/components/forms/fa-search-bar/index.vue | 扫描通过：搜索栏 componentMap 使用，无页面级覆盖 |
 | ElTimeSelect | 0 | 4 | src/components/forms/fa-form/index.vue<br>src/components/forms/fa-search-bar/index.vue | 扫描通过：搜索栏 componentMap 使用，无页面级覆盖 |
 | ElTooltip | 44 | 91 | src/components/actions/fa-size-select/index.vue<br>src/components/forms/fa-search-bar/index.vue<br>src/components/modal/fa-dialog/index.vue<br>… | 扫描通过：使用 content/placement/effect props |

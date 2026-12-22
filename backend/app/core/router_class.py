@@ -4,7 +4,9 @@ from collections.abc import Callable, Coroutine
 from typing import Any, TypedDict
 
 from fastapi import BackgroundTasks, Request, Response
+from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.setting import settings
 from app.core.database import async_db_session
@@ -27,14 +29,45 @@ _SENSITIVE_KEYS: set[str] = {
     "client_secret",
     "secret_key",
     "authorization",
+    "private_key",
+    "session",
+    "cookie",
+    "set_cookie",
+    "config_value",
 }
+_SENSITIVE_KEY_SUFFIXES: tuple[str, ...] = (
+    "password",
+    "passwd",
+    "secret",
+    "token",
+    "api_key",
+    "apikey",
+    "private_key",
+    "access_key",
+    "cookie",
+    "authorization",
+)
 _REDACTED = "******"
+_LOG_RESPONSE_MAX_LENGTH = 2000
+
+
+def _truncate_log_response(text: str) -> str:
+    """限制操作日志响应体长度，避免大响应整段写入/读取审计表。"""
+    if len(text) <= _LOG_RESPONSE_MAX_LENGTH:
+        return text
+    return f"{text[:_LOG_RESPONSE_MAX_LENGTH]}…（截断，原长 {len(text)}）"
+
+
+def _is_sensitive_key(key: Any) -> bool:
+    """识别常见的敏感键名变体（如 ``X-API-Key``、``clientSecret``）。"""
+    normalized = str(key).strip().lower().replace("-", "_")
+    return normalized in _SENSITIVE_KEYS or normalized.endswith(_SENSITIVE_KEY_SUFFIXES)
 
 
 def _redact_sensitive(obj: Any) -> Any:
     """递归脱敏 dict/list 中的敏感字段（键名匹配不区分大小写）。"""
     if isinstance(obj, dict):
-        return {k: (_REDACTED if str(k).lower() in _SENSITIVE_KEYS else _redact_sensitive(v)) for k, v in obj.items()}
+        return {k: (_REDACTED if _is_sensitive_key(k) else _redact_sensitive(v)) for k, v in obj.items()}
     if isinstance(obj, list):
         return [_redact_sensitive(item) for item in obj]
     return obj
@@ -60,6 +93,17 @@ async def _write_operation_log_async(log_data: OperationLogRecord) -> None:
 
     try:
         async with async_db_session() as session, session.begin():
+            session.add(OperationLogModel(**log_data))
+    except Exception:
+        logger.exception("操作日志写入失败: path={}", log_data.get("request_path"))
+
+
+async def _write_operation_log_in_session(session: AsyncSession, log_data: OperationLogRecord) -> None:
+    """在当前请求事务内写操作日志（SAVEPOINT 隔离，失败不影响业务事务）。"""
+    from app.modules.system.log.model import OperationLogModel  # 延迟导入：core 导入期不依赖业务层
+
+    try:
+        async with session.begin_nested():
             session.add(OperationLogModel(**log_data))
     except Exception:
         logger.exception("操作日志写入失败: path={}", log_data.get("request_path"))
@@ -91,7 +135,7 @@ class OperationLogRoute(APIRoute):
                     try:
                         form_data = await request.form()
                         # 过滤 UploadFile 对象并脱敏凭据字段
-                        oper_param["form"] = {k: (_REDACTED if k.lower() in _SENSITIVE_KEYS else v) for k, v in form_data.items() if not hasattr(v, "read")}
+                        oper_param["form"] = {k: (_REDACTED if _is_sensitive_key(k) else v) for k, v in form_data.items() if not hasattr(v, "read")}
                     except Exception:
                         oper_param["form"] = {}
                 else:
@@ -100,7 +144,7 @@ class OperationLogRoute(APIRoute):
                         try:
                             oper_param["body"] = _redact_sensitive(json.loads(payload.decode()))
                         except (json.JSONDecodeError, UnicodeDecodeError):
-                            oper_param["body"] = payload.decode("utf-8", errors="ignore")
+                            oper_param["body"] = f"<非 JSON 请求体，已省略（{len(payload)} 字节）>"
 
                 if request.path_params:
                     oper_param["path_params"] = dict(request.path_params)
@@ -125,17 +169,27 @@ class OperationLogRoute(APIRoute):
                     "request_method": request.method,
                     "request_payload": log_payload,
                     "response_code": response.status_code,
-                    "response_json": bytes(response_data).decode(),
+                    "response_json": _truncate_log_response(bytes(response_data).decode()),
                     "process_time": f"{(time.perf_counter() - start):.2f}s",
                     "description": (route.summary or "") if route else "",
                     "request_ip": get_client_ip(request),
                 }
-                # 保留控制器已设置的后台任务，再追加操作日志任务，避免覆盖
-                background_tasks = BackgroundTasks()
-                if response.background is not None:
-                    background_tasks.add_task(response.background)
-                background_tasks.add_task(_write_operation_log_async, log_data)
-                response.background = background_tasks
+                db_session = getattr(request.state, "db_session", None)
+                if (
+                    isinstance(db_session, AsyncSession)
+                    and db_session.in_transaction()
+                    and not isinstance(response, StreamingResponse)
+                ):
+                    # 复用请求事务：与业务同一个 commit，避免第二个连接等锁或日志先于业务提交
+                    await _write_operation_log_in_session(db_session, log_data)
+                else:
+                    # 已无可用请求事务（如显式提前 commit）或流式响应：保留原来的后台任务写法。
+                    # 保留控制器已设置的后台任务，再追加操作日志任务，避免覆盖
+                    background_tasks = BackgroundTasks()
+                    if response.background is not None:
+                        background_tasks.add_task(response.background)
+                    background_tasks.add_task(_write_operation_log_async, log_data)
+                    response.background = background_tasks
             except Exception:
                 logger.warning("操作日志采集异常: {}", request.url.path, exc_info=True)
             return response

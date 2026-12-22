@@ -31,7 +31,7 @@ def upgrade() -> None:
         SET parent_id = (SELECT id FROM (SELECT id FROM sys_menu WHERE route_name = 'Task' AND type = 1 LIMIT 1) AS task_parent),
             route_path = 'ai/chat',
             component_path = 'module_task/ai/chat/index',
-            hidden = 1
+            hidden=true
         WHERE route_name = 'Chat'
         """
     )
@@ -41,7 +41,7 @@ def upgrade() -> None:
         SET parent_id = (SELECT id FROM (SELECT id FROM sys_menu WHERE route_name = 'Task' AND type = 1 LIMIT 1) AS task_parent),
             route_path = 'ai/memory',
             component_path = 'module_task/ai/memory/index',
-            hidden = 0
+            hidden=false
         WHERE route_name = 'Memory'
         """
     )
@@ -68,7 +68,7 @@ def downgrade() -> None:
         UPDATE sys_menu
         SET route_path = 'chat',
             component_path = 'module_ai/chat/index',
-            hidden = 0
+            hidden=false
         WHERE route_name = 'Chat'
         """
     )

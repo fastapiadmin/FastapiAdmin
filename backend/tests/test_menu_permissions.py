@@ -75,3 +75,81 @@ def test_ai_memory_menu_is_renamed() -> None:
     seed = json.loads(MENU_SEED.read_text(encoding="utf-8"))
     memory = next(n for n in _walk(seed) if n.get("route_name") == "Memory")
     assert memory["name"] == "AI 会话记录"
+
+
+def test_ai_menus_are_grouped_under_workbench_directory() -> None:
+    seed = json.loads(MENU_SEED.read_text(encoding="utf-8"))
+    workbench = next(n for n in seed if n.get("route_name") == "AiWorkbench")
+    assert workbench["name"] == "AI 工作台"
+    assert workbench["type"] == 1
+    assert workbench["route_path"] == "/ai"
+    assert workbench["redirect"] == "/ai/chat"
+    assert workbench["component_path"] is None
+    assert workbench["access_permission"] is None
+    assert workbench["always_show"] is True
+    assert workbench["hidden"] is False
+    assert workbench["order"] == 5
+
+    children = workbench["children"]
+    assert [n["name"] for n in children] == [
+        "AI 对话",
+        "AI 会话记录",
+        "智能体",
+        "智能团队",
+        "技能",
+        "MCP 服务",
+        "AI 工作流",
+        "AI 运行记录",
+    ]
+    assert [n["route_name"] for n in children] == [
+        "Chat",
+        "Memory",
+        "AiAgentCenter",
+        "AiTeamCenter",
+        "AiSkillCenter",
+        "AiMcpCenter",
+        "AiWorkflowCenter",
+        "AiRunLog",
+    ]
+    assert [n["route_path"] for n in children] == [
+        "chat",
+        "memory",
+        "agent",
+        "team",
+        "skill",
+        "mcp",
+        "workflow",
+        "run",
+    ]
+    assert [n["order"] for n in children] == list(range(1, 9))
+    assert all(n["type"] == 2 and n["hidden"] is False for n in children)
+    assert all(n["component_path"].startswith("module_ai/") for n in children)
+    assert {n["component_path"] for n in children} == {
+        "module_ai/agent/index",
+        "module_ai/chat/index",
+        "module_ai/mcp/index",
+        "module_ai/memory/index",
+        "module_ai/run/index",
+        "module_ai/skill/index",
+        "module_ai/team/index",
+        "module_ai/workflow/index",
+    }
+    assert all(n.get("children") for n in children)
+    assert not any((n.get("route_path") or "").startswith("ai/") for n in _walk(seed))
+    task = next(n for n in seed if n.get("route_path") == "/task")
+    assert not any((n.get("route_path") or "").startswith("ai/") for n in task["children"])
+
+
+def test_approval_center_menu_is_under_task_and_seeded() -> None:
+    seed = json.loads(MENU_SEED.read_text(encoding="utf-8"))
+    task = next(n for n in seed if n.get("name") == "任务管理")
+    approval = next(n for n in task["children"] if n.get("route_name") == "Approval")
+    assert approval["name"] == "审批中心"
+    assert approval["type"] == 2
+    assert approval["route_path"] == "approval"
+    assert approval["component_path"] == "module_task/approval/index"
+    assert approval["access_permission"] == "module_task:approval:view"
+    assert [b["permission"] for b in approval["children"]] == [
+        "module_task:approval:view",
+        "module_task:approval:manage",
+    ]

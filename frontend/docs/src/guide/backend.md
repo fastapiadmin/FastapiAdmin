@@ -1,7 +1,7 @@
 ---
 layout: doc
 title: 后端开发指南
-description: FastapiAdmin 后端开发指南,涵盖 FastAPI 路由、SQLAlchemy 2.0 ORM、Alembic 迁移、Redis 缓存、APScheduler 定时任务、日期序列化约定等核心模块使用方法。
+description: FastapiAdmin 后端开发指南,涵盖 FastAPI 路由、SQLAlchemy 2.0 ORM、Alembic 迁移、Redis 缓存、DBOS 工作流与定时任务、日期序列化约定等核心模块使用方法。
 outline: "deep"
 ---
 
@@ -15,7 +15,7 @@ outline: "deep"
 | SQLAlchemy 2.0 | ORM 框架 |
 | Alembic 1.15+ | 数据库迁移工具 |
 | Pydantic 2.x | 数据验证与序列化 |
-| APScheduler 3.11+ | 定时任务调度 |
+| DBOS 3.7+ | 工作流与定时任务调度 |
 | Redis | 缓存与会话存储 |
 | Uvicorn | ASGI 服务器 |
 

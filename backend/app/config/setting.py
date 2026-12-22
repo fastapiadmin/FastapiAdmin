@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     TRUSTED_PROXY_HOPS: int = 1  # 前置可信反向代理跳数（docker 部署默认单层 nginx；直连公网部署填 0）
     HTTPS_REDIRECT_ENABLED: bool = True  # prod 是否强制 HTTP→HTTPS（内网/自建反代可关闭）
     TRUSTED_HOST_ENABLED: bool = True  # prod 是否启用 Host 白名单（内网/自建反代可关闭）
+    OUTBOUND_HTTP_ALLOWED_HOSTS: list[str] = []  # 出站 HTTP 允许访问内网/回环的主机名/IP/CIDR；本地 Ollama 等场景显式配置
 
     # ================================================= #
     # ******************* API文档配置 ****************** #
@@ -281,7 +282,6 @@ class Settings(BaseSettings):
         ".jpeg",
         ".png",
         ".ico",
-        ".svg",
         ".xls",
         ".xlsx",
     ]
@@ -291,6 +291,12 @@ class Settings(BaseSettings):
     MAX_FORM_FILES: int = 20  # 表单文件数量上限
     MAX_FORM_PART_SIZE: int = 5 * 1024 * 1024  # 单个非文件表单字段上限
     AI_CHAT_MAX_CONCURRENCY: int = 4  # 同时执行的 AI 对话非流式请求上限
+    AI_WORKFLOW_PARALLEL_MAX_CONCURRENCY: int = 4  # AI Workflow 并行分支最多同时执行数
+    AI_CHAT_RATE_LIMIT_PER_MINUTE: int = 20  # 单用户每分钟 AI 对话请求上限（<=0 关闭）
+    AI_CHAT_RATE_LIMIT_PER_DAY: int = 500  # 单用户每日 AI 对话请求上限（<=0 关闭）
+    AI_CHAT_MAX_MESSAGE_LENGTH: int = 8000  # 单条 AI 对话消息最大字符数
+    AI_CHAT_TOKEN_QUOTA_PER_DAY: int = 200_000  # 单用户每日 AI 对话 Token 配额（<=0 关闭）
+    AI_MCP_ALLOW_STDIO: bool = False  # 是否允许通过 MCP stdio 在服务端执行本地命令（默认关闭）
     FASTAPI_OTEL_ENABLED: bool = False  # FastAPI 原生 OpenTelemetry
     FASTAPI_OTEL_CONSOLE_EXPORTER: bool = False  # 本地体验：控制台输出 Span
     FASTAPI_OTEL_SERVICE_NAME: str = "fastapiadmin"  # OTel service.name

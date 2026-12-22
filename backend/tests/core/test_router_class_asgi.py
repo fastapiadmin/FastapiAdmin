@@ -70,3 +70,19 @@ def test_router_asgi_paths(monkeypatch) -> None:
     monkeypatch.setattr(m, "_write_operation_log_async", record_log)
     assert c.request("DELETE", "/system/log/operation/delete", json=[1]).status_code == 200
     assert called == []
+
+
+def test_router_asgi_truncates_large_response_log(monkeypatch) -> None:
+    import app.core.router_class as m
+
+    captured: dict = {}
+
+    async def record_log(data):
+        captured.update(data)
+
+    monkeypatch.setattr(m, "_write_operation_log_async", record_log)
+    response = TestClient(_app()).post("/big", json={"a": "x" * 10000})
+    assert response.status_code == 200
+    assert captured["response_json"].startswith('{"a": "')
+    assert "截断" in captured["response_json"]
+    assert len(captured["response_json"]) < 3000

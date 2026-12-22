@@ -269,6 +269,7 @@ function handlePaginationEvent(payload: { page: number; limit: number }) {
   display: flex;
   flex-shrink: 0;
   justify-content: center;
+  margin-top: var(--fa-space-2);
   padding-top: 13px;
   border-top: 1px solid var(--el-border-color-lighter);
 }

@@ -1,5 +1,6 @@
 import json
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
 from fastapi import UploadFile
@@ -7,9 +8,10 @@ from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.setting import settings
-from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema
+from app.core.base_schema import AuthSchema, BatchSetAvailable, CoreUserSchema, PageResultSchema
 from app.core.exceptions import CustomException
 from app.core.logger import logger
+from app.core.permission import collect_role_permissions
 from app.core.permission_cache import clear_permission_cache
 from app.modules.system.dept.crud import DeptCRUD
 from app.modules.system.dept.model import DeptModel
@@ -39,6 +41,9 @@ from .schema import (
 # 用户管理列表/详情预加载
 _USER_PRELOAD = ["dept", "roles", "positions"]
 
+# 单次批量导入上限：避免超大文件长时间占用请求与数据库事务
+_USER_IMPORT_MAX_ROWS = 1000
+
 # 当前用户信息预加载：需完整嵌套关联
 _USER_CURRENT_PRELOAD = ["dept", "positions", "roles.menus", "roles.depts"]
 
@@ -60,6 +65,18 @@ class UserService:
     def __init__(self, auth: AuthSchema, db: AsyncSession) -> None:
         self.auth = auth
         self.db = db
+
+    async def summary_counts(self, since: datetime, until: datetime) -> dict[str, int]:
+        """仅对可见列发起统计，所有计数沿用列表的数据范围。"""
+        allowed = await self._allowed_user_columns()
+        crud = UserCRUD(self.auth, self.db)
+        counts = {"total": await crud.count()}
+        if allowed is None or "status" in allowed:
+            counts["enabled"] = await crud.count(status=("eq", 0))
+            counts["disabled"] = await crud.count(status=("eq", 1))
+        if allowed is None or "created_time" in allowed:
+            counts["new_in_window"] = await crud.count(created_time=("between", (since, until)))
+        return counts
 
     async def _allowed_user_columns(self) -> set[str] | None:
         """读取当前用户角色在 /system/user 的列权限；None 表示不限制。"""
@@ -251,6 +268,24 @@ class UserService:
             missing = sorted(set(user_ids) - {u.id for u in users})
             raise CustomException(msg=f"用户不存在: {missing}")
         return users
+
+    async def authorization_snapshot(self, user_id: int) -> AuthSchema:
+        """按当前数据库状态重建指定用户的请求身份。
+
+        审批通过后的执行必须使用申请人最新的角色权限和数据范围，不能复用审批人的身份。
+        """
+        system_auth = AuthSchema(user=CoreUserSchema(id=0, is_superuser=True))
+        user = await UserCRUD(system_auth, self.db).get(id=user_id, preload=_USER_CURRENT_PRELOAD)
+        if user is None or user.is_deleted:
+            raise CustomException(msg="申请人不存在或已删除")
+        if user.status != 0:
+            raise CustomException(msg="申请人账号已停用")
+        permissions, menu_ids = collect_role_permissions(user)
+        return AuthSchema(
+            user=CoreUserSchema.model_validate(user),
+            permissions=permissions,
+            menu_ids=menu_ids,
+        )
 
     async def _set_user_roles(self, user_ids: list[int], role_ids: list[int], clear_when_empty: bool = False) -> None:
         """替换用户角色关联：service 校验角色存在性与启用状态，CRUD 仅负责持久化。"""
@@ -449,6 +484,30 @@ class UserService:
         raw = str(value).strip()
         return {"男": "0", "女": "1", "未知": "2"}.get(raw, raw)
 
+    async def _prefetch_import_caches(self, mapped_rows: list[dict]) -> tuple[dict[int, Any], dict[str, Any]]:
+        """批量预取部门和用户，避免导入时逐行查询。"""
+        dept_ids: set[int] = set()
+        usernames: set[str] = set()
+        for row in mapped_rows:
+            try:
+                dept_ids.add(int(row["dept_id"]))
+            except (TypeError, ValueError):
+                pass
+            raw_username = row.get("username")
+            username = str(raw_username).strip() if raw_username is not None else ""
+            if username:
+                usernames.add(username)
+
+        dept_cache: dict[int, Any] = {}
+        if dept_ids:
+            depts = await DeptCRUD(self.auth, self.db).get_list(search={"id": ("in", list(dept_ids))})
+            dept_cache = {dept.id: dept for dept in depts}
+        user_cache: dict[str, Any] = {}
+        if usernames:
+            users = await UserCRUD(self.auth, self.db).get_list(search={"username": ("in", list(usernames))})
+            user_cache = {user.username: user for user in users}
+        return dept_cache, user_cache
+
 
     async def batch_import(self, file: UploadFile, update_support: bool = False) -> str:
         header_dict = {
@@ -493,11 +552,28 @@ class UserService:
             if errors:
                 raise CustomException(msg="\n".join(errors))
 
+            if len(mapped_rows) > _USER_IMPORT_MAX_ROWS:
+                raise CustomException(msg=f"单次最多导入 {_USER_IMPORT_MAX_ROWS} 行，请分批导入")
+
             success_count = 0
             error_msgs = []
+            try:
+                dept_cache, user_cache = await self._prefetch_import_caches(mapped_rows)
+            except Exception as exc:
+                logger.warning(f"批量导入预取部门/用户失败，回退为逐行查询: {exc!s}")
+                dept_cache, user_cache = None, None
 
             for i, row in enumerate(mapped_rows, start=2):
-                count_delta, err = await self._process_import_row(i, row, update_support)
+                if dept_cache is None and user_cache is None:
+                    count_delta, err = await self._process_import_row(i, row, update_support)
+                else:
+                    count_delta, err = await self._process_import_row(
+                        i,
+                        row,
+                        update_support,
+                        dept_cache=dept_cache,
+                        user_cache=user_cache,
+                    )
                 if err:
                     error_msgs.append(err)
                 else:
@@ -520,6 +596,9 @@ class UserService:
         row_num: int,
         row: dict,
         update_support: bool,
+        *,
+        dept_cache: dict[int, Any] | None = None,
+        user_cache: dict[str, Any] | None = None,
     ) -> tuple[int, str | None]:
         """处理单行导入数据
 
@@ -529,6 +608,8 @@ class UserService:
         - row_num (int): Excel 行号（用于错误提示）
         - row (dict): 经过字段映射后的用户数据行
         - update_support (bool): 是否支持更新已存在用户
+        - dept_cache: 批量预取的部门缓存；None 表示逐行查询
+        - user_cache: 批量预取的用户缓存；None 表示逐行查询
 
         返回:
         - tuple[int, str | None]: (成功计数增量, 错误信息或 None)
@@ -542,7 +623,7 @@ class UserService:
                 return 0, f"第{row_num}行: 昵称不能为空"
 
             dept_id = int(row["dept_id"])
-            dept = await DeptCRUD(self.auth, self.db).get(id=dept_id)
+            dept = dept_cache.get(dept_id) if dept_cache is not None else await DeptCRUD(self.auth, self.db).get(id=dept_id)
             if not dept:
                 return 0, f"第{row_num}行: 部门ID {dept_id} 不存在"
 
@@ -554,10 +635,12 @@ class UserService:
                 "gender": self._import_gender(row.get("gender")),
                 "status": 0 if str(row["status"]).strip() == "正常" else 1,
                 "dept_id": dept_id,
-                "password": await PwdUtil.ahash_password(password=settings.PASSWORD_IMPORT_DEFAULT),
             }
 
-            exists_user = await UserCRUD(self.auth, self.db).get(username=user_data["username"])
+            if user_cache is not None:
+                exists_user = user_cache.get(username)
+            else:
+                exists_user = await UserCRUD(self.auth, self.db).get(username=username)
             if exists_user:
                 if exists_user.is_superuser:
                     return 0, f"第{row_num}行: 超级管理员不允许修改"
@@ -568,10 +651,16 @@ class UserService:
                 else:
                     return 0, f"第{row_num}行: 用户 {user_data['username']} 已存在"
             else:
-                user_create_schema = UserCreateSchema(**user_data)
+                user_create_data = {
+                    **user_data,
+                    "password": await PwdUtil.ahash_password(password=settings.PASSWORD_IMPORT_DEFAULT),
+                }
+                user_create_schema = UserCreateSchema(**user_create_data)
                 new_user = await UserCRUD(self.auth, self.db).create(
                     data=user_create_schema.model_dump(exclude_none=True, exclude={"role_ids", "position_ids"})  # type: ignore[arg-type]
                 )
+                if user_cache is not None:
+                    user_cache[username] = new_user
                 await self._set_user_roles(user_ids=[new_user.id], role_ids=user_create_schema.role_ids or [])
                 await self._set_user_positions(user_ids=[new_user.id], position_ids=user_create_schema.position_ids or [])
                 return 1, None

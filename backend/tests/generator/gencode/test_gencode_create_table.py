@@ -100,3 +100,17 @@ async def test_create_table_parse_error() -> None:
     s=_svc()
     with pytest.raises(Exception):
         await s.create_table("this is not sql")
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "CREATE VIEW demo_view AS SELECT 1",
+        "CREATE FUNCTION demo_fn() RETURNS INT RETURN 1",
+        "CREATE TABLE demo AS SELECT 1",
+        "CREATE TABLE demo LIKE other",
+    ],
+)
+async def test_create_table_rejects_non_table_create(sql: str) -> None:
+    with pytest.raises(CustomException, match="仅允许 CREATE TABLE"):
+        await _svc().create_table(sql)

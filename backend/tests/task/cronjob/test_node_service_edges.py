@@ -41,3 +41,9 @@ def test_run_once_empty_func() -> None:
     from app.modules.task.cronjob.node.service import run_node_once
     with pytest.raises(ValueError):
         run_node_once(SimpleNamespace(func=""))
+
+
+def test_run_once_rejects_missing_handler() -> None:
+    from app.modules.task.cronjob.node.service import run_node_once
+    with pytest.raises(ValueError, match="内置处理器不可用"):
+        run_node_once(SimpleNamespace(func="builtin:missing_handler"))

@@ -2,7 +2,7 @@ import asyncio
 import re
 from collections.abc import Sequence
 
-from sqlalchemy import Inspector, inspect, select, text
+from sqlalchemy import Inspector, bindparam, inspect, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.setting import settings
@@ -567,6 +567,35 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
         - GenTableColumnModel | None: 业务表字段列表信息对象。
         """
         return await self.update(id=id, data=data)
+
+    async def update_gen_table_columns_bulk(self, updates: list[tuple[int, GenTableColumnSchema]]) -> None:
+        """批量更新业务表字段。
+
+        不同字段提交的列集合可能不同，按列集合分组后通过 executemany 一次提交，
+        避免 ``CRUDBase.update`` 逐列 get + flush + refresh 造成的 N+1 往返。
+
+        参数:
+        - updates (list[tuple[int, GenTableColumnSchema]]): 字段 ID 与更新模型。
+        """
+        if not updates:
+            return
+        user = getattr(self.auth, "user", None)
+        user_id = getattr(user, "id", None)
+        grouped: dict[tuple[str, ...], list[dict[str, object]]] = {}
+        for column_id, item in updates:
+            values = item.model_dump(exclude_unset=True)
+            if not values:
+                continue
+            if user_id:
+                values["updated_id"] = user_id
+            fields = tuple(sorted(values))
+            grouped.setdefault(fields, []).append({"id": column_id, **values})
+        for fields, rows in grouped.items():
+            # 主键批量更新（ORM bulk update by primary key）：每个参数行带 id，
+            # SQLAlchemy 自动生成 WHERE id IN (...) 并同步会话中的已加载对象。
+            stmt = update(GenTableColumnModel).values({name: bindparam(name) for name in fields})
+            await self.db.execute(stmt, rows)
+        await self.db.flush()
 
     async def delete_gen_table_column_by_table_id_crud(self, table_ids: list[int]) -> None:
         """根据业务表ID批量删除业务表字段。

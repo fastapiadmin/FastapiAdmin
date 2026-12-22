@@ -22,7 +22,7 @@ description: "5–15 分钟跑通一个可演示的 MVP：环境准备、代码�
 | 前端 | pnpm | ≥ 9.0 |
 | Web UI | Element Plus | 2.10+ |
 | 移动端 | UniApp | 3.0+ |
-| App UI | Wot Design Uni | 1.9+ |
+| App UI | Wot UI | 2.2+ |
 | 数据库 | MySQL | 8.0+ / PostgreSQL 13+ / SQLite |
 | 中间件 | Redis | 7.0+ |
 

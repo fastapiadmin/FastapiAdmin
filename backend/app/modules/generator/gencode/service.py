@@ -16,6 +16,7 @@ from sqlglot.expressions import (
     Delete,
     Drop,
     Insert,
+    Schema,
     Table,
     TruncateTable,
     Update,
@@ -438,23 +439,31 @@ class GenTableService:
                 raise CustomException(msg="无法解析SQL语句，请检查SQL语法")
 
             # 校验 SQL 是否为合法的建表语句集合：
-            # - 允许：CREATE TABLE + COMMENT ON TABLE/COLUMN +（可选）ALTER TABLE ADD CONSTRAINT ... FOREIGN KEY ...
-            # - 禁止：DROP/DELETE/INSERT/UPDATE/TRUNCATE 等破坏性语句
-            has_create = any(isinstance(s, Create) for s in sql_statements)
-            if not has_create:
+            # - 允许：CREATE TABLE ... (列定义) + COMMENT ON TABLE/COLUMN +（可选）ALTER TABLE ADD CONSTRAINT ... FOREIGN KEY ...
+            # - 禁止：CREATE VIEW/FUNCTION、CREATE TABLE ... AS SELECT / LIKE 及 DROP/DELETE/INSERT/UPDATE/TRUNCATE 等语句
+            create_statements = [s for s in sql_statements if isinstance(s, Create)]
+            if not create_statements:
                 raise CustomException(msg="sql语句不是合法的建表语句：缺少 CREATE TABLE")
+
+            for sql_statement in create_statements:
+                if (
+                    str(sql_statement.kind or "").upper() != "TABLE"
+                    or not isinstance(sql_statement.this, Schema)
+                    or sql_statement.expression is not None
+                    or sql_statement.args.get("replace")
+                ):
+                    raise CustomException(msg="仅允许 CREATE TABLE ... (列定义) 形式的建表语句")
 
             forbidden = (Delete, Drop, Insert, TruncateTable, Update)
             if any(isinstance(s, forbidden) for s in sql_statements):
                 raise CustomException(msg="sql语句包含禁止的关键操作（DROP/DELETE/INSERT/UPDATE/TRUNCATE）")
 
-            # 获取要创建的表名
+            # 获取要创建的表名（限已校验的 CREATE TABLE 目标，避免误取外键引用表）
             table_names = []
-            for sql_statement in sql_statements:
-                if isinstance(sql_statement, Create):
-                    table = sql_statement.find(Table)
-                    if table and table.name:
-                        table_names.append(table.name)
+            for sql_statement in create_statements:
+                table = sql_statement.this.this
+                if isinstance(table, Table) and table.name:
+                    table_names.append(table.name)
             table_names = list(set(table_names))
 
             # 创建CRUD实例
@@ -530,6 +539,9 @@ class GenTableService:
                     db_column_map = {c.column_name: c for c in db_columns if c.column_name}
                     submitted_names = {c.column_name for c in data.columns if hasattr(c, "column_name") and c.column_name}
 
+                    update_columns: list[tuple[int, GenTableColumnSchema]] = []
+                    new_columns: list[GenTableColumnSchema] = []
+                    delete_column_ids: list[int] = []
                     for gen_table_column in data.columns:
                         col_id = getattr(gen_table_column, "id", None)
                         col_name = getattr(gen_table_column, "column_name", None)
@@ -537,7 +549,7 @@ class GenTableService:
                             # 只更新前端实际修改的字段（利用 Pydantic model_fields_set）
                             update_data = gen_table_column.model_dump(exclude_unset=True, exclude={"id", "super_column"})
                             if update_data:
-                                await GenTableColumnCRUD(self.auth, self.db).update(id=col_id, data=GenTableColumnSchema(**update_data))
+                                update_columns.append((col_id, GenTableColumnSchema(**update_data)))
                         else:
                             # 新增列：前端新增但库中无对应记录
                             column_schema = GenTableColumnSchema(
@@ -545,14 +557,22 @@ class GenTableService:
                                 **gen_table_column.model_dump(exclude={"id", "super_column", "table_id"}),
                             )
                             GenUtils.init_column_field(column_schema, gen_table_info)
-                            await GenTableColumnCRUD(self.auth, self.db).create_gen_table_column_crud(column_schema)
+                            new_columns.append(column_schema)
 
                     # 删除前端已移除的列
                     for db_name, db_col in db_column_map.items():
                         if db_name not in submitted_names:
                             db_id = getattr(db_col, "id", None)
                             if db_id:
-                                await GenTableColumnCRUD(self.auth, self.db).delete(ids=[db_id])
+                                delete_column_ids.append(db_id)
+
+                    column_crud = GenTableColumnCRUD(self.auth, self.db)
+                    if update_columns:
+                        await column_crud.update_gen_table_columns_bulk(update_columns)
+                    if new_columns:
+                        await column_crud.create_gen_table_columns_bulk(new_columns)
+                    if delete_column_ids:
+                        await column_crud.delete_gen_table_column_by_column_id_crud(delete_column_ids)
                 # 重新获取带有预加载关系的对象，避免懒加载导致的MissingGreenlet错误
                 updated_gen_table = await GenTableCRUD(self.auth, self.db).get_gen_table_by_id(table_id, preload=["columns"])
                 out = GenTableOutSchema.model_validate(updated_gen_table)
@@ -1170,6 +1190,8 @@ class GenTableService:
         db_table_columns = [col for col in db_table_columns if col is not None]
         db_table_column_names = [column.column_name for column in db_table_columns]
         try:
+            update_columns: list[tuple[int, GenTableColumnSchema]] = []
+            new_columns: list[GenTableColumnSchema] = []
             preserve_keys = {
                 "dict_type",
                 "query_type",
@@ -1210,20 +1232,25 @@ class GenTableService:
                     # 转换为 GenTableColumnSchema，排除 super_column 等输出专用字段
                     column_data = GenTableColumnSchema(**column.model_dump(exclude={"super_column"}))
                     if hasattr(column, "id") and column.id:
-                        await GenTableColumnCRUD(self.auth, self.db).update_gen_table_column_crud(column.id, column_data)
+                        update_columns.append((column.id, column_data))
                     else:
-                        await GenTableColumnCRUD(self.auth, self.db).create_gen_table_column_crud(column_data)
+                        new_columns.append(column_data)
                 else:
                     # 设置table_id以确保新字段能正确关联到表
                     column.table_id = table.id
                     # 转换为 GenTableColumnSchema，排除 super_column 等输出专用字段
                     column_data = GenTableColumnSchema(**column.model_dump(exclude={"super_column"}))
-                    await GenTableColumnCRUD(self.auth, self.db).create_gen_table_column_crud(column_data)
+                    new_columns.append(column_data)
             del_columns = [column for column in table_columns if column.column_name not in db_table_column_names]
-            if del_columns:
-                for column in del_columns:
-                    if hasattr(column, "id") and column.id:
-                        await GenTableColumnCRUD(self.auth, self.db).delete_gen_table_column_by_column_id_crud([column.id])
+            delete_column_ids = [column.id for column in del_columns if hasattr(column, "id") and column.id]
+
+            column_crud = GenTableColumnCRUD(self.auth, self.db)
+            if update_columns:
+                await column_crud.update_gen_table_columns_bulk(update_columns)
+            if new_columns:
+                await column_crud.create_gen_table_columns_bulk(new_columns)
+            if delete_column_ids:
+                await column_crud.delete_gen_table_column_by_column_id_crud(delete_column_ids)
 
             # 主子表：若子表也已导入生成器，则一并同步子表配置
             sn = (table.sub_table_name or "").strip()

@@ -2,12 +2,14 @@
 <template>
   <!-- 用稳定 span 作为根节点，避免 Icon 的 fragment/teleport 根导致 class 继承警告 -->
   <span v-if="icon" v-bind="attrs" class="fa-svg-icon inline">
-    <Icon :icon="icon" />
+    <Icon v-if="readyIcon" :icon="readyIcon" />
   </span>
 </template>
 
 <script setup lang="ts">
 import { Icon } from "@iconify/vue/offline";
+import { ref, watch } from "vue";
+import { ensureIcon, isIconReady } from "@/plugins/iconify";
 
 defineOptions({ name: "FaSvgIcon", inheritAttrs: false });
 
@@ -16,11 +18,30 @@ interface Props {
   icon?: string;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   icon: "",
 });
 
 const attrs = useAttrs();
+const readyIcon = ref("");
+
+watch(
+  () => props.icon,
+  async (icon) => {
+    if (!icon) {
+      readyIcon.value = "";
+      return;
+    }
+    if (isIconReady(icon)) {
+      readyIcon.value = icon;
+      return;
+    }
+    readyIcon.value = "";
+    await ensureIcon(icon);
+    if (props.icon === icon) readyIcon.value = icon;
+  },
+  { immediate: true }
+);
 </script>
 
 <!-- <template>

@@ -31,7 +31,7 @@ def upgrade() -> None:
         sa.select(menu.c.id).where(
             menu.c.route_path == "/monitor",
             menu.c.scope == "web",
-            menu.c.is_deleted == 0,
+            menu.c.is_deleted.is_(False),
         ).limit(1)
     ).scalar()
     if parent_id is None:
@@ -40,7 +40,7 @@ def upgrade() -> None:
     menu_id = bind.execute(
         sa.select(menu.c.id).where(
             menu.c.permission == "module_monitor:dashboard:query",
-            menu.c.is_deleted == 0,
+            menu.c.is_deleted.is_(False),
         ).limit(1)
     ).scalar()
     if menu_id is None:
@@ -56,23 +56,23 @@ def upgrade() -> None:
                 route_path=None,
                 component_path=None,
                 redirect=None,
-                hidden=1,
-                keep_alive=1,
-                always_show=0,
+                hidden=True,
+                keep_alive=True,
+                always_show=False,
                 params=None,
-                affix=0,
+                affix=False,
                 link=None,
-                is_iframe=0,
-                is_hide_tab=0,
+                is_iframe=False,
+                is_hide_tab=False,
                 active_path=None,
-                show_badge=0,
+                show_badge=False,
                 show_text_badge=None,
                 scope="web",
                 status=0,
                 description="工作台统计按钮权限",
                 parent_id=parent_id,
                 uuid="monitor-button-dashboard-query",
-                is_deleted=0,
+                is_deleted=False,
                 created_time=sa.func.now(),
                 updated_time=sa.func.now(),
             )
@@ -80,7 +80,7 @@ def upgrade() -> None:
         menu_id = int(result.inserted_primary_key[0])
 
     role_id = bind.execute(
-        sa.select(role.c.id).where(role.c.code == "USER", role.c.is_deleted == 0).limit(1)
+        sa.select(role.c.id).where(role.c.code == "USER", role.c.is_deleted.is_(False)).limit(1)
     ).scalar()
     if role_id is None:
         return

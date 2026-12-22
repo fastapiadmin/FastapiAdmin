@@ -17,58 +17,6 @@ const JobAPI = {
     });
   },
 
-
-
-
-
-
-
-
-
-  clearAllJobs() {
-    return request<ApiResponse>({
-      url: `${API_PATH}/scheduler/jobs/clear`,
-      method: "delete",
-    });
-  },
-
-  getSchedulerConsole() {
-    return request<ApiResponse<string>>({
-      url: `${API_PATH}/scheduler/console`,
-      method: "get",
-    });
-  },
-
-  pauseJob(jobId: string) {
-    return request<ApiResponse>({
-      url: `${API_PATH}/task/pause/${jobId}`,
-      method: "post",
-    });
-  },
-
-  resumeJob(jobId: string) {
-    return request<ApiResponse>({
-      url: `${API_PATH}/task/resume/${jobId}`,
-      method: "post",
-    });
-  },
-
-  runJobNow(jobId: string) {
-    return request<ApiResponse>({
-      url: `${API_PATH}/task/run/${jobId}`,
-      method: "post",
-    });
-  },
-
-  removeJob(jobId: string) {
-    return request<ApiResponse>({
-      url: `${API_PATH}/task/remove/${jobId}`,
-      method: "delete",
-    });
-  },
-
-
-
   getJobLogList(query: JobLogPageQuery) {
     return request<ApiResponse<PageResult<JobLogTable>>>({
       url: `${API_PATH}/log/list`,
@@ -111,6 +59,8 @@ export interface SchedulerJob {
   trigger: string;
   next_run_time?: string;
   status: number;
+  schedulable: boolean;
+  unschedulable_reason?: string | null;
 }
 
 export interface JobLogPageQuery extends PageQuery, UserByQueryParams {

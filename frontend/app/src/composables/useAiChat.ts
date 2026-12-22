@@ -42,15 +42,29 @@ export function useAiChat() {
 
   function ensureConnected(): Promise<void> {
     if (socketTask)
-      return Promise.resolve()
+      return pendingOpen ?? Promise.resolve()
     closedByUser = false
-    pendingOpen = new Promise<void>((resolve) => {
+    const opening = new Promise<void>((resolve) => {
       resolveOpen = resolve
     })
+    pendingOpen = opening
     const task = uni.connectSocket({ url: buildChatWsUrl(), complete: () => {} })
     socketTask = task
-    task.onOpen(() => resolveOpen?.())
+
+    function finishOpen() {
+      resolveOpen?.()
+      resolveOpen = null
+      pendingOpen = null
+    }
+
+    task.onOpen(() => {
+      if (socketTask !== task)
+        return
+      finishOpen()
+    })
     task.onMessage((res) => {
+      if (socketTask !== task)
+        return
       const text = typeof res.data === 'string' ? res.data : ''
       if (text === '[DONE]' || text === '[STOPPED]') {
         isStreaming.value = false
@@ -61,18 +75,26 @@ export function useAiChat() {
       }
     })
     task.onError((err) => {
-      resolveOpen?.()
+      if (socketTask !== task)
+        return
+      // A failed socket must not be reused: clear it before reporting the error
+      // so the next send establishes a fresh connection.
+      finishOpen()
+      socketTask = null
       isStreaming.value = false
       handlers.onError?.(err?.errMsg || t('chat.wsConnectFailed'))
     })
     task.onClose(() => {
+      if (socketTask !== task)
+        return
       socketTask = null
+      finishOpen()
       if (!closedByUser) {
         isStreaming.value = false
         handlers.onError?.(t('chat.wsDisconnected'))
       }
     })
-    return pendingOpen
+    return opening
   }
 
   /** 发送一条流式对话消息（自动建立/复用连接） */
@@ -111,6 +133,11 @@ export function useAiChat() {
     if (socketTask) {
       socketTask.close({ code: 1000, reason: 'page unload' })
       socketTask = null
+    }
+    if (pendingOpen) {
+      resolveOpen?.()
+      resolveOpen = null
+      pendingOpen = null
     }
   }
 

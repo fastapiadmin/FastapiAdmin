@@ -2,19 +2,19 @@
 layout: doc
 outline: "deep"
 title: Miniprogram Development Guide
-description: "Mobile dev guide: UniApp + Vue3 + Wot Design, H5/WeChat/Alipay mini-programs, App builds."
+description: "Mobile dev guide: UniApp + Vue3 + Wot UI, H5/WeChat/Alipay mini-programs, App builds."
 ---
 # Miniprogram Development Guide
 
 ## 📋Project Overview
 
-FastApp is the mobile application component of FastapiAdmin, based on **Uni App + Vue3 + TypeScript + Wot Design Uni**, supporting multi-platform deployment including WeChat Mini Program, Alipay Mini Program, Web H5, iOS, and Android.
+FastApp is the mobile application component of FastapiAdmin, based on **Uni App + Vue3 + TypeScript + Wot UI**, supporting multi-platform deployment including WeChat Mini Program, Alipay Mini Program, Web H5, iOS, and Android.
 
 ### Core Features
 
 - **Cross-platform Development**: Write once, run on multiple platforms
 - **Modern Technology Stack**: Vue3 Composition API, TypeScript
-- **Rich UI Components**: Based on Wot Design Uni, optimized for mobile
+- **Rich UI Components**: Based on Wot UI, optimized for mobile
 - **Unified Login**: Support for multiple login methods
 - **Personal Center**: User information management, avatar upload
 - **Workbench**: Quick access to commonly used functions
@@ -28,48 +28,42 @@ FastApp is the mobile application component of FastapiAdmin, based on **Uni App 
 | Category | Technology | Version | Description |
 |---------|------------|---------|-------------|
 | **Framework** | Uni App | 3.0.0 | Cross-platform application framework |
-| **Language** | Vue | 3.3.4 | Frontend framework |
-| **Language** | TypeScript | 5.1.6 | Static type checking |
-| **UI Library** | Wot Design Uni | 1.9.1 | Mobile UI component library |
-| **HTTP Client** | Uni.request | - | Network request API |
-| **State Management** | Pinia | 2.1.6 | Lightweight state management |
+| **Language** | Vue | 3.4.38 | Frontend framework |
+| **Language** | TypeScript | 5.5.4 | Static type checking |
+| **UI Library** | Wot UI | 2.2.0 | Mobile UI component library |
+| **State Management** | Pinia | 2.3.1 | Lightweight state management |
 | **Routing** | Uni Router | - | Page navigation |
 | **Storage** | Uni Storage | - | Local storage API |
-| **Build Tool** | Vite | 4.5.0 | Next generation frontend tooling |
+| **Build Tool** | Vite | 5.2.8 | Next generation frontend tooling |
+| **HTTP Client** | Alova | 3.5.1 | Request state management and data fetching |
+| **UI Utilities** | UnoCSS | 66.0.0 | Atomic CSS engine |
 
 ## 📁Project Structure
 
 ```
-FastApp/
-├── public/              # Static assets
+frontend/app/
 ├── src/
-│   ├── api/             # API request modules
-│   ├── assets/          # Static resources (images, styles, etc.)
-│   ├── components/      # Common components
-│   ├── composables/     # Custom composables
-│   ├── config/          # Configuration files
-│   ├── pages/           # Page components
-│   │   ├── index/        # Home page
-│   │   ├── login/        # Login page
-│   │   ├── mine/         # Personal center
-│   │   └── workbench/    # Workbench
-│   ├── services/        # Business logic services
-│   ├── stores/          # Pinia stores
-│   ├── styles/          # Global styles
-│   ├── types/           # TypeScript types
-│   ├── utils/           # Utility functions
-│   ├── App.vue          # Root component
-│   ├── main.ts          # Entry file
-│   ├── manifest.json     # Uni App configuration
-│   └── pages.json        # Page configuration
-├── .env.development     # Development environment variables
-├── .env.production      # Production environment variables
-├── eslint.config.js     # ESLint configuration
-├── index.html           # HTML template
-├── package.json         # Project dependencies
-├── tsconfig.json        # TypeScript configuration
-├── tsconfig.node.json   # TypeScript configuration for Node.js
-└── vite.config.ts       # Vite configuration
+│   ├── api/module_<module>/    # Feature APIs (module_ai, module_monitor, module_system)
+│   ├── components/             # Shared components (GlobalToast, SkeletonPage, fa-puzzle-captcha, ...)
+│   ├── composables/            # useAiChat, useListPage, useTabbarActive, useWxLogin, ...
+│   ├── http/                   # Alova http instance, interceptors and adapter
+│   ├── layouts/                # default.vue, tabbar.vue
+│   ├── pages/                  # Main-package pages: index, work, mine, login
+│   ├── subPages/               # Subpackage pages: module_ai, module_system, about, setting
+│   ├── router/index.ts         # Router setup and login guard
+│   ├── store/                  # userStore.ts, configStore.ts, themeStore.ts, persist.ts
+│   ├── locales/                # i18n messages
+│   ├── styles/                 # Global styles
+│   ├── types/, utils/          # Shared types and utilities
+│   ├── pages.json              # Generated from definePage — do not edit by hand
+│   └── main.ts, App.vue
+├── pages.config.ts             # uni-pages configuration
+├── manifest.config.ts          # Manifest configuration entry
+├── vite.config.ts
+├── uno.config.ts
+├── tsconfig.json
+├── package.json
+└── scripts/                    # Build helpers (for example patch-mp-app-json.mjs)
 ```
 
 ## 🚀Getting Started
@@ -138,7 +132,7 @@ FastApp/
    pnpm run dev:mp-alipay
    ```
 
-   - H5: `http://localhost:5174`
+   - H5: `http://localhost:5180/app`
    - WeChat Mini Program: Use WeChat Developer Tools to open `dist/dev/mp-weixin`
    - Alipay Mini Program: Use Alipay Developer Tools to open `dist/dev/mp-alipay`
 
@@ -154,762 +148,142 @@ pnpm run build:mp-weixin
 # Build Alipay Mini Program version
 pnpm run build:mp-alipay
 
-# Build all platforms
-pnpm run build:all
 ```
 
 ## 📝Development Process
 
-### 1. Creating a New Page
-
-1. **Add page configuration** in `pages.json`
-
-   ```json
-   // pages.json
-   {
-     "pages": [
-       {
-         "path": "pages/index/index",
-         "style": {
-           "navigationBarTitleText": "Home"
-         }
-       },
-       // Add new page here
-       {
-         "path": "pages/example/index",
-         "style": {
-           "navigationBarTitleText": "Example"
-         }
-       }
-     ]
-   }
-   ```
-
-2. **Create page component** in `src/pages/` directory
-
-   ```vue
-   <!-- src/pages/example/index.vue -->
-   <template>
-     <view class="example-page">
-       <wd-nav-bar title="Example Page" />
-       <view class="content">
-         <wd-button type="primary" @click="handleClick">Click Me</wd-button>
-         <wd-text>{{ message }}</wd-text>
-       </view>
-     </view>
-   </template>
-
-   <script setup lang="ts">
-   import { ref } from 'vue'
-   
-   const message = ref('Hello from Example Page')
-   
-   const handleClick = () => {
-     message.value = 'Button clicked!'
-   }
-   </script>
-
-   <style scoped>
-   .example-page {
-     min-height: 100vh;
-     background-color: #f5f5f5;
-   }
-   
-   .content {
-     padding: 20px;
-   }
-   </style>
-   ```
-
-### 2. API Calls
-
-#### Base Setup
-
-API requests are managed in the `src/api/` directory, using Uni.request for network requests.
-
-#### Example API Call
-
-```typescript
-// src/api/user.ts
-import { request } from '@/utils/request'
-
-export interface User {
-  id: number
-  username: string
-  name: string
-  email: string
-  phone: string
-  avatar: string
-}
-
-export interface LoginParams {
-  username: string
-  password: string
-}
-
-export interface LoginResponse {
-  token: string
-  user: User
-}
-
-export const userApi = {
-  // Login
-  login(params: LoginParams) {
-    return request<LoginResponse>({
-      url: '/api/v1/auth/login',
-      method: 'post',
-      data: params
-    })
-  },
-
-  // Get user info
-  getUserInfo() {
-    return request<User>({
-      url: '/api/v1/users/me',
-      method: 'get'
-    })
-  },
-
-  // Update user info
-  updateUserInfo(data: Partial<User>) {
-    return request<User>({
-      url: '/api/v1/users/me',
-      method: 'put',
-      data: data
-    })
-  }
-}
-```
-
-### 3. State Management
-
-Using Pinia for state management, create stores in the `src/stores/` directory.
-
-#### Example Store
-
-```typescript
-// src/stores/user.ts
-import { defineStore } from 'pinia'
-import { userApi, User, LoginParams } from '@/api/user'
-
-export const useUserStore = defineStore('user', {
-  state: () => ({
-    user: null as User | null,
-    token: '',
-    loading: false,
-    isLoggedIn: false
-  }),
-
-  getters: {
-    getUser: (state) => state.user,
-    getToken: (state) => state.token,
-    getLoading: (state) => state.loading,
-    getIsLoggedIn: (state) => state.isLoggedIn
-  },
-
-  actions: {
-    async login(params: LoginParams) {
-      this.loading = true
-      try {
-        const response = await userApi.login(params)
-        this.token = response.token
-        this.user = response.user
-        this.isLoggedIn = true
-        // Save token to local storage
-        uni.setStorageSync('token', response.token)
-        return response
-      } finally {
-        this.loading = false
-      }
-    },
-
-    async getUserInfo() {
-      this.loading = true
-      try {
-        const response = await userApi.getUserInfo()
-        this.user = response
-        return response
-      } finally {
-        this.loading = false
-      }
-    },
-
-    logout() {
-      this.user = null
-      this.token = ''
-      this.isLoggedIn = false
-      // Clear token from local storage
-      uni.removeStorageSync('token')
-    }
-  }
-})
-```
-
-### 4. UI Components
-
-#### Using Wot Design Uni Components
-
-```vue
-<template>
-  <view class="user-profile">
-    <wd-nav-bar title="User Profile" />
-    <view class="profile-content">
-      <wd-avatar :src="user?.avatar || defaultAvatar" size="large" class="avatar" />
-      <view class="user-info">
-        <wd-text class="username">{{ user?.name || 'Unknown' }}</wd-text>
-        <wd-text class="email">{{ user?.email || 'No email' }}</wd-text>
-      </view>
-      <wd-cell-group class="profile-items">
-        <wd-cell title="Username" :value="user?.username" is-link @click="editUsername" />
-        <wd-cell title="Phone" :value="user?.phone || 'Not set'" is-link @click="editPhone" />
-        <wd-cell title="Password" value="******" is-link @click="changePassword" />
-      </wd-cell-group>
-      <wd-button type="danger" @click="logout" class="logout-btn">Logout</wd-button>
-    </view>
-  </view>
-</template>
-
-<script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { useUserStore } from '@/stores/user'
-
-const userStore = useUserStore()
-const defaultAvatar = '/static/avatar-default.png'
-
-const user = computed(() => userStore.user)
-
-onMounted(() => {
-  if (userStore.isLoggedIn) {
-    userStore.getUserInfo()
-  }
-})
-
-const editUsername = () => {
-  // Edit username logic
-}
-
-const editPhone = () => {
-  // Edit phone logic
-}
-
-const changePassword = () => {
-  // Change password logic
-}
-
-const logout = () => {
-  uni.showModal({
-    title: 'Logout',
-    content: 'Are you sure you want to logout?',
-    success: (res) => {
-      if (res.confirm) {
-        userStore.logout()
-        uni.navigateTo({ url: '/pages/login/index' })
-      }
-    }
-  })
-}
-</script>
-
-<style scoped>
-.user-profile {
-  min-height: 100vh;
-  background-color: #f5f5f5;
-}
-
-.profile-content {
-  padding: 20px;
-}
-
-.avatar {
-  display: block;
-  margin: 0 auto 20px;
-}
-
-.user-info {
-  text-align: center;
-  margin-bottom: 30px;
-}
-
-.username {
-  font-size: 20px;
-  font-weight: bold;
-  margin-bottom: 8px;
-}
-
-.email {
-  font-size: 14px;
-  color: #666;
-}
-
-.profile-items {
-  margin-bottom: 30px;
-  background-color: #fff;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.logout-btn {
-  width: 100%;
-}
-</style>
-```
-
-### 5. Navigation
-
-#### Page Navigation
-
-```javascript
-// Navigate to a new page
-uni.navigateTo({
-  url: '/pages/example/index'
-})
-
-// Redirect to a page (no back button)
-uni.redirectTo({
-  url: '/pages/login/index'
-})
-
-// Navigate to tab page
-uni.switchTab({
-  url: '/pages/index/index'
-})
-
-// Go back to previous page
-uni.navigateBack({
-  delta: 1
-})
-```
-
-#### Passing Parameters
-
-```javascript
-// Pass parameters when navigating
-uni.navigateTo({
-  url: `/pages/example/index?id=1&name=test`
-})
-
-// Receive parameters on the target page
-// In onLoad lifecycle hook
-onLoad((options) => {
-  console.log(options.id) // '1'
-  console.log(options.name) // 'test'
-})
-```
+> The old examples in this section referenced removed APIs (`src/utils/request`, `src/stores/...`, STOMP, hand-edited `pages.json`). They have been removed. Use the current Page Development, API Calls and Authentication sections below; source files under `frontend/app/src` are the source of truth.
 
 ## 📄Page Development
 
 ### 1. Create a New Page
 
-1. **Register the page in `pages.json`**:
+Page routes are generated by `@uni-helper/vite-plugin-uni-pages` from each page's `definePage(...)` call into `src/pages.json`. **Do not edit the generated `src/pages.json` by hand.** Put main-package pages under `src/pages/<page>/index.vue` and subpackage pages under `src/subPages/<module>/<page>/index.vue` (the subpackage root is configured in `vite.config.ts`).
 
-```json
-{
-  "pages": [
-    {
-      "path": "pages/index/index",
-      "style": {
-        "navigationBarTitleText": "Home"
-      }
-    }
-  ]
-}
+```ts
+// src/pages/about/index.vue
+definePage({
+  name: 'about',
+  style: { navigationBarTitleText: 'About' },
+})
 ```
 
-2. **Create the page files**:
-
-```
-FastApp/src/pages/
-└─ new-page/
-   ├─ index.vue      # Page component
-   ├─ data.ts        # Data definitions (optional)
-   └─ types.ts       # Type definitions (optional)
-```
-
-3. **Page example**:
-
-```vue
-<template>
-  <view class="page">
-    <view class="title">New Page</view>
-    <view class="content">
-      <text>{{ message }}</text>
-    </view>
-  </view>
-</template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-
-const message = ref('Hello FastApp!')
-</script>
-
-<style scoped>
-.page {
-  padding: 20rpx;
-}
-
-.title {
-  font-size: 32rpx;
-  font-weight: bold;
-  margin-bottom: 20rpx;
-}
-
-.content {
-  font-size: 28rpx;
-  color: #666;
-}
-</style>
-```
+Declare `layout: 'tabbar'` explicitly when needed. For localized titles, call `useI18nNavTitle('...')` inside the page instead of hard-coding text in the route. Restart/rebuild the dev server after adding or changing `definePage` so `pages.json` is regenerated.
 
 ### 2. Route Management
 
-#### Page Navigation
+Use `useRouter()` from `@wot-ui/router` and navigate by route `name`:
 
-```typescript
-// Standard navigation
-uni.navigateTo({
-  url: '/pages/new-page/index'
-})
+```ts
+const router = useRouter()
 
-// Navigation with parameters
-uni.navigateTo({
-  url: '/pages/new-page/index?id=1&name=test'
-})
-
-// Redirect (no history entry)
-uni.redirectTo({
-  url: '/pages/new-page/index'
-})
-
-// Switch to a tabBar page
-uni.switchTab({
-  url: '/pages/index/index'
-})
-
-// Close all pages and open a new one
-uni.reLaunch({
-  url: '/pages/new-page/index'
-})
+router.push({ name: 'work-ticket-detail', query: { id: String(id) } }) // normal page
+router.pushTab({ name: 'home' })                                      // tabBar page
+router.replace({ name: 'login' })                                     // replace current page
 ```
 
-#### Receiving Parameters
+A redirect in the route guard must include `navType: 'replace'` (see `src/router/index.ts`): wot-ui router keeps the original navigation type (for example `pushTab`), which would call `switchTab` for a non-tab page.
 
-```typescript
-// Receive parameters in the page's onLoad lifecycle
-import { onLoad } from '@dcloudio/uni-app'
-
-onLoad((options) => {
-  console.log('Params:', options)
-  // options.id, options.name
-})
-```
+`useTabbarActive(route, tabKey, onActive?)` runs its callback on `onShow` only when the current page matches `route`. Use it to refresh tab data (for example the home dashboard refreshes silently when switched back to).
 
 ## 📡API Calls
 
-### 1. Network Request Configuration
+### 1. Request layer
 
-The network request configuration is centralized in `src/utils/request.ts`, including base URL, interceptors, error handling, etc.
+Mobile requests use the Alova instance exported from `src/http` (backed by `@alova/adapter-uniapp`):
 
-```typescript
-// src/utils/request.ts
-import type { UniRequestOptions, UniRequestSuccessResult } from '@/types/uni'
-
-export interface RequestOptions extends UniRequestOptions {
-  showLoading?: boolean
-  loadingText?: string
-}
-
-export interface RequestResult<T = any> {
-  code: number
-  message: string
-  data: T
-}
-
-export function request<T = any>(options: RequestOptions): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const {
-      url,
-      method = 'GET',
-      data,
-      header = {},
-      showLoading = true,
-      loadingText = 'Loading...',
-      ...restOptions
-    } = options
-
-    // Show loading
-    if (showLoading) {
-      uni.showLoading({
-        title: loadingText,
-        mask: true
-      })
-    }
-
-    // Add base URL
-    const baseURL = import.meta.env.VITE_API_BASE_URL
-    const requestUrl = url.startsWith('http') ? url : `${baseURL}${url}`
-
-    // Add token to header
-    const token = uni.getStorageSync('token')
-    if (token) {
-      header['Authorization'] = `Bearer ${token}`
-    }
-
-    // Send request
-    uni.request({
-      url: requestUrl,
-      method,
-      data,
-      header,
-      ...restOptions,
-      success: (res: UniRequestSuccessResult) => {
-        // Hide loading
-        if (showLoading) {
-          uni.hideLoading()
-        }
-
-        // Handle response
-        if (res.statusCode === 200) {
-          const result = res.data as RequestResult<T>
-          if (result.code === 200) {
-            resolve(result.data)
-          } else {
-            // Handle business error
-            uni.showToast({
-              title: result.message || 'Request failed',
-              icon: 'none'
-            })
-            reject(new Error(result.message || 'Request failed'))
-          }
-        } else if (res.statusCode === 401) {
-          // Handle unauthorized
-          uni.showToast({
-            title: 'Please login again',
-            icon: 'none'
-          })
-          uni.redirectTo({ url: '/pages/login/index' })
-          reject(new Error('Unauthorized'))
-        } else {
-          // Handle other errors
-          uni.showToast({
-            title: `Error: ${res.statusCode}`,
-            icon: 'none'
-          })
-          reject(new Error(`HTTP error ${res.statusCode}`))
-        }
-      },
-      fail: (err) => {
-        // Hide loading
-        if (showLoading) {
-          uni.hideLoading()
-        }
-
-        // Handle network error
-        uni.showToast({
-          title: 'Network error',
-          icon: 'none'
-        })
-        reject(err)
-      }
-    })
-  })
-}
+```ts
+import { http } from '@/http'
 ```
 
-### 2. API Modules
+- `beforeRequest` injects `Authorization`; the http layer handles 401 token refresh and login redirect.
+- Responses are unwrapped by the http layer (for example `PageResult<T>`).
+- Business errors are surfaced by the shared http layer; pass `meta: { silent: true }` when a page wants to handle the toast itself.
 
-Organize API requests into modules by functionality in the `src/api/` directory.
+Do not call `uni.request` in pages or prefix URLs with `/api/v1` manually.
 
-### 3. Mock Data (Development Only)
+### 2. API modules
 
-For development purposes, you can use mock data to simulate API responses.
+Put API functions in `src/api/module_<module>/<feature>.ts`, for example `src/api/module_system/notice.ts`:
 
-```typescript
-// src/api/mock.ts
-export const mockData = {
-  user: {
-    id: 1,
-    username: 'demo',
-    name: 'Demo User',
-    email: 'demo@example.com',
-    phone: '13800138000',
-    avatar: '/static/avatar-default.png'
+```ts
+import { http } from '@/http'
+
+export const NoticeAPI = {
+  getPage(params?: Record<string, unknown>) {
+    return http.Get<PageResult<NoticeItem>>('/system/notice/list', params)
   },
-  menu: [
-    {
-      id: 1,
-      name: 'Dashboard',
-      icon: 'home',
-      url: '/pages/dashboard/index'
-    },
-    {
-      id: 2,
-      name: 'Tasks',
-      icon: 'todo',
-      url: '/pages/tasks/index'
-    },
-    {
-      id: 3,
-      name: 'Messages',
-      icon: 'chat',
-      url: '/pages/messages/index'
-    }
-  ]
+  markRead(noticeIds?: number[]) {
+    return http.Post('/system/notice/read', noticeIds ? { notice_ids: noticeIds } : {})
+  },
 }
 ```
+
+`src/api` is **not** auto-imported — import API modules explicitly.
+
+### 3. Calling APIs
+
+```ts
+import { NoticeAPI } from '@/api/module_system/notice'
+
+const res = await NoticeAPI.getPage({ page_no: 1, page_size: 10 })
+```
+
+Prefer `useListPage` for paginated lists: pagination, loading, refresh and load-more are handled in one place.
+
+### 4. WebSocket streaming
+
+AI chat streaming uses WebSocket, encapsulated in `src/composables/useAiChat.ts`. **This project does not use STOMP.**
+
+```ts
+import { useAiChat } from '@/composables/useAiChat'
+
+const streamChat = useAiChat()
+
+await streamChat.sendMessage(
+  { message: 'Hello', session_id: '1' },
+  {
+    onChunk: chunk => { /* append to the AI message */ },
+    onDone: () => { /* [DONE] or [STOPPED] received */ },
+    onError: msg => { /* show the error */ },
+  },
+)
+
+streamChat.stop()          // stop the current generation
+onUnload(() => streamChat.close())
+```
+
+- The URL is `VITE_APP_WS_ENDPOINT` (or derived from `VITE_API_BASE_URL`) plus `/ai/chat/ws?token=...`. Mini programs cannot set a custom WebSocket subprotocol, so the token is passed in the query string.
+- Protocol: send `{"message":"...","session_id":"..."}` or `{"action":"stop"}`; receive content chunks, `[DONE]` and `[STOPPED]`.
+- `useAiChat` maintains `isStreaming` and resets it on `[DONE]`, `[STOPPED]`, errors and disconnects. `sendMessage()` resolves as soon as the request is sent, so **do not reset it in the page's `finally`** — doing so hides the stop button immediately.
 
 ## 🔒Authentication
 
-### 1. Login Flow
+### 1. Sign in
 
-1. **User enters credentials** in the login form
-2. **App sends login request** to backend API
-3. **Backend returns JWT token** if credentials are valid
-4. **App stores token** in local storage
-5. **App redirects** to home page
-6. **Subsequent requests** include token in Authorization header
+Sign-in goes through `useUserStore()`. `login()` calls the login endpoint, stores access/refresh tokens and loads the current user; after it resolves, only navigate:
 
-### 2. Token Management
-
-- **Storage**: Store token in uni.setStorageSync for persistence
-- **Expiry**: Check token expiry and refresh if needed
-- **Logout**: Clear token and user information from storage
-- **Auto Login**: Check for existing token on app launch
-
-### 3. Login Page Example
-
-```vue
-<template>
-  <view class="login-page">
-    <view class="login-form">
-      <view class="logo-container">
-        <image src="/static/logo.svg" class="logo" mode="aspectFit" />
-        <text class="app-name">FastApp</text>
-      </view>
-      <wd-form @submit="handleSubmit">
-        <wd-input
-          v-model="form.username"
-          placeholder="Username"
-          clearable
-          required
-          class="form-item"
-        />
-        <wd-input
-          v-model="form.password"
-          placeholder="Password"
-          password
-          clearable
-          required
-          class="form-item"
-        />
-        <wd-button type="primary" form-type="submit" class="login-btn" :loading="loading">
-          Login
-        </wd-button>
-      </wd-form>
-      <view class="login-info">
-        <text class="demo-account">Demo Account: demo / 123456 (demo site only)</text>
-        <text class="admin-account">Admin Account: admin / 123456 (demo site only)</text>
-      </view>
-    </view>
-  </view>
-</template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-import { useUserStore } from '@/stores/user'
+```ts
+import { useUserStore } from '@/store/userStore'
 
 const userStore = useUserStore()
-const loading = ref(false)
-const form = ref({
-  username: '',
-  password: ''
-})
-
-const handleSubmit = async () => {
-  if (!form.value.username || !form.value.password) {
-    uni.showToast({
-      title: 'Please enter username and password',
-      icon: 'none'
-    })
-    return
-  }
-
-  loading.value = true
-  try {
-    await userStore.login(form.value)
-    uni.showToast({
-      title: 'Login successful',
-      icon: 'success'
-    })
-    uni.switchTab({ url: '/pages/index/index' })
-  } catch (error) {
-    console.error('Login failed:', error)
-  } finally {
-    loading.value = false
-  }
-}
-</script>
-
-<style scoped>
-.login-page {
-  min-height: 100vh;
-  background-color: #f5f5f5;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 20px;
-}
-
-.login-form {
-  width: 100%;
-  max-width: 400px;
-  background-color: #fff;
-  border-radius: 12px;
-  padding: 30px 20px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.logo-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-bottom: 30px;
-}
-
-.logo {
-  width: 80px;
-  height: 80px;
-  margin-bottom: 16px;
-}
-
-.app-name {
-  font-size: 24px;
-  font-weight: bold;
-  color: #333;
-}
-
-.form-item {
-  margin-bottom: 20px;
-}
-
-.login-btn {
-  width: 100%;
-  margin-top: 10px;
-}
-
-.login-info {
-  margin-top: 20px;
-  font-size: 12px;
-  color: #999;
-  text-align: center;
-}
-
-.demo-account {
-  display: block;
-  margin-bottom: 8px;
-}
-</style>
+await userStore.login({ username, password, captcha_key, captcha })
+uni.reLaunch({ url: '/pages/index/index' })
 ```
+
+For WeChat use `useWxLogin()` or `userStore.wxLogin(...)` / `wxPhoneLogin(...)`; do not save tokens manually in the page.
+
+### 2. Sign out
+
+```ts
+await userStore.logout() // calls the logout API, clears local auth state and reLaunches the login page
+```
+
+### 3. Permissions
+
+- Page access is enforced by the login guard in `src/router/index.ts` plus backend API authorization. There is no `hasPermission` helper.
+- Read tokens with `userStore.getAccessToken()` / `getRefreshToken()`; there is no `userStore.token` state field.
+- The mobile app has no button-level permission directive. If one is added, base it on the real `UserInfo` fields and backend permissions.
 
 ## 📱UI Components
 
@@ -1239,14 +613,11 @@ if (uni.canIUse('getLocation')) {
 The project ships with a complete linting toolchain:
 
 ```bash
-# ESLint check + auto-fix
-pnpm run lint:eslint
+# ESLint check
+pnpm run lint
 
-# Prettier formatting
-pnpm run lint:prettier
-
-# Stylelint style check
-pnpm run lint:stylelint
+# ESLint auto-fix
+pnpm run lint:fix
 
 # TypeScript type check
 pnpm run type-check
@@ -1260,15 +631,16 @@ Auto-import is configured for the following — no manual import needed:
 - uni-app APIs (`uni.request`, `uni.navigateTo`, etc.)
 - Pinia (`defineStore`, `storeToRefs`, etc.)
 - Router (`useRouter`, `useRoute`, etc.)
-- Component library utilities (`useToast`, `useMessage`, etc.)
+- Component library utilities (`useToast`, `useDialog`, `useNotify`, etc.)
 - Composables in `src/composables/`
 - Utility functions in `src/utils/`
-- API functions in `src/api/`
+- Pinia stores in `src/store/`
+- Note: API functions in `src/api/` are **not** auto-imported and must be imported explicitly
 
 ## 📚Reference Documentation
 
 - **UniApp official docs**: [https://uniapp.dcloud.io/](https://uniapp.dcloud.io/)
-- **Wot Design Uni docs**: [https://wot-design-uni.webapp.plus/](https://wot-design-uni.webapp.plus/)
+- **Wot UI docs**: [https://wot-ui.cn/](https://wot-ui.cn/)
 - **Vue3 official docs**: [https://vuejs.org/](https://vuejs.org/)
 - **TypeScript official docs**: [https://www.typescriptlang.org/](https://www.typescriptlang.org/)
 - **WeChat Mini Program docs**: [https://developers.weixin.qq.com/miniprogram/dev/framework/](https://developers.weixin.qq.com/miniprogram/dev/framework/)
@@ -1321,9 +693,9 @@ Auto-import is configured for the following — no manual import needed:
 
 FastApp provides a comprehensive mobile application solution for FastapiAdmin, leveraging the power of Uni App to achieve cross-platform deployment. By following the guidelines in this document, you can develop high-quality, performant, and maintainable mobile applications that seamlessly integrate with the FastapiAdmin backend.
 
-For more detailed information about Uni App, Vue3, or Wot Design Uni, please refer to their official documentation:
+For more detailed information about Uni App, Vue3, or Wot UI, please refer to their official documentation:
 
 - [Uni App Documentation](https://uniapp.dcloud.io/)
 - [Vue3 Documentation](https://vuejs.org/)
-- [Wot Design Uni Documentation](https://wot-design-uni.github.io/)
+- [Wot UI Documentation](https://wot-ui.cn/)
 - [TypeScript Documentation](https://www.typescriptlang.org/)

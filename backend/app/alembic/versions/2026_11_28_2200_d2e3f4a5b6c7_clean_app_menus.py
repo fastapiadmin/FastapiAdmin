@@ -28,9 +28,10 @@ def upgrade() -> None:
         "DELETE FROM sys_menu "
         "WHERE scope='app' AND route_name IN ('AppAttendance', 'AppMessage')"
     )
-    op.execute("UPDATE sys_menu SET `order`=10 WHERE scope='app' AND route_name='AppWork'")
-    op.execute("UPDATE sys_menu SET `order`=11 WHERE scope='app' AND route_name='AppMine'")
-    op.execute("UPDATE sys_menu SET `order`=9 WHERE scope='app' AND route_name='AppHome'")
+    order_column = op.get_bind().dialect.identifier_preparer.quote("order")
+    op.execute(f"UPDATE sys_menu SET {order_column}=10 WHERE scope='app' AND route_name='AppWork'")
+    op.execute(f"UPDATE sys_menu SET {order_column}=11 WHERE scope='app' AND route_name='AppMine'")
+    op.execute(f"UPDATE sys_menu SET {order_column}=9 WHERE scope='app' AND route_name='AppHome'")
 
 
 def downgrade() -> None:

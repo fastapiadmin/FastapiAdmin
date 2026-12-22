@@ -24,9 +24,9 @@ def run(
     if not text:
         raise ValueError("message 不能为空")
     from app.core.database import async_db_session
-    from app.modules.task.ai.management.auth import load_auth_for_user
-    from app.modules.task.ai.management.service import AiTeamService
-    from app.modules.task.ai.management.worker import get_main_redis, run_in_main_loop
+    from app.modules.ai.management.auth import load_auth_for_user
+    from app.modules.ai.management.service import AiTeamService
+    from app.modules.ai.management.worker import get_main_redis, run_in_main_loop
 
     async def job() -> dict[str, Any]:
         auth = await load_auth_for_user(int(user_id))

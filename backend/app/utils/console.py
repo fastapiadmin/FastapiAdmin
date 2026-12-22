@@ -39,7 +39,7 @@ def console_start(
     env_label = settings.ENVIRONMENT.value if hasattr(settings.ENVIRONMENT, 'value') else settings.ENVIRONMENT
     url = f"http://{host}:{port}"
     base_url = url + settings.ROOT_PATH
-    docs_url = base_url + settings.DOCS_URL
+    docs_url = url + settings.DOCS_URL
     frontend_url = base_url + settings.WEB_URL
 
     def _status_text(ready: bool | None) -> str:

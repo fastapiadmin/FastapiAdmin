@@ -24,9 +24,10 @@ MAX_FORM_PART_SIZE = 5MB
 
 ```text
 AI_CHAT_MAX_CONCURRENCY = 4
+AI_WORKFLOW_PARALLEL_MAX_CONCURRENCY = 4
 ```
 
-覆盖聊天、知识库问答、团队运行、Workflow 运行/恢复和 Eval Suite。
+`AI_CHAT_MAX_CONCURRENCY` 覆盖聊天、知识库问答、团队运行、Workflow 运行/恢复和 Eval Suite；`AI_WORKFLOW_PARALLEL_MAX_CONCURRENCY` 限制单次 AI Workflow 运行中 parallel 分支的同时执行数，避免分支过多时耗尽数据库连接池。
 
 ### 原生 OpenTelemetry
 

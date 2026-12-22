@@ -26,7 +26,7 @@ def upgrade() -> None:
         sa.text(
             "select b.id,b.name,b.permission,p.name parent_name,p.route_path "
             "from sys_menu b join sys_menu p on p.id=b.parent_id "
-            "where b.type=3 and b.is_deleted=0"
+            "where b.type=3 and b.is_deleted=false"
         )
     ).mappings().all()
     delete_ids = []
@@ -53,7 +53,7 @@ def upgrade() -> None:
         button_ids = [
             int(row[0])
             for row in bind.execute(
-                sa.text("SELECT id FROM sys_menu WHERE parent_id=:m AND type=3 AND is_deleted=0"),
+                sa.text("SELECT id FROM sys_menu WHERE parent_id=:m AND type=3 AND is_deleted=false"),
                 {"m": int(memory_id)},
             ).all()
         ]

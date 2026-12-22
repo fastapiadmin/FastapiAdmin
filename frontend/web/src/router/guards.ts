@@ -100,10 +100,7 @@ export function setupBeforeEachGuard(router: Router): void {
 
     // AI 页面菜单被后端按 access_permission 过滤后，直达 URL 会落到 404。
     // 这类已受保护的页面统一回 403，而不是静默回首页。
-    if (
-      to.path.startsWith("/task/ai/") &&
-      to.matched.some((route) => route.name === "CatchAll404")
-    ) {
+    if (to.path.startsWith("/ai/") && to.matched.some((route) => route.name === "CatchAll404")) {
       return { path: "/403", replace: true };
     }
   });
@@ -194,7 +191,7 @@ async function handleDynamicRoutes(
 
     if (!hasPermission) {
       console.warn(`[路由守卫] 无权限访问: ${to.path}，重定向至首页`);
-      if (to.path.startsWith("/task/ai/")) {
+      if (to.path.startsWith("/ai/")) {
         return { path: "/403", replace: true };
       }
     }
@@ -267,8 +264,14 @@ async function handleStorageFailure(): Promise<void> {
  * 守卫中用于 404 回落判定，防止无权用户通过输入 URL 绕过菜单访问。
  */
 export class RoutePermissionValidator {
-  /** 已被 RouteRegistry 注册为静态壳层的路由第一段（不在后端菜单中，始终放行） */
-  private static readonly SHELL_SEGMENTS = new Set(["home", "dashboard", "fastlink"]);
+  /** 已被 RouteRegistry 注册为静态路由的第一段（不在后端菜单中，登录后始终放行） */
+  private static readonly SHELL_SEGMENTS = new Set([
+    "home",
+    "dashboard",
+    "fastlink",
+    "tickets",
+    "messages",
+  ]);
 
   /** 判断用户是否有权限访问 targetPath（/ 和壳层路由始终放行） */
   static hasPermission(targetPath: string, menuList: AppRouteRecord[]): boolean {

@@ -22,14 +22,14 @@ from .utils.console import console_end, console_start
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     from app.core.database import async_engine
-    from app.core.dbos import start_dbos, stop_dbos
+    from app.core.dbos import start_dbos_async, stop_dbos
     from app.core.permission_cache import bind_permission_cache_redis, clear_permission_cache
     from app.core.redis_crud import redis_connect
     from app.core.security import validate_jwt_configuration
+    from app.modules.ai.chat.crud import init_agno_tables
+    from app.modules.ai.chat.tracing import setup_agno_tracing
     from app.modules.system.dict.service import DictDataService
     from app.modules.system.params.service import ParamsService
-    from app.modules.task.ai.chat.crud import init_agno_tables
-    from app.modules.task.ai.chat.tracing import setup_agno_tracing
     from app.scripts.initialize import InitializeData
 
     validate_jwt_configuration()
@@ -47,12 +47,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     logger.info("✅ Redis系统参数 初始化完成")
     await DictDataService.init_cache(redis=app.state.redis)
     logger.info("✅ Redis数据字典 初始化完成")
-    await asyncio.to_thread(start_dbos)
+    # 必须在当前事件循环内 launch，DBOS 才会把队列 workflow 提交到 FastAPI 的循环；
+    # 若放进 to_thread，异步 workflow 在 DBOS 自带的后台 loop 运行，会和请求共用
+    # 同一个 asyncpg 连接池并触发 “Future attached to a different loop”。
+    await start_dbos_async()
     from app.modules.task.cronjob.node.dbos_schedules import sync_all_node_schedules
 
     synced = await sync_all_node_schedules()
     logger.info(f"✅ DBOS 定时调度 初始化完成（{synced} 个节点）")
-    from app.modules.task.ai.management.worker import set_main_loop, set_main_redis
+    from app.modules.ai.management.worker import set_main_loop, set_main_redis
 
     set_main_loop(asyncio.get_running_loop())
     set_main_redis(app.state.redis)
@@ -111,7 +114,9 @@ def register_static(app: FastAPI) -> None:
 def register_docs(app: FastAPI) -> None:
     """注册文档路由。"""
     swagger_ui_redirect_url = str(app.swagger_ui_oauth2_redirect_url)
-    root_openapi_url = str(settings.ROOT_PATH) + str(app.openapi_url)
+    # 文档页可能被代理挂在 /api/v1 下，也可能本地直接从 /docs 访问。
+    # 用相对地址让浏览器按当前页面 URL 解析，避免写死根路径。
+    openapi_doc_url = str(app.openapi_url).lstrip("/")
 
     @app.get(swagger_ui_redirect_url, include_in_schema=False)
     async def swagger_ui_redirect():
@@ -120,7 +125,7 @@ def register_docs(app: FastAPI) -> None:
     @app.get(settings.DOCS_URL, include_in_schema=False)
     async def custom_swagger_ui_html() -> HTMLResponse:
         return get_swagger_ui_html(
-            openapi_url=root_openapi_url,
+            openapi_url=openapi_doc_url,
             title=app.title + " - Swagger UI",
             oauth2_redirect_url=app.swagger_ui_oauth2_redirect_url,
             swagger_js_url=settings.SWAGGER_JS_URL,
@@ -131,7 +136,7 @@ def register_docs(app: FastAPI) -> None:
     @app.get(settings.REDOC_URL, include_in_schema=False)
     async def custom_redoc_html() -> HTMLResponse:
         return get_redoc_html(
-            openapi_url=root_openapi_url,
+            openapi_url=openapi_doc_url,
             title=app.title + " - ReDoc",
             redoc_js_url=settings.REDOC_JS_URL,
             redoc_favicon_url=settings.FAVICON_URL,

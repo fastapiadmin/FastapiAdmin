@@ -17,10 +17,10 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("UPDATE sys_menu SET hidden = 1 WHERE route_name = 'Chat'")
+    op.execute("UPDATE sys_menu SET hidden=true WHERE route_name = 'Chat'")
     op.execute("UPDATE sys_menu SET redirect = '/ai/memory' WHERE route_name = 'AI'")
 
 
 def downgrade() -> None:
-    op.execute("UPDATE sys_menu SET hidden = 0 WHERE route_name = 'Chat'")
+    op.execute("UPDATE sys_menu SET hidden=false WHERE route_name = 'Chat'")
     op.execute("UPDATE sys_menu SET redirect = '/ai/chat' WHERE route_name = 'AI'")

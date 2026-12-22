@@ -137,7 +137,6 @@ export default defineConfig({
             text: '部署与发布',
             items: [
               { text: '部署指南', link: '/guide/deployment' },
-              { text: '更新日志', link: '/guide/changelog' },
             ],
           },
           { text: '更新日志', link: '/guide/changelog', activeMatch: '^/guide/changelog' },
@@ -201,7 +200,6 @@ export default defineConfig({
             text: 'Deployment & Releases',
             items: [
               { text: 'Deployment Guide', link: '/en/guide/deployment' },
-              { text: 'Changelog', link: '/en/guide/changelog' },
             ],
           },
           { text: 'Changelog', link: '/en/guide/changelog', activeMatch: '^/en/guide/changelog' },

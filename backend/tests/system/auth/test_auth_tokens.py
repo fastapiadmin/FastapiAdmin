@@ -130,14 +130,18 @@ async def test_single_session_revokes_all_old_sessions(monkeypatch: pytest.Monke
     class R:
         def __init__(self) -> None:
             self.removed: list[tuple[str, str]] = []
+            self.srem_calls: list[tuple[str, tuple[str, ...]]] = []
 
         async def smembers(self, key):
             return {"old-1"}
 
-        async def srem(self, key, member):
-            self.removed.append((key, member))
+        async def srem(self, key, *members):
+            self.srem_calls.append((key, tuple(members)))
+            for member in members:
+                self.removed.append((key, member))
 
     deleted: list[str] = []
+    delete_calls: list[list[str]] = []
 
     async def scan(_):
         return ["user_session:old-1", "user_session:old-2"]
@@ -150,6 +154,7 @@ async def test_single_session_revokes_all_old_sessions(monkeypatch: pytest.Monke
 
     async def delete(*keys):
         deleted.extend(keys)
+        delete_calls.append(list(keys))
 
     monkeypatch.setattr(RedisCURD, "scan_keys", staticmethod(scan))
     monkeypatch.setattr(RedisCURD, "mget", staticmethod(mget))
@@ -160,6 +165,12 @@ async def test_single_session_revokes_all_old_sessions(monkeypatch: pytest.Monke
     assert "user_session:old-1" in deleted and "user_session:old-2" in deleted
     assert ("user_sessions:1", "old-1") in redis.removed
     assert ("user_sessions:1", "old-2") in redis.removed
+    assert len(delete_calls) == 1
+    assert len(redis.srem_calls) == 2
+    assert dict(redis.srem_calls) == {
+        "user_sessions:1": ("old-1", "old-2"),
+        "online_sessions": ("old-1", "old-2"),
+    }
 
 
 def test_single_session_policy_bypasses_demo(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -22,8 +22,8 @@ async def run(team_code: str, message: str, session_id: str = "") -> dict[str, A
     if not text:
         raise ValueError("message 不能为空")
     from app.core.database import async_db_session
-    from app.modules.task.ai.management.context import get_execution_auth
-    from app.modules.task.ai.management.service import AiTeamService
+    from app.modules.ai.management.context import get_execution_auth
+    from app.modules.ai.management.service import AiTeamService
 
     auth = get_execution_auth()
     if auth is None:

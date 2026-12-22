@@ -142,7 +142,7 @@ export function resolveWsUrl(path: string): string {
 
 /** 将路径解析为当前站点 HTTP(S) URL，供 SSE 使用。 */
 export function resolveHttpUrl(path: string): string {
-  const configured = import.meta.env.VITE_APP_WS_ENDPOINT?.trim();
-  if (configured) return httpEndpoint(configured ? new URL(path, configured).toString() : "");
+  // SSE 与 HTTP 请求同源：开发环境走 Vite 代理，生产环境走当前站点的反向代理。
+  // 不能优先用 VITE_APP_WS_ENDPOINT（如 ws://localhost:8001），否则会绕过 /api/v1 的代理改写。
   return new URL(path, window.location.origin).toString();
 }

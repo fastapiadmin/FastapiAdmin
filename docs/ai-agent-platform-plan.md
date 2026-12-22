@@ -1,6 +1,6 @@
 # FastapiAdmin AI 智能体平台规划
 
-> 实现状态（2026-12-11）：Phase 0 / Phase 1 已完成；Phase 2 的规划与反思已落地；Phase 3 的 `ai_team.run` 编排节点与 `ai_team_scheduled.run` 定时节点已落地；Phase 4 的 MCP 只读、工具级 RBAC、审计与统计已完成；Phase 5 HITL 工单桥接仍待补。
+> 实现状态（2026-12-19）：Phase 0 / Phase 1 已完成；Phase 2 的规划与反思已落地；Phase 3 的 `ai_team.run` 编排节点与 `ai_team_scheduled.run` 定时节点已落地；Phase 4 的 MCP 只读、工具级 RBAC、审计与统计已完成，写工具支持 `confirm_tools` 人工确认；Phase 5 的 HITL → 系统工单桥接已完成；AI 评测基线见 `docs/ai-eval-baseline.md`。P0-3 受控数据分析的 `query_metric` 白名单指标 MVP 已接入（4 个指标）。
 
 > 目标：把 Agno 的 Agent / Team / Workflow / Memory / Tracing 能力，接到 FastapiAdmin 已有的部门、权限、流程编排和定时任务体系里，形成可配置、可审计、可运营的 AI 能力，而不是再造一套业务平台。
 
@@ -35,10 +35,10 @@ FastapiAdmin
 
 ```text
 任务管理
-├─ 智能体        /task/ai/agent
-├─ 智能团队      /task/ai/team
-├─ 技能          /task/ai/skill
-├─ MCP 服务      /task/ai/mcp
+├─ 智能体        /ai/agent
+├─ 智能团队      /ai/team
+├─ 技能          /ai/skill
+├─ MCP 服务      /ai/mcp
 ├─ 流程编排
 └─ 定时任务
 ```
@@ -46,11 +46,11 @@ FastapiAdmin
 四个 AI 页面分别对应独立路由页，共用同一套管理组件与 CRUD 骨架：
 
 ```text
-frontend/web/src/views/module_task/ai/agent/index.vue
-frontend/web/src/views/module_task/ai/team/index.vue
-frontend/web/src/views/module_task/ai/skill/index.vue
-frontend/web/src/views/module_task/ai/mcp/index.vue
-frontend/web/src/views/module_task/ai/agent/components/AiManagementView.vue
+frontend/web/src/views/module_ai/agent/index.vue
+frontend/web/src/views/module_ai/team/index.vue
+frontend/web/src/views/module_ai/skill/index.vue
+frontend/web/src/views/module_ai/mcp/index.vue
+frontend/web/src/views/module_ai/agent/components/AiManagementView.vue
 ```
 
 页面统一使用：
@@ -278,7 +278,7 @@ task_orchestration_run
 实际实现：
 
 ```text
-app/modules/task/ai/management/
+app/modules/ai/management/
   ├─ model.py         # Agent / Team / Skill / MCP 定义
   ├─ service.py       # CRUD + TeamRuntime + MCP 过滤/测试/统计
   ├─ skill_loader.py   # DB → Agno Skills
@@ -401,13 +401,31 @@ agno.tools.mcp.MCPTools
 - MCP Server 注册 / 测试 / 工具发现。
 - 工具白名单 + 工具级 RBAC。
 - 工具调用审计与调用统计。
-- 当前未强制拦截写工具，后续需做调用策略治理。
+- MCP 写工具人工确认：`confirm_tools` 内的工具走 Agno `requires_confirmation_tools`，暂停后生成系统工单，确认后重建能力继续运行。
 
-### Phase 5：HITL 与运营 —— 待完成
+### Phase 5：HITL 与运营 —— HITL 工单桥接已完成（2026-12-19）
 
-- Agno Workflow 的 `requires_confirmation` 映射到系统工单/审批。
+- Agno 暂停（写工具确认 / 运维跟进 / Workflow `requires_confirmation`）→ 系统工单 `sys_ticket`（`description = ai-hitl:<kind>:<run_id>`）→ 工单详情确认 / 拒绝 → Agno 恢复。
+- 确认接口：`POST /task/ai/chat/hitl/tickets/{ticket_id}/decision`（`{"approved": true|false}`）。
 - 统一运行记录页面。
 - 验收：AI 暂停 → 工单 → 审批 → 恢复。
+
+### P0-3：受控 AI 数据分析 —— 白名单指标 MVP（2026-12-19）
+
+- 工具：`query_metric(metric, days=7)`。只读工具，需要 `module_task:ai:chat:query` 才会注册进 `build_readonly_tools`。
+- 语义层：`backend/app/modules/ai/tools/metrics.py`。模型只能选指标编码 + 统计窗口，不能拼 SQL，也不能指定任意表/列。
+- Agno 工具描述只列注册时有权查看的指标。每次调用（含列清单）重新加载用户授权，取注册范围与当前权限的交集；撤权后旧连接不能继续取数。审计区分成功（200）、拒绝（403）和执行失败（500）。
+- 聚合通过业务 Service 取数，只返回统计值。用户与工单沿用数据范围和软删除过滤；在线概览和任务日志为系统级统计。任务日志用一条分组查询统计六种状态，缺少的状态补零。
+- 用户概况保留可见范围内的总数。只有允许 `status`、`created_time` 时才分别查询并返回启停数量、窗口新增数；未授权字段省略，不视为零。窗口截止于当前 UTC 时间。
+
+| 指标 | 所需权限 | 内容 |
+| --- | --- | --- |
+| `ticket_status` | `module_system:ticket:query` | 工单状态分布（待处理 / 处理中 / 已完成 / 已关闭） |
+| `user_summary` | `module_system:user:query` | 用户总数、启用 / 停用、窗口内新增 |
+| `login_overview` | `module_monitor:online:query` | 在线与登录概览（系统级，无 data_scope 维度） |
+| `job_status` | `module_task:cronjob:job:query` | 任务执行日志状态分布 |
+
+- `days` 为统计窗口（1~90，默认 7）；`metric` 传空字符串返回当前用户可用的指标清单。
 
 ## 八、明确不做
 
@@ -424,7 +442,6 @@ agno.tools.mcp.MCPTools
 
 ```text
 1. ai.workflow.run 编排节点
-2. HITL → 系统工单桥接
-3. 技能 scripts/references
-4. 统一运行记录页面
+2. 技能 scripts/references
+3. 统一运行记录页面
 ```

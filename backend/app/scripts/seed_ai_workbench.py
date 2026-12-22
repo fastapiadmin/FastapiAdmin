@@ -7,16 +7,16 @@ import asyncio
 from sqlalchemy import select
 
 from app.core.database import async_db_session
+from app.modules.ai.management.model import (
+    AiAgentModel,
+    AiTeamModel,
+    AiWorkflowModel,
+)
 from app.modules.system.dept.model import DeptModel  # noqa: F401  # 注册关系
 from app.modules.system.menu.model import MenuModel  # noqa: F401  # 注册关系
 from app.modules.system.position.model import PositionModel  # noqa: F401  # 注册关系
 from app.modules.system.role.model import RoleModel  # noqa: F401  # 注册关系
 from app.modules.system.user.model import UserModel  # noqa: F401  # 注册关系
-from app.modules.task.ai.management.model import (
-    AiAgentModel,
-    AiTeamModel,
-    AiWorkflowModel,
-)
 
 
 async def _ensure(db, model, code: str, values: dict) -> None:
@@ -49,6 +49,7 @@ async def main() -> None:
                     "list_workflows",
                     "list_dict_types",
                     "search_knowledge",
+                    "query_metric",
                 ],
                 "skill_codes": [],
                 "mcp_server_codes": [],
@@ -78,6 +79,7 @@ async def main() -> None:
                     "redis_keys",
                     "list_workflows",
                     "search_knowledge",
+                    "query_metric",
                 ],
                 "skill_codes": [],
                 "mcp_server_codes": [],

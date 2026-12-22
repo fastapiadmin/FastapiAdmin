@@ -16,7 +16,7 @@ outline: "deep"
 | SQLAlchemy 2.0 | ORM framework |
 | Alembic 1.15+ | Database migration tool |
 | Pydantic 2.x | Data validation & serialization |
-| APScheduler 3.11+ | Scheduled task scheduling |
+| DBOS 3.7+ | Workflow and scheduled task scheduling |
 | Redis | Cache & session storage |
 | Uvicorn | ASGI server |
 

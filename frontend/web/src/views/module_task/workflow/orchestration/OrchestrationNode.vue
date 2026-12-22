@@ -35,7 +35,10 @@
         <strong>{{ data.label || fallbackLabel }}</strong>
         <span>{{ subtitle }}</span>
       </div>
-      <span v-if="status" class="onode__status" :class="`is-${status}`" />
+      <span v-if="status" class="onode__status" :class="`is-${status}`">
+        <FaSvgIcon class="onode__status-icon" :icon="statusIcon" />
+        <span>{{ statusLabel }}</span>
+      </span>
     </div>
 
     <div v-if="kind === 'condition'" class="onode__detail">
@@ -45,16 +48,15 @@
       {{ summary }}
     </div>
 
-    <div v-if="status === 'success' || status === 'failed'" class="onode__foot">
-      <span v-if="status === 'success'" class="is-ok">成功</span>
-      <span v-else class="is-err">失败</span>
-      <em v-if="data.durationMs !== undefined">{{ data.durationMs }} ms</em>
+    <div v-if="data.durationMs != null" class="onode__foot">
+      <span>{{ t("workflowWorkbench.duration", { ms: data.durationMs }) }}</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { Handle, Position } from "@vue-flow/core";
+import { useI18n } from "vue-i18n";
 import type { OrchestrationNodeData } from "@/api/module_task/orchestration";
 import { nodeIcon } from "./icons";
 
@@ -65,11 +67,27 @@ const props = defineProps<{
   selected?: boolean;
 }>();
 
+const { t } = useI18n();
+
+const STATUS_ICONS: Record<string, string> = {
+  pending: "ri:time-line",
+  running: "ri:loader-4-line",
+  success: "ri:check-line",
+  failed: "ri:close-line",
+  skipped: "ri:skip-forward-line",
+};
+
 const kind = computed(() => props.data.kind);
 const status = computed(() => props.data.status);
+const statusIcon = computed(() => (status.value ? STATUS_ICONS[status.value] || "" : ""));
+const statusLabel = computed(() =>
+  status.value ? t(`workflowWorkbench.status.${status.value}`) : ""
+);
 const fallbackLabel = computed(
   () =>
-    ({ start: "开始", handler: "任务", condition: "条件判断", approval: "人工审批", end: "结束" })[kind.value] || "节点"
+    ({ start: "开始", handler: "任务", condition: "条件判断", approval: "人工审批", end: "结束" })[
+      kind.value
+    ] || "节点"
 );
 
 const icon = computed(() => nodeIcon(props.data));
@@ -142,11 +160,11 @@ const conditionText = computed(() => {
 }
 
 .onode.is-condition {
-  border-top: 3px solid #f59e0b;
+  border-top: 3px solid var(--el-color-warning);
 }
 
 .onode.is-end {
-  border-top: 3px solid #64748b;
+  border-top: 3px solid var(--el-text-color-placeholder);
 }
 
 .onode.status-running {
@@ -225,29 +243,53 @@ const conditionText = computed(() => {
 }
 
 .onode__status {
+  display: inline-flex;
   flex: none;
-  width: 8px;
-  height: 8px;
-  margin-top: 4px;
-  background: var(--el-text-color-placeholder);
-  border-radius: 50%;
+  gap: 3px;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+  background: var(--el-fill-color-light);
+  border-radius: 999px;
+}
+
+.onode__status-icon {
+  font-size: 11px;
+}
+
+.onode__status.is-pending {
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
 }
 
 .onode__status.is-running {
-  background: var(--el-color-primary);
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+}
+
+.onode__status.is-running .onode__status-icon {
   animation: onode-pulse 1.1s ease-in-out infinite;
 }
 
 .onode__status.is-success {
-  background: var(--el-color-success);
+  color: var(--el-color-success);
+  background: color-mix(in srgb, var(--el-color-success) 12%, transparent);
 }
 
 .onode__status.is-failed {
-  background: var(--el-color-danger);
+  color: var(--el-color-danger);
+  background: color-mix(in srgb, var(--el-color-danger) 12%, transparent);
 }
 
 .onode__status.is-skipped {
-  background: var(--fa-border);
+  color: var(--fa-text-3);
+  background: var(--fa-surface-2);
 }
 
 .onode__detail {
@@ -279,24 +321,18 @@ const conditionText = computed(() => {
   border-top: 1px dashed var(--el-border-color-lighter);
 }
 
-.onode__foot .is-ok {
-  color: var(--el-color-success);
-}
-
-.onode__foot .is-err {
-  color: var(--el-color-danger);
-}
-
-.onode__foot em {
-  font-style: normal;
-  color: var(--el-text-color-placeholder);
-}
-
 .onode__handle {
   width: 9px;
   height: 9px;
   background: var(--el-bg-color);
-  border: 2px solid #94a3b8;
+  border: 2px solid var(--el-text-color-secondary);
+}
+
+.onode__handle::after {
+  position: absolute;
+  inset: -7px;
+  content: "";
+  border-radius: 50%;
 }
 
 .onode__handle.is-true {
@@ -304,7 +340,7 @@ const conditionText = computed(() => {
 }
 
 .onode__handle.is-false {
-  border-color: #f43f5e;
+  border-color: var(--el-color-danger);
 }
 
 .onode__branch {

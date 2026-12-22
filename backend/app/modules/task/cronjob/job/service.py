@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.setting import settings
@@ -20,6 +22,9 @@ class JobService:
     def __init__(self, auth: AuthSchema, db: AsyncSession) -> None:
         self.auth = auth
         self.db = db
+
+    async def status_counts(self, since: datetime, until: datetime) -> dict[int, int]:
+        return await JobCRUD(self.auth, self.db).status_counts(since, until)
 
     async def get_job_log_detail(self, id: int) -> JobOutSchema:
         obj = await JobCRUD(self.auth, self.db).get_obj_by_id_crud(id=id)
@@ -62,17 +67,32 @@ class JobService:
     async def clear_job_log(self) -> None:
         await JobCRUD(self.auth, self.db).clear_obj_crud()
 
-    @staticmethod
-    def get_scheduler_status() -> SchedulerStatusSchema:
+    async def get_scheduler_status(self) -> SchedulerStatusSchema:
         from dbos import DBOS
 
-        schedules = DBOS.list_schedules()
+        from app.core.handler_registry import describe_schedulability
+        from app.modules.task.cronjob.node.crud import NodeCRUD
+
+        try:
+            schedules = DBOS.list_schedules()
+        except Exception:  # noqa: BLE001
+            schedules = []
+            is_running = False
+        else:
+            is_running = True
+        node_schedules = [schedule for schedule in schedules if str(schedule.get("schedule_name") or "").startswith("node-")]
+        nodes = await NodeCRUD(self.auth, self.db).get_obj_list_crud(search={"status": 0})
+        unschedulable_count = 0
+        for node in nodes:
+            schedulable, _reason = describe_schedulability(node.func)
+            if not schedulable:
+                unschedulable_count += 1
         return SchedulerStatusSchema(
-            status="运行中",
-            is_running=True,
-            job_count=len(schedules),
+            status="运行中" if is_running else "已停止",
+            is_running=is_running,
+            job_count=len(node_schedules),
             code_exec_enabled=settings.SCHEDULER_ALLOW_CODE_EXEC,
-            unschedulable_count=0,
+            unschedulable_count=unschedulable_count,
         )
 
     @staticmethod
@@ -93,62 +113,27 @@ class JobService:
     def get_scheduler_jobs() -> list[SchedulerJobSchema]:
         from dbos import DBOS
 
-        return [
-            SchedulerJobSchema(
-                id=str(schedule["schedule_name"]),
-                name=str(schedule["schedule_name"]),
-                trigger=str(schedule["schedule"]),
-                next_run_time=JobService._next_run(str(schedule["schedule"])),
-                status=0 if schedule.get("status") == "ACTIVE" else 1,
-                schedulable=True,
-            )
-            for schedule in DBOS.list_schedules()
-        ]
+        from app.core.handler_registry import describe_schedulability
 
-    @staticmethod
-    def _ensure_job_exists(job_id: str) -> None:
-        from dbos import DBOS
-
-        if not any(schedule.get("schedule_name") == job_id for schedule in DBOS.list_schedules()):
-            raise CustomException(msg=f"任务 {job_id} 不存在或已从 DBOS 调度器移除")
-
-    @staticmethod
-    def clear_scheduler_jobs() -> None:
-        from dbos import DBOS
-
+        jobs: list[SchedulerJobSchema] = []
         for schedule in DBOS.list_schedules():
-            DBOS.delete_schedule(str(schedule["schedule_name"]))
-
-    @staticmethod
-    def get_scheduler_console() -> str:
-        from dbos import DBOS
-
-        return "\n".join(str(schedule) for schedule in DBOS.list_schedules())
-
-    @staticmethod
-    def pause_job(job_id: str) -> None:
-        JobService._ensure_job_exists(job_id=job_id)
-        from dbos import DBOS
-
-        DBOS.pause_schedule(job_id)
-
-    @staticmethod
-    def resume_job(job_id: str) -> None:
-        JobService._ensure_job_exists(job_id=job_id)
-        from dbos import DBOS
-
-        DBOS.resume_schedule(job_id)
-
-    @staticmethod
-    def run_job_now(job_id: str) -> None:
-        JobService._ensure_job_exists(job_id=job_id)
-        from dbos import DBOS
-
-        DBOS.trigger_schedule(job_id)
-
-    @staticmethod
-    def remove_job(job_id: str) -> None:
-        JobService._ensure_job_exists(job_id=job_id)
-        from dbos import DBOS
-
-        DBOS.delete_schedule(job_id)
+            name = str(schedule.get("schedule_name") or "")
+            # job 表只展示节点调度；清理等系统 schedule 不属于业务调度任务。
+            if not name.startswith("node-"):
+                continue
+            is_active = schedule.get("status") == "ACTIVE"
+            context = schedule.get("context")
+            func = context.get("func") if isinstance(context, dict) else None
+            schedulable, reason = describe_schedulability(func)
+            jobs.append(
+                SchedulerJobSchema(
+                    id=name,
+                    name=name,
+                    trigger=str(schedule["schedule"]),
+                    next_run_time=JobService._next_run(str(schedule["schedule"])) if is_active else None,
+                    status=0 if is_active else 1,
+                    schedulable=schedulable,
+                    unschedulable_reason=None if schedulable else reason,
+                )
+            )
+        return jobs

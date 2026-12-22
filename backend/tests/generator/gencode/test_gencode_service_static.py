@@ -365,9 +365,12 @@ async def test_update_gen_table_columns(monkeypatch: pytest.MonkeyPatch) -> None
     class C:
         def __init__(self,*a): self.calls=[]
         async def list_gen_table_column_crud(self,**k): return [SimpleNamespace(id=1,column_name="a"),SimpleNamespace(id=2,column_name="gone")]
-        async def update(self,**k): self.calls.append(("update",k))
-        async def create_gen_table_column_crud(self,data): self.calls.append(("create",data))
-        async def delete(self,**k): self.calls.append(("delete",k))
+        async def update_gen_table_columns_bulk(self,updates): self.calls.append(("update",updates))
+        async def create_gen_table_columns_bulk(self,columns): self.calls.append(("create",columns))
+        async def delete_gen_table_column_by_column_id_crud(self,ids): self.calls.append(("delete",ids))
+        async def update(self,**k): raise AssertionError("不应逐列更新")
+        async def create_gen_table_column_crud(self,data): raise AssertionError("不应逐列新增")
+        async def delete(self,**k): raise AssertionError("不应逐列删除")
     c=C(); monkeypatch.setattr(mod,"GenTableCRUD",T); monkeypatch.setattr(mod,"GenTableColumnCRUD",lambda *a:c)
     async def noop(*a,**k): return None
     s._assert_parent_menu_is_catalog=noop; s.set_pk_column=noop; s.hydrate_sub_table=noop
@@ -377,6 +380,9 @@ async def test_update_gen_table_columns(monkeypatch: pytest.MonkeyPatch) -> None
     out=await s.update_gen_table(data,1)
     assert out.table_name=="d"
     assert any(x[0]=="update" for x in c.calls) and any(x[0]=="create" for x in c.calls) and any(x[0]=="delete" for x in c.calls)
+    assert sum(1 for x in c.calls if x[0]=="update")==1
+    assert sum(1 for x in c.calls if x[0]=="create")==1
+    assert any(x[0]=="delete" and x[1]==[2] for x in c.calls)
 
 
 async def test_sync_db_branches(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -416,16 +422,18 @@ async def test_sync_db_columns(monkeypatch: pytest.MonkeyPatch) -> None:
     calls=[]
     class Col:
         def __init__(self,*a): pass
-        async def update_gen_table_column_crud(self,i,d): calls.append(("update",i))
-        async def create_gen_table_column_crud(self,d): calls.append(("create",d.column_name))
+        async def update_gen_table_columns_bulk(self,updates): calls.append(("update",[i for i,_ in updates]))
+        async def create_gen_table_columns_bulk(self,cols): calls.append(("create",[c.column_name for c in cols]))
         async def delete_gen_table_column_by_column_id_crud(self,ids): calls.append(("delete",ids))
+        async def update_gen_table_column_crud(self,*a): raise AssertionError("不应逐列更新")
+        async def create_gen_table_column_crud(self,*a): raise AssertionError("不应逐列新增")
     monkeypatch.setattr(mod,"GenTableColumnCRUD",Col)
     monkeypatch.setattr(mod.GenUtils,"init_column_field",staticmethod(lambda col,t:None))
     s=GenTableService.__new__(GenTableService); s.auth=object(); s.db=object()
     async def cols(name): return db_cols
     s._get_db_table_columns=cols
     await s.sync_db("d")
-    assert any(x[0]=="update" for x in calls) and any(x[0]=="create" and x[1]=="b" for x in calls)
+    assert ("update",[1]) in calls and ("create",["b"]) in calls
 
 
 async def test_sync_db_delete_and_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -473,7 +481,7 @@ async def test_sync_db_preserve_and_sub(monkeypatch: pytest.MonkeyPatch) -> None
     class Col:
         def __init__(self,*a): pass
         async def list_gen_table_column_crud(self,**kw): return []
-        async def update_gen_table_column_crud(self,i,d): updated.append(d)
+        async def update_gen_table_columns_bulk(self,updates): updated.extend(d for _,d in updates)
     monkeypatch.setattr(mod,"GenTableColumnCRUD",Col)
     monkeypatch.setattr(mod.GenUtils,"init_column_field",staticmethod(lambda c,t:None))
     s=GenTableService.__new__(GenTableService); s.auth=object(); s.db=object()

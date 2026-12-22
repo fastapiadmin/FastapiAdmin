@@ -11,6 +11,35 @@
       <FaStatusTag v-else size="small" type="success" effect="plain" label="已保存" />
     </div>
     <div class="orch-actions">
+      <ElButton
+        :icon="RefreshLeft"
+        :disabled="!canUndo"
+        :title="t('workflowWorkbench.undoTitle')"
+        aria-keyshortcuts="Control+Z Meta+Z"
+        @click="emit('undo')"
+      >
+        {{ t("workflowWorkbench.undo") }}
+      </ElButton>
+      <ElButton
+        :icon="RefreshRight"
+        :disabled="!canRedo"
+        :title="t('workflowWorkbench.redoTitle')"
+        aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+        @click="emit('redo')"
+      >
+        {{ t("workflowWorkbench.redo") }}
+      </ElButton>
+      <ElButton
+        :icon="MapLocation"
+        :type="showMinimap ? 'primary' : 'default'"
+        :plain="showMinimap"
+        :title="t('workflowWorkbench.toggleMinimap')"
+        :aria-pressed="showMinimap"
+        :aria-label="t('workflowWorkbench.minimapAria')"
+        @click="emit('toggle-minimap')"
+      >
+        {{ t("workflowWorkbench.minimap") }}
+      </ElButton>
       <ElButton :icon="Setting" @click="emit('settings')">设置</ElButton>
       <ElButton :icon="MagicStick" :disabled="!hasNodes" @click="emit('auto-layout')">
         自动布局
@@ -32,9 +61,20 @@
 </template>
 
 <script setup lang="ts">
-import { Document, MagicStick, Setting, VideoPlay } from "@element-plus/icons-vue";
+import {
+  Document,
+  MagicStick,
+  MapLocation,
+  RefreshLeft,
+  RefreshRight,
+  Setting,
+  VideoPlay,
+} from "@element-plus/icons-vue";
+import { useI18n } from "vue-i18n";
 
 defineOptions({ name: "OrchestrationToolbar" });
+
+const { t } = useI18n();
 
 defineProps<{
   dirty: boolean;
@@ -44,9 +84,15 @@ defineProps<{
   saving: boolean;
   running: boolean;
   hasNodes: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  showMinimap: boolean;
 }>();
 
 const emit = defineEmits<{
+  undo: [];
+  redo: [];
+  "toggle-minimap": [];
   settings: [];
   "auto-layout": [];
   save: [];

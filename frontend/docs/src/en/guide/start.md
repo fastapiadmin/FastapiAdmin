@@ -22,7 +22,7 @@ description: "Spin up a working MVP in 5–15 minutes: prerequisites, source, Do
 | Frontend | pnpm | ≥ 9.0 |
 | Web UI | Element Plus | 2.10+ |
 | Mobile | UniApp | 3.0+ |
-| App UI | Wot Design Uni | 1.9+ |
+| App UI | Wot UI | 2.2+ |
 | Database | MySQL | 8.0+ / PostgreSQL 13+ / SQLite |
 | Middleware | Redis | 7.0+ |
 

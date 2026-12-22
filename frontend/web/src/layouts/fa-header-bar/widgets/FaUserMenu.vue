@@ -66,6 +66,14 @@
               <span class="text-sm">{{ $t("topBar.user.userCenter") }}</span>
             </li>
             <li
+              v-if="showDemoLogin"
+              class="flex items-center p-2 mb-3 select-none rounded-md cursor-pointer last:mb-0 hover:bg-(--el-color-primary)/10"
+              @click="switchAccount"
+            >
+              <FaSvgIcon icon="ri:switch-line" class="mr-2 text-base" />
+              <span class="text-sm">{{ $t("topBar.user.switchAccount") }}</span>
+            </li>
+            <li
               class="flex items-center p-2 mb-3 select-none rounded-md cursor-pointer last:mb-0 hover:bg-(--el-color-primary)/10"
               @click="toGithub()"
             >
@@ -97,6 +105,7 @@
         </div>
       </template>
     </ElPopover>
+    <FaSwitchAccountDialog v-model="switchDialogVisible" />
   </div>
 </template>
 
@@ -105,16 +114,19 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { ElMessageBox } from "element-plus";
 import { useUserStore } from "@stores";
-import { WEB_LINKS, mittBus } from "@utils";
+import { WEB_LINKS, isDemoLoginEnabled, mittBus } from "@utils";
+import FaSwitchAccountDialog from "./FaSwitchAccountDialog.vue";
 
 defineOptions({ name: "FaUserMenu" });
 
 const router = useRouter();
 const { t } = useI18n();
 const userStore = useUserStore();
+const showDemoLogin = isDemoLoginEnabled();
 
 const { info: userInfo } = storeToRefs(userStore);
 const userMenuPopover = ref();
+const switchDialogVisible = ref(false);
 
 const userAvatar = computed(() => {
   const a = (userInfo.value as { avatar?: string })?.avatar?.trim();
@@ -160,6 +172,11 @@ function handleLogout(): void {
       // 用户取消
     }
   }, 200);
+}
+
+function switchAccount(): void {
+  closeUserMenu();
+  switchDialogVisible.value = true;
 }
 
 function closeUserMenu(): void {

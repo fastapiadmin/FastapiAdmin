@@ -441,16 +441,36 @@ class LoginService:
         except (AttributeError, TypeError):
             pass
 
+    @staticmethod
+    async def _remove_session_indexes(redis: Redis, user_id: int | None, session_ids: list[str]) -> None:
+        if not session_ids:
+            return
+        if user_id:
+            try:
+                await redis.srem(f"{RedisInitKeyConfig.USER_SESSIONS.key}:{user_id}", *session_ids)
+            except (AttributeError, TypeError):
+                pass
+        try:
+            await redis.srem(f"{RedisInitKeyConfig.ONLINE_SESSIONS.key}", *session_ids)
+        except (AttributeError, TypeError):
+            pass
+
     @classmethod
     async def _revoke_user_sessions(cls, redis: Redis, user_id: int) -> None:
         """单会话策略：撤销该用户所有旧会话及其 refresh token。"""
-        old_ids = await cls._user_session_ids(redis, user_id, force_scan=True)
-        for old_sid in old_ids:
-            await RedisCURD(redis).delete(f"{RedisInitKeyConfig.USER_SESSION.key}:{old_sid}")
-            await RedisCURD(redis).delete(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{old_sid}")
-            await RedisCURD(redis).delete(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{old_sid}")
-            await cls._remove_session_index(redis, user_id, old_sid)
+        old_ids = list(dict.fromkeys(await cls._user_session_ids(redis, user_id, force_scan=True)))
         if old_ids:
+            keys = [
+                f"{prefix}:{old_sid}"
+                for old_sid in old_ids
+                for prefix in (
+                    RedisInitKeyConfig.USER_SESSION.key,
+                    RedisInitKeyConfig.REFRESH_TOKEN.key,
+                    RedisInitKeyConfig.ACCESS_TOKEN.key,
+                )
+            ]
+            await RedisCURD(redis).delete(*keys)
+            await cls._remove_session_indexes(redis, user_id, old_ids)
             logger.info(f"单会话策略：用户 {user_id} 已撤销 {len(old_ids)} 个旧会话")
 
     @classmethod

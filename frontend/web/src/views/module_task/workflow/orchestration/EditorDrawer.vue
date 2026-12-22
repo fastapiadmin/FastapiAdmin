@@ -18,6 +18,12 @@
         :saving="saving"
         :running="running"
         :has-nodes="nodes.length > 0"
+        :can-undo="canUndo"
+        :can-redo="canRedo"
+        :show-minimap="showMinimap"
+        @undo="undo"
+        @redo="redo"
+        @toggle-minimap="toggleMinimap"
         @settings="settingsVisible = true"
         @auto-layout="autoLayout"
         @save="save"
@@ -37,9 +43,15 @@
           v-model:edges="edges"
           :store-id="flowStoreId"
           :last-run-tag="lastRunTag"
+          :show-minimap="showMinimap"
+          :connection-hint="connectionHint"
+          :is-valid-connection="isValidConnection"
           @node-click="onNodeClick"
-          @pane-click="selectedId = ''"
+          @pane-click="onPaneClick"
           @connect="onConnect"
+          @connect-start="clearConnectionHint"
+          @node-drag-start="onNodeDragStart"
+          @node-drag-stop="onNodeDragStop"
           @nodes-initialized="onNodesInitialized"
           @drag-over="onCanvasDragOver"
           @drop="onCanvasDrop"
@@ -86,8 +98,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
+import { useI18n } from "vue-i18n";
+import { useMediaQuery } from "@vueuse/core";
 import { confirmAction } from "@/hooks/core/useConfirm";
 import { MarkerType, useVueFlow } from "@vue-flow/core";
 import type { Connection, NodeMouseEvent } from "@vue-flow/core";
@@ -99,7 +113,6 @@ import OrchestrationAPI, {
   type OrchestrationDetail,
   type OrchestrationGraph,
   type RunResult,
-  type RunStatus,
 } from "@/api/module_task/orchestration";
 import { useAuth } from "@/hooks/core/useAuth";
 import OrchestrationToolbar from "./OrchestrationToolbar.vue";
@@ -108,7 +121,11 @@ import OrchestrationRunPanel from "./OrchestrationRunPanel.vue";
 import OrchestrationSettingsDialog from "./OrchestrationSettingsDialog.vue";
 import OrchestrationNodeConfig from "./OrchestrationNodeConfig.vue";
 import OrchestrationCanvas from "./OrchestrationCanvas.vue";
-import { nodeTypeLabel } from "./helpers";
+import { FIT_VIEW_OPTIONS, isEditableTarget, isNodeFullyVisible, nodeTypeLabel } from "./helpers";
+import { createHistory, pushHistory, redoHistory, undoHistory } from "./history";
+import type { HistoryState } from "./history";
+import { getConnectionIssue } from "./validation";
+import type { ConnectionIssue } from "./validation";
 import { handlerIcon } from "./icons";
 import type { OrchEdge, OrchNode, PaletteItem } from "./types";
 
@@ -122,6 +139,8 @@ const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   saved: [id: number];
 }>();
+
+const { t } = useI18n();
 
 const visible = computed({
   get: () => props.modelValue,
@@ -139,6 +158,14 @@ const loading = ref(true);
 const saving = ref(false);
 const running = ref(false);
 const dirty = ref(false);
+const desktopViewport = useMediaQuery("(min-width: 1025px)");
+const showMinimap = ref(desktopViewport.value);
+const connectionIssue = ref<ConnectionIssue | null>(null);
+const isDraggingNode = ref(false);
+
+watch(desktopViewport, (isDesktop) => {
+  showMinimap.value = isDesktop;
+});
 const nodes = ref<OrchNode[]>([]);
 const edges = ref<OrchEdge[]>([]);
 const selectedId = ref("");
@@ -165,6 +192,27 @@ const runWorkflowId = ref<string | null>(null);
 const runId = ref<number | null>(null);
 const cancelling = ref(false);
 let runPollTimer: number | undefined;
+
+interface EditorSnapshot {
+  name: string;
+  description: string;
+  graph: OrchestrationGraph;
+}
+
+const editHistory = ref<HistoryState<EditorSnapshot> | null>(null);
+const canUndo = computed(
+  () => !loading.value && !saving.value && !running.value && (editHistory.value?.index ?? 0) > 0
+);
+const canRedo = computed(() => {
+  const state = editHistory.value;
+  return (
+    !loading.value &&
+    !saving.value &&
+    !running.value &&
+    !!state &&
+    state.index < state.entries.length - 1
+  );
+});
 
 const selectedNode = computed(() => nodes.value.find((node) => node.id === selectedId.value));
 const selectedSpec = computed(() =>
@@ -263,6 +311,41 @@ const runOutput = computed(() => {
   return pretty(item.output);
 });
 
+const connectionHint = computed(() =>
+  connectionIssue.value ? connectionIssueText(connectionIssue.value) : ""
+);
+
+function connectionIssueText(issue: ConnectionIssue): string {
+  switch (issue) {
+    case "self":
+      return t("workflowWorkbench.connection.self");
+    case "condition-handle":
+      return t("workflowWorkbench.connection.conditionHandle");
+    case "duplicate":
+      return t("workflowWorkbench.connection.duplicate");
+    case "cycle":
+      return t("workflowWorkbench.connection.cycle");
+  }
+}
+
+function clearConnectionHint() {
+  connectionIssue.value = null;
+}
+
+function isValidConnection(connection: Connection & { id?: string }) {
+  // Vue Flow 也会用这个回调校验已存在的边，此时需要先排除边自身再做重复/成环判断
+  const existing = connection.id
+    ? edges.value.filter((edge) => edge.id !== connection.id)
+    : edges.value;
+  const issue = getConnectionIssue(connection, nodes.value, existing);
+  connectionIssue.value = issue;
+  return !issue;
+}
+
+function toggleMinimap() {
+  showMinimap.value = !showMinimap.value;
+}
+
 // ── 序列化 / 脏状态 ───────────────────────────────────────────────────────
 function serializeGraph(): OrchestrationGraph {
   return {
@@ -306,6 +389,132 @@ function refreshDirty() {
   dirty.value = signature() !== lastSavedSignature.value;
 }
 
+// ── 历史 / 快捷键 ────────────────────────────────────────────────────────
+const HISTORY_DEBOUNCE = 250;
+let historyTimer: number | undefined;
+let revealFrame: number | undefined;
+let revealTimer: number | undefined;
+let initialSyncPending = false;
+
+function cloneSnapshot(snapshot: EditorSnapshot): EditorSnapshot {
+  return JSON.parse(JSON.stringify(snapshot)) as EditorSnapshot;
+}
+
+function takeSnapshot(): EditorSnapshot {
+  return cloneSnapshot({
+    name: flowName.value,
+    description: flowDescription.value,
+    graph: serializeGraph(),
+  });
+}
+
+function snapshotKey(snapshot: EditorSnapshot) {
+  return JSON.stringify({
+    name: snapshot.name.trim(),
+    description: snapshot.description.trim(),
+    graph: snapshot.graph,
+  });
+}
+
+function resetHistory() {
+  if (historyTimer) {
+    window.clearTimeout(historyTimer);
+    historyTimer = undefined;
+  }
+  const snapshot = takeSnapshot();
+  editHistory.value = createHistory({ key: snapshotKey(snapshot), snapshot });
+}
+
+function pushCurrentSnapshot() {
+  if (!editHistory.value) return;
+  const snapshot = takeSnapshot();
+  pushHistory(editHistory.value, { key: snapshotKey(snapshot), snapshot });
+}
+
+function flushHistory() {
+  if (historyTimer) {
+    window.clearTimeout(historyTimer);
+    historyTimer = undefined;
+  }
+  pushCurrentSnapshot();
+}
+
+function scheduleHistory() {
+  if (!editHistory.value) return;
+  if (historyTimer) window.clearTimeout(historyTimer);
+  historyTimer = window.setTimeout(() => {
+    historyTimer = undefined;
+    pushCurrentSnapshot();
+  }, HISTORY_DEBOUNCE);
+}
+
+function applyEditorSnapshot(snapshot: EditorSnapshot) {
+  const next = cloneSnapshot(snapshot);
+  flowName.value = next.name;
+  flowDescription.value = next.description;
+  nodes.value = next.graph.nodes.map(normalizeNode);
+  edges.value = next.graph.edges.map(normalizeEdge);
+  if (selectedId.value && !nodes.value.some((node) => node.id === selectedId.value)) {
+    selectedId.value = "";
+  }
+  connectionIssue.value = null;
+  runResult.value = null;
+  runOpen.value = false;
+  runError.value = "";
+  runFocus.value = "";
+  pendingApproval.value = null;
+  refreshDirty();
+  scheduleFit();
+}
+
+function undo() {
+  if (!canUndo.value) return;
+  const state = editHistory.value;
+  if (!state) return;
+  flushHistory();
+  const snapshot = undoHistory(state);
+  if (snapshot) applyEditorSnapshot(snapshot);
+}
+
+function redo() {
+  if (!canRedo.value) return;
+  const state = editHistory.value;
+  if (!state) return;
+  flushHistory();
+  const snapshot = redoHistory(state);
+  if (snapshot) applyEditorSnapshot(snapshot);
+}
+
+function onEditorKeydown(event: KeyboardEvent) {
+  if (!props.modelValue || settingsVisible.value) return;
+  if (event.isComposing || isEditableTarget(event.target)) return;
+  if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+
+  const key = event.key.toLowerCase();
+  if (key === "z") {
+    if (event.shiftKey) {
+      if (!canRedo.value) return;
+      event.preventDefault();
+      redo();
+      return;
+    }
+    if (!canUndo.value) return;
+    event.preventDefault();
+    undo();
+    return;
+  }
+  if (key === "y") {
+    if (!canRedo.value) return;
+    event.preventDefault();
+    redo();
+    return;
+  }
+  if (key === "s" && !saving.value && !running.value && (canUpdate.value || canCreate.value)) {
+    event.preventDefault();
+    void save();
+  }
+}
+
 // ── 加载 ──────────────────────────────────────────────────────────────────
 async function loadHandlers() {
   const res = await OrchestrationAPI.handlers();
@@ -341,6 +550,10 @@ function applyDetail(detail: OrchestrationDetail) {
   runOpen.value = false;
   lastSavedSignature.value = signature();
   refreshDirty();
+  connectionIssue.value = null;
+  editHistory.value = null;
+  initialSyncPending = true;
+  resetHistory();
   scheduleFit();
 }
 
@@ -588,50 +801,31 @@ function onNodeClick(event: NodeMouseEvent) {
 function onConnect(connection: Connection) {
   const { source, target, sourceHandle } = connection;
   if (!source || !target) return;
-  if (source === target) {
-    ElMessage.warning("不能连接到自身");
+  const issue = getConnectionIssue(connection, nodes.value, edges.value);
+  if (issue) {
+    connectionIssue.value = issue;
     return;
   }
-  const sourceNode = nodes.value.find((node) => node.id === source);
-  if (sourceNode?.data.kind === "condition" && !sourceHandle) {
-    ElMessage.warning("请从条件节点的「是/否」端点拖出连线");
-    return;
-  }
-  if (
-    edges.value.some(
-      (edge) =>
-        edge.source === source &&
-        edge.target === target &&
-        (edge.sourceHandle || null) === (sourceHandle || null)
-    )
-  ) {
-    ElMessage.warning("这条连线已存在");
-    return;
-  }
-  if (createsCycle(source, target)) {
-    ElMessage.warning("不能形成环，编排必须是有向无环图");
-    return;
-  }
+  connectionIssue.value = null;
   edges.value.push(makeEdge(source, target, sourceHandle));
 }
 
-function createsCycle(source: string, target: string): boolean {
-  const adjacency = new Map<string, string[]>();
-  for (const edge of edges.value) {
-    const list = adjacency.get(edge.source) || [];
-    list.push(edge.target);
-    adjacency.set(edge.source, list);
+function onPaneClick() {
+  selectedId.value = "";
+  clearConnectionHint();
+}
+
+function onNodeDragStart() {
+  isDraggingNode.value = true;
+  if (historyTimer) {
+    window.clearTimeout(historyTimer);
+    historyTimer = undefined;
   }
-  const stack = [target];
-  const seen = new Set<string>();
-  while (stack.length) {
-    const current = stack.pop()!;
-    if (current === source) return true;
-    if (seen.has(current)) continue;
-    seen.add(current);
-    stack.push(...(adjacency.get(current) || []));
-  }
-  return false;
+}
+
+function onNodeDragStop() {
+  isDraggingNode.value = false;
+  void nextTick(() => scheduleHistory());
 }
 
 // ── 删除 / 自动布局 ──────────────────────────────────────────────────────
@@ -669,6 +863,10 @@ async function newFlow() {
   runOpen.value = false;
   lastSavedSignature.value = signature();
   refreshDirty();
+  connectionIssue.value = null;
+  editHistory.value = null;
+  initialSyncPending = true;
+  resetHistory();
   scheduleFit();
 }
 
@@ -835,7 +1033,12 @@ async function pollRunStatus(runId: number) {
       const result: RunResult = {
         run_id: data.run_id,
         orchestration_id: data.orchestration_id,
-        status: data.status === "success" ? "success" : data.status === "cancelled" ? "cancelled" : "failed",
+        status:
+          data.status === "success"
+            ? "success"
+            : data.status === "cancelled"
+              ? "cancelled"
+              : "failed",
         duration_ms: data.duration_ms || 0,
         dbos_workflow_id: data.dbos_workflow_id,
         nodes: data.nodes,
@@ -861,10 +1064,9 @@ function acceptRunResult(result: RunResult) {
   lastRunStatus.value = result.status;
   applyRunResult(result);
   const failed = result.nodes.find((node) => node.status === "failed");
-  const withOutput = result.nodes.find(
-    (node) => node.output !== null && node.output !== undefined
-  );
+  const withOutput = result.nodes.find((node) => node.output !== null && node.output !== undefined);
   runFocus.value = failed?.id || withOutput?.id || result.nodes[0]?.id || "";
+  resetHistory();
 }
 
 async function cancelRun() {
@@ -941,6 +1143,7 @@ function pretty(value: unknown) {
 function focusRunNode(id: string) {
   runFocus.value = id;
   runLogs.value = false;
+  if (selectedId.value === id) scheduleRevealSelected(id);
   selectedId.value = id;
 }
 
@@ -956,22 +1159,92 @@ function scheduleFit() {
   if (fitTimer) window.clearTimeout(fitTimer);
   fitTimer = window.setTimeout(() => {
     if (!fitPending.value) return;
-    flow.fitView({ padding: 0.2 });
+    flow.fitView(FIT_VIEW_OPTIONS);
     fitPending.value = false;
   }, 350);
 }
 
 function onNodesInitialized() {
+  if (initialSyncPending) {
+    // Vue Flow 首次渲染会对节点位置做网格吸附；把吸附后的位置当作初始基线，避免刚打开就出现“未保存/可撤销”。
+    initialSyncPending = false;
+    lastSavedSignature.value = signature();
+    refreshDirty();
+    editHistory.value = null;
+    resetHistory();
+  }
   if (!fitPending.value) return;
   fitPending.value = false;
   if (fitTimer) window.clearTimeout(fitTimer);
-  flow.fitView({ padding: 0.2 });
+  flow.fitView(FIT_VIEW_OPTIONS);
 }
+
+function cancelReveal() {
+  if (revealFrame) {
+    window.cancelAnimationFrame(revealFrame);
+    revealFrame = undefined;
+  }
+  if (revealTimer) {
+    window.clearTimeout(revealTimer);
+    revealTimer = undefined;
+  }
+}
+
+function revealSelectedNode(id: string) {
+  if (selectedId.value !== id) return;
+  const node = flow.findNode(id);
+  if (!node) return;
+  const viewport = flow.getViewport();
+  const canvas = {
+    width: flow.dimensions.value.width,
+    height: flow.dimensions.value.height,
+  };
+  const position = node.computedPosition || node.position;
+  const width = node.dimensions?.width ?? 0;
+  const height = node.dimensions?.height ?? 0;
+  if (!width || !height) return;
+  const box = { x: position.x, y: position.y, width, height };
+  if (isNodeFullyVisible(viewport, canvas, box, 24)) return;
+  void flow.setCenter(box.x + width / 2, box.y + height / 2, {
+    zoom: viewport.zoom,
+    duration: 180,
+  });
+}
+
+/** 选中的节点被右侧配置栏挡出视口时，平移到完整可见的位置。 */
+function scheduleRevealSelected(id: string) {
+  cancelReveal();
+  revealFrame = window.requestAnimationFrame(() => {
+    revealFrame = undefined;
+    revealSelectedNode(id);
+  });
+  // 节点配置栏显隐会触发画布尺寸变化，再等一帧兜底
+  revealTimer = window.setTimeout(() => {
+    revealTimer = undefined;
+    revealSelectedNode(id);
+  }, 120);
+}
+
+watch(selectedId, (id) => {
+  if (!id || !props.modelValue) {
+    cancelReveal();
+    return;
+  }
+  void nextTick(() => scheduleRevealSelected(id));
+});
+
+watch(
+  () => [flow.dimensions.value.width, flow.dimensions.value.height],
+  () => {
+    if (selectedId.value && props.modelValue) scheduleRevealSelected(selectedId.value);
+  }
+);
 
 watch(
   [nodes, edges, flowName, flowDescription],
   () => {
     refreshDirty();
+    if (!isDraggingNode.value) scheduleHistory();
   },
   { deep: true }
 );
@@ -992,9 +1265,13 @@ async function handleBeforeClose(done: () => void) {
 
 onBeforeUnmount(() => {
   stopRunPolling();
+  cancelReveal();
+  if (historyTimer) window.clearTimeout(historyTimer);
+  window.removeEventListener("keydown", onEditorKeydown);
 });
 
 onMounted(() => {
+  window.addEventListener("keydown", onEditorKeydown);
   void boot();
 });
 </script>

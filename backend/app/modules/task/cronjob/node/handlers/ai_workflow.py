@@ -21,10 +21,10 @@ async def run(workflow_code: str = "ops_digest") -> dict[str, Any]:
     if code not in SUPPORTED_WORKFLOWS:
         raise ValueError(f"不支持的 AI Workflow: {code}")
     from app.core.database import async_db_session
-    from app.modules.task.ai.management.context import get_execution_auth
-    from app.modules.task.ai.management.service import AiWorkflowService
-    from app.modules.task.ai.management.worker import get_main_redis
-    from app.modules.task.ai.ops.workflow import run_ops_digest
+    from app.modules.ai.management.context import get_execution_auth
+    from app.modules.ai.management.service import AiWorkflowService
+    from app.modules.ai.management.worker import get_main_redis
+    from app.modules.ai.ops.workflow import run_ops_digest
 
     auth = get_execution_auth()
     if auth is None:

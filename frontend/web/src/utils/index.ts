@@ -8,11 +8,13 @@
 
 // 认证
 export * from "./auth";
+export * from "./account-switch";
 
 // 通用
 export * from "./common";
 export * from "./download";
 export * from "./constants";
+export * from "./demo-login";
 export * from "./form";
 export * from "./i18n";
 export * from "./icons";

@@ -92,6 +92,38 @@ async def test_gen_table_and_column_crud(test_client) -> None:
         await _cleanup(table)
 
 
+async def test_gen_table_column_bulk_update(test_client) -> None:
+    table = _name()
+    try:
+        async with _db() as db:
+            from app.modules.generator.gencode.schema import GenTableColumnSchema, GenTableSchema
+
+            tbl = await GenTableCRUD(_auth(), db).add_gen_table(
+                GenTableSchema(table_name=table, class_name="ItBulk", package_name="module_it", module_name="it", business_name="demo", function_name="Bulk")
+            )
+            col = GenTableColumnCRUD(_auth(), db)
+            first = await col.create_gen_table_column_crud(GenTableColumnSchema(table_id=tbl.id, column_name="a", column_type="int"))
+            second = await col.create_gen_table_column_crud(GenTableColumnSchema(table_id=tbl.id, column_name="b", column_type="int"))
+            await col.update_gen_table_columns_bulk(
+                [
+                    (first.id, GenTableColumnSchema(column_comment="bulk-a")),
+                    (second.id, GenTableColumnSchema(column_comment="bulk-b")),
+                    (first.id, GenTableColumnSchema(sort=5)),
+                ]
+            )
+            await db.commit()
+        async with _db() as db:
+            col = GenTableColumnCRUD(_auth(), db)
+            a = await col.get_gen_table_column_by_id(first.id)
+            b = await col.get_gen_table_column_by_id(second.id)
+            assert (a.column_comment, a.sort) == ("bulk-a", 5)
+            assert b.column_comment == "bulk-b"
+            await col.delete_gen_table_column_by_column_id_crud([first.id, second.id])
+            await GenTableCRUD(_auth(), db).delete_gen_table([tbl.id])
+    finally:
+        await _cleanup(table)
+
+
 async def test_db_table_page_and_list(test_client) -> None:
     table = _name()
     try:

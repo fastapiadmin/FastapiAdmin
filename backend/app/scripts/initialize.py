@@ -2,7 +2,7 @@ import asyncio
 import json
 from typing import Any
 
-from sqlalchemy import func, inspect, select, update
+from sqlalchemy import delete, func, inspect, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import EnvironmentEnum
@@ -11,6 +11,10 @@ from app.config.setting import settings
 from app.core.base_model import MappedBase
 from app.core.database import async_db_session, async_engine, create_tables
 from app.core.logger import logger
+from app.modules.ai.chat.approval_model import AiToolApprovalModel  # noqa: F401
+from app.modules.ai.chat.eval_case_model import AiEvalCaseSetModel  # noqa: F401
+from app.modules.ai.chat.eval_model import AiEvalRecordModel  # noqa: F401
+from app.modules.ai.chat.feedback_model import AiChatFeedbackModel  # noqa: F401
 from app.modules.system.dept.model import DeptModel
 from app.modules.system.dict.model import DictDataModel, DictTypeModel
 from app.modules.system.menu.model import MenuModel
@@ -18,10 +22,6 @@ from app.modules.system.params.model import ParamsModel
 from app.modules.system.role.model import RoleMenusModel, RoleModel
 from app.modules.system.user.model import UserModel, UserRolesModel, UserSocialModel
 from app.modules.system.versions.model import VersionModel
-from app.modules.task.ai.chat.approval_model import AiToolApprovalModel  # noqa: F401
-from app.modules.task.ai.chat.eval_case_model import AiEvalCaseSetModel  # noqa: F401
-from app.modules.task.ai.chat.eval_model import AiEvalRecordModel  # noqa: F401
-from app.modules.task.ai.chat.feedback_model import AiChatFeedbackModel  # noqa: F401
 from app.modules.task.cronjob.node.model import NodeModel
 from app.utils.import_util import ImportUtil
 
@@ -241,11 +241,23 @@ class InitializeData:
                 if menu.parent_id in task_ids and menu.id not in task_ids:
                     task_ids.add(menu.id)
                     changed = True
+        privileged_menu_ids = {
+            menu.id for menu in menus if menu.permission == "module_task:approval:manage"
+        }
         existing = set(
             (await db.execute(select(RoleMenusModel.menu_id).where(RoleMenusModel.role_id == role.id))).scalars().all()
         )
+        accidental_grants = existing & privileged_menu_ids
+        if accidental_grants:
+            await db.execute(
+                delete(RoleMenusModel).where(
+                    RoleMenusModel.role_id == role.id,
+                    RoleMenusModel.menu_id.in_(accidental_grants),
+                )
+            )
+            existing -= accidental_grants
         for menu_id in sorted(task_ids):
-            if menu_id not in existing:
+            if menu_id not in existing and menu_id not in privileged_menu_ids:
                 db.add(RoleMenusModel(role_id=role.id, menu_id=menu_id))
         # 历史上 AI 助手菜单被设为隐藏，已有数据库不会重新读取种子；启动时幂等恢复。
         ai_menu = next((menu for menu in menus if menu.route_path == "ai/chat"), None)

@@ -142,12 +142,12 @@ class NoticeService:
 
     @staticmethod
     def _enabled_condition() -> tuple:
-        """对外可见的公告：启用(0) 且未删除。
+        """对外可见的公告：已发布(1) 且未删除。
 
         ``available_page`` 走 ``NoticeCRUD.page``，会被基座的 created_id 数据范围再过滤一层，
         所以这里做「未读数 / 全部已读」时统一用直查，保证口径与 C 端看到的一致。
         """
-        return (NoticeModel.status == 0, NoticeModel.is_deleted == false())
+        return (NoticeModel.status == 1, NoticeModel.is_deleted == false())
 
     async def unread_count(self, user_id: int) -> int:
         """未读公告数 = 启用公告总数 − 我读过的（已读集合里若公告已停用则不参与相减）"""

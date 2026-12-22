@@ -45,6 +45,22 @@ _OPERATION_LOG_COLUMN_FIELDS: dict[str, tuple[str, ...]] = {
     "username": ("username",),
     "created_time": ("created_time",),
 }
+_OPERATION_LOG_LIST_COLUMNS = [
+    OperationLogModel.id,
+    OperationLogModel.uuid,
+    OperationLogModel.created_time,
+    OperationLogModel.updated_time,
+    OperationLogModel.is_deleted,
+    OperationLogModel.deleted_time,
+    OperationLogModel.username,
+    OperationLogModel.status,
+    OperationLogModel.description,
+    OperationLogModel.request_path,
+    OperationLogModel.request_method,
+    OperationLogModel.response_code,
+    OperationLogModel.process_time,
+    OperationLogModel.request_ip,
+]
 
 
 class LoginLogService:
@@ -115,6 +131,7 @@ class OperationLogService:
             order_by=order_by or [{"id": "desc"}],
             search=search_to_dict(search),
             out_schema=OperationLogOutSchema,
+            load_columns=_OPERATION_LOG_LIST_COLUMNS,
         )
         if not hasattr(page_result, "items"):
             return page_result

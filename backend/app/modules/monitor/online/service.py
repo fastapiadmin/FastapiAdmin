@@ -72,10 +72,30 @@ class OnlineService:
         await RedisCURD(redis).set(OnlineService._ONLINE_READY, "1")
 
     @staticmethod
+    async def _access_token_flags(redis: Redis, session_ids: list[str]) -> dict[str, bool] | None:
+        """一次 MGET 判断多个会话的 access token 是否仍在；客户端不支持时由调用方回退。"""
+        token_keys = [f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{sid}" for sid in session_ids]
+        mget = getattr(redis, "mget", None)
+        if not token_keys or not callable(mget):
+            return None
+        try:
+            values = await mget(*token_keys)
+        except Exception:
+            logger.exception("批量读取访问令牌失败")
+            return None
+        if not isinstance(values, (list, tuple)) or len(values) != len(token_keys):
+            return None
+        return {
+            sid: bool(value)
+            for sid, value in zip(session_ids, values, strict=True)
+        }
+
+    @staticmethod
     async def get_online_list(
         redis: Redis,
         search: OnlineQueryParam | None = None,
         db: AsyncSession | None = None,
+        only_session_ids: set[str] | None = None,
     ) -> list[dict]:
         members = await OnlineService._members(redis)
         ready = await RedisCURD(redis).get(OnlineService._ONLINE_READY)
@@ -92,21 +112,39 @@ class OnlineService:
             keys = list(dict.fromkeys(scanned + [f"{RedisInitKeyConfig.USER_SESSION.key}:{sid}" for sid in members]))
         else:
             keys = [f"{RedisInitKeyConfig.USER_SESSION.key}:{sid}" for sid in members]
+        key_strings = [key.decode() if isinstance(key, bytes) else str(key) for key in keys]
+        session_ids = [key.split(":")[-1] for key in key_strings]
+        if only_session_ids is not None:
+            selected = [
+                (key, sid)
+                for key, sid in zip(key_strings, session_ids, strict=True)
+                if sid in only_session_ids
+            ]
+            key_strings = [key for key, _ in selected]
+            session_ids = [sid for _, sid in selected]
+            keys = key_strings
+            if not keys:
+                return []
         sessions = await RedisCURD(redis).mget(keys)
-
+        token_flags = await OnlineService._access_token_flags(redis, session_ids)
         online_users: list[dict] = []
-        for key, raw in zip(keys, sessions, strict=True):
+        stale_session_ids: list[str] = []
+        stale_keys: list[str] = []
+        for key_str, session_id, raw in zip(key_strings, session_ids, sessions, strict=True):
             if not raw:
-                sid = (key.decode() if isinstance(key, bytes) else str(key)).split(":")[-1]
-                await OnlineService._srem(redis, sid)
+                stale_session_ids.append(session_id)
                 continue
-            key_str = key.decode() if isinstance(key, bytes) else key
-            session_id = key_str.split(":")[-1]
             # 只把 access token 仍有效的会话视为“在线”。
             # USER_SESSION/REFRESH_TOKEN 可以存活 7 天，若只看它们会把已退出或
             # 长时间无活动的刷新会话一直算作在线，造成“81 个在线、实际 1 人”的假象。
-            if not await RedisCURD(redis).exists(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}"):
-                await OnlineService._srem(redis, session_id)
+            if token_flags is not None:
+                token_alive = token_flags.get(session_id, False)
+            else:
+                token_alive = bool(
+                    await RedisCURD(redis).exists(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}")
+                )
+            if not token_alive:
+                stale_session_ids.append(session_id)
                 continue
             try:
                 data = json.loads(raw)
@@ -115,11 +153,19 @@ class OnlineService:
                 online_users.append(data)
             except Exception:
                 # 会话 JSON 损坏：清理同一会话的关联键
-                await OnlineService._srem(redis, session_id)
-                await RedisCURD(redis).delete(key_str)
-                await RedisCURD(redis).delete(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}")
-                await RedisCURD(redis).delete(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}")
+                stale_session_ids.append(session_id)
+                stale_keys.extend(
+                    [
+                        key_str,
+                        f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
+                        f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}",
+                    ]
+                )
                 continue
+        if stale_session_ids:
+            await OnlineService._srem(redis, *stale_session_ids)
+        if stale_keys:
+            await RedisCURD(redis).delete(*stale_keys)
 
         # 在线列表展示实时用户资料，避免昵称/手机号等仍显示登录时的快照
         if db is not None and online_users:
@@ -133,14 +179,21 @@ class OnlineService:
             ).scalars().all()
             user_map = {user.id: user for user in users}
             cleaned: list[dict] = []
+            removed_session_ids: list[str] = []
+            removed_keys: list[str] = []
             for item in online_users:
                 live = user_map.get(item.get("user_id"))
                 if live is None:
                     session_id = item.get("session_id")
                     if session_id:
-                        await RedisCURD(redis).delete(f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}")
-                        await RedisCURD(redis).delete(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}")
-                        await RedisCURD(redis).delete(f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}")
+                        removed_session_ids.append(session_id)
+                        removed_keys.extend(
+                            [
+                                f"{RedisInitKeyConfig.ACCESS_TOKEN.key}:{session_id}",
+                                f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}",
+                                f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}",
+                            ]
+                        )
                     continue
                 item.update(
                     {
@@ -155,6 +208,10 @@ class OnlineService:
                     }
                 )
                 cleaned.append(item)
+            if removed_keys:
+                await RedisCURD(redis).delete(*removed_keys)
+            if removed_session_ids:
+                await OnlineService._srem(redis, *removed_session_ids)
             online_users = cleaned
 
         if search:
@@ -191,7 +248,23 @@ class OnlineService:
     async def get_current_user_sessions(
         redis: Redis, user_id: int, db: AsyncSession | None = None
     ) -> list[dict]:
-        """获取当前用户的在线会话列表"""
+        """获取当前用户的在线会话列表；优先只处理用户会话索引中的会话。"""
+        try:
+            members = await redis.smembers(f"{RedisInitKeyConfig.USER_SESSIONS.key}:{user_id}")
+        except (AttributeError, TypeError):
+            members = None
+        except Exception:
+            logger.exception("读取用户会话索引失败，回退全量在线列表")
+            members = None
+        session_ids = {
+            member.decode() if isinstance(member, bytes) else str(member)
+            for member in (members or [])
+        }
+        if session_ids:
+            sessions = await OnlineService.get_online_list(
+                redis, db=db, only_session_ids=session_ids
+            )
+            return [s for s in sessions if s.get("user_id") == user_id]
         all_online = await OnlineService.get_online_list(redis, db=db)
         return [s for s in all_online if s.get("user_id") == user_id]
 

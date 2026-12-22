@@ -53,6 +53,7 @@ class TicketOutSchema(BaseSchema, UserBySchema):
     ticket_type: TicketTypeEnum = Field(..., description="工单类型")
     status: int = Field(..., description="状态(0:待处理 1:处理中 2:已完成 3:已关闭)")
     images: str | None = Field(default=None, description="图片")
+    description: str | None = Field(default=None, description="备注")
     reply: str | None = Field(default=None, description="回复内容")
     assigned_id: int | None = Field(default=None, description="指派人ID")
     assigned_by: CommonSchema | None = Field(default=None, description="指派人")

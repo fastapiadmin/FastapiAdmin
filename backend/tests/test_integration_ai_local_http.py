@@ -9,10 +9,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from app.config.setting import settings
 from app.core.exceptions import CustomException
-from app.modules.task.ai.chat.service import probe_available_models, probe_model_connection
+from app.modules.ai.chat.service import probe_available_models, probe_model_connection
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_INTEGRATION") != "1", reason="需要集成环境")
+
+
+@pytest.fixture(autouse=True)
+def _allow_local_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """本地 OpenAI 兼容 mock 服务需显式放行回环地址。"""
+    monkeypatch.setattr(settings, "OUTBOUND_HTTP_ALLOWED_HOSTS", ["127.0.0.1"])
 
 
 class _Handler(BaseHTTPRequestHandler):

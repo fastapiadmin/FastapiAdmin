@@ -31,53 +31,48 @@ def upgrade() -> None:
         )
     )
     # 把两个子菜单下的按钮权限挂到“定时任务”下，避免删除子菜单后权限丢失。
-    op.execute(
-        sa.text(
-            """
-            UPDATE sys_menu AS child
-            JOIN sys_menu AS old ON child.parent_id = old.id
-            JOIN sys_menu AS parent ON parent.route_name = 'Cronjob'
-            SET child.parent_id = parent.id,
-                child.name = CASE
-                    WHEN LOCATE('module_task:cronjob:job:', child.permission) = 1
-                    THEN CONCAT('调度器-', child.name)
-                    ELSE CONCAT('节点-', child.name)
-                END,
-                child.title = CASE
-                    WHEN LOCATE('module_task:cronjob:job:', child.permission) = 1
-                    THEN CONCAT('调度器-', child.title)
-                    ELSE CONCAT('节点-', child.title)
-                END,
-                child.updated_time = NOW()
-            WHERE old.route_name IN ('Job', 'Node')
-              AND old.parent_id = parent.id
-            """
-        )
-    )
-    # 去掉两个旧路由菜单本身及其角色关联。
-    op.execute(
-        sa.text(
-            """
-            DELETE rm
-            FROM sys_role_menus AS rm
-            JOIN sys_menu AS child ON rm.menu_id = child.id
-            JOIN sys_menu AS parent ON child.parent_id = parent.id
-            WHERE parent.route_name = 'Cronjob'
-              AND child.route_name IN ('Job', 'Node')
-            """
-        )
-    )
-    op.execute(
-        sa.text(
-            """
-            DELETE child
-            FROM sys_menu AS child
-            JOIN sys_menu AS parent ON child.parent_id = parent.id
-            WHERE parent.route_name = 'Cronjob'
-              AND child.route_name IN ('Job', 'Node')
-            """
-        )
-    )
+    # 这里用普通 SELECT/UPDATE/DELETE，避免 MySQL 的 UPDATE JOIN / DELETE JOIN 语法。
+    bind = op.get_bind()
+    cronjob_id = bind.execute(
+        sa.text("SELECT id FROM sys_menu WHERE route_name = 'Cronjob' LIMIT 1")
+    ).scalar()
+    if cronjob_id is not None:
+        rows = bind.execute(
+            sa.text(
+                "SELECT id, name, title, permission FROM sys_menu "
+                "WHERE parent_id = :parent_id AND route_name IN ('Job', 'Node')"
+            ),
+            {"parent_id": cronjob_id},
+        ).all()
+        child_ids = [int(row.id) for row in rows]
+        for row in rows:
+            prefix = "调度器-" if (row.permission or "").startswith("module_task:cronjob:job:") else "节点-"
+            bind.execute(
+                sa.text(
+                    "UPDATE sys_menu SET parent_id = :parent_id, name = :name, title = :title, "
+                    "updated_time = CURRENT_TIMESTAMP WHERE id = :id"
+                ),
+                {
+                    "parent_id": cronjob_id,
+                    "name": f"{prefix}{row.name}",
+                    "title": f"{prefix}{row.title}",
+                    "id": row.id,
+                },
+            )
+        # 去掉两个旧路由菜单本身及其角色关联。
+        if child_ids:
+            bind.execute(
+                sa.text("DELETE FROM sys_role_menus WHERE menu_id IN :ids").bindparams(
+                    sa.bindparam("ids", expanding=True)
+                ),
+                {"ids": child_ids},
+            )
+            bind.execute(
+                sa.text("DELETE FROM sys_menu WHERE id IN :ids").bindparams(
+                    sa.bindparam("ids", expanding=True)
+                ),
+                {"ids": child_ids},
+            )
 
 
 def downgrade() -> None:
