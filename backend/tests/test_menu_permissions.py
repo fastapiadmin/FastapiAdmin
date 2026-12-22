@@ -138,3 +138,18 @@ def test_ai_menus_are_grouped_under_workbench_directory() -> None:
     assert not any((n.get("route_path") or "").startswith("ai/") for n in _walk(seed))
     task = next(n for n in seed if n.get("route_path") == "/task")
     assert not any((n.get("route_path") or "").startswith("ai/") for n in task["children"])
+
+
+def test_approval_center_menu_is_under_task_and_seeded() -> None:
+    seed = json.loads(MENU_SEED.read_text(encoding="utf-8"))
+    task = next(n for n in seed if n.get("name") == "任务管理")
+    approval = next(n for n in task["children"] if n.get("route_name") == "Approval")
+    assert approval["name"] == "审批中心"
+    assert approval["type"] == 2
+    assert approval["route_path"] == "approval"
+    assert approval["component_path"] == "module_task/approval/index"
+    assert approval["access_permission"] == "module_task:approval:view"
+    assert [b["permission"] for b in approval["children"]] == [
+        "module_task:approval:view",
+        "module_task:approval:manage",
+    ]

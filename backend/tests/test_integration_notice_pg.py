@@ -58,7 +58,7 @@ async def test_notice_read_state(test_client) -> None:
     try:
         async with _db() as db:
             service = NoticeService(auth, db)
-            notice = await service.create(NoticeCreateSchema(notice_title=title, notice_type="1", notice_content="body", status=0))
+            notice = await service.create(NoticeCreateSchema(notice_title=title, notice_type="1", notice_content="body", status=1))
             await db.commit()
             page = await service.available_page()
             assert page.page_size == 10 and page.total >= 1
@@ -79,10 +79,10 @@ async def test_notice_crud(test_client) -> None:
     try:
         async with _db() as db:
             service = NoticeService(auth, db)
-            notice = await service.create(NoticeCreateSchema(notice_title=title, notice_type="2", notice_content="body", status=0))
+            notice = await service.create(NoticeCreateSchema(notice_title=title, notice_type="2", notice_content="body", status=1))
             assert (await service.detail(notice.id)).notice_title == title
-            updated = await service.update(notice.id, NoticeUpdateSchema(notice_title=title, notice_type="2", status=1))
-            assert updated.status == 1
+            updated = await service.update(notice.id, NoticeUpdateSchema(notice_title=title, notice_type="2", status=2))
+            assert updated.status == 2
             await service.delete([notice.id])
     finally:
         await _cleanup(title)

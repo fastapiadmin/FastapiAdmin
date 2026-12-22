@@ -13,14 +13,6 @@
         <strong class="sender-name">
           {{ message.type === "user" ? userName : "FA助手" }}
         </strong>
-        <ElButton
-          v-if="message.content"
-          text
-          size="small"
-          :icon="CopyDocument"
-          class="copy-button"
-          @click="handleCopy"
-        ></ElButton>
       </div>
       <div class="message-body">
         <div v-if="message.files && message.files.length > 0" class="message-files">
@@ -60,36 +52,62 @@
             <span></span>
           </div>
         </div>
-        <div v-if="canRate" class="message-feedback">
+      </div>
+      <div v-if="message.content" class="message-footer" :class="message.type">
+        <template v-if="message.type === 'user'">
+          <span class="message-time">{{ messageTime }}</span>
           <ElButton
             text
             size="small"
-            class="feedback-button"
-            :class="{ 'is-active': message.feedback === 'up' }"
-            :disabled="message.feedbackPending"
-            aria-label="回答有帮助"
-            title="回答有帮助"
-            @click="handleFeedback('up')"
-          >
-            <FaSvgIcon icon="ri:thumb-up-line" />
-          </ElButton>
+            :icon="CopyDocument"
+            class="copy-button"
+            aria-label="复制消息"
+            title="复制消息"
+            @click="handleCopy"
+          />
+        </template>
+        <template v-else>
           <ElButton
             text
             size="small"
-            class="feedback-button"
-            :class="{ 'is-active': message.feedback === 'down' }"
-            :disabled="message.feedbackPending"
-            aria-label="回答没帮助"
-            title="回答没帮助"
-            @click="handleFeedback('down')"
-          >
-            <FaSvgIcon icon="ri:thumb-down-line" />
-          </ElButton>
-          <span v-if="message.feedbackPending" class="feedback-hint">提交中…</span>
-          <span v-else-if="message.feedback" class="feedback-hint">
-            {{ message.feedback === "up" ? "已赞" : "已踩" }}
-          </span>
-        </div>
+            :icon="CopyDocument"
+            class="copy-button"
+            aria-label="复制消息"
+            title="复制消息"
+            @click="handleCopy"
+          />
+          <div v-if="canRate" class="message-feedback">
+            <ElButton
+              text
+              size="small"
+              class="feedback-button"
+              :class="{ 'is-active': message.feedback === 'up' }"
+              :disabled="message.feedbackPending"
+              aria-label="回答有帮助"
+              title="回答有帮助"
+              @click="handleFeedback('up')"
+            >
+              <FaSvgIcon icon="ri:thumb-up-line" />
+            </ElButton>
+            <ElButton
+              text
+              size="small"
+              class="feedback-button"
+              :class="{ 'is-active': message.feedback === 'down' }"
+              :disabled="message.feedbackPending"
+              aria-label="回答没帮助"
+              title="回答没帮助"
+              @click="handleFeedback('down')"
+            >
+              <FaSvgIcon icon="ri:thumb-down-line" />
+            </ElButton>
+            <span v-if="message.feedbackPending" class="feedback-hint">提交中…</span>
+            <span v-else-if="message.feedback" class="feedback-hint">
+              {{ message.feedback === "up" ? "已赞" : "已踩" }}
+            </span>
+          </div>
+          <span class="message-time">{{ messageTime }}</span>
+        </template>
       </div>
     </div>
   </div>
@@ -99,6 +117,7 @@
 import { ElMessage } from "element-plus";
 import { ChatDotRound, CopyDocument, ArrowDown, ArrowUp } from "@element-plus/icons-vue";
 import { useUserStoreHook } from "@stores";
+import { formatToDateTime } from "@utils";
 import type { ChatMessage } from "../types";
 
 interface Props {
@@ -116,6 +135,10 @@ const emit = defineEmits<Emits>();
 const userStore = useUserStoreHook();
 
 const userName = computed(() => userStore.basicInfo.name || "用户");
+
+const messageTime = computed(() =>
+  props.message.timestamp ? formatToDateTime(props.message.timestamp, "YYYY-MM-DD HH:mm") : ""
+);
 
 const canRate = computed(
   () =>
@@ -206,49 +229,59 @@ const formatFileSize = (bytes: number): string => {
         font-weight: 600;
         color: var(--el-text-color-primary);
       }
+    }
+
+    .message-footer {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      margin-top: 6px;
+      color: var(--el-text-color-secondary);
 
       .copy-button {
         padding: 4px;
         font-size: 12px;
-        color: var(--el-text-color-secondary);
+        color: inherit;
 
         &:hover {
           color: var(--el-color-primary);
         }
       }
-    }
 
-    .message-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    .message-feedback {
-      display: flex;
-      gap: 4px;
-      align-items: center;
-      margin-top: 6px;
-
-      .feedback-button {
-        height: 24px;
-        padding: 0 6px;
-        font-size: 14px;
-        color: var(--el-text-color-secondary);
-
-        &:hover,
-        &.is-active {
-          color: var(--el-color-primary);
-        }
-
-        &.is-active {
-          background: var(--el-color-primary-light-9);
-        }
+      .message-time {
+        padding: 0 2px;
+        font-size: 12px;
+        line-height: 24px;
+        font-variant-numeric: tabular-nums;
+        color: inherit;
+        white-space: nowrap;
       }
 
-      .feedback-hint {
-        font-size: 12px;
-        color: var(--el-text-color-secondary);
+      .message-feedback {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+
+        .feedback-button {
+          height: 24px;
+          padding: 0 6px;
+          font-size: 14px;
+          color: var(--el-text-color-secondary);
+
+          &:hover,
+          &.is-active {
+            color: var(--el-color-primary);
+          }
+
+          &.is-active {
+            background: var(--el-color-primary-light-9);
+          }
+        }
+
+        .feedback-hint {
+          font-size: 12px;
+          color: var(--el-text-color-secondary);
+        }
       }
     }
 
@@ -400,10 +433,6 @@ const formatFileSize = (bytes: number): string => {
         .sender-name {
           text-align: right;
         }
-      }
-
-      .message-actions {
-        justify-content: flex-end;
       }
 
       .message-body .message-text {

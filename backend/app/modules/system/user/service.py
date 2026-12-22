@@ -8,9 +8,10 @@ from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.setting import settings
-from app.core.base_schema import AuthSchema, BatchSetAvailable, PageResultSchema
+from app.core.base_schema import AuthSchema, BatchSetAvailable, CoreUserSchema, PageResultSchema
 from app.core.exceptions import CustomException
 from app.core.logger import logger
+from app.core.permission import collect_role_permissions
 from app.core.permission_cache import clear_permission_cache
 from app.modules.system.dept.crud import DeptCRUD
 from app.modules.system.dept.model import DeptModel
@@ -267,6 +268,24 @@ class UserService:
             missing = sorted(set(user_ids) - {u.id for u in users})
             raise CustomException(msg=f"用户不存在: {missing}")
         return users
+
+    async def authorization_snapshot(self, user_id: int) -> AuthSchema:
+        """按当前数据库状态重建指定用户的请求身份。
+
+        审批通过后的执行必须使用申请人最新的角色权限和数据范围，不能复用审批人的身份。
+        """
+        system_auth = AuthSchema(user=CoreUserSchema(id=0, is_superuser=True))
+        user = await UserCRUD(system_auth, self.db).get(id=user_id, preload=_USER_CURRENT_PRELOAD)
+        if user is None or user.is_deleted:
+            raise CustomException(msg="申请人不存在或已删除")
+        if user.status != 0:
+            raise CustomException(msg="申请人账号已停用")
+        permissions, menu_ids = collect_role_permissions(user)
+        return AuthSchema(
+            user=CoreUserSchema.model_validate(user),
+            permissions=permissions,
+            menu_ids=menu_ids,
+        )
 
     async def _set_user_roles(self, user_ids: list[int], role_ids: list[int], clear_when_empty: bool = False) -> None:
         """替换用户角色关联：service 校验角色存在性与启用状态，CRUD 仅负责持久化。"""

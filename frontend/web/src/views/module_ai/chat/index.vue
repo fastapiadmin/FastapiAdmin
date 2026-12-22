@@ -55,25 +55,11 @@
             <FaAiTraces v-if="activePanel === 'traces'" embedded />
             <FaAiOpsDigest v-if="activePanel === 'ops'" embedded />
             <FaAiPendingActions v-if="activePanel === 'pending'" embedded />
-            <FaAiWorkspaceDrawer
-              v-if="activePanel === 'workspace'"
-              :model-value="true"
-              embedded
-              @update:model-value="handlePanelVisibility"
-            />
             <FaAiTaskCenterDrawer
               v-if="activePanel === 'task'"
               :model-value="true"
               embedded
               @open-session="handleOpenTaskSession"
-              @update:model-value="handlePanelVisibility"
-            />
-            <FaAiTemplateDrawer
-              v-if="activePanel === 'template'"
-              :model-value="true"
-              embedded
-              :initial-mode="chatMode"
-              @use-template="handleUseTemplate"
               @update:model-value="handlePanelVisibility"
             />
           </div>
@@ -116,7 +102,6 @@
               :empty="!messages.length"
               :skill-codes="skillCodes"
               @update:skill-codes="skillCodes = $event"
-              @templates="handleOpenPanel('template')"
               :agent-code="agentCode"
               :mcp-server-codes="mcpServerCodes"
               :disabled="!isConnected || loadingSession || creating"
@@ -129,11 +114,6 @@
               @update:mode="chatMode = $event"
               @update:agent-code="handleAgentCodeChange"
               @update:mcp-server-codes="mcpServerCodes = $event"
-            />
-            <FaWelcomeScreen
-              v-if="!messages.length"
-              :mode="chatMode"
-              @prompt-click="chatInputRef?.setInput($event)"
             />
           </div>
         </div>
@@ -155,6 +135,7 @@ import AiChatAPI, { type ChatSession } from "@/api/module_ai/chat";
 import type { SessionMetrics } from "./types";
 import { Auth } from "@utils/auth";
 import type { ChatMessage, ChatMode, UploadedFile } from "./types";
+import { toChatTimestamp } from "./timestamp";
 import FaSidebar from "./components/FaSidebar.vue";
 import FaChatNavbar from "./components/FaChatNavbar.vue";
 import FaAiPendingActions from "./components/FaAiPendingActions.vue";
@@ -162,14 +143,10 @@ import FaAiOpsDigest from "./components/FaAiOpsDigest.vue";
 import FaAiKnowledge from "./components/FaAiKnowledge.vue";
 import FaAiMemory from "./components/FaAiMemory.vue";
 import FaAiTraces from "./components/FaAiTraces.vue";
-import FaWelcomeScreen from "./components/FaWelcomeScreen.vue";
 import FaChatMessages from "./components/FaChatMessages.vue";
 import FaChatInput from "./components/FaChatInput.vue";
 import FaAiModelConfigPanel from "./components/FaAiModelConfigPanel.vue";
-import FaAiWorkspaceDrawer from "./components/FaAiWorkspaceDrawer.vue";
 import FaAiTaskCenterDrawer from "./components/FaAiTaskCenterDrawer.vue";
-import FaAiTemplateDrawer from "./components/FaAiTemplateDrawer.vue";
-import type { AiTemplate } from "./templates";
 import { CHAT_PANEL_ALL, type ChatPanelKey } from "./panels";
 
 const props = withDefaults(defineProps<{ standalone?: boolean }>(), { standalone: false });
@@ -556,23 +533,34 @@ async function loadSessionById(sessionId: string, successMessage?: string) {
     const sessionData = response.data.data || {};
     const runs = sessionData.runs || [];
     const loaded: ChatMessage[] = [];
-    runs.forEach((run: { messages?: { id?: string; role: string; content: string }[] }) => {
-      const runMessages = run.messages || [];
-      runMessages.forEach((msg: { id?: string; role: string; content: string }) => {
-        if (msg.role === "user" || msg.role === "assistant") {
-          loaded.push({
-            id: generateId(),
-            type: msg.role,
-            content: msg.content,
-            timestamp: Date.now(),
-            collapsed: false,
-            loading: false,
-            // 加载的历史消息带服务端消息 ID，可继续 👍/👎 反馈
-            serverId: msg.id || undefined,
-          });
-        }
-      });
-    });
+    runs.forEach(
+      (run: {
+        messages?: {
+          id?: string;
+          role: string;
+          content: string;
+          created_at?: number | null;
+        }[];
+      }) => {
+        const runMessages = run.messages || [];
+        runMessages.forEach(
+          (msg: { id?: string; role: string; content: string; created_at?: number | null }) => {
+            if (msg.role === "user" || msg.role === "assistant") {
+              loaded.push({
+                id: generateId(),
+                type: msg.role,
+                content: msg.content,
+                timestamp: toChatTimestamp(msg.created_at),
+                collapsed: false,
+                loading: false,
+                // 加载的历史消息带服务端消息 ID，可继续 👍/👎 反馈
+                serverId: msg.id || undefined,
+              });
+            }
+          }
+        );
+      }
+    );
 
     if (currentSessionId.value !== sessionId) chatInputRef.value?.reset();
     currentSessionId.value = sessionId;
@@ -686,32 +674,6 @@ async function handleOpenTaskSession(sessionId: string) {
 
 function handleAgentCodeChange(value: string | null) {
   agentCode.value = value;
-}
-
-async function handleUseTemplate(template: AiTemplate, mode: ChatMode, execute = false) {
-  if (busy() || loadingSession.value) return;
-  if (!(await confirmLeaveConfig())) return;
-  activePanel.value = null;
-  chatMode.value = mode;
-  if (!execute) {
-    chatInputRef.value?.setInput(template.prompt);
-    ElMessage.success("模板已填入输入框");
-    return;
-  }
-  if (!isConnected.value) {
-    chatInputRef.value?.setInput(template.prompt);
-    ElMessage.warning("AI 服务尚未连接，模板已填入输入框");
-    return;
-  }
-  if (sending.value) {
-    ElMessage.warning("当前任务仍在执行，请等待完成后再新建模板任务");
-    return;
-  }
-  const draftDisableMemory = !currentSessionId.value && disableMemory.value;
-  await handleNewSession();
-  disableMemory.value = draftDisableMemory;
-  chatMode.value = mode;
-  void handleSendMessage(template.prompt);
 }
 
 function busy() {

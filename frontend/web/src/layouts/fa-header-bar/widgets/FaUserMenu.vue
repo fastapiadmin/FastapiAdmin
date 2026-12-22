@@ -105,6 +105,7 @@
         </div>
       </template>
     </ElPopover>
+    <FaSwitchAccountDialog v-model="switchDialogVisible" />
   </div>
 </template>
 
@@ -114,6 +115,7 @@ import { useRouter } from "vue-router";
 import { ElMessageBox } from "element-plus";
 import { useUserStore } from "@stores";
 import { WEB_LINKS, isDemoLoginEnabled, mittBus } from "@utils";
+import FaSwitchAccountDialog from "./FaSwitchAccountDialog.vue";
 
 defineOptions({ name: "FaUserMenu" });
 
@@ -124,6 +126,7 @@ const showDemoLogin = isDemoLoginEnabled();
 
 const { info: userInfo } = storeToRefs(userStore);
 const userMenuPopover = ref();
+const switchDialogVisible = ref(false);
 
 const userAvatar = computed(() => {
   const a = (userInfo.value as { avatar?: string })?.avatar?.trim();
@@ -171,24 +174,9 @@ function handleLogout(): void {
   }, 200);
 }
 
-async function switchAccount(): Promise<void> {
+function switchAccount(): void {
   closeUserMenu();
-  try {
-    await ElMessageBox.confirm(t("topBar.user.switchAccountTips"), t("common.tips"), {
-      confirmButtonText: t("common.confirm"),
-      cancelButtonText: t("common.cancel"),
-      customClass: "login-out-dialog",
-    });
-  } catch {
-    return;
-  }
-
-  try {
-    await userStore.logout({ navigate: false });
-  } catch {
-    // 登出接口失败时本地登录态已清理，仍继续进入登录页
-  }
-  await router.push({ name: "Login" });
+  switchDialogVisible.value = true;
 }
 
 function closeUserMenu(): void {

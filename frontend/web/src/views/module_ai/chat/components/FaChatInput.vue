@@ -142,9 +142,6 @@
                 <small>所选能力会随消息保存到本对话。专家自带的技能和连接器会一同使用。</small>
               </div>
             </ElPopover>
-            <button type="button" class="tool" @click="emit('templates')">
-              <FaSvgIcon icon="ri:file-list-3-line" />模板
-            </button>
           </div>
           <div class="input-actions">
             <ElDropdown
@@ -269,11 +266,8 @@ import {
 } from "@element-plus/icons-vue";
 import type { UploadFile } from "element-plus";
 import type { ChatMode, UploadedFile } from "../types";
-import AiChatAPI, {
-  type AiModelConfigItem,
-  type AiModelConfigList,
-} from "@/api/module_ai/chat";
-import { AI_MODE_OPTIONS } from "../templates";
+import AiChatAPI, { type AiModelConfigItem, type AiModelConfigList } from "@/api/module_ai/chat";
+import { AI_MODE_OPTIONS } from "../modes";
 import ManagementAPI, {
   type AiSkill,
   type AiAgent,
@@ -293,7 +287,6 @@ interface Props {
 }
 
 interface Emits {
-  (e: "templates"): void;
   (e: "update:skill-codes", value: string[]): void;
   (e: "send", message: string, files?: UploadedFile[]): void;
   (e: "stop"): void;

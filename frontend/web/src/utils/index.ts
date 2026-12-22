@@ -8,6 +8,7 @@
 
 // 认证
 export * from "./auth";
+export * from "./account-switch";
 
 // 通用
 export * from "./common";

@@ -1,6 +1,6 @@
 """公告已读状态：未读数、按条标记、全部标记、按用户隔离。
 
-口径：公告状态 0 = 启用（对外可见）、1 = 停用；未读数只统计启用公告，
+口径：公告状态 0 = 草稿、1 = 已发布（对外可见）、2 = 已归档；未读数只统计已发布公告，
 已读按用户存储，重复标记幂等。
 
 断言一律用**增量**而不是绝对值：测试库可能承接多次运行的数据（PostgreSQL 不像 sqlite
@@ -12,7 +12,7 @@ import uuid
 from fastapi.testclient import TestClient
 
 
-def _create_notice(client: TestClient, headers: dict, title: str, status: int = 0) -> int:
+def _create_notice(client: TestClient, headers: dict, title: str, status: int = 1) -> int:
     unique_title = f"{title}-{uuid.uuid4().hex[:8]}"
     resp = client.post(
         "/system/notice/create",
@@ -42,8 +42,8 @@ class TestNoticeReadState:
 
         first = _create_notice(test_client, auth_headers, "已读测试-A")
         _create_notice(test_client, auth_headers, "已读测试-B")
-        # 停用的不计入未读
-        _create_notice(test_client, auth_headers, "已读测试-停用", status=1)
+        # 草稿不计入未读
+        _create_notice(test_client, auth_headers, "已读测试-草稿", status=0)
         assert _unread(test_client, user_h) == before + 2
 
         # 按条标记：未读 -1，已读 ID 里能看到它

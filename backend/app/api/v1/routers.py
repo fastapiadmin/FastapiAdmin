@@ -23,6 +23,7 @@ from app.modules.system.role.controller import RoleRouter
 from app.modules.system.ticket.controller import TicketRouter
 from app.modules.system.user.controller import UserRouter
 from app.modules.system.versions.controller import VersionRouter
+from app.modules.task.approval.controller import ApprovalRouter
 from app.modules.task.cronjob.job.controller import CronJobRouter
 from app.modules.task.cronjob.node.controller import CronJobNodeRouter
 from app.modules.task.orchestration.controller import OrchestrationRouter
@@ -54,6 +55,7 @@ DOMAIN_CONTROLLERS: dict[str, list[APIRouter]] = {
         CronJobRouter,
         CronJobNodeRouter,
         OrchestrationRouter,
+        ApprovalRouter,
         ChatRouter,
         AiManagementRouter,
     ],

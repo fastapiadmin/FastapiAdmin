@@ -1,6 +1,11 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-import MessageAPI from "@/api/module_system/message";
+import MessageAPI, { type MessageFeedRead } from "@/api/module_system/message";
+import {
+  isMessageSoundEnabled,
+  playMessageSound,
+  setMessageSoundEnabled,
+} from "@utils/message-sound";
 import { createSSEClient, resolveHttpUrl, type SSEClient } from "@utils/sse";
 
 let streamClient: SSEClient | null = null;
@@ -14,14 +19,26 @@ export const useMessageStore = defineStore("messageStore", () => {
   const unread = ref(0);
   /** 服务端推送一次未读数变化就递增，页面可据此刷新当前列表。 */
   const streamVersion = ref(0);
+  /** 提示音只针对“收到新消息”，打开弹窗、标记已读等未读变化不会发声。 */
+  const soundEnabled = ref(isMessageSoundEnabled());
 
   function setUnread(value: number): void {
     unread.value = Math.max(0, value);
   }
 
+  function setSoundEnabled(value: boolean): void {
+    soundEnabled.value = value;
+    setMessageSoundEnabled(value);
+  }
+
+  function toggleSoundEnabled(): boolean {
+    setSoundEnabled(!soundEnabled.value);
+    return soundEnabled.value;
+  }
+
   async function refreshUnread(): Promise<void> {
     try {
-      const response = await MessageAPI.unreadCount();
+      const response = await MessageAPI.feedUnreadCount();
       const value = response.data?.data?.unread;
       if (typeof value === "number") setUnread(value);
     } catch {
@@ -35,15 +52,16 @@ export const useMessageStore = defineStore("messageStore", () => {
       url: resolveHttpUrl("/api/v1/system/message/stream"),
       onEvent: (event, data) => {
         if (event !== "message_update") return;
+        let payload: { created?: unknown };
         try {
-          const payload = JSON.parse(data) as { unread?: unknown };
-          if (typeof payload.unread === "number") {
-            setUnread(payload.unread);
-            streamVersion.value += 1;
-          }
+          payload = JSON.parse(data) as { created?: unknown };
         } catch {
-          // 忽略无法解析的推送帧，等待下一次数据库刷新。
+          return;
         }
+        // 推送的 unread 只代表站内消息，统一未读数还包含公告/通知，因此重新查询。
+        streamVersion.value += 1;
+        void refreshUnread();
+        if (payload.created === true && soundEnabled.value) playMessageSound();
       },
     });
   }
@@ -53,8 +71,8 @@ export const useMessageStore = defineStore("messageStore", () => {
     streamClient = null;
   }
 
-  async function markRead(messageIds?: number[]): Promise<number> {
-    const response = await MessageAPI.markRead(messageIds);
+  async function markRead(payload: MessageFeedRead = {}): Promise<number> {
+    const response = await MessageAPI.feedMarkRead(payload);
     const value = response.data?.data?.unread;
     if (typeof value === "number") setUnread(value);
     return unread.value;
@@ -69,7 +87,10 @@ export const useMessageStore = defineStore("messageStore", () => {
   return {
     unread,
     streamVersion,
+    soundEnabled,
     setUnread,
+    setSoundEnabled,
+    toggleSoundEnabled,
     refreshUnread,
     startStream,
     stopStream,

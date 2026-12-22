@@ -114,7 +114,9 @@ def register_static(app: FastAPI) -> None:
 def register_docs(app: FastAPI) -> None:
     """注册文档路由。"""
     swagger_ui_redirect_url = str(app.swagger_ui_oauth2_redirect_url)
-    root_openapi_url = str(settings.ROOT_PATH) + str(app.openapi_url)
+    # 文档页可能被代理挂在 /api/v1 下，也可能本地直接从 /docs 访问。
+    # 用相对地址让浏览器按当前页面 URL 解析，避免写死根路径。
+    openapi_doc_url = str(app.openapi_url).lstrip("/")
 
     @app.get(swagger_ui_redirect_url, include_in_schema=False)
     async def swagger_ui_redirect():
@@ -123,7 +125,7 @@ def register_docs(app: FastAPI) -> None:
     @app.get(settings.DOCS_URL, include_in_schema=False)
     async def custom_swagger_ui_html() -> HTMLResponse:
         return get_swagger_ui_html(
-            openapi_url=root_openapi_url,
+            openapi_url=openapi_doc_url,
             title=app.title + " - Swagger UI",
             oauth2_redirect_url=app.swagger_ui_oauth2_redirect_url,
             swagger_js_url=settings.SWAGGER_JS_URL,
@@ -134,7 +136,7 @@ def register_docs(app: FastAPI) -> None:
     @app.get(settings.REDOC_URL, include_in_schema=False)
     async def custom_redoc_html() -> HTMLResponse:
         return get_redoc_html(
-            openapi_url=root_openapi_url,
+            openapi_url=openapi_doc_url,
             title=app.title + " - ReDoc",
             redoc_js_url=settings.REDOC_JS_URL,
             redoc_favicon_url=settings.FAVICON_URL,

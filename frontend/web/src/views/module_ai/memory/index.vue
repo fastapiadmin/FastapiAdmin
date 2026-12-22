@@ -80,8 +80,7 @@
         @cancel="handleCloseDialog"
         @close="handleCloseDialog"
         @confirm="handleSubmit()"
-        size="xl"
-        width="min(1180px, 96vw)"
+        :width="getSessionDialogWidth(dialogVisible.type)"
       >
         <template v-if="dialogVisible.type === 'detail'">
           <div class="session-detail-body">
@@ -175,6 +174,7 @@ import {
 import type { ColumnOption } from "@/types/component";
 import FaDescriptions from "@/components/display/fa-descriptions/index.vue";
 import FaTable from "@/components/tables/fa-table/index.vue";
+import { getSessionDialogWidth } from "./dialog";
 
 type MemorySearchForm = {
   title?: string;

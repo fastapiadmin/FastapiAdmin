@@ -46,6 +46,25 @@ class RoleService:
         self.auth = auth
         self.db = db
 
+    async def get_roles_for_approval(self, role_ids: list[int]) -> list[dict[str, Any]]:
+        """审批执行前核验角色是否仍有效。
+
+        这里只读取角色定义本身，不应用角色管理列表的数据范围：申请人不需要有
+        角色管理权限，数据范围也不应阻止其了解自己申请的角色是否仍启用。
+        """
+        if not role_ids:
+            return []
+        rows = await self.db.execute(
+            select(
+                RoleModel.id,
+                RoleModel.name,
+                RoleModel.code,
+                RoleModel.status,
+                RoleModel.is_deleted,
+            ).where(RoleModel.id.in_(role_ids), RoleModel.is_deleted.is_(False))
+        )
+        return [dict(item) for item in rows.mappings().all()]
+
     async def detail(self, id: int) -> RoleOutSchema:
         """获取角色详情
 

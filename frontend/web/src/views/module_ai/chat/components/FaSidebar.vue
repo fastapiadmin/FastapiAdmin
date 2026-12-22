@@ -6,7 +6,7 @@
       </div>
     </div>
 
-    <ElScrollbar class="sidebar-content" view-class="p-4">
+    <ElScrollbar class="sidebar-content" :view-class="isCollapsed ? 'p-2' : 'p-4'">
       <template v-if="!isCollapsed">
         <div class="new-session-section">
           <ElButton
@@ -140,9 +140,86 @@
           </div>
         </div>
       </template>
+
+      <template v-else>
+        <div class="collapsed-rail">
+          <ElTooltip content="新建任务" placement="right" :show-after="300">
+            <ElButton
+              v-hasPerm="['module_task:ai:chat:create']"
+              type="primary"
+              circle
+              class="collapsed-rail__new"
+              aria-label="新建任务"
+              @click="handleNewSession"
+            >
+              <FaSvgIcon icon="ri:add-line" />
+            </ElButton>
+          </ElTooltip>
+          <div class="collapsed-rail__panels">
+            <ElTooltip
+              v-for="item in CHAT_PANEL_ITEMS"
+              :key="item.key"
+              :content="item.label"
+              placement="right"
+              :show-after="300"
+            >
+              <button
+                type="button"
+                class="collapsed-rail__item"
+                :class="{ active: activePanel === item.key }"
+                :aria-label="item.label"
+                :aria-pressed="activePanel === item.key"
+                @click="handleOpenPanel(item.key)"
+              >
+                <FaSvgIcon :icon="item.icon" />
+              </button>
+            </ElTooltip>
+          </div>
+        </div>
+      </template>
     </ElScrollbar>
 
-    <div class="sidebar-footer">
+    <div class="sidebar-footer" :class="{ 'is-collapsed': isCollapsed }">
+      <ElPopover
+        v-if="isCollapsed"
+        v-model:visible="historyPopoverVisible"
+        trigger="click"
+        placement="right-end"
+        :width="260"
+        :persistent="false"
+      >
+        <template #reference>
+          <button
+            type="button"
+            class="sidebar-settings sidebar-history is-collapsed"
+            title="历史会话"
+            aria-label="历史会话"
+            :aria-expanded="historyPopoverVisible"
+          >
+            <FaSvgIcon icon="ri:history-line" />
+          </button>
+        </template>
+        <div class="collapsed-history">
+          <div class="collapsed-history__head">最近会话</div>
+          <div v-if="recentSessions.length" class="collapsed-history__list">
+            <button
+              v-for="session in recentSessions"
+              :key="session.id"
+              type="button"
+              class="collapsed-history__item"
+              :class="{ active: currentSessionId === session.id }"
+              :title="session.title || '未命名会话'"
+              @click="handleHistorySelect(session)"
+            >
+              <span class="collapsed-history__name">
+                {{ session.title || session.session_data?.session_name || "未命名会话" }}
+              </span>
+              <span v-if="isUnread(session)" class="collapsed-history__unread" />
+            </button>
+          </div>
+          <div v-else class="collapsed-history__empty">暂无会话历史</div>
+        </div>
+      </ElPopover>
       <button
         type="button"
         class="sidebar-settings"
@@ -198,6 +275,7 @@ const sessions = ref<ChatSession[]>([]);
 const searchQuery = ref("");
 const showSearch = ref(false);
 const searchInputRef = ref<InstanceType<typeof ElInput>>();
+const historyPopoverVisible = ref(false);
 
 const openSearch = async () => {
   showSearch.value = true;
@@ -219,6 +297,8 @@ const filteredSessions = computed<ChatSession[]>(() => {
     (session.title || "").toLowerCase().includes(query)
   );
 });
+
+const recentSessions = computed<ChatSession[]>(() => sessions.value.slice(0, 10));
 
 const handleSearch = () => {};
 
@@ -261,6 +341,11 @@ const markRead = (session: ChatSession) => {
 const handleSelectSession = (session: ChatSession) => {
   markRead(session);
   emit("select-session", session);
+};
+
+const handleHistorySelect = (session: ChatSession) => {
+  historyPopoverVisible.value = false;
+  handleSelectSession(session);
 };
 
 watch(
@@ -668,6 +753,146 @@ defineExpose({
         font-size: 18px;
       }
     }
+  }
+}
+
+/* 折叠态：保留完整功能入口的图标轨 */
+.sidebar .sidebar-content .collapsed-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+
+.sidebar .sidebar-content .collapsed-rail__new {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.sidebar .sidebar-content .collapsed-rail__new .fa-svg-icon {
+  font-size: 18px;
+}
+
+.sidebar .sidebar-content .collapsed-rail__panels {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+
+.sidebar .sidebar-content .collapsed-rail__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 18px;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--fa-radius-sm, 8px);
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease;
+
+  &:hover {
+    color: var(--el-color-primary);
+    background: var(--el-fill-color-light);
+  }
+
+  &.active {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.sidebar .sidebar-footer.is-collapsed {
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  padding: 8px 12px;
+}
+
+.sidebar .sidebar-footer .sidebar-history {
+  position: relative;
+}
+
+.collapsed-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .collapsed-history__head {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .collapsed-history__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  .collapsed-history__item {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 10px;
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--fa-radius-sm, 8px);
+
+    &:hover {
+      background: var(--el-fill-color-light);
+    }
+
+    &.active {
+      color: var(--el-color-primary);
+      background: var(--el-color-primary-light-9);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--el-color-primary);
+      outline-offset: -2px;
+    }
+  }
+
+  .collapsed-history__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .collapsed-history__unread {
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    background: var(--el-color-success);
+    border-radius: 50%;
+  }
+
+  .collapsed-history__empty {
+    padding: 18px 0;
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+    text-align: center;
   }
 }
 

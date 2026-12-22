@@ -96,3 +96,6 @@ tmp
 docker/secrets/*.pem
 docker/secrets/*.key
 docker/secrets/*.crt
+
+# 审批中心导出文件（运行时生成）
+backend/data/approval_exports/

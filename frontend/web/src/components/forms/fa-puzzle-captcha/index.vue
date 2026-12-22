@@ -3,7 +3,12 @@
   <div class="fa-puzzle" :class="{ 'is-passed': passed, 'is-loading': loading }">
     <Teleport to="body">
       <Transition name="puzzle-pop">
-        <div v-if="panelOpen" class="fa-puzzle__overlay" @click.self="closePanel">
+        <div
+          v-if="panelOpen"
+          class="fa-puzzle__overlay"
+          :style="{ zIndex: overlayZIndex }"
+          @click.self="closePanel"
+        >
           <div class="fa-puzzle__dialog" role="dialog" aria-modal="true">
             <button
               type="button"
@@ -59,6 +64,7 @@
 
 <script setup lang="ts">
 import { useElementSize } from "@vueuse/core";
+import { useZIndex } from "element-plus";
 
 defineOptions({ name: "FaPuzzleCaptcha" });
 
@@ -103,6 +109,9 @@ const { width: trackWidth } = useElementSize(trackRef);
 const progress = ref(0);
 const dragging = ref(false);
 const panelOpen = ref(false);
+const { nextZIndex } = useZIndex();
+// 弹窗内的拼图必须盖过当前 Element Plus 弹层（其 z-index 会随弹层数量递增）。
+const overlayZIndex = ref(3000);
 const startX = ref(0);
 const startProgress = ref(0);
 
@@ -144,6 +153,7 @@ function requestPanel(): void {
 
 function openPanel(): void {
   if (props.loading) return;
+  overlayZIndex.value = nextZIndex();
   panelOpen.value = true;
 }
 

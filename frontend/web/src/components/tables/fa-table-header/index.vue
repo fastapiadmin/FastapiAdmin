@@ -8,7 +8,7 @@
     <div class="flex items-center md:justify-end max-md:mt-3 max-sm:hidden!">
       <!-- 搜索区域显示/隐藏：搜索栏展开时高亮 -->
       <ElTooltip
-        v-if="showSearchBar != null"
+        v-if="showSearchBar != null && shouldShow('search')"
         placement="bottom"
         :content="showSearchBar ? t('table.toolbar.hideSearch') : t('table.toolbar.showSearch')"
       >

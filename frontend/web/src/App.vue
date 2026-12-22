@@ -19,6 +19,7 @@ import { useAppStore, useSettingsStore } from "./store";
 import { ComponentSize } from "./enums/settings/layout.enum";
 import { MOBILE_BREAKPOINT } from "./utils/constants/definitions";
 import { toggleTransition } from "./utils/ui";
+import { consumeSwitchAccountToast } from "./utils/account-switch";
 import { initializeTheme } from "./hooks/core/useTheme";
 import { useAppBootstrap } from "@/hooks/core/useAppBootstrap";
 import en from "element-plus/es/locale/lang/en";
@@ -123,6 +124,8 @@ onMounted(() => {
   }
 
   bootstrap();
+  const switchAccountToast = consumeSwitchAccountToast();
+  if (switchAccountToast) ElMessage.success(switchAccountToast);
 
   // 存储检测到异常并已清除数据 → 由路由守卫完成登出清理
   window.addEventListener("app:storage-invalidated", handleStorageInvalidated);
