@@ -439,6 +439,8 @@ def test_format_session_data() -> None:
     assert out["title"]=="T" and out["message_count"]==1 and out["messages"][0]["role"]=="user"
     out2=mod._format_session_data(session,with_messages=False)
     assert out2["message_count"]==1 and out2["messages"]==[]
+    out2_with_count=mod._format_session_data({**session,"run_count":2},with_messages=False)
+    assert out2_with_count["message_count"]==2 and out2_with_count["messages"]==[]
     out3=mod._format_session_data({"session_id":"x","session_data":"bad"})
     assert out3["title"]=="x" and out3["session_data"]=={}
 

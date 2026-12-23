@@ -348,6 +348,7 @@ function buildVersionRowActions(row: VersionTable): TableOperationAction[] {
       label: "变更状态",
       artType: "more",
       icon: "ri:swap-line",
+      tone: "warning",
       perm: "module_system:version:update",
       run: () => void handleChangeStatus(row),
     },

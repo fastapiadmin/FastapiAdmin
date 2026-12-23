@@ -81,6 +81,8 @@ main.ts 启动
 | `pnpm clean:dev`   | 执行 `scripts/clean-dev.ts`（清理演示等，使用前阅读脚本说明） |
 | `pnpm clean:cache` | 清理 Vite 等缓存                                              |
 
+仓库根目录的 `deploy.sh` 会执行 `pnpm run build:demo`，让公开演示生产站保留登录页的演示账号快选入口；正式业务部署若不需要该入口，请使用 `pnpm run build:prod`。
+
 ## 目录结构（src）
 
 ```

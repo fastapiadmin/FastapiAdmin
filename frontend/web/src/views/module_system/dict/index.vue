@@ -8,18 +8,11 @@
             <div class="dict-filter">
               <ElInput
                 v-model="searchForm.dict_name"
+                class="dict-filter__input"
                 size="small"
                 placeholder="字典名称"
                 clearable
                 aria-label="字典名称"
-                @keyup.enter="applyDictSearch"
-              />
-              <ElInput
-                v-model="searchForm.dict_type"
-                size="small"
-                placeholder="字典类型"
-                clearable
-                aria-label="字典类型"
                 @keyup.enter="applyDictSearch"
               />
               <div class="dict-filter-actions">
@@ -35,6 +28,7 @@
               size="small"
               @click="handleAdd"
             >
+              <FaSvgIcon class="mr-1" icon="ri:add-line" />
               新增
             </ElButton>
           </template>
@@ -46,28 +40,33 @@
             </ElButton>
           </div>
           <FaEmptyState v-else-if="!data.length" title="暂无字典类型" compact />
-          <div
-            v-for="row in data"
-            :key="row.id"
-            class="dict-type-row"
-            :class="{ 'is-active': row.id === currentDictTypeId }"
-            role="button"
-            tabindex="0"
-            :aria-current="row.id === currentDictTypeId ? 'true' : undefined"
-            @click="handleDictTypeRowClick(row)"
-            @keydown.enter.prevent="handleDictTypeRowClick(row)"
-            @keydown.space.prevent="handleDictTypeRowClick(row)"
-          >
-            <div class="min-w-0 flex-1">
-              <div class="dict-type-name">{{ row.dict_name }}</div>
-              <div class="dict-type-code">{{ row.dict_type }}</div>
+          <div v-else class="dict-type-list">
+            <div
+              v-for="row in data"
+              :key="row.id"
+              class="dict-type-row"
+              :class="{ 'is-active': row.id === currentDictTypeId }"
+              role="button"
+              tabindex="0"
+              :aria-current="row.id === currentDictTypeId ? 'true' : undefined"
+              @click="handleDictTypeRowClick(row)"
+              @keydown.enter.prevent="handleDictTypeRowClick(row)"
+              @keydown.space.prevent="handleDictTypeRowClick(row)"
+            >
+              <span class="dict-type-avatar" aria-hidden="true">
+                <FaSvgIcon icon="ri:price-tag-3-line" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="dict-type-name">{{ row.dict_name }}</div>
+                <div class="dict-type-code">{{ row.dict_type }}</div>
+              </div>
+              <span class="dict-type-more" @click.stop @keydown.stop>
+                <FaButtonMore
+                  :list="buildDictMoreItems(row)"
+                  @click="(entry: ButtonMoreItem) => runDictTypeAction(row, String(entry.key))"
+                />
+              </span>
             </div>
-            <span class="dict-type-more" @click.stop @keydown.stop>
-              <FaButtonMore
-                :list="buildDictMoreItems(row)"
-                @click="(entry: ButtonMoreItem) => runDictTypeAction(row, String(entry.key))"
-              />
-            </span>
           </div>
         </FaSidePanel>
       </template>
@@ -149,14 +148,12 @@ defineOptions({
 
 type DictTypeSearchForm = {
   dict_name?: string;
-  dict_type?: string;
 };
 
 const dictStore = useDictStore();
 
 const searchForm = ref<DictTypeSearchForm>({
   dict_name: undefined,
-  dict_type: undefined,
 });
 
 const createLoading = ref(false);
@@ -356,7 +353,6 @@ function handleDictTypeRowClick(row: DictTable) {
 async function applyDictSearch() {
   replaceSearchParams({
     dict_name: searchForm.value.dict_name,
-    dict_type: searchForm.value.dict_type,
   } as Record<string, unknown>);
   await getData();
 }
@@ -364,7 +360,6 @@ async function applyDictSearch() {
 function resetDictSearch() {
   searchForm.value = {
     dict_name: undefined,
-    dict_type: undefined,
   };
   void applyDictSearch();
 }
@@ -520,35 +515,83 @@ watch(data, (newData) => {
   min-height: 0;
 }
 
-/* 面板内筛选 */
+/* 面板内筛选：名称 + 紧凑操作区一行排开 */
 .dict-filter {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
+  align-items: center;
+}
+
+.dict-filter__input {
+  min-width: 0;
 }
 
 .dict-filter-actions {
   display: flex;
-  gap: 6px;
+  gap: 2px;
   justify-content: flex-end;
+  white-space: nowrap;
 }
 
 /* 字典类型列表（左栏） */
-.dict-type-row {
+.dict-type-list {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px;
+}
+
+.dict-type-row {
+  position: relative;
+  display: flex;
+  gap: 10px;
   align-items: center;
-  padding: 8px;
+  padding: 9px 6px 9px 8px;
   cursor: pointer;
-  border-radius: var(--fa-radius-sm, 8px);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
 }
 
 .dict-type-row:hover {
-  background: var(--el-fill-color-light);
+  background: var(--fa-surface-2);
+  border-color: var(--fa-border);
 }
 
 .dict-type-row.is-active {
-  background: var(--el-color-primary-light-9);
+  background: color-mix(in srgb, var(--el-color-primary) 7%, var(--fa-surface));
+  border-color: color-mix(in srgb, var(--el-color-primary) 18%, transparent);
+}
+
+.dict-type-row.is-active::before {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 0;
+  width: 3px;
+  content: "";
+  background: var(--el-color-primary);
+  border-radius: 999px;
+}
+
+.dict-type-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  border-radius: 9px;
+}
+
+.dict-type-row.is-active .dict-type-avatar {
+  color: var(--el-color-white);
+  background: var(--el-color-primary);
 }
 
 .dict-type-more {
@@ -565,6 +608,7 @@ watch(data, (newData) => {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 13px;
+  font-weight: 600;
   color: var(--el-text-color-primary);
   white-space: nowrap;
 }
@@ -574,7 +618,7 @@ watch(data, (newData) => {
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--el-text-color-secondary);
   white-space: nowrap;
 }

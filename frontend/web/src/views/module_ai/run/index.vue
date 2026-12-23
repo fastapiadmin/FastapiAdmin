@@ -58,7 +58,9 @@
         />
       </template>
       <template #actions="{ row }">
-        <ElButton link type="primary" size="small" @click="openDetail(row)">查看轨迹</ElButton>
+        <ElTooltip content="查看轨迹" placement="top">
+          <FaButtonTable type="view" aria-label="查看轨迹" @click="openDetail(row)" />
+        </ElTooltip>
       </template>
     </FaTable>
 
@@ -274,7 +276,7 @@ const columns: ColumnOption[] = [
   {
     prop: "actions",
     label: "操作",
-    width: 120,
+    width: 84,
     useSlot: true,
     slotName: "actions",
     fixed: "right",

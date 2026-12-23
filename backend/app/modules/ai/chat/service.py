@@ -221,7 +221,15 @@ def _format_session_data(session: TeamSession | dict[str, Any], with_messages: b
         "title": session_name or str(session_dict.get("session_id", ""))[:8] or "未命名会话",
         "created_time": _unix_to_datetime(session_dict.get("created_at")),
         "updated_time": _unix_to_datetime(session_dict.get("updated_at")),
-        "message_count": len(messages) if with_messages else len(runs),
+        "message_count": (
+            len(messages)
+            if with_messages
+            else (
+                int(session_dict["run_count"])
+                if isinstance(session_dict.get("run_count"), int)
+                else len(runs)
+            )
+        ),
         "messages": messages,
         "metrics": _aggregate_run_metrics(runs),
         "agent_code": session_data.get("agent_code"),

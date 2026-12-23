@@ -472,6 +472,31 @@ export const createErrorHandler = (
 
 // --- 操作列渲染（表格单元格内按钮 + 溢出「更多」） ---
 
+export const TABLE_OPERATION_COLUMN_CLASS = "fa-table__operation-column";
+
+/** 识别操作列：兼容 prop=operation 与中文表头“操作”。 */
+export function isOperationColumn(col: Pick<ColumnOption, "prop" | "label">): boolean {
+  return col.prop === "operation" || col.label === "操作";
+}
+
+/**
+ * 操作列统一居中：无论操作按钮数量多少，表头与按钮组都在操作列内水平居中。
+ * 交由 FaTable 统一归一化，页面无需各自声明 align。
+ */
+export function normalizeTableOperationColumn<T extends ColumnOption>(
+  column: T
+): T & { align: "center"; headerAlign: "center"; className: string } {
+  const className = String(column.className ?? "");
+  return {
+    ...column,
+    align: "center",
+    headerAlign: "center",
+    className: className.includes(TABLE_OPERATION_COLUMN_CLASS)
+      ? className
+      : [className, TABLE_OPERATION_COLUMN_CLASS].filter(Boolean).join(" "),
+  };
+}
+
 export const DEFAULT_MAX_INLINE_TABLE_OPERATIONS = 3;
 
 export type OperationTone = "primary" | "success" | "warning" | "danger" | "info" | "secondary";
@@ -508,7 +533,7 @@ function iconForOperation(a: TableOperationAction): string {
 
 // 操作语义色：全系统表格统一，页面不再单独传 iconColor 覆盖
 const ART_TYPE_ICON_COLORS: Record<TableOperationAction["artType"], string> = {
-  add: "var(--el-color-primary)",
+  add: "var(--el-color-success)",
   edit: "var(--el-color-primary)",
   delete: "var(--el-color-danger)",
   view: "var(--el-color-info)",
@@ -564,6 +589,7 @@ export function renderTableOperationCell(
             type: a.artType,
             icon: iconForOperation(a),
             iconColor: iconColorForOperation(a),
+            ariaLabel: a.label,
             onClick: a.run,
           }),
         ]

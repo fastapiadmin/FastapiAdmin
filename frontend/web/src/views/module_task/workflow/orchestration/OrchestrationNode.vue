@@ -47,6 +47,9 @@
     <div v-else-if="kind === 'handler' && summary" class="onode__detail">
       {{ summary }}
     </div>
+    <div v-else-if="kind === 'approval' && data.description" class="onode__detail">
+      {{ data.description }}
+    </div>
 
     <div v-if="data.durationMs != null" class="onode__foot">
       <span>{{ t("workflowWorkbench.duration", { ms: data.durationMs }) }}</span>
@@ -163,6 +166,10 @@ const conditionText = computed(() => {
   border-top: 3px solid var(--el-color-warning);
 }
 
+.onode.is-approval {
+  border-top: 3px solid var(--el-color-warning);
+}
+
 .onode.is-end {
   border-top: 3px solid var(--el-text-color-placeholder);
 }
@@ -207,7 +214,8 @@ const conditionText = computed(() => {
   background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
 }
 
-.onode.is-condition .onode__icon {
+.onode.is-condition .onode__icon,
+.onode.is-approval .onode__icon {
   color: var(--el-color-warning);
   background: color-mix(in srgb, var(--el-color-warning) 10%, transparent);
 }

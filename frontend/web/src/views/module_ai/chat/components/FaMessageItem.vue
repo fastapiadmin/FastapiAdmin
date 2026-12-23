@@ -251,8 +251,8 @@ const formatFileSize = (bytes: number): string => {
       .message-time {
         padding: 0 2px;
         font-size: 12px;
-        line-height: 24px;
         font-variant-numeric: tabular-nums;
+        line-height: 24px;
         color: inherit;
         white-space: nowrap;
       }
@@ -265,6 +265,7 @@ const formatFileSize = (bytes: number): string => {
         .feedback-button {
           height: 24px;
           padding: 0 6px;
+          margin-left: 0;
           font-size: 14px;
           color: var(--el-text-color-secondary);
 

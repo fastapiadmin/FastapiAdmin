@@ -84,7 +84,9 @@
       </template>
 
       <template #default="{ item }">
-        <p class="orch-card__desc">{{ item.description || "没有填写说明" }}</p>
+        <p class="orch-card__desc" :title="item.description || '没有填写说明'">
+          {{ item.description || "没有填写说明" }}
+        </p>
         <div class="orch-card__preview">
           <template v-if="item.graph">
             <span class="orch-preview__dot is-start" />
@@ -133,7 +135,8 @@
       <OrchestrationRunHistoryDialog
         v-model="runHistoryVisible"
         :orchestration-id="runHistoryCard?.id ?? null"
-        :orchestration-name="runHistoryCard?.name" />
+        :orchestration-name="runHistoryCard?.name"
+      />
     </template>
   </FaTablePage>
 </template>
@@ -380,14 +383,13 @@ onMounted(() => {
 }
 
 .orch-card__desc {
-  display: -webkit-box;
   margin: 0 0 8px;
   overflow: hidden;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--el-text-color-secondary);
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
 }
 
 .orch-card__preview {

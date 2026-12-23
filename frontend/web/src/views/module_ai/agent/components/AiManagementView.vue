@@ -109,7 +109,81 @@
           :show-submit="false"
           scrollbar
           max-height="70vh"
-        />
+        >
+          <template #tool_keys>
+            <ElSelect
+              v-model="formData.tool_keys"
+              class="w-full"
+              multiple
+              filterable
+              collapse-tags
+              collapse-tags-tooltip
+              :max-collapse-tags="2"
+              placeholder="不选则无工具"
+            >
+              <ElOption
+                v-for="tool in options.tools"
+                :key="tool.name"
+                :label="tool.name"
+                :value="tool.name"
+              >
+                <div class="ai-tool-option">
+                  <span class="ai-tool-option__name">{{ tool.name }}</span>
+                  <span class="ai-tool-option__desc">{{ tool.description }}</span>
+                </div>
+              </ElOption>
+            </ElSelect>
+          </template>
+          <template #steps>
+            <div class="workflow-steps">
+              <div v-if="!formData.steps?.length" class="workflow-steps__empty">
+                <FaSvgIcon icon="ri:flow-chart" />
+                <span>还没有步骤，添加一个执行团队开始编排</span>
+              </div>
+              <div v-for="(step, index) in formData.steps" :key="index" class="workflow-steps__row">
+                <span class="workflow-steps__index">{{ Number(index) + 1 }}</span>
+                <ElSelect
+                  v-model="step.team_code"
+                  class="workflow-steps__team"
+                  filterable
+                  placeholder="选择执行团队"
+                >
+                  <ElOption
+                    v-for="team in options.teams"
+                    :key="team.code"
+                    :label="team.name"
+                    :value="team.code"
+                  >
+                    <span class="workflow-steps__team-option">
+                      <span>{{ team.name }}</span>
+                      <span class="workflow-steps__team-code">{{ team.code }}</span>
+                    </span>
+                  </ElOption>
+                </ElSelect>
+                <ElInput
+                  v-model="step.message"
+                  class="workflow-steps__message"
+                  maxlength="2000"
+                  clearable
+                  placeholder="该步骤的执行说明（可选）"
+                />
+                <FaIconButton
+                  icon="ri:delete-bin-line"
+                  :aria-label="`删除第 ${Number(index) + 1} 个步骤`"
+                  class="workflow-steps__remove"
+                  @click="removeWorkflowStep(Number(index))"
+                />
+              </div>
+              <div class="workflow-steps__footer">
+                <ElButton type="primary" plain size="small" @click="addWorkflowStep">
+                  <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
+                  <span>添加步骤</span>
+                </ElButton>
+                <span class="workflow-steps__hint">步骤按从上到下顺序执行，每步需选择执行团队</span>
+              </div>
+            </div>
+          </template>
+        </FaForm>
       </FaDialog>
 
       <FaDialog
@@ -212,6 +286,11 @@ import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue"
 import type FaForm from "@/components/forms/fa-form/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import {
+  cloneWorkflowSteps,
+  getWorkflowStepsError,
+  normalizeWorkflowSteps,
+} from "../workflow-steps";
+import {
   formatDateTime,
   renderTableOperationCell,
   resolveStatusColumns,
@@ -269,6 +348,7 @@ const options = reactive({
   skills: [] as any[],
   tools: [] as AiToolOption[],
   mcp: [] as AiMcpServer[],
+  teams: [] as any[],
 });
 const runDialog = reactive<{
   visible: boolean;
@@ -489,6 +569,15 @@ const formItems = computed<FormItem[]>(() => {
       span: 24,
       props: { type: "textarea", rows: 6, maxlength: 20000 },
     });
+  } else if (props.mode === "workflow") {
+    return [
+      ...base.filter((item) => item.key !== "dept_id"),
+      {
+        label: "执行步骤",
+        key: "steps",
+        span: 24,
+      },
+    ];
   } else {
     base.push(
       {
@@ -701,6 +790,8 @@ function initialForm(): Record<string, any> {
     };
   if (props.mode === "skill")
     return { name: "", code: "", description: "", instructions: "", status: 0 };
+  if (props.mode === "workflow")
+    return { name: "", code: "", description: "", steps: [], status: 0 };
   return {
     name: "",
     code: "",
@@ -722,11 +813,23 @@ function openCreate() {
   dialog.visible = true;
 }
 
+function addWorkflowStep() {
+  if (!Array.isArray(formData.value.steps)) formData.value.steps = [];
+  formData.value.steps.push({ team_code: "", message: "" });
+}
+
+function removeWorkflowStep(index: number) {
+  if (Array.isArray(formData.value.steps)) formData.value.steps.splice(index, 1);
+}
+
 function openEdit(row: any) {
   formData.value = { ...initialForm(), ...row };
   if (props.mode === "mcp") {
     formData.value.allowed_tools_text = (row.allowed_tools || []).join(", ");
     formData.value.confirm_tools_text = (row.confirm_tools || []).join(", ");
+  }
+  if (props.mode === "workflow") {
+    formData.value.steps = cloneWorkflowSteps(row.steps);
   }
   dialog.type = "update";
   dialog.title = `编辑${pageLabel.value}`;
@@ -764,6 +867,7 @@ function pickPayload(source: Record<string, any>): Record<string, any> {
       "status",
     ],
     skill: ["name", "code", "description", "instructions", "status"],
+    workflow: ["name", "code", "description", "status"],
     mcp: [
       "name",
       "code",
@@ -791,14 +895,13 @@ async function submit() {
   try {
     const payload: any = pickPayload(formData.value);
     if (props.mode === "workflow") {
-      try {
-        payload.steps = JSON.parse(String(payload.steps_text || "[]"));
-        if (!Array.isArray(payload.steps) || !payload.steps.length) throw new Error("empty");
-      } catch {
-        ElMessage.error("Workflow 步骤必须是 JSON 数组");
+      const steps = normalizeWorkflowSteps(formData.value.steps || []);
+      const stepsError = getWorkflowStepsError(steps);
+      if (stepsError) {
+        ElMessage.error(stepsError);
         return;
       }
-      delete payload.steps_text;
+      payload.steps = steps;
     }
     if (props.mode === "mcp") {
       payload.allowed_tools = String(payload.allowed_tools_text || "")
@@ -974,6 +1077,13 @@ async function loadOptions() {
       options.depts = res.data.data || [];
     }),
   ];
+  if (props.mode === "workflow") {
+    jobs.push(
+      ManagementAPI.listTeams({ page_no: 1, page_size: 100 }).then((res) => {
+        options.teams = res.data.data?.items || [];
+      })
+    );
+  }
   if (props.mode === "agent" || props.mode === "team") {
     jobs.push(
       ManagementAPI.listAgents({ page_no: 1, page_size: 100 }).then((res) => {
@@ -1034,5 +1144,117 @@ onMounted(async () => {
 
 .ai-stats-days {
   width: 120px;
+}
+
+.ai-tool-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(320px, 72vw);
+  padding: 2px 0;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.ai-tool-option__name {
+  font-family: var(--fa-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.ai-tool-option__desc {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+  overflow-wrap: anywhere;
+}
+
+.workflow-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.workflow-steps__empty {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 16px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-lighter);
+  border: 1px dashed var(--el-border-color);
+  border-radius: 8px;
+}
+
+.workflow-steps__row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 0.85fr) minmax(0, 1.4fr) 32px;
+  gap: 8px;
+  align-items: center;
+}
+
+.workflow-steps__row > * {
+  min-width: 0;
+}
+
+.workflow-steps__index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  border-radius: 50%;
+}
+
+.workflow-steps__remove {
+  justify-self: center;
+}
+
+.workflow-steps__team-option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.workflow-steps__team-code {
+  font-family: var(--fa-font-mono);
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.workflow-steps__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.workflow-steps__hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+@media (width <= 768px) {
+  .workflow-steps__row {
+    grid-template-columns: 24px minmax(0, 1fr) 32px;
+  }
+
+  .workflow-steps__message {
+    grid-row: 2;
+    grid-column: 2 / 4;
+  }
+
+  .workflow-steps__remove {
+    grid-row: 1;
+    grid-column: 3;
+  }
 }
 </style>

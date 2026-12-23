@@ -196,6 +196,7 @@ const nodeTypes = markRaw({
   start: OrchestrationNode,
   handler: OrchestrationNode,
   condition: OrchestrationNode,
+  approval: OrchestrationNode,
   end: OrchestrationNode,
 }) as unknown as NodeTypesObject;
 
@@ -209,7 +210,7 @@ function minimapNodeColor(node: { type?: string; data?: { status?: string } }) {
   if (node.data?.status === "success") return "var(--el-color-success)";
   if (node.data?.status === "failed") return "var(--el-color-danger)";
   if (node.data?.status === "running") return "var(--el-color-primary)";
-  if (node.type === "condition") return "var(--el-color-warning)";
+  if (node.type === "condition" || node.type === "approval") return "var(--el-color-warning)";
   if (node.type === "start" || node.type === "handler") return "var(--el-color-success)";
   return "var(--el-color-primary)";
 }

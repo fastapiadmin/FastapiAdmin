@@ -7,39 +7,27 @@
       layout="refresh,size,fullscreen,columns"
       @refresh="refresh"
     >
-      <template #subheader>
-        <header class="approval-page__intro">
-          <div class="approval-page__intro-main">
-            <span class="approval-page__intro-icon" aria-hidden="true">
-              <FaSvgIcon icon="ri:shield-check-line" />
-            </span>
-            <div class="approval-page__intro-text">
-              <h1 class="approval-page__title">{{ t("approvalCenter.title") }}</h1>
-              <p class="approval-page__subtitle">{{ t("approvalCenter.subtitle") }}</p>
-            </div>
+      <template #header-left>
+        <div class="approval-toolbar">
+          <div class="approval-tabs" role="tablist" :aria-label="t('approvalCenter.tabsLabel')">
+            <button
+              v-for="tab in tabs"
+              :key="tab.name"
+              type="button"
+              role="tab"
+              class="approval-tabs__item"
+              :class="{ 'approval-tabs__item--active': activeTab === tab.name }"
+              :aria-selected="activeTab === tab.name"
+              @click="activeTab = tab.name"
+            >
+              {{ tab.label }}
+              <span v-if="tab.count" class="approval-tabs__count">{{ tab.count }}</span>
+            </button>
           </div>
           <ElButton type="primary" @click="openCreate">
-            <FaSvgIcon icon="ri:add-line" class="approval-page__button-icon" />
+            <ElIcon><FaSvgIcon icon="ri:add-line" /></ElIcon>
             {{ t("approvalCenter.create") }}
           </ElButton>
-        </header>
-      </template>
-
-      <template #header-left>
-        <div class="approval-tabs" role="tablist" :aria-label="t('approvalCenter.tabsLabel')">
-          <button
-            v-for="tab in tabs"
-            :key="tab.name"
-            type="button"
-            role="tab"
-            class="approval-tabs__item"
-            :class="{ 'approval-tabs__item--active': activeTab === tab.name }"
-            :aria-selected="activeTab === tab.name"
-            @click="activeTab = tab.name"
-          >
-            {{ tab.label }}
-            <span v-if="tab.count" class="approval-tabs__count">{{ tab.count }}</span>
-          </button>
         </div>
       </template>
 
@@ -342,7 +330,7 @@
 import { computed, h, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElButton, ElMessage, ElMessageBox } from "element-plus";
-import { formatDateTime, type TableOperationAction } from "@utils";
+import { formatDateTime, renderTableOperationCell, type TableOperationAction } from "@utils";
 import type { TableError } from "@utils/table";
 import type { ColumnOption } from "@/types/component";
 import FaStatusTag from "@/components/display/fa-status-tag/index.vue";
@@ -503,6 +491,7 @@ function buildRowActions(row: ApprovalRecord): TableOperationAction[] {
       key: "cancel",
       label: t("approvalCenter.actions.cancel"),
       artType: "edit",
+      icon: "ri:close-circle-line",
       tone: "warning",
       run: () => {
         void handleCancel(row);
@@ -593,28 +582,9 @@ function renderTimeCell(row: ApprovalRecord) {
 }
 
 function renderRowActions(row: ApprovalRecord) {
-  return h(
-    "div",
-    {
-      class: "approval-row-actions",
-      onClick: (event: MouseEvent) => event.stopPropagation(),
-    },
-    buildRowActions(row).map((action) =>
-      h(
-        ElButton,
-        {
-          key: action.key,
-          link: true,
-          size: "small",
-          type: actionButtonType(action),
-          disabled: action.disabled,
-          class: "approval-row-actions__button",
-          onClick: action.run,
-        },
-        () => action.label
-      )
-    )
-  );
+  return renderTableOperationCell(buildRowActions(row), {
+    wrapperClass: "approval-row-actions",
+  });
 }
 
 function buildColumns(): ColumnOption<ApprovalRecord>[] {
@@ -1028,56 +998,11 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
-.approval-page__intro {
+.approval-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--fa-space-4);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--fa-space-1) 2px var(--fa-space-4);
-}
-
-.approval-page__intro-main {
-  display: flex;
   gap: var(--fa-space-3);
   align-items: center;
-  min-width: 0;
-}
-
-.approval-page__intro-icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  font-size: 20px;
-  color: var(--el-color-primary);
-  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
-  border-radius: var(--fa-radius-sm);
-}
-
-.approval-page__intro-text {
-  min-width: 0;
-}
-
-.approval-page__title {
-  margin: 0;
-  font-size: var(--fa-font-lg);
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--el-text-color-primary);
-}
-
-.approval-page__subtitle {
-  margin: 4px 0 0;
-  font-size: var(--fa-font-xs);
-  line-height: 1.55;
-  color: var(--el-text-color-secondary);
-}
-
-.approval-page__button-icon {
-  margin-right: 4px;
 }
 
 .approval-tabs {
@@ -1543,11 +1468,6 @@ onMounted(() => {
 }
 
 @media (width <= 640px) {
-  .approval-page__intro {
-    align-items: flex-start;
-    padding-bottom: var(--fa-space-3);
-  }
-
   .approval-detail__facts {
     grid-template-columns: 1fr;
     gap: var(--fa-space-2);
@@ -1641,10 +1561,6 @@ onMounted(() => {
   gap: 2px;
   align-items: center;
   justify-content: center;
-}
-
-.approval-row-actions__button {
-  margin-left: 0;
 }
 
 .approval-time {

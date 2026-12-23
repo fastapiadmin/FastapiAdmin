@@ -169,7 +169,42 @@ class ChatSessionCRUD:
         else:
             rows, total = list(result or []), len(result or [])
 
+        # get_sessions(include_runs=False) 不加载 runs，列表行里的 runs 为 None。
+        # 用一次聚合查询补上会话的轮次数量，避免详情数据全量反序列化。
+        if rows:
+            counts = await self._get_run_counts(
+                [str(row.get("session_id")) for row in rows if row.get("session_id")]
+            )
+            for row in rows:
+                row["run_count"] = counts.get(str(row.get("session_id")), 0)
+
         return rows, total
+
+    async def _get_run_counts(self, session_ids: list[str]) -> dict[str, int]:
+        """按会话聚合 agno_runs 数量，供会话列表展示消息轮次。"""
+        if not session_ids:
+            return {}
+        factory = getattr(self.db, "async_session_factory", None)
+        table_name = getattr(self.db, "runs_table_name", None)
+        if factory is None or not table_name:
+            return {}
+
+        try:
+            from sqlalchemy import text
+
+            params = {f"sid_{i}": sid for i, sid in enumerate(session_ids)}
+            placeholders = ", ".join(f":{key}" for key in params)
+            stmt = text(
+                f"SELECT session_id, COUNT(*) FROM {table_name} "
+                f"WHERE session_id IN ({placeholders}) GROUP BY session_id"
+            )
+            async with factory() as session:
+                result = await session.execute(stmt, params)
+                return {str(row[0]): int(row[1]) for row in result.all()}
+        except Exception as e:
+            # 数量仅是列表的辅助信息，统计失败不应影响会话列表本身。
+            logger.warning(f"获取会话消息数量失败: {e}")
+            return {}
 
     async def create(self, data: ChatSessionCreateSchema) -> TeamSession:
         """创建会话（Team 在运行时自动创建并管理 session）"""

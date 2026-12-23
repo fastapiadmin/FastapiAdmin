@@ -5,16 +5,22 @@
     </ElButton>
 
     <FaDrawer v-model="visible" :inline="embedded" title="AI 运维值班" size="min(620px, 94vw)">
-      <div v-if="loading" class="ops-digest__state">正在采集指标并分析…</div>
-      <div v-else-if="error" class="ops-digest__state">
-        <ElAlert
-          title="运维摘要生成失败"
-          :description="error"
-          type="error"
-          :closable="false"
-          show-icon
-        />
-        <ElButton type="primary" @click="run">重试</ElButton>
+      <div v-if="loading" class="ops-digest__state" role="status">
+        <FaSvgIcon class="ops-digest__state-icon is-loading" icon="ri:loader-4-line" />
+        <div class="ops-digest__state-copy">
+          <strong>正在采集指标并分析…</strong>
+          <span>稍等片刻，结果会直接显示在这里。</span>
+        </div>
+      </div>
+      <div v-else-if="error" class="ops-digest__state is-error" role="alert">
+        <FaSvgIcon class="ops-digest__state-icon" icon="ri:error-warning-line" />
+        <div class="ops-digest__state-copy">
+          <strong>运维摘要生成失败</strong>
+          <span>{{ error }}</span>
+        </div>
+        <div class="ops-digest__state-action">
+          <ElButton type="primary" plain @click="run">重试</ElButton>
+        </div>
       </div>
       <template v-else-if="digest">
         <div class="ops-digest__head">
@@ -81,7 +87,7 @@
       <template #footer>
         <div class="ops-digest__footer">
           <ElText type="info" size="small">由 Agno Workflow 生成，不会自动执行任何操作</ElText>
-          <ElButton :loading="loading" @click="run">重新分析</ElButton>
+          <ElButton v-if="!error" :loading="loading" @click="run">重新分析</ElButton>
         </div>
       </template>
     </FaDrawer>
@@ -180,11 +186,67 @@ async function confirmFollowup() {
 
 .ops-digest__state {
   display: flex;
-  flex-direction: column;
   gap: 12px;
-  align-items: center;
-  justify-content: center;
-  min-height: 200px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  margin-top: 4px;
+  color: var(--fa-text-2);
+  background: var(--fa-surface-2);
+  border-radius: 10px;
+}
+
+.ops-digest__state.is-error {
+  background: color-mix(in srgb, var(--el-color-danger) 7%, var(--fa-surface));
+  border: 1px solid color-mix(in srgb, var(--el-color-danger) 18%, transparent);
+}
+
+.ops-digest__state-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
+  color: var(--el-color-danger);
+  background: color-mix(in srgb, var(--el-color-danger) 10%, transparent);
+  border-radius: 8px;
+}
+
+.ops-digest__state-icon.is-loading {
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  animation: ops-digest-spin 1.2s linear infinite;
+}
+
+.ops-digest__state-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.ops-digest__state-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fa-text-1);
+}
+
+.ops-digest__state-copy span {
+  overflow-wrap: anywhere;
+}
+
+.ops-digest__state-action {
+  flex: none;
+  align-self: center;
+}
+
+@keyframes ops-digest-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .ops-digest__head {

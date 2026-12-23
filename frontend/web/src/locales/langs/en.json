@@ -1058,8 +1058,6 @@
     "read": "Read"
   },
   "approvalCenter": {
-    "title": "Approval center",
-    "subtitle": "Handle pending requests and follow every approval step",
     "tabsLabel": "Request categories",
     "create": "New request",
     "createDialogTitle": "New approval request",
