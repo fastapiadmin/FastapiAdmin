@@ -67,7 +67,7 @@
       </div>
 
       <div class="time-container flex-cc w-screen h-screen">
-        <div class="hour-container mr-5 md:mr-20 w-2/5 h-2/5 md:h-4/5">
+        <div class="hour-container flex-cc mr-5 md:mr-20 w-2/5 h-2/5 md:h-4/5">
           <span>{{ hour }}</span>
           <span v-show="showClock" class="meridiem absolute left-5 top-5 text-md xl:text-xl">
             {{ meridiem }}
