@@ -27,17 +27,16 @@
           <span>{{ currentUser.dept_name }}</span>
           <small>{{ currentUser.description }} · 上次登录 {{ currentUser.last_login }}</small>
         </div>
-      </div>
-
-      <div class="home-banner__actions">
-        <button type="button" class="home-banner__action is-primary" @click="openOfficial">
-          进入官网
-          <FaSvgIcon icon="ri:external-link-line" />
-        </button>
-        <button type="button" class="home-banner__action is-ghost" @click="openMiniProgram">
-          访问小程序
-          <FaSvgIcon icon="ri:smartphone-line" />
-        </button>
+        <div class="home-banner__actions">
+          <button type="button" class="home-banner__action is-primary" @click="openOfficial">
+            进入官网
+            <FaSvgIcon icon="ri:external-link-line" />
+          </button>
+          <button type="button" class="home-banner__action is-ghost" @click="openMiniProgram">
+            访问小程序
+            <FaSvgIcon icon="ri:smartphone-line" />
+          </button>
+        </div>
       </div>
     </div>
   </section>
@@ -192,6 +191,11 @@ function openMiniProgram() {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+
+.home-banner__eyebrow,
+.home-banner__title,
+.home-banner__subtitle {
   max-width: 620px;
 }
 
@@ -284,9 +288,10 @@ function openMiniProgram() {
 
 .home-banner__actions {
   display: flex;
+  flex-shrink: 0;
   gap: 8px;
   align-items: center;
-  margin-top: 4px;
+  margin-left: auto;
 }
 
 .home-banner__action {
@@ -466,12 +471,12 @@ html.dark .home-banner__meteor {
 }
 
 .miniprogram-dialog__qr {
+  box-sizing: content-box;
   width: 220px;
   height: 220px;
   padding: 10px;
   background: #fff;
   border-radius: 16px;
-  box-sizing: content-box;
 }
 
 .miniprogram-dialog__title {

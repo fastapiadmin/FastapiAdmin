@@ -257,6 +257,15 @@ const handleDeleteEvent = () => {
   padding: 4px 8px;
 }
 
+:deep(.el-calendar__header .el-button-group) {
+  display: inline-flex;
+  gap: 8px;
+}
+
+:deep(.el-calendar__header .el-button-group > .el-button) {
+  margin: 0;
+}
+
 :deep(.el-calendar__body) {
   padding: 2px 0 4px;
 }
