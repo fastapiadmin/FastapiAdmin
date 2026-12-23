@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import pytest
 
 from app.core.exceptions import CustomException
@@ -54,7 +52,6 @@ async def test_list_page_tuple_and_title() -> None:
 
 
 async def test_create_rename_delete() -> None:
-    from agno.team.team import TeamSession
     class DB:
         def __init__(self): self.renamed = []; self.deleted = []
         async def upsert_session(self, session): return session
@@ -98,3 +95,31 @@ async def test_get_existing_ids_batches_and_scopes_to_user() -> None:
     assert all(1 <= len(call[1]) <= 100 for call in db.calls)
     assert all(call[0] == "u" and call[2] is False and call[4] is False for call in db.calls)
     assert all(call[3] is ChatSessionCRUD.SESSION_TYPE for call in db.calls)
+
+
+async def test_get_run_counts_groups_sessions() -> None:
+    class Result:
+        def all(self): return [("s1", 2), ("s2", 3)]
+
+    class Session:
+        async def execute(self, stmt, params):
+            assert "GROUP BY session_id" in str(stmt)
+            assert set(params.values()) == {"s1", "s2"}
+            return Result()
+
+    class Context:
+        async def __aenter__(self): return Session()
+        async def __aexit__(self, *args): return None
+
+    class Factory:
+        def __call__(self): return Context()
+
+    class DB:
+        runs_table_name = "agno_runs"
+        async_session_factory = Factory()
+
+        async def get_sessions(self, **kw):
+            return [{"session_id": "s1"}, {"session_id": "s2"}], 2
+
+    rows, _ = await _crud(DB()).list_page(1, 10)
+    assert [row["run_count"] for row in rows] == [2, 3]

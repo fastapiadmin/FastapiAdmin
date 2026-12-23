@@ -265,6 +265,7 @@ function buildRoleRowActions(
       label: "分配权限",
       artType: "view",
       icon: "ri:shield-keyhole-line",
+      tone: "warning",
       perm: "module_system:role:permission",
       disabled: isSys,
       run: () => {

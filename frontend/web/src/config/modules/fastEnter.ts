@@ -20,13 +20,13 @@ const fastEnterConfig: FastEnterConfig = {
       routeName: "User",
     },
     {
-      name: "角色管理",
-      description: "角色权限配置与分配",
-      icon: "ri:shield-user-line",
+      name: "消息中心",
+      description: "站内通知与审批消息",
+      icon: "ri:notification-3-line",
       iconColor: "#FF6B35",
       enabled: true,
       order: 2,
-      routeName: "Role",
+      routeName: "MessageCenter",
     },
     {
       name: "定价",

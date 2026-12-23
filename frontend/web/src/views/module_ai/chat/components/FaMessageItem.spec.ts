@@ -1,5 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { formatToDateTime } from "@utils";
 import MessageItem from "./FaMessageItem.vue";
 
@@ -69,5 +71,14 @@ describe("FaMessageItem message footer", () => {
 
     await footer.get('button[aria-label="回答有帮助"]').trigger("click");
     expect(wrapper.emitted("feedback")?.[0]).toEqual(["up"]);
+  });
+
+  it("反馈按钮不受 Element Plus 相邻按钮的默认外边距影响，与复制按钮等距", () => {
+    const sfc = readFileSync(
+      resolve(process.cwd(), "src/views/module_ai/chat/components/FaMessageItem.vue"),
+      "utf-8"
+    );
+
+    expect(sfc).toMatch(/\.feedback-button\s*\{[^}]*margin-left:\s*0;/s);
   });
 });

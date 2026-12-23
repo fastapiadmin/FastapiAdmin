@@ -1058,8 +1058,6 @@
     "read": "已读"
   },
   "approvalCenter": {
-    "title": "审批中心",
-    "subtitle": "集中处理待办申请，追踪每一步审批进度",
     "tabsLabel": "申请分类",
     "create": "发起申请",
     "createDialogTitle": "发起审批",

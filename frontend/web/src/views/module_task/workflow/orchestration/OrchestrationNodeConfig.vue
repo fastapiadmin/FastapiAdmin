@@ -35,6 +35,14 @@
           <ElInput v-model="nodeModel.data.label" :maxlength="64" />
         </ElFormItem>
 
+        <div v-if="configHint" class="orch-node-hint" :class="`is-${configHint.tone}`" role="note">
+          <FaSvgIcon class="orch-node-hint__icon" icon="ri:information-line" />
+          <div class="orch-node-hint__body">
+            <strong>{{ configHint.title }}</strong>
+            <p>{{ configHint.description }}</p>
+          </div>
+        </div>
+
         <template v-if="nodeModel.data.kind === 'handler'">
           <ElFormItem label="内置任务">
             <div class="orch-handler-card">
@@ -97,13 +105,6 @@
         </template>
 
         <template v-else-if="nodeModel.data.kind === 'condition'">
-          <ElAlert
-            type="info"
-            :closable="false"
-            show-icon
-            title="从上一个任务的输出里取值"
-            description="例如上一个任务返回 { status: 200 }，字段填 status，比较值填 200。条件节点有「是/否」两个出口。"
-          />
           <ElFormItem label="判断字段" required>
             <ElInput
               :model-value="condition?.field || ''"
@@ -135,13 +136,6 @@
         </template>
 
         <template v-else-if="nodeModel.data.kind === 'approval'">
-          <ElAlert
-            type="warning"
-            :closable="false"
-            show-icon
-            title="人工审批"
-            description="运行到该节点时 DBOS workflow 会暂停，审批人提交通过后才继续；超时或拒绝会使本次运行失败。"
-          />
           <ElFormItem label="审批超时（秒）">
             <ElInputNumber
               :model-value="Number(nodeModel.data.params?.timeout_seconds ?? 3600)"
@@ -149,7 +143,9 @@
               :max="86400"
               :controls="false"
               class="w-full"
-              @update:model-value="(value: number | undefined) => setParam('timeout_seconds', value ?? 3600)"
+              @update:model-value="
+                (value: number | undefined) => setParam('timeout_seconds', value ?? 3600)
+              "
             />
           </ElFormItem>
           <ElFormItem label="审批说明">
@@ -164,17 +160,6 @@
         </template>
 
         <template v-else>
-          <ElAlert
-            :type="nodeModel.data.kind === 'start' ? 'success' : 'info'"
-            :closable="false"
-            show-icon
-            :title="nodeModel.data.kind === 'start' ? '手动触发入口' : '流程结束'"
-            :description="
-              nodeModel.data.kind === 'start'
-                ? '保存后点击右上角「运行」即可从该节点开始执行。'
-                : '所有到达该节点的分支都会在这里结束。'
-            "
-          />
           <ElFormItem label="节点说明">
             <ElInput
               v-model="nodeModel.data.description"
@@ -209,6 +194,40 @@ const emit = defineEmits<{ remove: []; close: [] }>();
 
 const nodeModel = computed(() => props.node);
 const condition = computed(() => nodeModel.value.data.condition || null);
+
+const configHint = computed(() => {
+  const kind = nodeModel.value.data.kind;
+  if (kind === "start") {
+    return {
+      tone: "success",
+      title: "手动触发入口",
+      description: "保存后点击右上角「运行」即可从该节点开始执行。",
+    };
+  }
+  if (kind === "end") {
+    return {
+      tone: "muted",
+      title: "流程结束",
+      description: "所有到达该节点的分支都会在这里结束。",
+    };
+  }
+  if (kind === "condition") {
+    return {
+      tone: "info",
+      title: "按上一步的输出判断",
+      description:
+        "例如上一步返回 { status: 200 }，字段填 status，比较值填 200。条件节点有「是 / 否」两个出口。",
+    };
+  }
+  if (kind === "approval") {
+    return {
+      tone: "warning",
+      title: "人工审批",
+      description: "运行到该节点会暂停，审批人通过后继续；超时或拒绝会使本次运行失败。",
+    };
+  }
+  return null;
+});
 
 function patchCondition(key: keyof ConditionConfig, value: unknown) {
   nodeModel.value.data.condition = {
@@ -575,7 +594,8 @@ function setParam(name: string, value: unknown) {
   background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
 }
 
-.orch-config__icon.is-condition {
+.orch-config__icon.is-condition,
+.orch-config__icon.is-approval {
   color: var(--el-color-warning);
   background: color-mix(in srgb, var(--el-color-warning) 10%, transparent);
 }
@@ -608,6 +628,59 @@ function setParam(name: string, value: unknown) {
 
 .orch-config__form {
   padding: 0 2px;
+}
+
+.orch-node-hint {
+  --hint-tone: var(--el-color-primary);
+
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--fa-text-2);
+  background: var(--fa-surface-2);
+  border-radius: 9px;
+}
+
+.orch-node-hint.is-success {
+  --hint-tone: var(--el-color-success);
+}
+
+.orch-node-hint.is-info {
+  --hint-tone: var(--el-color-primary);
+}
+
+.orch-node-hint.is-warning {
+  --hint-tone: var(--el-color-warning);
+}
+
+.orch-node-hint.is-muted {
+  --hint-tone: var(--fa-text-3);
+}
+
+.orch-node-hint__icon {
+  flex: none;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--hint-tone);
+}
+
+.orch-node-hint__body {
+  min-width: 0;
+}
+
+.orch-node-hint__body strong {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--fa-text-1);
+}
+
+.orch-node-hint__body p {
+  margin: 2px 0 0;
 }
 
 .orch-handler-card {

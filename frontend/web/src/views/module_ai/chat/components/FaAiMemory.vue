@@ -5,7 +5,19 @@
     <FaDrawer v-model="visible" :inline="embedded" title="AI 记忆" size="min(520px, 92vw)">
       <div class="memory-head">
         <span>Agno 会从对话中提取长期偏好和事实，跨会话使用。</span>
-        <ElButton text type="danger" :disabled="!items.length" @click="clearAll">全部清除</ElButton>
+        <ElTooltip content="全部清除" placement="top">
+          <ElButton
+            class="memory-icon-btn"
+            text
+            type="danger"
+            circle
+            size="small"
+            :icon="Delete"
+            :disabled="!items.length"
+            aria-label="全部清除"
+            @click="clearAll"
+          />
+        </ElTooltip>
       </div>
       <div v-if="loading" class="memory-state">加载中…</div>
       <FaEmptyState v-else-if="!items.length" icon="ri:brain-line" title="暂无 AI 记忆" compact />
@@ -14,7 +26,18 @@
           <p>{{ item.memory }}</p>
           <div class="memory-meta">
             <span>{{ item.updated_at || item.created_at || "" }}</span>
-            <ElButton text type="danger" size="small" @click="remove(item)">删除</ElButton>
+            <ElTooltip content="删除" placement="top">
+              <ElButton
+                class="memory-icon-btn"
+                text
+                type="danger"
+                circle
+                size="small"
+                :icon="Delete"
+                aria-label="删除"
+                @click="remove(item)"
+              />
+            </ElTooltip>
           </div>
         </div>
       </div>
@@ -23,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-import { Memo } from "@element-plus/icons-vue";
+import { Delete, Memo } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import AiChatAPI, { type AiMemory } from "@/api/module_ai/chat";
 import FaDrawer from "@/components/modal/fa-drawer/index.vue";
@@ -135,5 +158,11 @@ async function clearAll() {
   margin-top: 4px;
   font-size: 11px;
   color: var(--el-text-color-secondary);
+}
+
+.memory-icon-btn {
+  width: 28px;
+  height: 28px;
+  margin-left: 0;
 }
 </style>

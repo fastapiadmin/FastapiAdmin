@@ -121,28 +121,88 @@
         <div v-loading="detailLoading" class="task-center__detail">
           <template v-if="tab === 'chat' && selectedSession">
             <div class="task-detail__head">
-              <div>
+              <div class="task-detail__title">
                 <strong>{{ selectedSession.title || "未命名任务" }}</strong>
                 <span>{{ selectedSession.message_count }} 条消息</span>
               </div>
               <div class="task-detail__actions">
-                <ElButton size="small" @click="copyChatResult">复制</ElButton>
-                <ElButton size="small" @click="downloadChatMarkdown">下载 MD</ElButton>
-                <ElButton size="small" @click="downloadChatJson">JSON</ElButton>
+                <ElTooltip content="复制" placement="top">
+                  <ElButton
+                    class="task-action-btn"
+                    text
+                    circle
+                    size="small"
+                    :icon="CopyDocument"
+                    aria-label="复制"
+                    @click="copyChatResult"
+                  />
+                </ElTooltip>
+                <ElTooltip content="下载 Markdown" placement="top">
+                  <ElButton
+                    class="task-action-btn"
+                    text
+                    circle
+                    size="small"
+                    :icon="Document"
+                    aria-label="下载 Markdown"
+                    @click="downloadChatMarkdown"
+                  />
+                </ElTooltip>
+                <ElTooltip content="下载 JSON" placement="top">
+                  <ElButton
+                    class="task-action-btn"
+                    text
+                    circle
+                    size="small"
+                    :icon="Files"
+                    aria-label="下载 JSON"
+                    @click="downloadChatJson"
+                  />
+                </ElTooltip>
                 <template v-if="canManageArtifacts">
-                  <ElButton size="small" :loading="savingResult" @click="saveCurrentResult">
-                    保存结果
-                  </ElButton>
-                  <FaUploadBase
-                    :auto-upload="false"
-                    :show-file-list="false"
-                    :disabled="uploadingAttachment"
-                    :on-change="handleArtifactUpload"
-                  >
-                    <ElButton size="small" :loading="uploadingAttachment">上传附件</ElButton>
-                  </FaUploadBase>
+                  <ElTooltip content="保存结果" placement="top">
+                    <ElButton
+                      class="task-action-btn"
+                      text
+                      circle
+                      size="small"
+                      :icon="FolderChecked"
+                      :loading="savingResult"
+                      aria-label="保存结果"
+                      @click="saveCurrentResult"
+                    />
+                  </ElTooltip>
+                  <ElTooltip content="上传附件" placement="top">
+                    <FaUploadBase
+                      :auto-upload="false"
+                      :show-file-list="false"
+                      :disabled="uploadingAttachment"
+                      :on-change="handleArtifactUpload"
+                    >
+                      <ElButton
+                        class="task-action-btn"
+                        text
+                        circle
+                        size="small"
+                        :icon="Upload"
+                        :loading="uploadingAttachment"
+                        aria-label="上传附件"
+                      />
+                    </FaUploadBase>
+                  </ElTooltip>
                 </template>
-                <ElButton type="primary" size="small" @click="continueSession"> 继续对话 </ElButton>
+                <ElTooltip content="继续对话" placement="top">
+                  <ElButton
+                    class="task-action-btn"
+                    type="primary"
+                    text
+                    circle
+                    size="small"
+                    :icon="ChatDotRound"
+                    aria-label="继续对话"
+                    @click="continueSession"
+                  />
+                </ElTooltip>
               </div>
             </div>
             <div class="task-detail__meta">
@@ -156,26 +216,75 @@
           </template>
           <template v-else-if="tab === 'workflow' && selectedWorkflow">
             <div class="task-detail__head">
-              <div>
+              <div class="task-detail__title">
                 <strong>{{ selectedWorkflow.workflow_name }}</strong>
                 <span>{{ selectedWorkflow.workflow_code }}</span>
               </div>
               <div class="task-detail__actions">
-                <ElButton size="small" @click="copyWorkflowResult">复制</ElButton>
-                <ElButton size="small" @click="downloadWorkflowMarkdown">下载 MD</ElButton>
-                <ElButton size="small" @click="downloadWorkflowJson">JSON</ElButton>
+                <ElTooltip content="复制" placement="top">
+                  <ElButton
+                    class="task-action-btn"
+                    text
+                    circle
+                    size="small"
+                    :icon="CopyDocument"
+                    aria-label="复制"
+                    @click="copyWorkflowResult"
+                  />
+                </ElTooltip>
+                <ElTooltip content="下载 Markdown" placement="top">
+                  <ElButton
+                    class="task-action-btn"
+                    text
+                    circle
+                    size="small"
+                    :icon="Document"
+                    aria-label="下载 Markdown"
+                    @click="downloadWorkflowMarkdown"
+                  />
+                </ElTooltip>
+                <ElTooltip content="下载 JSON" placement="top">
+                  <ElButton
+                    class="task-action-btn"
+                    text
+                    circle
+                    size="small"
+                    :icon="Files"
+                    aria-label="下载 JSON"
+                    @click="downloadWorkflowJson"
+                  />
+                </ElTooltip>
                 <template v-if="canManageArtifacts">
-                  <ElButton size="small" :loading="savingResult" @click="saveCurrentResult">
-                    保存结果
-                  </ElButton>
-                  <FaUploadBase
-                    :auto-upload="false"
-                    :show-file-list="false"
-                    :disabled="uploadingAttachment"
-                    :on-change="handleArtifactUpload"
-                  >
-                    <ElButton size="small" :loading="uploadingAttachment">上传附件</ElButton>
-                  </FaUploadBase>
+                  <ElTooltip content="保存结果" placement="top">
+                    <ElButton
+                      class="task-action-btn"
+                      text
+                      circle
+                      size="small"
+                      :icon="FolderChecked"
+                      :loading="savingResult"
+                      aria-label="保存结果"
+                      @click="saveCurrentResult"
+                    />
+                  </ElTooltip>
+                  <ElTooltip content="上传附件" placement="top">
+                    <FaUploadBase
+                      :auto-upload="false"
+                      :show-file-list="false"
+                      :disabled="uploadingAttachment"
+                      :on-change="handleArtifactUpload"
+                    >
+                      <ElButton
+                        class="task-action-btn"
+                        text
+                        circle
+                        size="small"
+                        :icon="Upload"
+                        :loading="uploadingAttachment"
+                        aria-label="上传附件"
+                      />
+                    </FaUploadBase>
+                  </ElTooltip>
                 </template>
                 <FaStatusTag
                   :type="workflowStatusType(selectedWorkflow.status)"
@@ -228,9 +337,17 @@
                   {{ formatTime(artifact.created_time) }}
                 </small>
               </div>
-              <ElButton link type="primary" size="small" @click="openArtifact(artifact)">
-                打开
-              </ElButton>
+              <ElTooltip content="打开产物" placement="top">
+                <ElButton
+                  class="task-action-btn"
+                  text
+                  circle
+                  size="small"
+                  :icon="FolderOpened"
+                  aria-label="打开产物"
+                  @click="openArtifact(artifact)"
+                />
+              </ElTooltip>
             </div>
           </div>
         </div>
@@ -242,6 +359,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { ElMessage, type UploadFile } from "element-plus";
+import {
+  ChatDotRound,
+  CopyDocument,
+  Document,
+  Files,
+  FolderChecked,
+  FolderOpened,
+  Upload,
+} from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 import AiChatAPI, {
   type AiTaskArtifact,
@@ -703,8 +829,8 @@ watch(
 }
 
 .task-center__filter-select {
-  width: 140px;
   flex: none;
+  width: 140px;
 }
 
 .task-center__body {
@@ -742,17 +868,17 @@ watch(
 
 .task-item strong {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   color: var(--fa-text-1);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .task-item span {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 10.5px;
   color: var(--fa-text-3);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -772,6 +898,7 @@ watch(
 
 .task-detail__head {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
@@ -779,23 +906,30 @@ watch(
 
 .task-detail__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 2px;
   align-items: center;
 }
 
-.task-detail__head > div {
+.task-detail__title {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
 
+.task-action-btn {
+  width: 28px;
+  height: 28px;
+  margin-left: 0;
+}
+
 .task-detail__head strong {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   color: var(--fa-text-1);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -849,9 +983,19 @@ watch(
   color: var(--fa-text-3);
 }
 
+@media (width <= 1024px) {
+  .task-center__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .task-center__list {
+    max-height: 240px;
+  }
+}
+
 .task-artifacts {
-  margin-top: 12px;
   padding-top: 10px;
+  margin-top: 12px;
   border-top: 1px solid var(--fa-border);
 }
 
@@ -883,9 +1027,9 @@ watch(
 
 .task-artifact__copy strong {
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   color: var(--fa-text-1);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

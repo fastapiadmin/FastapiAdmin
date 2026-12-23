@@ -816,7 +816,7 @@ function buildGencodeRowActions(row: GenTableSchema): TableOperationAction[] {
       label: "同步",
       artType: "view",
       icon: "ri:refresh-line",
-      tone: "primary",
+      tone: "success",
       perm: "module_generator:db:sync",
       run: () => void handleSynchDb(row),
     },

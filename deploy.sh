@@ -111,7 +111,8 @@ _rotate_backups() {
 # ---------- Web 管理后台 ----------
 deploy_web() {
   log "构建 Web 管理后台（vue-tsc 类型检查由 type-check 单独负责，这里只出产物）"
-  ( cd frontend/web && pnpm run build:prod >/tmp/fa-web-build.log 2>&1 ) \
+  # 当前生产站点同时作为公开演示站，登录页需要演示账号快选入口
+  ( cd frontend/web && pnpm run build:demo >/tmp/fa-web-build.log 2>&1 ) \
     || { tail -20 /tmp/fa-web-build.log; die "web 构建失败"; }
   ok "web 构建完成：$(du -sh frontend/web/dist | cut -f1)"
   push_dir frontend/web/dist "${REMOTE_ROOT}/docker/nginx/web/dist" "web"
@@ -241,7 +242,7 @@ ensure_local_web() {
   log "构建 Web 管理后台（首次需要安装依赖，可能较慢）"
   ( cd "$root/frontend/web" \
       && { [ -d node_modules ] || pnpm install --frozen-lockfile; } \
-      && pnpm run build:prod ) || die "Web 构建失败"
+      && pnpm run build:demo ) || die "Web 构建失败"
   rm -rf "$root/docker/nginx/web/dist"
   mkdir -p "$root/docker/nginx/web/dist"
   cp -a "$root/frontend/web/dist/." "$root/docker/nginx/web/dist/"

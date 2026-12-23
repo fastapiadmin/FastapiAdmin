@@ -354,6 +354,7 @@ function buildUserRowActions(
       label: "重置密码",
       artType: "edit",
       icon: "ri:refresh-line",
+      tone: "warning",
       perm: "module_system:user:update",
       disabled: sys,
       run: () => {

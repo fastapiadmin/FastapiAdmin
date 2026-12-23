@@ -19,28 +19,30 @@
       </ElInput>
     </div>
     <ElScrollbar class="orch-palette__scroll">
-      <div v-for="group in groups" :key="group.key" class="orch-palette__group">
-        <div class="orch-palette__title">{{ group.label }}</div>
-        <div
-          v-for="item in group.items"
-          :key="`${item.kind}-${item.handler || item.label}`"
-          class="orch-palette__item"
-          :class="[`is-${item.kind}`, { 'is-disabled': item.disabled }]"
-          draggable="true"
-          @dragstart="emit('dragstart', $event, item)"
-          @click="emit('add', item)"
-        >
-          <span class="orch-palette__icon"><FaSvgIcon :icon="item.icon" /></span>
-          <span class="orch-palette__copy">
-            <strong>{{ item.label }}</strong>
-            <em>{{ item.description }}</em>
-          </span>
-          <FaSvgIcon class="orch-palette__grip" icon="ri:drag-move-2-line" />
+      <div class="orch-palette__scroll-body">
+        <div v-for="group in groups" :key="group.key" class="orch-palette__group">
+          <div class="orch-palette__title">{{ group.label }}</div>
+          <div
+            v-for="item in group.items"
+            :key="`${item.kind}-${item.handler || item.label}`"
+            class="orch-palette__item"
+            :class="[`is-${item.kind}`, { 'is-disabled': item.disabled }]"
+            draggable="true"
+            @dragstart="emit('dragstart', $event, item)"
+            @click="emit('add', item)"
+          >
+            <span class="orch-palette__icon"><FaSvgIcon :icon="item.icon" /></span>
+            <span class="orch-palette__copy">
+              <strong>{{ item.label }}</strong>
+              <em>{{ item.description }}</em>
+            </span>
+            <FaSvgIcon class="orch-palette__grip" icon="ri:drag-move-2-line" />
+          </div>
         </div>
+        <p class="orch-palette__tip">
+          拖入节点后，从节点右侧端点拖线到下一个节点。条件节点有「是/否」两个出口。
+        </p>
       </div>
-      <p class="orch-palette__tip">
-        拖入节点后，从节点右侧端点拖线到下一个节点。条件节点有「是/否」两个出口。
-      </p>
     </ElScrollbar>
   </aside>
 </template>
@@ -107,6 +109,10 @@ const emit = defineEmits<{
 .orch-palette__scroll {
   flex: 1;
   min-height: 0;
+}
+
+.orch-palette__scroll-body {
+  padding-right: var(--fa-space-3);
 }
 
 .orch-palette__group {

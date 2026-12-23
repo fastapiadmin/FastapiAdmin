@@ -250,7 +250,7 @@ import { VueDraggable } from "vue-draggable-plus";
 import { Filter } from "@element-plus/icons-vue";
 import { MOBILE_BREAKPOINT } from "@utils/constants/definitions";
 import type { ColumnOption } from "@/types/component";
-import type { TableError } from "@utils/table";
+import { isOperationColumn, normalizeTableOperationColumn, type TableError } from "@utils/table";
 
 defineOptions({ name: "FaTable" });
 
@@ -906,7 +906,7 @@ const cleanBodyColumnProps = (col: ColumnOption) => {
   const columnProps = cleanColumnProps(col);
   delete columnProps.formatter;
   // H5 端：操作列只显示「更多」按钮，宽度收窄到 80；响应式跟随窗口变化
-  const isOpCol = col.prop === "operation" || col.label === "操作";
+  const isOpCol = isOperationColumn(col);
   if (isOpCol && isMobile.value) {
     columnProps.width = 80;
   }
@@ -940,7 +940,7 @@ const cleanBodyColumnProps = (col: ColumnOption) => {
         getPathValue(row as Record<string, any>, getPersonNamePath(col.prop as string))
       ) === String(value);
   }
-  return columnProps;
+  return isOpCol ? normalizeTableOperationColumn(columnProps) : columnProps;
 };
 
 const { scrollToTop: scrollPageToTop } = useCommon();
@@ -1124,6 +1124,13 @@ defineExpose({
         }
       }
     }
+  }
+
+  /* 操作列：表头与按钮组在列内水平居中 */
+  :deep(.el-table__body td.fa-table__operation-column .cell) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   /* 表格行悬停/当前行由 Element Plus CSS 变量控制（见 .fa-table 顶部） */

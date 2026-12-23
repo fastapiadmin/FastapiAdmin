@@ -504,6 +504,8 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   width: 100%;
   padding: 9px 10px;
+  font-size: var(--fa-font-md);
+  line-height: 1.5;
   color: var(--el-text-color-regular);
   text-align: left;
   cursor: pointer;
