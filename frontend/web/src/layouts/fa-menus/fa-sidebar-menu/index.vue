@@ -926,6 +926,25 @@ $popup-menu-radius: 6px;
   /* 折叠后宽度 */
   .el-menu--collapse {
     width: v-bind(menuclosewidth);
+
+    /* 折叠后只显示图标：清除展开态的偏移与左右内边距，让图标居于菜单项中央 */
+    > .el-menu-item,
+    > .el-sub-menu > .el-sub-menu__title {
+      justify-content: center;
+      padding-right: 0 !important;
+      padding-left: 0 !important;
+    }
+
+    > .el-menu-item .el-menu-tooltip__trigger {
+      justify-content: center;
+      padding-right: 0 !important;
+      padding-left: 0 !important;
+    }
+
+    .menu-icon {
+      margin-right: 0 !important;
+      margin-left: 0 !important;
+    }
   }
 }
 </style>
