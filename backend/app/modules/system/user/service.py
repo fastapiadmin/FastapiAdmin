@@ -691,6 +691,11 @@ class UserService:
         )
 
     @staticmethod
+    def _export_gender(value: Any) -> str:
+        """导出模板使用中文性别，与库内 0/1/2 编码保持一致。"""
+        return {"0": "男", "1": "女", "2": "未知"}.get(str(value) if value is not None else "", "未知")
+
+    @staticmethod
     async def export_list(user_list: list[dict[str, Any]]) -> bytes:
         if not user_list:
             raise CustomException(msg="没有数据可导出")
@@ -716,8 +721,7 @@ class UserService:
         data = user_list.copy()
         for item in data:
             item["status"] = "启用" if item.get("status") == 0 else "停用"
-            gender = item.get("gender")
-            item["gender"] = "男" if gender == "1" else ("女" if gender == "2" else "未知")
+            item["gender"] = UserService._export_gender(item.get("gender"))
             item["is_superuser"] = "是" if item.get("is_superuser") else "否"
             item["creator"] = item.get("created_by", {}).get("name", "未知") if isinstance(item.get("created_by"), dict) else "未知"
 

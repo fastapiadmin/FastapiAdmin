@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from io import BytesIO
+from types import SimpleNamespace
 
 import pytest
-from types import SimpleNamespace
 from openpyxl import load_workbook
-from starlette.datastructures import UploadFile
 
 from app.core.exceptions import CustomException
 from app.modules.system.user.service import UserService
@@ -19,6 +18,30 @@ def test_import_gender() -> None:
     assert UserService._import_gender("未知") == "2"
     assert UserService._import_gender("0") == "0"
     assert UserService._import_gender(None) == "1"
+
+
+def test_export_gender_labels_match_stored_codes() -> None:
+    assert UserService._export_gender("0") == "男"
+    assert UserService._export_gender("1") == "女"
+    assert UserService._export_gender("2") == "未知"
+    assert UserService._export_gender(None) == "未知"
+
+    import asyncio
+
+    data = asyncio.run(
+        UserService.export_list(
+            [
+                {"id": 1, "username": "m", "status": 0, "gender": "0", "is_superuser": False},
+                {"id": 2, "username": "f", "status": 0, "gender": "1", "is_superuser": False},
+                {"id": 3, "username": "u", "status": 0, "gender": "2", "is_superuser": False},
+            ]
+        )
+    )
+    ws = load_workbook(BytesIO(data)).active
+    assert ws is not None
+    headers = [cell.value for cell in ws[1]]
+    gender_idx = headers.index("性别") + 1
+    assert [ws.cell(row=row, column=gender_idx).value for row in (2, 3, 4)] == ["男", "女", "未知"]
 
 
 def test_import_template_and_export() -> None:

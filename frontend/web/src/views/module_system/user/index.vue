@@ -103,7 +103,11 @@
           </span>
           <span
             >{{ $t("common.gender") }}：{{
-              row.gender === "1" ? $t("common.female") : $t("common.male")
+              row.gender === "0"
+                ? $t("common.male")
+                : row.gender === "1"
+                  ? $t("common.female")
+                  : $t("common.unknown")
             }}</span
           >
           <span class="col-span-2"
