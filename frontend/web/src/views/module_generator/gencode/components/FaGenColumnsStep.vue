@@ -31,6 +31,47 @@
         size="small"
         aria-label="字段分类"
       />
+      <template v-if="columnView === 'flags'">
+        <span class="text-xs text-(--el-text-color-secondary) select-none">批量设置：</span>
+        <ElSpace size="small">
+          <ElDropdown>
+            <ElButton size="small" type="primary" plain>查询</ElButton>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem @click="bulkSet('is_query', true)">全选</ElDropdownItem>
+                <ElDropdownItem @click="bulkSet('is_query', false)">全不选</ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
+          <ElDropdown>
+            <ElButton size="small" type="success" plain>列表</ElButton>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem @click="bulkSet('is_list', true)">全选</ElDropdownItem>
+                <ElDropdownItem @click="bulkSet('is_list', false)">全不选</ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
+          <ElDropdown>
+            <ElButton size="small" type="warning" plain>新增</ElButton>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem @click="bulkSet('is_insert', true)">全选</ElDropdownItem>
+                <ElDropdownItem @click="bulkSet('is_insert', false)">全不选</ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
+          <ElDropdown>
+            <ElButton size="small" type="danger" plain>编辑</ElButton>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem @click="bulkSet('is_edit', true)">全选</ElDropdownItem>
+                <ElDropdownItem @click="bulkSet('is_edit', false)">全不选</ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
+        </ElSpace>
+      </template>
       <ElInput
         v-model="columnKeyword"
         clearable
@@ -38,45 +79,6 @@
         class="w-60"
         :prefix-icon="Search"
       />
-      <span class="text-xs text-(--el-text-color-secondary) select-none">批量设置：</span>
-      <ElSpace size="small">
-        <ElDropdown>
-          <ElButton size="small" type="primary" plain>查询</ElButton>
-          <template #dropdown>
-            <ElDropdownMenu>
-              <ElDropdownItem @click="bulkSet('is_query', true)">全选</ElDropdownItem>
-              <ElDropdownItem @click="bulkSet('is_query', false)">全不选</ElDropdownItem>
-            </ElDropdownMenu>
-          </template>
-        </ElDropdown>
-        <ElDropdown>
-          <ElButton size="small" type="success" plain>列表</ElButton>
-          <template #dropdown>
-            <ElDropdownMenu>
-              <ElDropdownItem @click="bulkSet('is_list', true)">全选</ElDropdownItem>
-              <ElDropdownItem @click="bulkSet('is_list', false)">全不选</ElDropdownItem>
-            </ElDropdownMenu>
-          </template>
-        </ElDropdown>
-        <ElDropdown>
-          <ElButton size="small" type="warning" plain>新增</ElButton>
-          <template #dropdown>
-            <ElDropdownMenu>
-              <ElDropdownItem @click="bulkSet('is_insert', true)">全选</ElDropdownItem>
-              <ElDropdownItem @click="bulkSet('is_insert', false)">全不选</ElDropdownItem>
-            </ElDropdownMenu>
-          </template>
-        </ElDropdown>
-        <ElDropdown>
-          <ElButton size="small" type="danger" plain>编辑</ElButton>
-          <template #dropdown>
-            <ElDropdownMenu>
-              <ElDropdownItem @click="bulkSet('is_edit', true)">全选</ElDropdownItem>
-              <ElDropdownItem @click="bulkSet('is_edit', false)">全不选</ElDropdownItem>
-            </ElDropdownMenu>
-          </template>
-        </ElDropdown>
-      </ElSpace>
     </div>
     <div class="data-table__content">
       <FaTable
@@ -142,7 +144,11 @@
           <ElCheckbox v-model="row.is_query" />
         </template>
         <template #query_type="{ row }">
-          <ElSelect v-model="row.query_type">
+          <ElSelect
+            v-model="row.query_type"
+            :disabled="!queryConfigEnabled(row)"
+            :placeholder="queryConfigEnabled(row) ? '请选择' : '未启用查询'"
+          >
             <ElOption label="=" value="EQ" />
             <ElOption label="!=" value="NE" />
             <ElOption label=">" value="GT" />
@@ -169,7 +175,7 @@
           <ElCheckbox v-model="row.is_pk" />
         </template>
         <template #html_type="{ row }">
-          <ElSelect v-model="row.html_type">
+          <ElSelect v-if="formConfigEnabled(row)" v-model="row.html_type">
             <ElOption label="文本框" value="input" />
             <ElOption label="文本域" value="textarea" />
             <ElOption label="下拉框" value="select" />
@@ -180,9 +186,23 @@
             <ElOption label="文件上传" value="fileUpload" />
             <ElOption label="富文本控件" value="editor" />
           </ElSelect>
+          <ElTooltip v-else content="开启「新增」或「编辑」后可配置表单" placement="top">
+            <span
+              class="inline-flex h-8 items-center text-(--el-text-color-placeholder) select-none"
+              tabindex="0"
+            >
+              —
+            </span>
+          </ElTooltip>
         </template>
         <template #dict_type="{ row }">
-          <ElSelect v-model="row.dict_type" clearable filterable placeholder="请选择">
+          <ElSelect
+            v-if="formConfigEnabled(row)"
+            v-model="row.dict_type"
+            clearable
+            filterable
+            placeholder="请选择"
+          >
             <ElOption
               v-for="dict in dictOptions"
               :key="dict.dict_type"
@@ -195,6 +215,14 @@
               </span>
             </ElOption>
           </ElSelect>
+          <ElTooltip v-else content="开启「新增」或「编辑」后可配置表单" placement="top">
+            <span
+              class="inline-flex h-8 items-center text-(--el-text-color-placeholder) select-none"
+              tabindex="0"
+            >
+              —
+            </span>
+          </ElTooltip>
         </template>
       </FaTable>
     </div>
@@ -207,6 +235,12 @@ import { useDraggable } from "vue-draggable-plus";
 import type { GenTableSchema, GenTableColumnSchema } from "@/api/module_generator/gencode";
 import type { DictTable } from "@/api/module_system/dict";
 import type { ColumnOption } from "@/types/component";
+import {
+  GENCODE_COLUMN_VIEW_OPTIONS,
+  formConfigEnabled,
+  queryConfigEnabled,
+  type GencodeColumnView,
+} from "./gencode-column-view";
 
 defineOptions({ name: "GenColumnsStep" });
 
@@ -219,14 +253,8 @@ defineProps<{
 }>();
 
 const columnKeyword = ref("");
-type ColumnView = "base" | "backend" | "page" | "flags";
-const columnView = ref<ColumnView>("base");
-const columnViewOptions: Array<{ label: string; value: ColumnView }> = [
-  { label: "基础", value: "base" },
-  { label: "后端", value: "backend" },
-  { label: "页面", value: "page" },
-  { label: "开关", value: "flags" },
-];
+const columnView = ref<GencodeColumnView>("base");
+const columnViewOptions = GENCODE_COLUMN_VIEW_OPTIONS;
 const dragTable = ref<{ elTableRef?: { $el?: HTMLElement } } | null>(null);
 
 const tableColumns: ColumnOption[] = [
@@ -252,7 +280,7 @@ const tableColumns: ColumnOption[] = [
   { prop: "dict_type", label: "字典类型", minWidth: 240, useSlot: true },
 ];
 
-const columnGroups: Record<ColumnView, string[]> = {
+const columnGroups: Record<GencodeColumnView, string[]> = {
   base: [
     "drag",
     "index",
@@ -261,6 +289,10 @@ const columnGroups: Record<ColumnView, string[]> = {
     "column_length",
     "column_comment",
     "column_default",
+    "is_increment",
+    "is_nullable",
+    "is_unique",
+    "is_pk",
   ],
   backend: ["drag", "index", "column_name", "python_type", "python_field"],
   page: ["drag", "index", "column_name", "html_type", "dict_type"],
@@ -273,10 +305,6 @@ const columnGroups: Record<ColumnView, string[]> = {
     "is_list",
     "is_query",
     "query_type",
-    "is_increment",
-    "is_nullable",
-    "is_unique",
-    "is_pk",
   ],
 };
 
