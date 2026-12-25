@@ -35,8 +35,8 @@ _OPERATOR_MAP: dict[str, str] = {
 class CRUDBase[ModelType: ModelMixin, CreateSchemaType, UpdateSchemaType]:
     """事务边界在 HTTP 层（db_getter 有 session.begin()），CRUD 只 flush 不 commit。
 
-    CRUD 层只自动填充 created_id/updated_id，不按这些字段过滤数据。
-    数据权限由 Service 层负责 —— Service 层忘记过滤 = 越权风险。
+    CRUD 层自动填充 created_id/updated_id，并对所有读写入口统一应用
+    Permission 的 data scope 条件（超级管理员/无 created_id 的模型不受限）。
     """
 
     def __init__(self, model: type[ModelType], auth: AuthSchema, db: AsyncSession) -> None:
@@ -67,6 +67,12 @@ class CRUDBase[ModelType: ModelMixin, CreateSchemaType, UpdateSchemaType]:
         if self.auth.user.id:
             data["deleted_id"] = self.auth.user.id
         return data
+
+    async def _data_scope_condition(self) -> ColumnElement | None:
+        """当前请求用户的数据范围条件；超管、匿名或模型无 created_id 时为 None。"""
+        from app.core.permission import Permission
+
+        return await Permission(self.model, self.auth, self.db)._permission_condition()
 
     # ── 查询 ──────────────────────────────────────────────────────────
 
@@ -293,16 +299,21 @@ class CRUDBase[ModelType: ModelMixin, CreateSchemaType, UpdateSchemaType]:
             raise
 
     async def delete(self, ids: list[int]) -> None:
-        """软删除优先，无软删除则物理删除。"""
+        """软删除优先，无软删除则物理删除。批量删除同样受数据范围约束。"""
         try:
             pk = self._get_pk_col()
+            data_scope_condition = await self._data_scope_condition()
             if self._supports_soft_delete:
                 # 加 is_deleted=false() 条件，防止重复软删除（幂等）
-                sql = update(self.model).where(pk.in_(ids)).where(
-                    getattr(self.model, "is_deleted") == false()
-                ).values(**self._soft_delete_values())
+                conditions = [pk.in_(ids), getattr(self.model, "is_deleted") == false()]
+                if data_scope_condition is not None:
+                    conditions.append(data_scope_condition)
+                sql = update(self.model).where(*conditions).values(**self._soft_delete_values())
             else:
-                sql = delete(self.model).where(pk.in_(ids))
+                conditions = [pk.in_(ids)]
+                if data_scope_condition is not None:
+                    conditions.append(data_scope_condition)
+                sql = delete(self.model).where(*conditions)
             await self.db.execute(sql)
             await self.db.flush()
         except Exception:
@@ -310,14 +321,18 @@ class CRUDBase[ModelType: ModelMixin, CreateSchemaType, UpdateSchemaType]:
             raise
 
     async def clear(self) -> None:
-        """清空整表。软删除模式下相当于"回收站清空"，只清理已删标记的记录。"""
+        """清空当前数据范围。软删除模式下相当于"回收站清空"，只清理已删标记的记录。"""
         try:
+            data_scope_condition = await self._data_scope_condition()
             if self._supports_soft_delete:
-                sql = update(self.model).where(
-                    getattr(self.model, "is_deleted") == true()
-                ).values(**self._soft_delete_values())
+                conditions = [getattr(self.model, "is_deleted") == true()]
+                if data_scope_condition is not None:
+                    conditions.append(data_scope_condition)
+                sql = update(self.model).where(*conditions).values(**self._soft_delete_values())
             else:
                 sql = delete(self.model)
+                if data_scope_condition is not None:
+                    sql = sql.where(data_scope_condition)
             await self.db.execute(sql)
             await self.db.flush()
         except Exception:
@@ -325,13 +340,16 @@ class CRUDBase[ModelType: ModelMixin, CreateSchemaType, UpdateSchemaType]:
             raise
 
     async def set(self, ids: list[int], include_deleted: bool = False, **kwargs) -> None:
-        """批量更新。软删除模式下默认跳过已删除的记录。"""
+        """批量更新。软删除模式下默认跳过已删除的记录，并受数据范围约束。"""
         try:
             pk = self._get_pk_col()
-            sql = update(self.model).where(pk.in_(ids))
+            conditions = [pk.in_(ids)]
             if self._supports_soft_delete and not include_deleted:
-                sql = sql.where(getattr(self.model, "is_deleted") == false())
-            sql = sql.values(**kwargs)
+                conditions.append(getattr(self.model, "is_deleted") == false())
+            data_scope_condition = await self._data_scope_condition()
+            if data_scope_condition is not None:
+                conditions.append(data_scope_condition)
+            sql = update(self.model).where(*conditions).values(**kwargs)
             await self.db.execute(sql)
             await self.db.flush()
         except Exception:
@@ -358,11 +376,9 @@ class CRUDBase[ModelType: ModelMixin, CreateSchemaType, UpdateSchemaType]:
         if hasattr(self.model, "is_deleted") and not include_deleted:
             conditions.append(getattr(self.model, "is_deleted") == false())
 
-        from app.core.permission import Permission
-
-        permission_condition = await Permission(self.model, self.auth, self.db)._permission_condition()
-        if permission_condition is not None:
-            conditions.append(permission_condition)
+        data_scope_condition = await self._data_scope_condition()
+        if data_scope_condition is not None:
+            conditions.append(data_scope_condition)
 
         for key, value in kwargs.items():
             if value is None or value == "":
