@@ -142,13 +142,25 @@ function goLogin() {
 <template>
   <view class="register-page">
     <view class="register-card">
-      <text class="register-card__title">
-        {{ t('register.title') }}
-      </text>
+      <view class="register-head">
+        <view class="register-head__badge">
+          <wd-icon name="user-add" size="22px" color="#FFFFFF" />
+        </view>
+        <view class="register-head__copy">
+          <text class="register-card__title">
+            {{ t('register.title') }}
+          </text>
+          <text class="register-head__desc">
+            {{ t('register.heroDesc') }}
+          </text>
+        </view>
+      </view>
 
       <view class="register-form">
         <wd-form ref="registerFormRef" :model="registerForm" :schema="registerSchema">
-          <text class="form-field-label">{{ t('common.form.username') }}</text>
+          <text class="form-field-label">
+            {{ t('common.form.username') }}
+          </text>
           <wd-form-item prop="username" title-width="0" custom-style="margin-bottom: 16px; padding: 0;">
             <wd-input
               v-model="registerForm.username"
@@ -159,7 +171,9 @@ function goLogin() {
               prefix-icon="user"
             />
           </wd-form-item>
-          <text class="form-field-label">{{ t('common.form.nickname') }}</text>
+          <text class="form-field-label">
+            {{ t('common.form.nickname') }}
+          </text>
           <wd-form-item prop="name" title-width="0" custom-style="margin-bottom: 16px; padding: 0;">
             <wd-input
               v-model="registerForm.name"
@@ -170,7 +184,9 @@ function goLogin() {
               prefix-icon="user"
             />
           </wd-form-item>
-          <text class="form-field-label">{{ t('common.form.password') }}</text>
+          <text class="form-field-label">
+            {{ t('common.form.password') }}
+          </text>
           <wd-form-item prop="password" title-width="0" custom-style="margin-bottom: 16px; padding: 0;">
             <wd-input
               v-model="registerForm.password"
@@ -182,7 +198,9 @@ function goLogin() {
               prefix-icon="lock"
             />
           </wd-form-item>
-          <text class="form-field-label">{{ t('common.form.confirmPassword') }}</text>
+          <text class="form-field-label">
+            {{ t('common.form.confirmPassword') }}
+          </text>
           <wd-form-item prop="confirmPassword" title-width="0" custom-style="margin-bottom: 16px; padding: 0;">
             <wd-input
               v-model="registerForm.confirmPassword"
@@ -206,7 +224,14 @@ function goLogin() {
           </view>
         </view>
 
-        <wd-button type="primary" block custom-style="height: 48px; border-radius: 12px; font-size: 16px;" :loading="submitting" @click="handleSubmit">
+        <wd-button
+          class="auth-submit"
+          type="primary"
+          block
+          custom-style="height: 48px; border-radius: 12px; font-size: 16px;"
+          :loading="submitting"
+          @click="handleSubmit"
+        >
           {{ submitting ? t('register.submitting') : t('register.submit') }}
         </wd-button>
       </view>
@@ -251,12 +276,26 @@ function goLogin() {
   width: 100%;
   box-sizing: border-box;
   margin-top: 48rpx;
+  position: relative;
+  overflow: hidden;
   /* 与登录页的白色纸面保持同一语言：白卡 + 中性描边 + 轻阴影 */
   background: var(--wot-filled-oppo, #FFFFFF);
   border-radius: var(--fa-radius-lg, 16px);
   padding: 40rpx 40rpx 48rpx;
   border: 1px solid var(--wot-border-main);
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -80px;
+    right: -80px;
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(79, 107, 255, 0.14), rgba(79, 107, 255, 0) 68%);
+    pointer-events: none;
+  }
 
   .wot-theme-dark & {
     @apply wot-bg-filled-content;
@@ -270,13 +309,51 @@ function goLogin() {
     line-height: 1.4;
     font-weight: 600;
     @apply wot-text-text-main;
-    margin-bottom: 24px;
 
     /* 暗黑模式下使用纯白，提升卡片标题醒目度 */
     .wot-theme-dark & {
       color: #FFFFFF;
     }
   }
+}
+
+.register-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+
+  &__badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #4f6bff 0%, #7a5cff 100%);
+    box-shadow: 0 8px 20px rgba(79, 107, 255, 0.28);
+  }
+
+  &__copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__desc {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.5;
+    @apply wot-text-text-secondary;
+  }
+}
+
+.auth-submit.wd-button {
+  background: linear-gradient(135deg, #4055e6 0%, #5a49e0 100%);
+  border: none;
+  box-shadow: 0 10px 24px rgb(64 85 230 / 26%);
 }
 
 .register-form {

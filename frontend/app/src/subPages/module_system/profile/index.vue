@@ -222,26 +222,34 @@ onLoad(() => {
 
       <!-- 资料列表 -->
       <view class="mx-4 mb-6">
-        <wd-cell-group border custom-class="rounded-4! overflow-hidden">
+        <wd-cell-group border custom-class="profile-cell-group rounded-4! overflow-hidden">
           <wd-cell :title="t('profile.nickname')" is-link @click="openEdit('name')">
             <view class="profile-value">
-              <wd-text class="wot-text-text-secondary block truncate" :text="userProfile?.name || t('profile.notSet')" />
+              <text class="profile-value__text wot-text-text-secondary">
+                {{ userProfile?.name || t('profile.notSet') }}
+              </text>
             </view>
           </wd-cell>
           <wd-cell :title="t('profile.gender')" is-link @click="openEdit('gender')">
             <view class="profile-value">
-              <wd-text class="wot-text-text-secondary block truncate" :text="genderText" />
+              <text class="profile-value__text wot-text-text-secondary">
+                {{ genderText }}
+              </text>
             </view>
           </wd-cell>
           <wd-cell :title="t('profile.username')" :value="userProfile?.username || '-'" />
           <wd-cell :title="t('profile.mobile')">
             <view class="profile-value">
-              <wd-text class="wot-text-text-secondary block truncate" :text="userProfile?.mobile || t('profile.notBound')" />
+              <text class="profile-value__text wot-text-text-secondary">
+                {{ userProfile?.mobile || t('profile.notBound') }}
+              </text>
             </view>
           </wd-cell>
           <wd-cell :title="t('profile.email')">
             <view class="profile-value">
-              <wd-text class="wot-text-text-secondary block truncate" :text="userProfile?.email || t('profile.notBound')" />
+              <text class="profile-value__text wot-text-text-secondary">
+                {{ userProfile?.email || t('profile.notBound') }}
+              </text>
             </view>
           </wd-cell>
           <wd-cell :title="t('profile.dept')" :value="deptText" />
@@ -295,11 +303,19 @@ onLoad(() => {
 }
 
 /* 邮箱等长值单行省略，避免把单元格撑成两行破坏行高节奏 */
-.profile-value :deep(.wd-text) {
+.profile-value__text {
   display: block;
   max-width: 100%;
   overflow: hidden;
   font-size: 26rpx;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* wd-cell 自带的 value 列也保持单行，角色/部门等长文本不撑乱行高 */
+.profile-cell-group :deep(.wd-cell__value) {
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }

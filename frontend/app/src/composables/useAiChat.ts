@@ -13,21 +13,33 @@ export interface AiChatStreamHandlers {
 
 /** 构建 AI 对话 WebSocket 地址：优先 VITE_APP_WS_ENDPOINT，否则从 API 域名推导（http→ws） */
 function buildChatWsUrl(): string {
-  const userStore = useUserStore()
-  const token = userStore.getAccessToken() || ''
   let wsBase = import.meta.env.VITE_APP_WS_ENDPOINT || ''
   if (!wsBase) {
     const apiBase = import.meta.env.VITE_API_BASE_URL || ''
     wsBase = apiBase.replace(/^http/, 'ws')
   }
-  const apiPrefix = import.meta.env.VITE_APP_BASE_API || '/api/v1'
-  // token 走 query（小程序 WebSocket 不支持自定义 subprotocol，后端已兼容 ?token=）
-  return `${wsBase}${apiPrefix}/ai/chat/ws?token=${encodeURIComponent(token)}`
+  // 用 ?? 而不是 ||：允许开发预览把 VITE_APP_BASE_API 显式设为空串直连后端，
+  // 否则 WebSocket 会拼出 /api/v1 前缀，而 HTTP 请求没有，两者不一致。
+  const apiPrefix = import.meta.env.VITE_APP_BASE_API ?? '/api/v1'
+  // 注意：AI 域挂在后端 /task 前缀下，漏掉前缀会在握手阶段直接 404
+  return `${wsBase.replace(/\/$/, '')}${apiPrefix}/task/ai/chat/ws`
+}
+
+/**
+ * 构建 WebSocket 子协议列表，令牌放在 `Sec-WebSocket-Protocol` 中，
+ * 避免 JWT 进入反向代理与服务 access log。
+ * 第一项 `access_token` 是握手成功后服务端需要回显的值。
+ */
+function buildChatWsProtocols(): string[] {
+  const token = useUserStore().getAccessToken() || ''
+  if (!token)
+    return []
+  return ['access_token', `access_token.${token}`]
 }
 
 /**
  * AI 对话流式输出（WebSocket）
- * 协议（对应后端 /ai/chat/ws）：
+ * 协议（对应后端 /api/v1/task/ai/chat/ws）：
  * - 发送：{"message": "...", "session_id": "..."} | {"action": "stop"}
  * - 接收：内容分片（纯文本）→ [DONE] 结束 / [STOPPED] 停止确认
  */
@@ -37,8 +49,10 @@ export function useAiChat() {
   let socketTask: ReturnType<typeof uni.connectSocket> | null = null
   let pendingOpen: Promise<void> | null = null
   let resolveOpen: (() => void) | null = null
+  let connectTimer: ReturnType<typeof setTimeout> | null = null
   let closedByUser = false
   let handlers: AiChatStreamHandlers = {}
+  const CONNECT_TIMEOUT_MS = 15000
 
   function ensureConnected(): Promise<void> {
     if (socketTask)
@@ -48,14 +62,36 @@ export function useAiChat() {
       resolveOpen = resolve
     })
     pendingOpen = opening
-    const task = uni.connectSocket({ url: buildChatWsUrl(), complete: () => {} })
+    const task = uni.connectSocket({
+      url: buildChatWsUrl(),
+      protocols: buildChatWsProtocols(),
+      complete: () => {},
+    })
     socketTask = task
 
     function finishOpen() {
+      if (connectTimer) {
+        clearTimeout(connectTimer)
+        connectTimer = null
+      }
       resolveOpen?.()
       resolveOpen = null
       pendingOpen = null
     }
+
+    // 网络异常时部分端不会触发 open/error 回调，必须给用户一个明确的超时反馈
+    connectTimer = setTimeout(() => {
+      if (socketTask !== task)
+        return
+      socketTask = null
+      isStreaming.value = false
+      finishOpen()
+      handlers.onError?.(t('chat.wsConnectTimeout'))
+      try {
+        task.close({ code: 1000, reason: 'connect timeout' })
+      }
+      catch {}
+    }, CONNECT_TIMEOUT_MS)
 
     task.onOpen(() => {
       if (socketTask !== task)
@@ -135,6 +171,10 @@ export function useAiChat() {
       socketTask = null
     }
     if (pendingOpen) {
+      if (connectTimer) {
+        clearTimeout(connectTimer)
+        connectTimer = null
+      }
       resolveOpen?.()
       resolveOpen = null
       pendingOpen = null

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useAuthPermission } from '@/composables/useAuthPermission'
 import { useI18nNavTitle } from '@/composables/useI18nNavTitle'
 import { useShare } from '@/composables/useShare'
 import { useTabbarActive } from '@/composables/useTabbarActive'
@@ -23,6 +24,8 @@ useI18nNavTitle('work.navTitle')
 
 const router = useRouter()
 const userStore = useUserStore()
+const { hasPermission } = useAuthPermission()
+const canViewTickets = computed(() => hasPermission('module_system:ticket:query'))
 const userInfo = computed(() => userStore.userInfo)
 const identityText = computed(() => {
   const username = userInfo.value?.username ? `@${userInfo.value.username}` : ''
@@ -41,7 +44,10 @@ const ticketStats = computed(() => [
   { key: 'done', label: t('common.status.completed'), value: doneTickets.value, color: 'var(--fa-success-text)' },
 ])
 
-useTabbarActive('pages/work/index', 'work', loadTicketStats)
+useTabbarActive('pages/work/index', 'work', () => {
+  if (canViewTickets.value)
+    void loadTicketStats()
+})
 
 const groups = [
   {
@@ -49,8 +55,8 @@ const groups = [
     color: 'var(--fa-icon-blue)',
     bg: 'fa-soft',
     items: [
-      { icon: 'notification', titleKey: 'common.nav.notices', descKey: 'work.itemDesc.notices', name: 'work-notices' },
-      { icon: 'message', titleKey: 'common.nav.tickets', descKey: 'work.itemDesc.tickets', name: 'work-tickets' },
+      { icon: 'notification', titleKey: 'common.nav.notices', descKey: 'work.itemDesc.notices', name: 'work-notices', permission: 'module_system:notice:query' },
+      { icon: 'message', titleKey: 'common.nav.tickets', descKey: 'work.itemDesc.tickets', name: 'work-tickets', permission: 'module_system:ticket:query' },
     ],
   },
   {
@@ -58,8 +64,8 @@ const groups = [
     color: 'var(--fa-icon-violet)',
     bg: 'fa-soft-violet',
     items: [
-      { icon: 'message', titleKey: 'common.nav.aiChat', descKey: 'work.itemDesc.aiChat', name: 'work-chat' },
-      { icon: 'robot', titleKey: 'common.nav.aiModels', descKey: 'work.itemDesc.aiModels', name: 'work-ai-models' },
+      { icon: 'message', titleKey: 'common.nav.aiChat', descKey: 'work.itemDesc.aiChat', name: 'work-chat', permission: 'module_task:ai:chat:query' },
+      { icon: 'robot', titleKey: 'common.nav.aiModels', descKey: 'work.itemDesc.aiModels', name: 'work-ai-models', permission: 'module_task:ai:chat:query' },
     ],
   },
 ]
@@ -67,10 +73,13 @@ const groups = [
 /** 搜索关键词，本地过滤模块分组 */
 const keyword = ref('')
 const filteredGroups = computed(() => {
+  const visibleGroups = groups
+    .map(group => ({ ...group, items: group.items.filter(item => !item.permission || hasPermission(item.permission)) }))
+    .filter(group => group.items.length > 0)
   const kw = keyword.value.trim().toLowerCase()
   if (!kw)
-    return groups
-  return groups
+    return visibleGroups
+  return visibleGroups
     .map(group => ({ ...group, items: group.items.filter(item => t(item.titleKey).toLowerCase().includes(kw)) }))
     .filter(group => group.items.length > 0)
 })
@@ -96,8 +105,8 @@ const filteredGroups = computed(() => {
       </view>
     </view>
 
-    <!-- 工单概览 -->
-    <view class="wot-bg-filled-oppo mx-4 mb-6 rounded-4 p-4 active:opacity-80" aria-role="button" :aria-label="t('work.viewAll')" @click="navigateTo('work-tickets')">
+    <!-- 工单概览（无 query 权限时隐藏，避免 403） -->
+    <view v-if="canViewTickets" class="wot-bg-filled-oppo mx-4 mb-6 rounded-4 p-4 active:opacity-80" aria-role="button" :aria-label="t('work.viewAll')" @click="navigateTo('work-tickets')">
       <view class="flex items-center justify-between">
         <wd-text class="wot-text-text-main text-3.5" :text="t('work.ticketOverview')" bold />
         <view class="flex items-center gap-1">
@@ -129,26 +138,27 @@ const filteredGroups = computed(() => {
     <view v-for="(group, gi) in filteredGroups" :key="gi" class="mb-2">
       <view class="section-head">
         <view class="section-head__bar" />
-        <text class="section-head__title">{{ t(group.titleKey) }}</text>
-        <text class="section-head__extra">{{ group.items.length }}</text>
+        <text class="section-head__title">
+          {{ t(group.titleKey) }}
+        </text>
+        <text class="section-head__extra">
+          {{ group.items.length }}
+        </text>
       </view>
       <view class="grid grid-cols-2 mx-4 gap-3">
         <view
           v-for="item in group.items"
           :key="item.name"
-          class="wot-bg-filled-oppo rounded-4 p-4 active:opacity-80"
+          class="wot-bg-filled-oppo rounded-4 p-4 text-center active:opacity-80"
           aria-role="button"
           :aria-label="t(item.titleKey)"
           @click="navigateTo(item.name)"
         >
-          <view class="flex items-start justify-between">
-            <view
-              class="h-11 w-11 flex shrink-0 items-center justify-center rounded-xl"
-              :class="group.bg"
-            >
-              <wd-icon :name="item.icon" size="20px" :color="group.color" />
-            </view>
-            <wd-icon name="arrow-right" size="14px" color="var(--wot-text-auxiliary)" />
+          <view
+            class="mx-auto h-11 w-11 flex shrink-0 items-center justify-center rounded-xl"
+            :class="group.bg"
+          >
+            <wd-icon :name="item.icon" size="20px" :color="group.color" />
           </view>
           <view class="wot-text-text-main mt-2.5 text-3.5 font-semibold">
             {{ t(item.titleKey) }}

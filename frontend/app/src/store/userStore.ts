@@ -84,8 +84,13 @@ export const useUserStore = defineStore('appUserInfo', {
         this.setAccessToken(result.access_token)
         this.setRefreshToken(result.refresh_token)
 
-        // 登录成功后获取用户信息
-        await this.getInfo()
+        // 登录成功后必须拿到用户信息：isLoggedIn 以 userInfo 为准，
+        // 若拉取失败却保留 token，reLaunch 后会被路由守卫弹回登录页且无提示。
+        const info = await this.getInfo()
+        if (!info) {
+          this.clearAll()
+          throw new Error('获取用户信息失败，请重试')
+        }
 
         return result
       }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import type { VersionItem } from '@/api/module_system/version'
 import { useI18n } from 'vue-i18n'
-import { formatMessage } from '@/locales/format'
+import { VersionAPI } from '@/api/module_system/version'
 import { useI18nNavTitle } from '@/composables/useI18nNavTitle'
 import { useConfigStore } from '@/store/configStore'
-import { VersionAPI, type VersionItem } from '@/api/module_system/version'
 
 const { t } = useI18n()
 
@@ -17,6 +17,8 @@ useI18nNavTitle('about.navTitle')
 
 const configStore = useConfigStore()
 const versions = ref<VersionItem[]>([])
+const showAllVersions = ref(false)
+const visibleVersions = computed(() => showAllVersions.value ? versions.value : versions.value.slice(0, 3))
 
 onMounted(async () => {
   try {
@@ -42,7 +44,8 @@ const BASE_PATH = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_
 const OFFICIAL_LOGO_HOST = 'service.fastapiadmin.com'
 const brandLogo = computed(() => {
   const custom = configStore.configData?.logo_url?.config_value?.trim()
-  if (!custom || custom.includes(OFFICIAL_LOGO_HOST)) return `${BASE_PATH}static/logo.png`
+  if (!custom || custom.includes(OFFICIAL_LOGO_HOST))
+    return `${BASE_PATH}static/logo.png`
   return custom
 })
 
@@ -74,11 +77,13 @@ function handleNavigate(url: string) {
         <view class="about-logo">
           <image class="about-logo__img" :src="brandLogo" mode="aspectFit" />
         </view>
-        <view class="wot-text-text-main mb-1 text-6 font-bold">
-          {{ sysName }}
-        </view>
-        <view v-if="version" class="wot-text-text-secondary mb-2 text-3.5">
-          {{ formatMessage(t, 'about.currentVersion', { version }) }}
+        <view class="about-title-row">
+          <view class="wot-text-text-main text-6 font-bold">
+            {{ sysName }}
+          </view>
+          <view v-if="version" class="about-version-tag">
+            {{ version.startsWith('v') ? version : `v${version}` }}
+          </view>
         </view>
         <view v-if="loginSubtitle" class="wot-text-text-secondary text-3 leading-relaxed">
           {{ loginSubtitle }}
@@ -90,7 +95,9 @@ function handleNavigate(url: string) {
     <view class="mx-4">
       <view class="section-head section-head--flush">
         <view class="section-head__bar" />
-        <text class="section-head__title">{{ t('about.moreInfo') }}</text>
+        <text class="section-head__title">
+          {{ t('about.moreInfo') }}
+        </text>
       </view>
       <wd-cell-group border custom-class="rounded-4! overflow-hidden">
         <wd-cell :title="t('common.docs')" is-link @click="handleNavigate(helpDoc)" />
@@ -100,18 +107,31 @@ function handleNavigate(url: string) {
 
     <!-- 更新日志 -->
     <view v-if="versions.length" class="mx-4 mt-6">
-      <view class="section-head section-head--flush">
-        <view class="section-head__bar" />
-        <text class="section-head__title">{{ t('about.changelog') }}</text>
+      <view class="section-head section-head--flush section-head--between">
+        <view class="flex items-center gap-2">
+          <view class="section-head__bar" />
+          <text class="section-head__title">
+            {{ t('about.changelog') }}
+          </text>
+        </view>
+        <text class="changelog-toggle" @click="showAllVersions = !showAllVersions">
+          {{ showAllVersions ? t('about.collapse') : t('about.expand') }}
+        </text>
       </view>
       <view class="changelog-list">
-        <view v-for="item in versions" :key="item.id" class="changelog-item">
+        <view v-for="item in visibleVersions" :key="item.id" class="changelog-item">
           <view class="changelog-item__head">
-            <text class="changelog-item__version">{{ item.version.startsWith('v') ? item.version : `v${item.version}` }}</text>
-            <text class="changelog-item__date">{{ item.date }}</text>
+            <text class="changelog-item__version">
+              {{ item.version.startsWith('v') ? item.version : `v${item.version}` }}
+            </text>
+            <text class="changelog-item__date">
+              {{ item.date }}
+            </text>
           </view>
-          <view class="changelog-item__title">{{ item.title }}</view>
-          <rich-text v-if="item.content" class="changelog-item__content" :nodes="item.content" />
+          <view class="changelog-item__title">
+            {{ item.title }}
+          </view>
+          <rich-text v-if="showAllVersions && item.content" class="changelog-item__content" :nodes="item.content" />
         </view>
       </view>
     </view>
@@ -145,10 +165,36 @@ function handleNavigate(url: string) {
     height: 72px;
   }
 }
+
+.about-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.about-version-tag {
+  padding: 2px 8px;
+  color: var(--wot-primary-6, #4f6bff);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  background: rgba(79, 107, 255, 0.1);
+  border-radius: 999px;
+}
 .changelog-list {
   overflow: hidden;
   background: var(--wot-bg-filled-oppo, #fff);
   border-radius: 16px;
+}
+
+.changelog-toggle {
+  flex-shrink: 0;
+  padding: 4px 0 4px 12px;
+  color: var(--wot-primary-main, #4f6bff);
+  font-size: 13px;
 }
 
 .changelog-item {
@@ -177,9 +223,12 @@ function handleNavigate(url: string) {
   }
 
   &__title {
+    overflow: hidden;
     color: var(--wot-text-main, #1f2d3d);
     font-size: 14px;
     line-height: 1.6;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__content {

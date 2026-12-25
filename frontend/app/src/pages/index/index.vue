@@ -1,23 +1,32 @@
 <script setup lang="ts">
 import type { SwiperItem } from '@wot-ui/ui/components/wd-swiper/types'
+import type { ChatSession } from '@/api/module_ai/chat'
 import type { DashboardStats, LoginTrendItem } from '@/api/module_monitor/dashboard'
 import type { NoticeItem } from '@/api/module_system/notice'
 import { onPullDownRefresh, onReady } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { formatMessage } from '@/locales/format'
+import { ChatAPI } from '@/api/module_ai/chat'
 import { DashboardAPI } from '@/api/module_monitor/dashboard'
 import { NoticeAPI } from '@/api/module_system/notice'
 import { TicketAPI } from '@/api/module_system/ticket'
+import { useAuthPermission } from '@/composables/useAuthPermission'
 import { useI18nNavTitle } from '@/composables/useI18nNavTitle'
 import { useShare } from '@/composables/useShare'
 import { useTabbarActive } from '@/composables/useTabbarActive'
+import { AI_QUICK_PROMPTS, buildAiChatUrl } from '@/constants/ai-entry'
+import { formatMessage } from '@/locales/format'
 import { useThemeStore } from '@/store/themeStore'
 import { useUserStore } from '@/store/userStore'
 
 const { t, locale } = useI18n()
 const userStore = useUserStore()
 const themeStore = useThemeStore()
+const { hasPermission } = useAuthPermission()
+const canQueryTicket = computed(() => hasPermission('module_system:ticket:query'))
+const canQueryNotice = computed(() => hasPermission('module_system:notice:query'))
+const canUseAi = computed(() => hasPermission('module_task:ai:chat:query'))
+const canViewMonitor = computed(() => hasPermission('module_monitor:online:query'))
 
 /** 主题主色（primary6）→ rgba，供通知栏背景使用 */
 function hexToRgba(hex: string, alpha: number): string {
@@ -31,7 +40,6 @@ useShare(() => ({
   title: formatMessage(t, 'index.shareTitle', { greeting: t(`index.${getGreeting()}`), name: userStore.userInfo?.name || t('common.admin') }),
   path: '/pages/index/index',
 }))
-
 
 definePage({
   name: 'home',
@@ -57,9 +65,13 @@ const bannerPaused = ref(false)
 const dashboardStats = ref<DashboardStats | null>(null)
 const pendingTickets = ref(0)
 const recentNotices = ref<NoticeItem[]>([])
+const aiInput = ref('')
+const recentSessions = ref<ChatSession[]>([])
+const aiPrompts = computed(() =>
+  canUseAi.value ? AI_QUICK_PROMPTS.filter(item => !item.permission || hasPermission(item.permission)) : [])
 
-/** 最新公告标题（通知栏展示，无公告则隐藏通知栏） */
-const latestNotice = computed(() => recentNotices.value[0]?.notice_title || t('index.welcomeDefault'))
+/** 最新公告标题（通知栏单行展示，无公告则隐藏通知栏） */
+const latestNotice = computed(() => (recentNotices.value[0]?.notice_title || '').replace(/\s+/g, ' ').trim())
 
 /** 通知栏背景/文字跟随主题色（CSS 变量无法直接取主色透明值，用 JS 计算） */
 const noticeBarColors = computed(() => {
@@ -79,11 +91,13 @@ onPageScroll((e) => {
 })
 
 const NAV_LIST = [
-  { icon: 'notification', titleKey: 'common.nav.notices', name: 'work-notices', color: 'var(--fa-icon-blue)', soft: 'fa-soft' },
-  { icon: 'message', titleKey: 'common.nav.tickets', name: 'work-tickets', color: 'var(--fa-icon-violet)', soft: 'fa-soft-violet' },
-  { icon: 'interaction', titleKey: 'common.nav.aiChat', name: 'work-chat', color: 'var(--fa-icon-blue)', soft: 'fa-soft' },
-  { icon: 'robot', titleKey: 'common.nav.aiModels', name: 'work-ai-models', color: 'var(--fa-icon-violet)', soft: 'fa-soft-violet' },
+  { icon: 'notification', titleKey: 'common.nav.notices', name: 'work-notices', color: 'var(--fa-icon-blue)', soft: 'fa-soft', permission: 'module_system:notice:query' },
+  { icon: 'message', titleKey: 'common.nav.tickets', name: 'work-tickets', color: 'var(--fa-icon-violet)', soft: 'fa-soft-violet', permission: 'module_system:ticket:query' },
+  { icon: 'interaction', titleKey: 'common.nav.aiChat', name: 'work-chat', color: 'var(--fa-icon-blue)', soft: 'fa-soft', permission: 'module_task:ai:chat:query' },
+  { icon: 'robot', titleKey: 'common.nav.aiModels', name: 'work-ai-models', color: 'var(--fa-icon-violet)', soft: 'fa-soft-violet', permission: 'module_task:ai:chat:query' },
 ]
+/** 按当前用户权限过滤入口，避免普通用户点进去 403 */
+const navList = computed(() => NAV_LIST.filter(item => !item.permission || hasPermission(item.permission)))
 
 /** 轮播 Banner 条目 */
 interface BannerItem extends SwiperItem {
@@ -94,6 +108,7 @@ interface BannerItem extends SwiperItem {
   subtitle: string
   desc: string
   cta: string
+  hidden?: boolean
   onClick: () => void
 }
 
@@ -109,11 +124,12 @@ const banners = computed<BannerItem[]>(() => [
     title: `${t(`index.${getGreeting()}`)}，${userStore.userInfo?.name || t('common.admin')}`,
     subtitle: getDateString(),
     desc: t('index.welcomeBack'),
-    cta: t('index.dataTitle'),
+    cta: canViewMonitor.value ? t('index.dataTitle') : '',
     onClick: () => scrollToMonitor(),
   },
   {
     key: 'ticket',
+    hidden: !canQueryTicket.value,
     tag: t('index.todo'),
     cls: pendingTickets.value > 0 ? 'banner-slide--ticket' : 'banner-slide--ticket-empty',
     title: pendingTickets.value > 0 ? formatMessage(t, 'index.pendingCount', { count: pendingTickets.value }) : t('index.allDone'),
@@ -124,6 +140,7 @@ const banners = computed<BannerItem[]>(() => [
   },
   {
     key: 'stats',
+    hidden: !canViewMonitor.value,
     tag: t('index.data'),
     cls: 'banner-slide--stats',
     title: t('index.dataTitle'),
@@ -136,7 +153,7 @@ const banners = computed<BannerItem[]>(() => [
     cta: t('index.viewDetail'),
     onClick: () => scrollToMonitor(),
   },
-])
+].filter(item => !item.hidden))
 
 function navigateTo(name: string) {
   const r = getRouter()
@@ -183,16 +200,17 @@ function scrollToMonitor() {
 async function loadData() {
   loading.value = true
   try {
+    const statsPromise = canViewMonitor.value ? DashboardAPI.getStats() : Promise.resolve(null)
     const [statsRes, ticketRes] = await Promise.allSettled([
-      DashboardAPI.getStats(),
-      TicketAPI.getPage({ page_no: 1, page_size: 1, status: '0' }),
+      statsPromise,
+      canQueryTicket.value ? TicketAPI.getPage({ page_no: 1, page_size: 1, status: '0' }) : Promise.resolve(null),
     ])
-    statsError.value = statsRes.status === 'rejected'
-    if (statsRes.status === 'fulfilled') {
+    statsError.value = canViewMonitor.value && statsRes.status === 'rejected'
+    if (canViewMonitor.value && statsRes.status === 'fulfilled' && statsRes.value) {
       dashboardStats.value = statsRes.value
       loginTrend.value = statsRes.value.login_trend || []
     }
-    if (ticketRes.status === 'fulfilled')
+    if (ticketRes.status === 'fulfilled' && ticketRes.value)
       pendingTickets.value = ticketRes.value.total || 0
   }
   catch { /* silent */ }
@@ -202,18 +220,62 @@ async function loadData() {
 }
 
 async function loadNotices() {
+  // 公告管理列表需要 module_system:notice:query；没有权限的用户不请求，避免 403 噪音
+  if (!canQueryNotice.value) {
+    recentNotices.value = []
+    return
+  }
   try {
-    const res = await NoticeAPI.getPage({ page_no: 1, page_size: 3, status: 1 })
+    const res = await NoticeAPI.getPage({ page_no: 1, page_size: 1, status: 1 })
     recentNotices.value = res.items || []
   }
   catch { /* silent */ }
+}
+
+async function loadRecentSessions() {
+  if (!canUseAi.value) {
+    recentSessions.value = []
+    return
+  }
+  try {
+    const res = await ChatAPI.getSessions({ page_no: 1, page_size: 2 })
+    recentSessions.value = (res.items || []).slice(0, 2)
+  }
+  catch { /* 最近对话失败静默隐藏，不打断首页 */ }
+}
+
+function askAi(prompt: string) {
+  const text = prompt.trim()
+  if (!text || !canUseAi.value)
+    return
+  uni.navigateTo({ url: buildAiChatUrl({ prompt: text }) })
+}
+
+function submitAiInput() {
+  const text = aiInput.value.trim()
+  if (!text || !canUseAi.value)
+    return
+  askAi(text)
+  aiInput.value = ''
+}
+
+function openAiSession(id: string) {
+  if (!canUseAi.value)
+    return
+  uni.navigateTo({ url: buildAiChatUrl({ sessionId: id }) })
+}
+
+function openAiSessionList() {
+  if (!canUseAi.value)
+    return
+  uni.navigateTo({ url: buildAiChatUrl({ showSessions: true }) })
 }
 
 /** 首次 onReady 完成前 onShow 会先触发，用该标记避免首屏加载两次 */
 let homeReady = false
 
 function refreshHome() {
-  return Promise.all([loadData(), loadNotices()])
+  return Promise.all([loadData(), loadNotices(), loadRecentSessions()])
 }
 
 onReady(() => {
@@ -265,9 +327,10 @@ function getGreeting() {
 <template>
   <view class="tabbar-wraper pt-3">
     <!-- 顶部通知栏：接入最新一条公告（无公告自动隐藏），点击进入公告列表 -->
-    <view class="mx-4">
+    <view v-if="recentNotices.length > 0" class="mx-4">
       <wd-notice-bar
         :text="latestNotice"
+        :scrollable="false"
         closable
         type="info"
         prefix="notification"
@@ -279,8 +342,69 @@ function getGreeting() {
       />
     </view>
 
-    <!-- 轮播 Banner -->
-    <view class="mx-4 mb-6">
+    <!-- AI Hero：首页第一屏的提问入口 -->
+    <view v-if="canUseAi" class="mx-4 mb-6">
+      <view class="ai-hero">
+        <view class="ai-hero__greeting">
+          {{ formatMessage(t, 'aiEntry.greeting', { greeting: t(`index.${getGreeting()}`), name: userStore.userInfo?.name || t('common.admin') }) }}
+        </view>
+        <view class="ai-hero__date">
+          {{ getDateString() }}
+        </view>
+        <view class="ai-hero__question">
+          {{ t('aiEntry.question') }}
+        </view>
+        <view class="ai-hero__ask">
+          <input
+            v-model="aiInput"
+            class="ai-hero__input"
+            :placeholder="t('aiEntry.placeholder')"
+            placeholder-style="color: rgba(255, 255, 255, 0.58);"
+            confirm-type="send"
+            @confirm="submitAiInput"
+          >
+          <view class="ai-hero__send" :class="{ 'is-disabled': !aiInput.trim() }" @click="submitAiInput">
+            {{ t('aiEntry.ask') }}
+          </view>
+        </view>
+        <view v-if="aiPrompts.length" class="ai-hero__prompts">
+          <view
+            v-for="item in aiPrompts"
+            :key="item.key"
+            class="ai-hero__prompt"
+            @click="askAi(t(item.promptKey))"
+          >
+            {{ t(item.labelKey) }}
+          </view>
+        </view>
+        <view v-if="recentSessions.length" class="ai-hero__recent">
+          <view class="ai-hero__recent-head">
+            <text class="ai-hero__recent-title">
+              {{ t('aiEntry.recent') }}
+            </text>
+            <text class="ai-hero__recent-all" @click="openAiSessionList">
+              {{ t('aiEntry.allSessions') }} ›
+            </text>
+          </view>
+          <view
+            v-for="session in recentSessions"
+            :key="session.id"
+            class="ai-hero__session"
+            @click="openAiSession(session.id)"
+          >
+            <text class="ai-hero__session-title">
+              {{ session.title }}
+            </text>
+            <text class="ai-hero__session-arrow">
+              ›
+            </text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 轮播 Banner（无 AI 权限时回退） -->
+    <view v-if="!canUseAi" class="mx-4 mb-6">
       <wd-swiper
         :list="banners"
         height="120"
@@ -309,7 +433,7 @@ function getGreeting() {
                 {{ banners[index].desc }}
               </view>
             </view>
-            <view class="banner-slide__cta">
+            <view v-if="banners[index].cta" class="banner-slide__cta">
               <text class="banner-slide__cta-text">
                 {{ banners[index].cta }}
               </text>
@@ -341,10 +465,10 @@ function getGreeting() {
     </view>
 
     <!-- 快捷入口 -->
-    <view class="wot-bg-filled-oppo mx-4 mb-6 rounded-4 p-3">
+    <view v-if="navList.length" class="wot-bg-filled-oppo mx-4 mb-6 rounded-4 p-3">
       <wd-grid :column="4" :border="false" clickable>
         <wd-grid-item
-          v-for="item in NAV_LIST"
+          v-for="item in navList"
           :key="item.name"
           @click="navigateTo(item.name)"
         >
@@ -364,9 +488,11 @@ function getGreeting() {
     </view>
 
     <!-- 运营概览 -->
-    <view class="section-head">
+    <view v-if="canViewMonitor" class="section-head">
       <view class="section-head__bar" />
-      <text class="section-head__title">{{ t('index.opsOverview') }}</text>
+      <text class="section-head__title">
+        {{ t('index.opsOverview') }}
+      </text>
     </view>
     <view v-if="statsError" class="home-error mx-4 mb-6">
       <text class="home-error__text">
@@ -381,7 +507,7 @@ function getGreeting() {
         {{ t('common.retry') }}
       </view>
     </view>
-    <SkeletonPage v-if="loading && !dashboardStats" :rows="3" />
+    <SkeletonPage v-if="canViewMonitor && loading && !dashboardStats" :rows="3" />
     <view v-else-if="dashboardStats" class="mx-4">
       <wd-row :gutter="12">
         <wd-col :span="8">
@@ -389,7 +515,9 @@ function getGreeting() {
             <view class="stat-card__icon fa-soft">
               <wd-icon name="user-group" size="20px" color="var(--wot-primary-6)" />
             </view>
-            <text v-if="dashboardStats?.total_users != null" class="stat-count wot-text-primary-6">{{ dashboardStats.total_users }}</text>
+            <text v-if="dashboardStats?.total_users != null" class="stat-count wot-text-primary-6">
+              {{ dashboardStats.total_users }}
+            </text>
             <view v-else class="wot-text-text-main text-5 font-bold">
               -
             </view>
@@ -406,7 +534,9 @@ function getGreeting() {
             <view class="stat-card__icon wot-bg-success-surface">
               <wd-icon name="eye" size="20px" color="var(--fa-success-text)" />
             </view>
-            <text v-if="dashboardStats?.online_users != null" class="stat-count fa-text-success">{{ dashboardStats.online_users }}</text>
+            <text v-if="dashboardStats?.online_users != null" class="stat-count fa-text-success">
+              {{ dashboardStats.online_users }}
+            </text>
             <view v-else class="wot-text-text-main text-5 font-bold">
               -
             </view>
@@ -423,7 +553,9 @@ function getGreeting() {
             <view class="stat-card__icon wot-bg-warning-surface">
               <wd-icon name="clock-circle" size="20px" color="var(--fa-warning-text)" />
             </view>
-            <text v-if="dashboardStats?.today_login_count != null" class="stat-count fa-text-warning">{{ dashboardStats.today_login_count }}</text>
+            <text v-if="dashboardStats?.today_login_count != null" class="stat-count fa-text-warning">
+              {{ dashboardStats.today_login_count }}
+            </text>
             <view v-else class="wot-text-text-main text-5 font-bold">
               -
             </view>
@@ -442,7 +574,9 @@ function getGreeting() {
     <view v-if="loginTrend.length" id="monitor-section" class="mt-2">
       <view class="section-head">
         <view class="section-head__bar" />
-        <text class="section-head__title">{{ t('index.sysMonitor') }}</text>
+        <text class="section-head__title">
+          {{ t('index.sysMonitor') }}
+        </text>
       </view>
 
       <!-- 登录趋势折线图 -->
@@ -459,7 +593,9 @@ function getGreeting() {
           >
             <view class="trend-row__label">
               <view class="trend-dot" :class="`trend-dot--${series.key}`" />
-              <text class="trend-row__name">{{ series.label }}</text>
+              <text class="trend-row__name">
+                {{ series.label }}
+              </text>
             </view>
             <view class="trend-row__bars">
               <view
@@ -470,46 +606,17 @@ function getGreeting() {
                 :style="{ height: seriesHeight(series.values, value) }"
               />
             </view>
-            <text class="trend-row__total">{{ seriesTotal(series.values) }}</text>
+            <text class="trend-row__total">
+              {{ seriesTotal(series.values) }}
+            </text>
           </view>
         </view>
         <view class="trend-days">
-          <text v-for="item in loginTrend" :key="item.day">{{ item.day.slice(5) }}</text>
+          <text v-for="item in loginTrend" :key="item.day">
+            {{ item.day.slice(5) }}
+          </text>
         </view>
       </view>
-    </view>
-
-    <!-- 最新公告 -->
-    <view v-if="recentNotices.length > 0" class="section-head section-head--between">
-      <view class="flex min-w-0 items-center gap-2">
-        <view class="section-head__bar" />
-        <text class="section-head__title">{{ t('index.latestNotice') }}</text>
-      </view>
-      <view
-        class="tap-target"
-        aria-role="button"
-        :aria-label="t('common.all')"
-        @click="navigateTo('work-notices')"
-      >
-        <wd-text class="text-3" :text="t('common.all')" type="primary" />
-      </view>
-    </view>
-    <view v-if="recentNotices.length > 0" class="mx-4">
-      <wd-cell-group border custom-class="rounded-4! overflow-hidden">
-        <wd-cell
-          v-for="item in recentNotices"
-          :key="item.id"
-          :title="item.notice_title"
-          is-link
-          @click="navigateTo('work-notices')"
-        >
-          <template #label>
-            <view class="wot-text-text-auxiliary mt-1 text-3">
-              {{ item.created_time || '' }}
-            </view>
-          </template>
-        </wd-cell>
-      </wd-cell-group>
     </view>
 
     <wd-backtop :scroll-top="scrollTop" :top="80" />
@@ -840,4 +947,166 @@ function getGreeting() {
   white-space: nowrap;
 }
 
+/* AI Hero：AI 主入口 */
+.ai-hero {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 32rpx;
+  border-radius: 32rpx;
+  background: linear-gradient(135deg, #3346cf 0%, #5b5df0 56%, #7a63f6 100%);
+  box-shadow: 0 16rpx 40rpx rgba(63, 81, 181, 0.22);
+  color: #ffffff;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -120rpx;
+    right: -90rpx;
+    width: 320rpx;
+    height: 320rpx;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: -160rpx;
+    left: -60rpx;
+    width: 280rpx;
+    height: 280rpx;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  &__greeting,
+  &__date,
+  &__question,
+  &__ask,
+  &__prompts,
+  &__recent {
+    position: relative;
+    z-index: 1;
+  }
+
+  &__greeting {
+    font-size: 32rpx;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  &__date {
+    margin-top: 6rpx;
+    font-size: 22rpx;
+    color: rgba(255, 255, 255, 0.66);
+  }
+
+  &__question {
+    margin-top: 22rpx;
+    font-size: 28rpx;
+    font-weight: 500;
+  }
+
+  &__ask {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    margin-top: 18rpx;
+  }
+
+  &__input {
+    flex: 1;
+    height: 76rpx;
+    box-sizing: border-box;
+    padding: 0 24rpx;
+    border-radius: 20rpx;
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-size: 25rpx;
+  }
+
+  &__send {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    height: 76rpx;
+    padding: 0 26rpx;
+    border-radius: 20rpx;
+    background: #ffffff;
+    color: #4b4bdb;
+    font-size: 24rpx;
+    font-weight: 600;
+  }
+
+  &__send.is-disabled {
+    opacity: 0.55;
+  }
+
+  &__prompts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12rpx;
+    margin-top: 20rpx;
+  }
+
+  &__prompt {
+    padding: 10rpx 22rpx;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.12);
+    font-size: 22rpx;
+    line-height: 1.4;
+  }
+
+  &__prompt:active {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  &__recent {
+    margin-top: 24rpx;
+    padding-top: 18rpx;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  &__recent-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6rpx;
+  }
+
+  &__recent-title {
+    font-size: 22rpx;
+    color: rgba(255, 255, 255, 0.64);
+  }
+
+  &__recent-all {
+    font-size: 22rpx;
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  &__session {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10rpx 0;
+  }
+
+  &__session-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 25rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__session-arrow {
+    flex-shrink: 0;
+    margin-left: 12rpx;
+    color: rgba(255, 255, 255, 0.6);
+  }
+}
 </style>

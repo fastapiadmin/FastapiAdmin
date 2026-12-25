@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { formatMessage } from '@/locales/format'
 import { useGlobalDialog } from '@/composables/useGlobalDialog'
 import { useI18nNavTitle } from '@/composables/useI18nNavTitle'
 import {
@@ -11,6 +10,7 @@ import {
   REMEMBER_ME_KEY,
   WATERMARK_KEY,
 } from '@/constants'
+import { formatMessage } from '@/locales/format'
 import { useConfigStore } from '@/store/configStore'
 import { Storage } from '@/utils/storage'
 
@@ -29,6 +29,15 @@ const globalDialog = useGlobalDialog()
 const configStore = useConfigStore()
 // 拉取系统参数（品牌介绍/相关链接/版本/水印开关），幂等 + 本地持久化缓存
 configStore.getConfig()
+/** 与登录页一致的品牌标识：优先后端自定义 Logo，否则内置新品牌标识 */
+const BASE_PATH = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+const OFFICIAL_LOGO_HOST = 'service.fastapiadmin.com'
+const brandLogo = computed(() => {
+  const custom = configStore.configData?.logo_url?.config_value?.trim()
+  if (!custom || custom.includes(OFFICIAL_LOGO_HOST))
+    return `${BASE_PATH}static/logo.png`
+  return custom
+})
 
 /** 语言切换 */
 const showLangSheet = ref(false)
@@ -162,17 +171,24 @@ function handleNavigate(url: string) {
 
 <template>
   <view class="page-wraper box-border pb-6 pt-3">
-    <view class="wot-bg-filled-oppo mx-4 box-border rounded-4 px-5 py-5">
-      <text class="wot-text-text-main mb-2 block text-5 font-bold">
-        {{ brandTitle }}
-      </text>
-      <wd-text class="wot-text-text-secondary block" size="14px" line-height="1.6" :text="brandDesc" />
+    <view class="setting-brand wot-bg-filled-oppo mx-4 box-border rounded-4 px-5 py-5">
+      <view class="setting-brand__logo">
+        <image class="setting-brand__img" :src="brandLogo" mode="aspectFit" />
+      </view>
+      <view class="min-w-0 flex-1">
+        <text class="wot-text-text-main mb-2 block text-5 font-bold">
+          {{ brandTitle }}
+        </text>
+        <wd-text class="wot-text-text-secondary block" size="14px" line-height="1.6" :text="brandDesc" />
+      </view>
     </view>
 
     <view class="mx-4">
       <view class="section-head section-head--flush">
         <view class="section-head__bar" />
-        <text class="section-head__title">{{ t('setting.basic') }}</text>
+        <text class="section-head__title">
+          {{ t('setting.basic') }}
+        </text>
       </view>
       <wd-cell-group border custom-class="rounded-4! overflow-hidden">
         <wd-cell :title="t('setting.darkMode')">
@@ -206,7 +222,9 @@ function handleNavigate(url: string) {
     <view class="mx-4">
       <view class="section-head section-head--flush">
         <view class="section-head__bar" />
-        <text class="section-head__title">{{ t('setting.links') }}</text>
+        <text class="section-head__title">
+          {{ t('setting.links') }}
+        </text>
       </view>
       <wd-cell-group border custom-class="rounded-4! overflow-hidden">
         <wd-cell :title="t('common.docs')" is-link @click="handleNavigate(helpDoc)" />
@@ -217,7 +235,9 @@ function handleNavigate(url: string) {
     <view class="mx-4">
       <view class="section-head section-head--flush">
         <view class="section-head__bar" />
-        <text class="section-head__title">{{ t('setting.general') }}</text>
+        <text class="section-head__title">
+          {{ t('setting.general') }}
+        </text>
       </view>
       <wd-cell-group border custom-class="rounded-4! overflow-hidden">
         <wd-cell :title="t('setting.version')" :is-link="false">
@@ -242,7 +262,7 @@ function handleNavigate(url: string) {
         <view
           v-for="option in themeColorOptions"
           :key="option.value"
-          class="wot-border-border-main flex min-h-11 items-center justify-between border-b py-3 last:border-b-0"
+          class="wot-border-border-main min-h-11 flex items-center justify-between border-b py-3 last:border-b-0"
           @click="handleThemeColorSelect(option)"
         >
           <view class="flex items-center gap-3">
@@ -274,7 +294,7 @@ function handleNavigate(url: string) {
         <view
           v-for="option in langOptions"
           :key="option.value"
-          class="wot-border-border-main flex min-h-11 items-center justify-between border-b py-3 last:border-b-0"
+          class="wot-border-border-main min-h-11 flex items-center justify-between border-b py-3 last:border-b-0"
           @click="handleLangSelect(option)"
         >
           <wd-text :text="t(option.labelKey)" class="wot-text-text-main text-4" />
@@ -290,3 +310,26 @@ function handleNavigate(url: string) {
     </wd-action-sheet>
   </view>
 </template>
+
+<style lang="scss" scoped>
+.setting-brand {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+
+  &__logo {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow: 0 6px 16px rgba(79, 107, 255, 0.18);
+  }
+
+  &__img {
+    display: block;
+    width: 48px;
+    height: 48px;
+  }
+}
+</style>

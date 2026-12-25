@@ -3,9 +3,9 @@ import type { AIModelConfig, AIModelForm } from '@/api/module_ai/chat'
 import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { formatMessage } from '@/locales/format'
 import { ChatAPI } from '@/api/module_ai/chat'
 import { useI18nNavTitle } from '@/composables/useI18nNavTitle'
+import { formatMessage } from '@/locales/format'
 
 definePage({
   name: 'work-ai-models',
@@ -14,18 +14,19 @@ definePage({
 useI18nNavTitle('aiModels.title')
 
 const { t } = useI18n()
-const toast = useToast()
 const dialog = useGlobalDialog()
+const { success: showSuccess, error: showError, warning: showWarning } = useGlobalToast()
 const loading = ref(false)
 const loadError = ref(false)
 const models = ref<AIModelConfig[]>([])
 /** 当前激活的模型配置 id（后端通过 active_id 集中管理激活态） */
-const activeId = ref<number | null>(null)
+const activeId = ref<string | null>(null)
 
 const showForm = ref(false)
 const formTitle = ref(t('aiModels.createTitle'))
-const editingId = ref<number | null>(null)
+const editingId = ref<string | null>(null)
 const submitting = ref(false)
+const modelHasSavedKey = ref(false)
 /** 表单分组折叠：默认全部展开 */
 const activeCollapse = ref<string[]>(['basic', 'advanced'])
 const form = reactive<AIModelForm>({
@@ -55,7 +56,7 @@ async function loadModels() {
   }
   catch {
     loadError.value = true
-    toast.error(t('aiModels.loadFailed'))
+    showError(t('aiModels.loadFailed'))
   }
   finally {
     loading.value = false
@@ -66,17 +67,19 @@ async function loadModels() {
 function openCreate() {
   formTitle.value = t('aiModels.createTitle')
   editingId.value = null
+  modelHasSavedKey.value = false
   Object.assign(form, { name: '', base_url: '', api_key: '', model_id: '', temperature: 0.7 })
   showForm.value = true
 }
 
 function openEdit(model: AIModelConfig) {
   formTitle.value = t('aiModels.editTitle')
-  editingId.value = model.config_id
+  editingId.value = model.id
+  modelHasSavedKey.value = model.has_api_key
   Object.assign(form, {
     name: model.name,
     base_url: model.base_url,
-    api_key: model.api_key,
+    api_key: '',
     model_id: model.model_id,
     temperature: model.temperature ?? 0.7,
   })
@@ -85,31 +88,33 @@ function openEdit(model: AIModelConfig) {
 
 async function submitForm() {
   if (!form.name.trim())
-    return toast.warning(t('aiModels.nameRequired'))
+    return showWarning(t('aiModels.nameRequired'))
   if (!form.base_url.trim())
-    return toast.warning(t('aiModels.baseUrlRequired'))
+    return showWarning(t('aiModels.baseUrlRequired'))
   if (!form.model_id.trim())
-    return toast.warning(t('aiModels.modelIdRequired'))
+    return showWarning(t('aiModels.modelIdRequired'))
+  if (!editingId.value && !form.api_key.trim())
+    return showWarning(t('aiModels.apiKeyRequired'))
   submitting.value = true
   try {
     if (editingId.value) {
       await ChatAPI.updateModel(editingId.value, { ...form })
-      toast.success(t('common.updateSuccess'))
+      showSuccess(t('common.updateSuccess'))
     }
     else {
       await ChatAPI.createModel({ ...form })
-      toast.success(t('common.createSuccess'))
+      showSuccess(t('common.createSuccess'))
     }
     showForm.value = false
     loadModels()
   }
-  catch { toast.error(t('aiModels.saveFailed')) }
+  catch { showError(t('aiModels.saveFailed')) }
   finally {
     submitting.value = false
   }
 }
 
-function handleDelete(configId: number) {
+function handleDelete(configId: string) {
   dialog.confirm({
     title: t('common.title'),
     msg: t('aiModels.deleteConfirm'),
@@ -118,15 +123,15 @@ function handleDelete(configId: number) {
         return
       try {
         await ChatAPI.deleteModel(configId)
-        toast.success(t('common.deleteSuccess'))
+        showSuccess(t('common.deleteSuccess'))
         loadModels()
       }
-      catch { toast.error(t('common.deleteFailed')) }
+      catch { showError(t('common.deleteFailed')) }
     },
   })
 }
 
-function handleActivate(configId: number) {
+function handleActivate(configId: string) {
   dialog.confirm({
     title: t('common.title'),
     msg: t('aiModels.activateConfirm'),
@@ -135,10 +140,10 @@ function handleActivate(configId: number) {
         return
       try {
         await ChatAPI.activateModel(configId)
-        toast.success(t('aiModels.activated'))
+        showSuccess(t('aiModels.activated'))
         loadModels()
       }
-      catch { toast.error(t('aiModels.activateFailed')) }
+      catch { showError(t('aiModels.activateFailed')) }
     },
   })
 }
@@ -167,15 +172,21 @@ onLoad(() => {
         <wd-empty v-if="!loading && models.length === 0" :tip="t('aiModels.empty')" />
         <view v-else class="model-list wot-bg-filled-oppo overflow-hidden rounded-4">
           <view class="model-list__head flex items-center justify-between">
-            <text class="model-list__title">{{ t('aiModels.groupTitle') }}</text>
-            <text class="model-list__count">{{ formatMessage(t, 'aiModels.count', { count: models.length }) }}</text>
+            <text class="model-list__title">
+              {{ t('aiModels.groupTitle') }}
+            </text>
+            <text class="model-list__count">
+              {{ formatMessage(t, 'aiModels.count', { count: models.length }) }}
+            </text>
           </view>
-          <view v-for="model in models" :key="model.config_id" class="model-row">
+          <view v-for="model in models" :key="model.id" class="model-row">
             <view class="flex items-start justify-between gap-3">
               <view class="min-w-0 flex-1">
-                <view class="flex min-w-0 items-center gap-2">
-                  <text class="model-name truncate">{{ model.name || t('aiModels.unnamed') }}</text>
-                  <wd-tag v-if="model.config_id === activeId" size="small" type="success" round>
+                <view class="min-w-0 flex items-center gap-2">
+                  <text class="model-name truncate">
+                    {{ model.name || t('aiModels.unnamed') }}
+                  </text>
+                  <wd-tag v-if="model.id === activeId" size="small" type="success" round>
                     {{ t('aiModels.inUse') }}
                   </wd-tag>
                   <view
@@ -183,7 +194,7 @@ onLoad(() => {
                     class="tap-target shrink-0"
                     aria-role="button"
                     :aria-label="t('aiModels.activate')"
-                    @click.stop="handleActivate(model.config_id)"
+                    @click.stop="handleActivate(model.id)"
                   >
                     <wd-text class="text-3" :text="t('aiModels.activate')" type="primary" />
                   </view>
@@ -199,7 +210,7 @@ onLoad(() => {
                 <view class="icon-action" aria-role="button" :aria-label="t('common.edit')" @click.stop="openEdit(model)">
                   <wd-icon name="edit" size="18px" color="var(--wot-text-auxiliary)" />
                 </view>
-                <view class="icon-action" aria-role="button" :aria-label="t('common.delete')" @click.stop="handleDelete(model.config_id)">
+                <view class="icon-action" aria-role="button" :aria-label="t('common.delete')" @click.stop="handleDelete(model.id)">
                   <wd-icon name="delete" size="18px" color="var(--wot-danger-main)" />
                 </view>
               </view>
@@ -230,8 +241,16 @@ onLoad(() => {
               </wd-form-item>
             </wd-collapse-item>
             <wd-collapse-item :title="t('aiModels.advanced')" name="advanced" :border="false">
-              <wd-form-item label="API Key" border>
-                <wd-input v-model="form.api_key" placeholder="sk-..." show-password clearable />
+              <wd-form-item :label="t('aiModels.apiKey')" border>
+                <wd-input
+                  v-model="form.api_key"
+                  :placeholder="editingId ? t('aiModels.apiKeyKeepPlaceholder') : t('aiModels.apiKeyPlaceholder')"
+                  show-password
+                  clearable
+                />
+                <view v-if="editingId && modelHasSavedKey" class="api-key-hint">
+                  {{ t('aiModels.apiKeyKeepHint') }}
+                </view>
               </wd-form-item>
               <wd-form-item :label="t('aiModels.temperatureLabel')" border>
                 <view class="w-full flex items-center gap-3">
@@ -300,5 +319,12 @@ onLoad(() => {
   font-size: 12.5px;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.api-key-hint {
+  margin-top: 4px;
+  color: var(--fa-text-3);
+  font-size: 12px;
+  line-height: 1.5;
 }
 </style>

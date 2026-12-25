@@ -3,12 +3,14 @@ import type { ChatMessage, ChatSession } from '@/api/module_ai/chat'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { formatMessage } from '@/locales/format'
 import { ChatAPI } from '@/api/module_ai/chat'
 import { useAiChat } from '@/composables/useAiChat'
+import { useAuthPermission } from '@/composables/useAuthPermission'
 import { useI18nNavTitle } from '@/composables/useI18nNavTitle'
 import { useShare } from '@/composables/useShare'
+import { AI_QUICK_PROMPTS } from '@/constants/ai-entry'
 import { MARKDOWN_TAG_STYLE } from '@/constants/markdown.constant'
+import { formatMessage } from '@/locales/format'
 
 const { t } = useI18n()
 
@@ -22,7 +24,7 @@ useI18nNavTitle('chat.title')
 
 const toast = useToast()
 const sessions = ref<ChatSession[]>([])
-const currentSession = ref<number | null>(null)
+const currentSession = ref<string | null>(null)
 const currentTitle = ref(t('chat.title'))
 const messages = ref<ChatMessage[]>([])
 const inputText = ref('')
@@ -34,6 +36,10 @@ const showSessions = ref(false)
 /** 流式对话（WebSocket） */
 const streamChat = useAiChat()
 const streaming = streamChat.isStreaming
+const { hasPermission } = useAuthPermission()
+const canUseAi = computed(() => hasPermission('module_task:ai:chat:query'))
+const chatPrompts = computed(() =>
+  canUseAi.value ? AI_QUICK_PROMPTS.filter(item => !item.permission || hasPermission(item.permission)) : [])
 
 // ===== 消息窗口化渲染 =====
 // 长会话只渲染最近 MAX_VISIBLE_MESSAGES 条，避免消息过多时 DOM 节点与 setData 数据量膨胀导致卡顿；
@@ -44,6 +50,8 @@ const messageWindow = ref(MAX_VISIBLE_MESSAGES)
 const scrollTarget = ref('')
 const visibleMessages = computed(() => messages.value.slice(-messageWindow.value))
 const hasOlderMessages = computed(() => messages.value.length > messageWindow.value)
+const showSuggestions = computed(() =>
+  !streaming.value && messages.value.length === 1 && messages.value[0]?.role === 'ai')
 
 function loadOlderMessages() {
   messageWindow.value += INCREMENT
@@ -89,6 +97,8 @@ async function loadSessions() {
 }
 
 async function createSession() {
+  if (guardStreaming())
+    return
   try {
     const res = await ChatAPI.createSession(t('chat.newSession'))
     // 兼容后端可能返回 { data: ChatSession } 或直接 ChatSession 两种结构
@@ -102,7 +112,17 @@ async function createSession() {
   catch { toast.error(t('chat.createFailed')) }
 }
 
-async function selectSession(id: number, title?: string) {
+/** 生成过程中切换/删除会话会把流式内容写到已被替换的消息列表里，先提示用户停止 */
+function guardStreaming(): boolean {
+  if (!streaming.value)
+    return false
+  toast.warning(t('chat.streamingBusy'))
+  return true
+}
+
+async function selectSession(id: string, title?: string) {
+  if (guardStreaming())
+    return
   currentSession.value = id
   currentTitle.value = title || formatMessage(t, 'chat.sessionId', { id })
   showSessions.value = false
@@ -115,7 +135,7 @@ async function selectSession(id: number, title?: string) {
     const msgs = detailRes?.messages || detailRes?.data?.messages || []
     resetWindow()
     messages.value = msgs.length
-      ? msgs.map(m => ({ role: m.role || 'ai', content: m.content || '', time: String(m.created_at || m.time || '') }))
+      ? msgs.map(m => ({ role: m.role || 'ai', content: m.content || '', time: formatSessionTime(m.created_at) || String(m.time || '') }))
       : [{ role: 'ai', content: t('chat.welcome') }]
   }
   catch {
@@ -131,7 +151,9 @@ function retryMessages() {
     selectSession(currentSession.value, currentTitle.value)
 }
 
-async function deleteSession(id: number) {
+async function deleteSession(id: string) {
+  if (guardStreaming())
+    return
   uni.showModal({
     title: t('common.title'),
     content: t('chat.deleteConfirm'),
@@ -182,16 +204,25 @@ async function sendMessage() {
   messages.value.push({ role: 'user', content: text, time: new Date().toLocaleTimeString() })
   inputText.value = ''
   // 占位 AI 消息，流式分片实时追加（打字机效果）
-  const aiMsg: ChatMessage = { role: 'ai', content: '', time: new Date().toLocaleTimeString() }
-  messages.value.push(aiMsg)
+  messages.value.push({ role: 'ai', content: '', time: new Date().toLocaleTimeString() })
+  // 取回响应式代理：直接改 push 前的原始对象不会触发视图更新
+  const aiMsg = messages.value[messages.value.length - 1]!
   scrollToBottom()
 
   // isStreaming 只由 useAiChat 在 [DONE]/[STOPPED]/错误/断线时维护；
   // sendMessage() 在“发送完成”后就返回，这里不能提前把它清掉。
   await streamChat.sendMessage({ message: text, session_id: String(sid) }, {
     onChunk: (chunk) => {
-      aiMsg.content += chunk
-      scrollToBottom()
+      // 后端在回答末尾附带 \x1eMESSAGE_ID:<id>\x1e 控制记录（供反馈/评测定位消息），
+      // 它不是回答正文，展示前需要过滤掉。
+      const content = chunk
+        .split(String.fromCharCode(30))
+        .filter(part => !part.startsWith('MESSAGE_ID:'))
+        .join('')
+      if (content) {
+        aiMsg.content += content
+        scrollToBottom()
+      }
     },
     onDone: () => {
       if (!aiMsg.content)
@@ -216,13 +247,49 @@ function scrollToBottom() {
   })
 }
 
+function askPrompt(prompt: string) {
+  const text = prompt.trim()
+  if (!text || streaming.value)
+    return
+  inputText.value = text
+  void sendMessage()
+}
+
+function firstQueryValue(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] || '' : value || ''
+}
+
+async function consumeEntryQuery(query?: Record<string, string | string[] | undefined>) {
+  const showSessionsParam = firstQueryValue(query?.sessions) === '1'
+  if (showSessionsParam)
+    showSessions.value = true
+
+  const rawSessionId = firstQueryValue(query?.session_id).trim()
+  const rawPrompt = firstQueryValue(query?.prompt).trim()
+  await loadSessions()
+  if (showSessionsParam)
+    return
+  if (!rawSessionId && !rawPrompt)
+    return
+
+  if (rawSessionId) {
+    const session = sessions.value.find(item => item.id === rawSessionId || item.session_id === rawSessionId)
+    await selectSession(rawSessionId, session?.title)
+    return
+  }
+  if (rawPrompt) {
+    inputText.value = rawPrompt
+    await sendMessage()
+  }
+}
+
 onUnload(() => {
   streamChat.close()
 })
 
-onLoad(() => {
-  loadSessions()
+onLoad((options) => {
   messages.value = [{ role: 'ai', content: t('chat.welcome') }]
+  void consumeEntryQuery(options as Record<string, string | string[] | undefined>)
 })
 </script>
 
@@ -237,7 +304,9 @@ onLoad(() => {
         @click="showSessions = !showSessions"
       >
         <wd-icon name="menu" size="18px" color="var(--wot-text-main)" />
-        <text class="chat-toolbar__label">{{ t('chat.sessionList') }}</text>
+        <text class="chat-toolbar__label">
+          {{ t('chat.sessionList') }}
+        </text>
       </view>
       <view
         class="tap-target chat-toolbar__action"
@@ -246,19 +315,15 @@ onLoad(() => {
         @click="createSession"
       >
         <wd-icon name="plus" size="18px" color="var(--wot-primary-6)" />
-        <text class="chat-toolbar__label chat-toolbar__label--primary">{{ t('chat.new') }}</text>
+        <text class="chat-toolbar__label chat-toolbar__label--primary">
+          {{ t('chat.new') }}
+        </text>
       </view>
     </view>
 
     <!-- Session panel overlay -->
     <view v-if="showSessions" class="session-overlay wot-bg-filled-oppo" style="position:absolute;top:44px;left:0;right:0;bottom:0;z-index:100;overflow-y:auto;">
       <view class="p-sm">
-        <view class="mb-md flex items-center justify-between px-xs">
-          <wd-text class="text-lg" :text="t('chat.sessionList')" bold />
-          <wd-button size="small" type="primary" @click="createSession">
-            {{ t('chat.new') }}
-          </wd-button>
-        </view>
         <SkeletonPage v-if="loading && sessions.length === 0" />
         <view v-else-if="sessionsError && sessions.length === 0" class="flex flex-col items-center gap-3 py-12">
           <wd-icon name="no-result" size="48px" color="var(--wot-text-auxiliary)" />
@@ -333,24 +398,54 @@ onLoad(() => {
           </view>
         </view>
       </template>
+      <view v-if="showSuggestions && !messagesError && chatPrompts.length" class="chat-suggestions-wrap">
+        <view class="chat-suggestions__title wot-text-text-secondary">
+          {{ t('aiEntry.question') }}
+        </view>
+        <view class="chat-suggestions">
+          <view
+            v-for="item in chatPrompts"
+            :key="item.key"
+            class="chat-suggestions__item"
+            @click="askPrompt(t(item.promptKey))"
+          >
+            {{ t(item.labelKey) }}
+          </view>
+        </view>
+      </view>
     </scroll-view>
 
     <!-- Input -->
-    <view class="wot-bg-filled-oppo wot-border-border-main wot-p-tight" style="border-top:1px solid;padding-bottom:calc(24rpx + env(safe-area-inset-bottom, 0px));">
-      <view class="flex items-center gap-sm">
+    <view class="chat-composer">
+      <view class="chat-composer__row">
         <wd-input
           v-model="inputText"
           :placeholder="t('chat.inputPlaceholder')"
           :disabled="streaming"
-          class="flex-1"
+          custom-class="chat-composer__input"
           confirm-type="send"
-          custom-style="background: var(--wot-filled-content); border: 1px solid var(--wot-border-main); border-radius: 12px; padding: 0 12px;"
           @confirm="sendMessage"
         />
-        <wd-button v-if="streaming" type="danger" variant="plain" @click="stopGenerate">
+        <wd-button
+          v-if="streaming"
+          custom-class="chat-composer__action"
+          type="danger"
+          variant="plain"
+          size="medium"
+          round
+          @click="stopGenerate"
+        >
           {{ t('chat.stop') }}
         </wd-button>
-        <wd-button v-else :disabled="!inputText.trim()" type="primary" @click="sendMessage">
+        <wd-button
+          v-else
+          custom-class="chat-composer__action"
+          :disabled="!inputText.trim()"
+          type="primary"
+          size="medium"
+          round
+          @click="sendMessage"
+        >
           {{ t('common.send') }}
         </wd-button>
       </view>
@@ -379,5 +474,80 @@ onLoad(() => {
 
 .chat-toolbar__label--primary {
   color: var(--wot-primary-6);
+}
+
+.chat-suggestions-wrap {
+  padding: 4px 2px 8px;
+}
+
+.chat-suggestions__title {
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-suggestions__item {
+  padding: 7px 14px;
+  border: 1px solid rgba(79, 70, 229, 0.22);
+  border-radius: 999px;
+  background: rgba(79, 70, 229, 0.07);
+  color: var(--wot-primary-6);
+  font-size: 13px;
+  line-height: 1.4;
+}
+</style>
+
+<style lang="scss">
+.chat-composer {
+  flex-shrink: 0;
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--wot-border-main);
+  background: var(--wot-bg-filled-oppo);
+  box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.04);
+}
+
+.chat-composer__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-composer__input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--wot-border-main);
+  border-radius: 20px;
+  background: var(--wot-filled-content);
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.chat-composer__input:focus-within {
+  border-color: var(--wot-primary-6);
+  background: var(--wot-bg-filled-oppo);
+  box-shadow: 0 0 0 3px rgba(79, 107, 255, 0.12);
+}
+
+.chat-composer__input .wd-input__inner {
+  height: 24px;
+  min-height: 24px;
+  line-height: 24px;
+  font-size: 14px;
+}
+
+.chat-composer .chat-composer__action {
+  flex-shrink: 0;
+  height: 40px;
+  line-height: 40px;
+  min-width: 68px;
+  padding: 0 16px;
+  font-size: 14px;
 }
 </style>

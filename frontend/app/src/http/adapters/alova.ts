@@ -114,8 +114,8 @@ const alovaInstance = createAlova({
   beforeRequest(method) {
     // 设置默认 Content-Type
     method.config.headers = {
-      ContentType: ContentTypeEnum.JSON,
-      Accept: 'application/json, text/plain, */*',
+      'Content-Type': ContentTypeEnum.JSON,
+      'Accept': 'application/json, text/plain, */*',
       ...method.config.headers,
     }
 

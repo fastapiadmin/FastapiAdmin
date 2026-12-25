@@ -56,7 +56,7 @@
     "subscribeContent": "You have disabled message notifications. Go to settings to enable?",
     "subscribeGoSetting": "Go to Settings",
     "tab": {
-      "home": "Home",
+      "home": "AI",
       "work": "Workbench",
       "mine": "Me"
     },
@@ -112,8 +112,8 @@
     "sliderRequired": "Please complete the slider verification first",
     "captchaExpired": "Captcha expired, please refresh",
     "sliderFailed": "Verification failed, please retry",
-    "usernameLength": "Username must be 3-20 characters",
-    "passwordLength": "Password must be 6-20 characters",
+    "usernameLength": "Username must be 3-32 characters",
+    "passwordLength": "Password must be 6-128 characters",
     "oauthCopyTip": "Link copied, please open in browser",
     "oauthFailed": "OAuth login failed",
     "loginFailed": "Login failed, please check your credentials",
@@ -135,6 +135,7 @@
   "register": {
     "navTitle": "Register",
     "title": "Create Account",
+    "heroDesc": "Create your account and get started right away",
     "submit": "Register",
     "submitting": "Registering...",
     "hasAccount": "Already have an account?",
@@ -147,6 +148,7 @@
   "forget": {
     "navTitle": "Forgot Password",
     "title": "Forgot Password",
+    "heroDesc": "Verify your identity and set a new password",
     "submit": "Reset Password",
     "submitting": "Submitting...",
     "toLogin": "Back to Login",
@@ -176,7 +178,9 @@
     "currentVersion": "Version v{version}",
     "moreInfo": "More Info",
     "copied": "Link copied to clipboard",
-    "changelog": "Changelog"
+    "changelog": "Changelog",
+    "expand": "Show all",
+    "collapse": "Show less"
   },
   "mine": {
     "navTitle": "Me",
@@ -279,7 +283,9 @@
     "stop": "Stop",
     "wsConnectFailed": "WebSocket connection failed",
     "wsDisconnected": "Connection lost, please retry",
-    "wsSendFailed": "Connection failed, please retry later"
+    "wsSendFailed": "Connection failed, please retry later",
+    "wsConnectTimeout": "Connection timed out. Check your network and try again",
+    "streamingBusy": "AI is replying. Stop it before switching sessions"
   },
   "aiModels": {
     "title": "AI Model Config",
@@ -310,6 +316,11 @@
     "advanced": "Security & Params",
     "temperatureLabel": "Temperature (0-2)",
     "update": "Update",
+    "apiKey": "API Key",
+    "apiKeyPlaceholder": "Enter your API Key (e.g. sk-...)",
+    "apiKeyKeepPlaceholder": "Leave blank to keep the saved key",
+    "apiKeyKeepHint": "A key is saved. Leave blank to keep it unchanged.",
+    "apiKeyRequired": "Please enter an API Key",
     "create": "Create"
   },
   "ticketDetail": {
@@ -336,8 +347,34 @@
     "notFound": "Ticket not found or deleted",
     "commentPlaceholder": "Write a comment..."
   },
+  "aiEntry": {
+    "greeting": "{greeting}, {name}",
+    "question": "What can I help you with?",
+    "placeholder": "Ask about metrics, tickets, or notices...",
+    "ask": "Ask AI",
+    "recent": "Recent chats",
+    "allSessions": "View all",
+    "prompts": {
+      "stats": {
+        "label": "Today's metrics",
+        "prompt": "Summarize today's operations data in one sentence."
+      },
+      "tickets": {
+        "label": "Pending tickets",
+        "prompt": "Help me review the pending tickets."
+      },
+      "notices": {
+        "label": "Recent notices",
+        "prompt": "What recent notices should I pay attention to?"
+      },
+      "help": {
+        "label": "What can you do",
+        "prompt": "What can you help me with?"
+      }
+    }
+  },
   "index": {
-    "navTitle": "Workbench",
+    "navTitle": "AI Workspace",
     "shareTitle": "{greeting}! {name} invites you to use FastapiAdmin",
     "welcomeDefault": "Welcome to FastapiAdmin",
     "today": "Today",

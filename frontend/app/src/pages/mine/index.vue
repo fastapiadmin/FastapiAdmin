@@ -1,18 +1,21 @@
 <script lang="ts" setup>
 import type { PasswordChangeForm } from '@/api/module_system/user'
 import { useI18n } from 'vue-i18n'
-import { formatMessage } from '@/locales/format'
 import UserAPI from '@/api/module_system/user'
+import { useAuthPermission } from '@/composables/useAuthPermission'
 import { useGlobalDialog } from '@/composables/useGlobalDialog'
 import { useI18nNavTitle } from '@/composables/useI18nNavTitle'
 import { useShare } from '@/composables/useShare'
 import { useTabbarActive } from '@/composables/useTabbarActive'
 import { useTicketStats } from '@/composables/useTicketStats'
+import { formatMessage } from '@/locales/format'
 import { useUserStore } from '@/store/userStore'
 
 const { t } = useI18n()
 
 const userStore = useUserStore()
+const { hasPermission } = useAuthPermission()
+const canViewTickets = computed(() => hasPermission('module_system:ticket:query'))
 const userInfo = computed(() => userStore.userInfo)
 const identityText = computed(() => {
   const username = userInfo.value?.username ? `@${userInfo.value.username}` : ''
@@ -55,20 +58,23 @@ function handleLogout() {
 /** 工单统计（共享缓存，与 work 页面复用，30秒内不重复请求） */
 const { pendingTickets, processingTickets, doneTickets, loadTicketStats } = useTicketStats()
 
-useTabbarActive('pages/mine/index', 'mine', loadTicketStats)
+useTabbarActive('pages/mine/index', 'mine', () => {
+  if (canViewTickets.value)
+    void loadTicketStats()
+})
 
 const settingsList = [
-  { titleKey: 'common.profile', name: 'profile' },
-  { titleKey: 'mine.changePassword', name: 'account', dialog: true },
-  { titleKey: 'common.aboutUs', name: 'about' },
+  { titleKey: 'common.profile', name: 'profile', icon: 'user', color: 'var(--fa-icon-blue)', soft: 'fa-soft' },
+  { titleKey: 'mine.changePassword', name: 'account', dialog: true, icon: 'lock', color: 'var(--fa-icon-violet)', soft: 'fa-soft-violet' },
+  { titleKey: 'common.aboutUs', name: 'about', icon: 'info-circle', color: 'var(--fa-icon-blue)', soft: 'fa-soft' },
 ]
 
 const quickLinks = [
-  { titleKey: 'common.nav.notices', name: 'work-notices', icon: 'notification', color: 'var(--fa-icon-blue)', soft: 'fa-soft' },
-  { titleKey: 'common.nav.tickets', name: 'work-tickets', icon: 'message', color: 'var(--fa-icon-violet)', soft: 'fa-soft-violet' },
+  { titleKey: 'common.nav.notices', name: 'work-notices', icon: 'notification', color: 'var(--fa-icon-blue)', soft: 'fa-soft', permission: 'module_system:notice:query' },
+  { titleKey: 'common.nav.tickets', name: 'work-tickets', icon: 'message', color: 'var(--fa-icon-violet)', soft: 'fa-soft-violet', permission: 'module_system:ticket:query' },
   { titleKey: 'common.nav.aiChat', name: 'work-chat', icon: 'interaction', color: 'var(--fa-icon-blue)', soft: 'fa-soft' },
   { titleKey: 'common.nav.aiModels', name: 'work-ai-models', icon: 'robot', color: 'var(--fa-icon-violet)', soft: 'fa-soft-violet' },
-]
+].filter(item => !item.permission || hasPermission(item.permission))
 
 /** 修改密码弹窗（内嵌于「我的」页，免跳转） */
 const toast = useToast()
@@ -159,8 +165,8 @@ async function handleSubmitPassword() {
       </view>
     </view>
 
-    <!-- 工单统计 -->
-    <view class="mx-4 mb-6">
+    <!-- 工单统计（无 query 权限时隐藏，避免 403） -->
+    <view v-if="canViewTickets" class="mx-4 mb-6">
       <wd-row :gutter="12">
         <wd-col :span="8">
           <view class="wot-bg-filled-oppo rounded-4 p-4 text-center active:opacity-70" aria-role="button" :aria-label="t('mine.pendingTickets')" @click="navigateTo('work-tickets')">
@@ -217,19 +223,28 @@ async function handleSubmitPassword() {
     </view>
 
     <!-- 设置列表 -->
-    <view class="mx-4 mb-6">
+    <view class="settings-list mx-4 mb-6">
       <view class="section-head section-head--flush">
         <view class="section-head__bar" />
-        <text class="section-head__title">{{ t('common.settings') }}</text>
+        <text class="section-head__title">
+          {{ t('common.settings') }}
+        </text>
       </view>
       <wd-cell-group border custom-class="rounded-4! overflow-hidden">
         <wd-cell
           v-for="item in settingsList"
           :key="item.name"
           :title="t(item.titleKey)"
+          center
           is-link
           @click="item.dialog ? openPasswordDialog() : navigateTo(item.name)"
-        />
+        >
+          <template #prefix>
+            <view class="mr-3 h-9 w-9 flex shrink-0 items-center justify-center rounded-3" :class="item.soft">
+              <wd-icon :name="item.icon" size="18px" :color="item.color" />
+            </view>
+          </template>
+        </wd-cell>
       </wd-cell-group>
     </view>
 
@@ -296,5 +311,11 @@ async function handleSubmitPassword() {
 
 .wot-theme-dark .wd-button.logout-btn {
   background: #191D24 !important;
+}
+
+/* wd-cell 的 left 区默认顶部对齐；prefix 图标是 36px 方块，title 只有单行高度，
+   需要显式居中才能让文字在图标方块内上下居中 */
+.settings-list .wd-cell__left {
+  align-items: center;
 }
 </style>

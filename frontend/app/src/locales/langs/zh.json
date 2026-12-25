@@ -56,7 +56,7 @@
     "subscribeContent": "您已关闭消息通知，是否前往设置开启？",
     "subscribeGoSetting": "去设置",
     "tab": {
-      "home": "首页",
+      "home": "AI",
       "work": "工作台",
       "mine": "我的"
     },
@@ -112,8 +112,8 @@
     "sliderRequired": "请先完成滑块验证",
     "captchaExpired": "验证码已过期，请刷新",
     "sliderFailed": "验证失败，请重试",
-    "usernameLength": "用户名长度为 3-20 个字符",
-    "passwordLength": "密码长度为 6-20 个字符",
+    "usernameLength": "用户名长度为 3-32 个字符",
+    "passwordLength": "密码长度为 6-128 个字符",
     "oauthCopyTip": "链接已复制，请在浏览器中打开",
     "oauthFailed": "OAuth登录失败",
     "loginFailed": "登录失败，请检查账号密码",
@@ -135,6 +135,7 @@
   "register": {
     "navTitle": "注册",
     "title": "注册账号",
+    "heroDesc": "创建你的专属账号，开启高效办公",
     "submit": "注 册",
     "submitting": "注册中...",
     "hasAccount": "已有账号？",
@@ -147,6 +148,7 @@
   "forget": {
     "navTitle": "忘记密码",
     "title": "忘记密码",
+    "heroDesc": "验证身份，重新设置你的登录密码",
     "submit": "重置密码",
     "submitting": "提交中...",
     "toLogin": "返回登录",
@@ -176,7 +178,9 @@
     "currentVersion": "当前版本 v{version}",
     "moreInfo": "更多信息",
     "copied": "链接已复制到剪贴板",
-    "changelog": "更新日志"
+    "changelog": "更新日志",
+    "expand": "展开全部",
+    "collapse": "收起"
   },
   "mine": {
     "navTitle": "我的",
@@ -279,7 +283,9 @@
     "stop": "停止",
     "wsConnectFailed": "WebSocket 连接失败",
     "wsDisconnected": "连接已断开，请重试",
-    "wsSendFailed": "连接失败，请稍后重试"
+    "wsSendFailed": "连接失败，请稍后重试",
+    "wsConnectTimeout": "连接超时，请检查网络后重试",
+    "streamingBusy": "AI 正在回复，请先停止后再切换会话"
   },
   "aiModels": {
     "title": "AI 模型配置",
@@ -310,6 +316,11 @@
     "advanced": "安全与参数",
     "temperatureLabel": "温度 (0-2)",
     "update": "更新",
+    "apiKey": "API Key",
+    "apiKeyPlaceholder": "请输入 API Key（如 sk-...）",
+    "apiKeyKeepPlaceholder": "留空则保留已保存的密钥",
+    "apiKeyKeepHint": "已保存密钥；留空表示不修改。",
+    "apiKeyRequired": "请输入 API Key",
     "create": "创建"
   },
   "ticketDetail": {
@@ -336,8 +347,34 @@
     "notFound": "工单不存在或已删除",
     "commentPlaceholder": "写下你的评论..."
   },
+  "aiEntry": {
+    "greeting": "{greeting}，{name}",
+    "question": "有什么可以帮您？",
+    "placeholder": "问问运营数据、工单或公告…",
+    "ask": "问 AI",
+    "recent": "最近对话",
+    "allSessions": "查看全部",
+    "prompts": {
+      "stats": {
+        "label": "今日运营",
+        "prompt": "用一句话总结今天的运营数据"
+      },
+      "tickets": {
+        "label": "待办工单",
+        "prompt": "帮我梳理待处理的工单"
+      },
+      "notices": {
+        "label": "最近公告",
+        "prompt": "最近有什么公告需要关注？"
+      },
+      "help": {
+        "label": "能做什么",
+        "prompt": "你可以帮我做什么？"
+      }
+    }
+  },
   "index": {
-    "navTitle": "工作台概览",
+    "navTitle": "AI 工作台",
     "shareTitle": "{greeting}！{name} 邀你使用 FastapiAdmin",
     "welcomeDefault": "欢迎使用 FastapiAdmin",
     "today": "今日",
