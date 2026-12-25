@@ -12,10 +12,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeMount, onErrorCaptured, onMounted, onUnmounted } from "vue";
+import { computed, onBeforeMount, onErrorCaptured, onMounted, onUnmounted, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
 import { useWindowSize } from "@vueuse/core";
 import { useAppStore, useSettingsStore } from "./store";
+import { LanguageEnum } from "./enums/appEnum";
+import { syncDocumentLang } from "./locales";
 import { ComponentSize } from "./enums/settings/layout.enum";
 import { MOBILE_BREAKPOINT } from "./utils/constants/definitions";
 import { toggleTransition } from "./utils/ui";
@@ -30,6 +33,7 @@ import { ElNotification } from "element-plus";
 const appStore = useAppStore();
 const settingStore = useSettingsStore();
 const { width } = useWindowSize();
+const { locale: i18nLocale } = useI18n();
 
 // H5 用小尺寸，桌面用用户设置的大小
 const size = computed(() => {
@@ -37,10 +41,18 @@ const size = computed(() => {
   return appStore.size as ComponentSize;
 });
 
-// 根据语言设置返回对应的语言包
+// 直接从 vue-i18n 当前 locale 派生 Element Plus 语言包，避免与 appStore 脱节
 const locale = computed(() => {
-  return appStore.language === "en" ? en : zhCn;
+  return i18nLocale.value === LanguageEnum.EN ? en : zhCn;
 });
+
+watch(
+  i18nLocale,
+  (lang) => {
+    syncDocumentLang(lang as LanguageEnum);
+  },
+  { immediate: true }
+);
 
 /**
  * 应用根组件生命周期：

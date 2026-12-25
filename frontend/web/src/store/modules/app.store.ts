@@ -28,6 +28,7 @@ import { ref, computed, watch } from "vue";
 import { useWindowSize } from "@vueuse/core";
 import { DeviceEnum } from "@/enums/settings/device.enum";
 import { MOBILE_BREAKPOINT } from "@/utils/constants";
+import { getDefaultLanguage } from "@/locales";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
 import en from "element-plus/es/locale/lang/en";
 
@@ -45,7 +46,7 @@ export const useAppStore = defineStore(
     const size = ref<string>("default");
 
     /** 语言 */
-    const language = ref<string>("zh");
+    const language = ref<string>(getDefaultLanguage());
 
     /** 侧边栏状态 */
     const sidebar = ref({

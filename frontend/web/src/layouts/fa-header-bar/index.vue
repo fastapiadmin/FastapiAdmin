@@ -124,34 +124,39 @@
           </div>
         </ElTooltip>
 
-        <!-- 国际化按钮 -->
-        <ElDropdown
-          trigger="click"
-          @command="changeLanguage"
-          popper-class="langDropDownStyle"
+        <!-- 国际化按钮（ElTooltip 包裹在 ElDropdown 外层，且触发器用原生 span 包裹，避免 ElOnlyChild 吞掉 click 事件） -->
+        <ElTooltip
           v-if="shouldShowLanguage"
+          :content="$t('common.switchLanguage')"
+          placement="bottom"
         >
-          <ElTooltip :content="$t('common.switchLanguage')" placement="bottom">
-            <FaIconButton
-              icon="ri:translate-2"
-              class="language-btn text-[19px]"
-              :aria-label="$t('common.switchLanguage')"
-            />
-          </ElTooltip>
-          <template #dropdown>
-            <ElDropdownMenu>
-              <div v-for="item in languageOptions" :key="item.value" class="lang-btn-item">
-                <ElDropdownItem
-                  :command="item.value"
-                  :class="{ 'is-selected': locale === item.value }"
-                >
-                  <span class="menu-txt">{{ item.label }}</span>
-                  <FaSvgIcon icon="ri:check-fill" v-if="locale === item.value" />
-                </ElDropdownItem>
-              </div>
-            </ElDropdownMenu>
-          </template>
-        </ElDropdown>
+          <ElDropdown
+            trigger="click"
+            @command="changeLanguage"
+            popper-class="langDropDownStyle"
+          >
+            <span class="inline-flex outline-none leading-none">
+              <FaIconButton
+                icon="ri:translate-2"
+                class="language-btn text-[19px]"
+                :aria-label="$t('common.switchLanguage')"
+              />
+            </span>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <div v-for="item in languageOptions" :key="item.value" class="lang-btn-item">
+                  <ElDropdownItem
+                    :command="item.value"
+                    :class="{ 'is-selected': locale === item.value }"
+                  >
+                    <span class="menu-txt">{{ item.label }}</span>
+                    <FaSvgIcon icon="ri:check-fill" v-if="locale === item.value" />
+                  </ElDropdownItem>
+                </div>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
+        </ElTooltip>
 
         <!-- 站内消息中心 -->
         <ElTooltip
@@ -403,7 +408,7 @@ const reload = async (): Promise<void> => {
  * 初始化语言设置
  */
 const initLanguage = (): void => {
-  locale.value = language.value;
+  userStore.setLanguage(language.value);
 };
 
 /**
@@ -412,7 +417,6 @@ const initLanguage = (): void => {
  */
 const changeLanguage = (lang: LanguageEnum): void => {
   if (locale.value === lang) return;
-  locale.value = lang;
   userStore.setLanguage(lang);
   reload();
 };
