@@ -190,7 +190,6 @@ const displayVersion = computed(() => {
 
 const changeLanguage = (lang: LanguageEnum) => {
   if (locale.value === lang) return;
-  locale.value = lang;
   userStore.setLanguage(lang);
 };
 

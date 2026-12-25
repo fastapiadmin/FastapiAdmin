@@ -54,18 +54,51 @@ export const languageOptions = [
 ];
 
 /**
+ * 校验语言值是否合法
+ */
+const isValidLanguage = (value: unknown): value is LanguageEnum =>
+  typeof value === "string" && Object.values(LanguageEnum).includes(value as LanguageEnum);
+
+/**
+ * 同步 <html lang> 属性
+ */
+export const syncDocumentLang = (lang: LanguageEnum): void => {
+  if (typeof document !== "undefined" && document.documentElement) {
+    document.documentElement.lang = lang === LanguageEnum.EN ? "en" : "zh-CN";
+  }
+};
+
+/**
  * 从存储中获取语言设置
+ * 优先读取 Pinia user store 持久化键 `user`，再兼容旧版版本化存储键与系统存储
  * @returns 语言设置，如果获取失败则返回默认语言
  */
-const getDefaultLanguage = (): LanguageEnum => {
-  // 尝试从版本化的存储中获取语言设置
+export const getDefaultLanguage = (): LanguageEnum => {
+  if (typeof localStorage === "undefined") {
+    return LanguageEnum.ZH;
+  }
+
+  // 1. 优先读取 Pinia user store 当前持久化键 ("user")
+  try {
+    const persistedUser = localStorage.getItem("user");
+    if (persistedUser) {
+      const { language } = JSON.parse(persistedUser);
+      if (isValidLanguage(language)) {
+        return language;
+      }
+    }
+  } catch (error) {
+    console.warn("[i18n] 从用户存储获取语言设置失败:", error);
+  }
+
+  // 2. 兼容读取版本化存储键 (sys-v{ver}-user)
   try {
     const storageKey = storageKeyManager.getStorageKey("user");
     const userStore = localStorage.getItem(storageKey);
 
     if (userStore) {
       const { language } = JSON.parse(userStore);
-      if (language && Object.values(LanguageEnum).includes(language)) {
+      if (isValidLanguage(language)) {
         return language;
       }
     }
@@ -73,12 +106,12 @@ const getDefaultLanguage = (): LanguageEnum => {
     console.warn("[i18n] 从版本化存储获取语言设置失败:", error);
   }
 
-  // 尝试从系统存储中获取语言设置（getSystemStorage 已返回解析后的对象）
+  // 3. 兼容读取旧系统存储对象
   try {
     const sys = getSystemStorage() as { user?: { language?: string } } | null;
     const lang = sys?.user?.language;
-    if (lang && Object.values(LanguageEnum).includes(lang as LanguageEnum)) {
-      return lang as LanguageEnum;
+    if (isValidLanguage(lang)) {
+      return lang;
     }
   } catch (error) {
     console.warn("[i18n] 从系统存储获取语言设置失败:", error);
@@ -89,11 +122,14 @@ const getDefaultLanguage = (): LanguageEnum => {
   return LanguageEnum.ZH;
 };
 
+const initialLanguage = getDefaultLanguage();
+syncDocumentLang(initialLanguage);
+
 /**
  * i18n 配置选项
  */
 const i18nOptions: I18nOptions = {
-  locale: getDefaultLanguage(),
+  locale: initialLanguage,
   legacy: false,
   globalInjection: true,
   fallbackLocale: LanguageEnum.ZH,
@@ -104,6 +140,20 @@ const i18nOptions: I18nOptions = {
  * i18n 实例
  */
 const i18n: I18n = createI18n(i18nOptions);
+
+/**
+ * 统一更新 vue-i18n 语言并同步 <html lang>
+ */
+export const setI18nLocale = (lang: LanguageEnum): void => {
+  const next = isValidLanguage(lang) ? lang : LanguageEnum.ZH;
+  const globalLocale = i18n.global.locale as { value: string } | string;
+  if (typeof globalLocale === "object" && globalLocale !== null && "value" in globalLocale) {
+    globalLocale.value = next;
+  } else {
+    (i18n.global as unknown as { locale: string }).locale = next;
+  }
+  syncDocumentLang(next);
+};
 
 /**
  * 翻译函数类型
