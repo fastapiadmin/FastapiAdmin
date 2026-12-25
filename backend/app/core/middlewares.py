@@ -37,7 +37,9 @@ class CustomCORSMiddleware(CORSMiddleware):
 
 # 运行时配置短 TTL 缓存：每请求 3 个 Redis key 的 mget 是固定开销；
 # 配置写操作会主动失效本进程缓存，其他 worker 最多延迟 TTL 生效。
-_runtime_config_cache: TTLCache[dict[str, Any]] = TTLCache(settings.RUNTIME_CONFIG_CACHE_TTL)
+# 缓存同时保存 Redis 实例引用：仅用 id(redis) 作 key 时，客户端对象被回收后
+# 新实例可能复用同一 id 并误命中旧配置（测试中已复现）。
+_runtime_config_cache: TTLCache[tuple[object, dict[str, Any]]] = TTLCache(settings.RUNTIME_CONFIG_CACHE_TTL)
 
 
 def invalidate_runtime_config_cache() -> None:
@@ -51,11 +53,11 @@ async def load_runtime_config(request: Request) -> dict[str, Any]:
     if not redis:
         return await RequestLogMiddleware._load_config(request)
     cache_key = id(redis)
-    cached = _runtime_config_cache.get(cache_key)
-    if cached is not None:
-        return cached
+    cached_entry = _runtime_config_cache.get(cache_key)
+    if cached_entry is not None and cached_entry[0] is redis:
+        return cached_entry[1]
     config = await RequestLogMiddleware._load_config(request)
-    _runtime_config_cache.set(cache_key, config)
+    _runtime_config_cache.set(cache_key, (redis, config))
     return config
 
 
@@ -275,4 +277,3 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
             return response
         finally:
             reset_correlation_id(token)
-
