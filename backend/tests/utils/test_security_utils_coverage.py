@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.config.setting import settings
 from app.utils import ai_factory
 from app.utils.crypto_util import CryptoUtil
 from app.utils.lazy_sdk import LazyModule, lazy_module, sdk_exception
@@ -52,6 +53,8 @@ def test_agno_factory_defaults_and_runtime_config(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(ai_factory, "Agent", FakeAgent)
     monkeypatch.setattr(ai_factory, "Team", FakeTeam)
     monkeypatch.setattr(ai_factory, "OpenAILike", FakeModel)
+    # 该离线单测使用假域名，显式放行以免 SSRF 校验触发真实 DNS 解析。
+    monkeypatch.setattr(settings, "OUTBOUND_HTTP_ALLOWED_HOSTS", [*settings.OUTBOUND_HTTP_ALLOWED_HOSTS, "x"])
     factory = ai_factory.AgnoFactory()
     factory.create_agent("u1", "t1", "s1")
     assert captured["agent"]["id"] == "u1"
