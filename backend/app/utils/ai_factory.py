@@ -10,6 +10,7 @@ from agno.team import Team
 
 from app.config.setting import settings
 from app.core.logger import logger
+from app.utils.ssrf_guard import validate_outbound_url
 
 
 class _ChatClient(httpx.AsyncClient):
@@ -112,6 +113,10 @@ class AgnoFactory:
                 max_tokens = int(model_config["max_tokens"])
             if isinstance(model_config.get("top_p"), (int, float)):
                 top_p = float(model_config["top_p"])
+        # 用户级模型配置可通过接口写入任意 base_url；构建客户端前统一做
+        # SSRF 校验，同时覆盖历史配置与管理端 ai_agent.llm_config。
+        if base_url:
+            validate_outbound_url(base_url)
         kwargs: dict[str, Any] = {
             "id": model_id,
             "api_key": api_key,

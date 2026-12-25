@@ -1060,6 +1060,7 @@ async def create_user_model_config(
     config: AiModelConfigSchema,
 ) -> dict[str, Any]:
     """新增一个模型配置项。"""
+    await validate_outbound_url_async(config.base_url)
     async with _model_config_lock(redis, user_id):
         items = await list_user_model_configs(redis, user_id)
         item = {
@@ -1085,6 +1086,7 @@ async def update_user_model_config(
     config: AiModelConfigSchema | AiModelConfigUpdateSchema,
 ) -> dict[str, Any] | None:
     """更新指定 ID 的模型配置项；不存在返回 None。"""
+    await validate_outbound_url_async(config.base_url)
     async with _model_config_lock(redis, user_id):
         items = await list_user_model_configs(redis, user_id)
         target = next((it for it in items if it.get("id") == config_id), None)

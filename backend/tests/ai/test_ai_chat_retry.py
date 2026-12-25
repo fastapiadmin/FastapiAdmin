@@ -35,6 +35,8 @@ def _completion(message, reason):
 def model(monkeypatch):
     for key in ("AI_ENABLE_REASONING", "AI_ENABLE_USER_MEMORY", "AI_ENABLE_SESSION_SUMMARY", "AI_ENABLE_TOOL_COMPRESSION"):
         monkeypatch.setattr(settings, key, False)
+    # 传输层被 mock 到 127.0.0.1；SSRF 校验要求本机地址显式加入允许列表
+    monkeypatch.setattr(settings, "OUTBOUND_HTTP_ALLOWED_HOSTS", ["127.0.0.1"])
     session = SimpleNamespace(session_data={"mode": "project", "skill_codes": [], "mcp_server_codes": []})
     crud = SimpleNamespace(db=None, get_by_id=AsyncMock(return_value=session))
     monkeypatch.setattr(service, "ChatSessionCRUD", lambda auth: crud)
