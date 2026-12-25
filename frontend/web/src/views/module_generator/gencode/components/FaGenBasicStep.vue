@@ -52,7 +52,7 @@
                   <template #label>
                     包名
                     <ElTooltip
-                      content="插件包名（plugin 顶层目录）。三段式示例：module_example"
+                      content="分系统包名（plugin 顶层目录），会自动补全 module_ 前缀。未选上级菜单时以手填值为准；选了上级菜单时按上级路由首段推断。示例：module_example"
                       placement="top"
                     >
                       <ElIcon><QuestionFilled /></ElIcon>
@@ -64,6 +64,14 @@
                     placeholder="例如 module_example"
                     clearable
                   />
+                  <div
+                    v-if="inferredPackageName"
+                    class="w-full mt-1 text-xs leading-relaxed text-(--el-text-color-secondary)"
+                  >
+                    已选上级目录，包名按上级路由首段自动推断为
+                    <code>{{ inferredPackageName }}</code>
+                    ，手填包名不生效。
+                  </div>
                 </ElFormItem>
               </ElCol>
               <ElCol :xs="24" :sm="12">
@@ -82,7 +90,7 @@
                   <template #label>
                     业务名
                     <ElTooltip
-                      content="模块下第三层目录（可为空）。示例：subdir；留空表示仅到模块目录"
+                      content="可选，仅作为业务标识备注保存；不参与生成路径、菜单或权限计算"
                       placement="top"
                     >
                       <ElIcon><QuestionFilled /></ElIcon>
@@ -90,7 +98,7 @@
                   </template>
                   <ElInput
                     v-model="info.business_name"
-                    placeholder="例如 subdir（可留空）"
+                    placeholder="可选，仅作备注"
                     clearable
                   />
                 </ElFormItem>
@@ -315,8 +323,10 @@ function inferPackageNameFromParentMenu(): string | null {
   return seg.startsWith("module_") ? seg : `module_${seg}`;
 }
 
+const inferredPackageName = computed(() => inferPackageNameFromParentMenu());
+
 const effectivePackageName = computed(() => {
-  return inferPackageNameFromParentMenu() || (info.value.package_name || "").trim();
+  return inferredPackageName.value || (info.value.package_name || "").trim();
 });
 
 const permissionPreview = computed(() => {

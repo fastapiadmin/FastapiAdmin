@@ -59,7 +59,9 @@ async def test_generate_code_success(tmp_path, monkeypatch: pytest.MonkeyPatch) 
 
 
 async def test_batch_gen_code(monkeypatch: pytest.MonkeyPatch) -> None:
-    import io, zipfile
+    import io
+    import zipfile
+
     from app.modules.generator.gencode.schema import GenTableOutSchema
     table = GenTableOutSchema(id=1, table_name="demo", sub=False)
     s = GenTableService.__new__(GenTableService); s.auth=object(); s.db=object()
@@ -86,6 +88,51 @@ async def test_batch_gen_code(monkeypatch: pytest.MonkeyPatch) -> None:
     assert failed == ["bad"]
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         assert "out/a.py" in z.namelist()
+        # 缺少包名/模块名/功能名时不生成 menu.sql（兼容只配置 table_name 的历史数据）
+        assert "menu.sql" not in z.namelist()
+
+
+async def test_batch_gen_code_includes_menu_sql(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+    import zipfile
+
+    from app.modules.generator.gencode.schema import GenTableOutSchema
+    table = GenTableOutSchema(
+        id=1,
+        table_name="demo",
+        package_name="demo",
+        module_name="demo",
+        function_name="演示",
+        business_name="备注",
+        sub=False,
+    )
+    s = GenTableService.__new__(GenTableService); s.auth=object(); s.db=object()
+    async def info(name): return [["a.py"], ["out/a.py"], {}, table, table]
+    s._GenTableService__get_gen_render_info = info
+    class T:
+        async def render_async(self, **kw): return "x"
+    class Env:
+        def get_template(self, name): return T()
+    class J:
+        @staticmethod
+        def get_env(): return Env()
+        @staticmethod
+        def prepare_sub_render_context(*a): return {}
+        @staticmethod
+        def get_sub_table_template_list(): return []
+        @staticmethod
+        def get_file_name(*a): return "out.py"
+    import app.modules.generator.gencode.service as mod
+    monkeypatch.setattr(mod, "Jinja2TemplateUtil", J)
+    data, failed = await s.batch_gen_code(["demo"])
+    assert failed == []
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        assert "menu.sql" in z.namelist()
+        sql = z.read("menu.sql").decode()
+        assert "-- 表：demo" in sql
+        assert sql.count("INSERT INTO sys_menu") == 11
+        assert "module_demo:demo:query" in sql
+        assert "备注" not in sql
 
 
 async def test_batch_gen_code_all_failed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -103,8 +150,9 @@ async def test_batch_gen_code_all_failed(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 async def test_batch_gen_code_sub_table(monkeypatch: pytest.MonkeyPatch) -> None:
-    import io, zipfile
-    from types import SimpleNamespace
+    import io
+    import zipfile
+
     from app.modules.generator.gencode.schema import GenTableOutSchema
     sub=GenTableOutSchema(id=2,table_name="sub")
     table=GenTableOutSchema(id=1,table_name="demo",sub=True,sub_table_name="sub")

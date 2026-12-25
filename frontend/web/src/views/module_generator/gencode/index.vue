@@ -1130,29 +1130,12 @@ function clearMasterSub() {
   });
 }
 
-/** module_example 风格下业务名可空；模块名示例见 demo、gen_demo */
-function validateBusinessName(_rule: unknown, value: unknown, callback: (e?: Error) => void) {
-  const pkg = (info.package_name || "").trim();
-  const mod = (info.module_name || "").trim();
-  const isExampleStyle = pkg.startsWith("module_") && Boolean(mod) && !mod.startsWith("module_");
-  if (isExampleStyle) {
-    callback();
-    return;
-  }
-  if (value == null || !String(value).trim()) {
-    callback(new Error("业务名不能为空"));
-    return;
-  }
-  callback();
-}
-
 // 校验规则
 const rules = {
   table_name: [{ required: true, message: "表名称不能为空", trigger: "blur" }],
   class_name: [{ required: true, message: "实体名称不能为空", trigger: "blur" }],
   package_name: [{ required: true, message: "生成包路径不能为空", trigger: "blur" }],
   module_name: [{ required: true, message: "生成模块名不能为空", trigger: "blur" }],
-  business_name: [{ validator: validateBusinessName, trigger: "blur" }],
   function_name: [{ required: true, message: "生成功能名不能为空", trigger: "blur" }],
   /** 与后端一致：可选；不选时写入本地会按包名自动建目录菜单 */
   sub_table_name: [{ validator: validateMasterSubPair, trigger: "blur" }],
@@ -1189,12 +1172,14 @@ async function submitForm(options?: { requireColumns?: boolean }) {
     delete (tableData as Record<string, unknown>).pk_column;
     delete (tableData as Record<string, unknown>).master_sub_hint;
 
-    const savedColumns = info.columns;
     const res = await GencodeAPI.updateTable(tableData as GenTableSchema, info.id || 0);
     if (res.data?.data) {
-      Object.assign(info, res.data.data as GenTableSchema);
-      if (savedColumns && savedColumns.length > 0) {
-        info.columns = savedColumns;
+      const serverTable = res.data.data as GenTableSchema;
+      Object.assign(info, serverTable);
+      // 以服务端返回的字段列表为准（含真实 id 与排序）。旧实现会用保存前的本地列覆盖返回值，
+      // 缺少 id 的旧对象再次保存时会被后端当成新列重复插入（同名同表列重复）。
+      if (Array.isArray(serverTable.columns)) {
+        info.columns = serverTable.columns.map((column) => ({ ...column }));
       }
     }
     return true;

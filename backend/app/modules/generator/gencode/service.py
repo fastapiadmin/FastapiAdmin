@@ -37,6 +37,7 @@ from app.utils.common_util import CamelCaseUtil, compute_menu_route_first_segmen
 from .crud import GenTableColumnCRUD, GenTableCRUD
 from .gen_util import GenUtils
 from .jinja2_template_util import SENTINEL_TEXT, Jinja2TemplateUtil
+from .menu_sql import build_menu_sql
 from .schema import (
     GenPreflightCheck,
     GenPreflightFile,
@@ -79,6 +80,56 @@ def handle_service_exception(func: Callable) -> Callable:
 
 _MENU_TYPE_CATALOG = 1  # 与 sys_menu.type、前端 MenuTypeEnum.CATALOG 一致
 _MENU_TYPE_MENU = 2  # 与 sys_menu.type、前端 MenuTypeEnum.MENU 一致
+
+
+def _dedupe_columns_by_name(
+    columns: list[Any],
+    preferred_ids: set[int] | None = None,
+) -> tuple[list[Any], list[int]]:
+    """按 column_name 对已有列去重，返回「保留的列」和「应删除的重复列 id」。
+
+    - 同名列优先保留 ``preferred_ids`` 中（前端本次提交）的那一条；
+    - 否则保留最后一条，与历史上 ``{c.column_name: c for c in columns}`` 的覆盖语义一致；
+    - 无名列不参与去重（原样保留）。
+    """
+    preferred = preferred_ids or set()
+    indexes_by_name: dict[str, list[int]] = {}
+    for index, column in enumerate(columns):
+        name = (getattr(column, "column_name", None) or "").strip()
+        if name:
+            indexes_by_name.setdefault(name, []).append(index)
+    drop_indexes: set[int] = set()
+    for indexes in indexes_by_name.values():
+        if len(indexes) < 2:
+            continue
+        keep = next(
+            (index for index in indexes if getattr(columns[index], "id", None) in preferred),
+            indexes[-1],
+        )
+        drop_indexes.update(index for index in indexes if index != keep)
+    kept = [column for index, column in enumerate(columns) if index not in drop_indexes]
+    duplicate_ids = [getattr(columns[index], "id", None) for index in sorted(drop_indexes)]
+    return kept, [column_id for column_id in duplicate_ids if column_id]
+
+
+def _unique_submitted_columns(columns: list[Any]) -> list[Any]:
+    """前端提交的同名列只保留一条（优先有 id 的记录），防止重复新增。"""
+    first_indexes: dict[str, int] = {}
+    preferred: dict[str, int] = {}
+    for index, column in enumerate(columns):
+        name = (getattr(column, "column_name", None) or "").strip()
+        if not name:
+            continue
+        first_indexes.setdefault(name, index)
+        if getattr(column, "id", None) is not None and name not in preferred:
+            preferred[name] = index
+    chosen = {name: preferred.get(name, index) for name, index in first_indexes.items()}
+    result: list[Any] = []
+    for index, column in enumerate(columns):
+        name = (getattr(column, "column_name", None) or "").strip()
+        if not name or chosen[name] == index:
+            result.append(column)
+    return result
 
 
 class GenTableService:
@@ -535,14 +586,21 @@ class GenTableService:
                     raise CustomException(msg="更新业务表信息失败")
 
                 if data.columns is not None:
-                    db_columns = await GenTableColumnCRUD(self.auth, self.db).list_gen_table_column_crud(search={"table_id": table_id})
+                    submitted_columns = _unique_submitted_columns(list(data.columns))
+                    submitted_ids = {
+                        column_id
+                        for column in submitted_columns
+                        if (column_id := getattr(column, "id", None)) is not None
+                    }
+                    raw_db_columns = await GenTableColumnCRUD(self.auth, self.db).list_gen_table_column_crud(search={"table_id": table_id})
+                    db_columns, duplicate_column_ids = _dedupe_columns_by_name(list(raw_db_columns), submitted_ids)
                     db_column_map = {c.column_name: c for c in db_columns if c.column_name}
-                    submitted_names = {c.column_name for c in data.columns if hasattr(c, "column_name") and c.column_name}
+                    submitted_names = {c.column_name for c in submitted_columns if hasattr(c, "column_name") and c.column_name}
 
                     update_columns: list[tuple[int, GenTableColumnSchema]] = []
                     new_columns: list[GenTableColumnSchema] = []
-                    delete_column_ids: list[int] = []
-                    for gen_table_column in data.columns:
+                    delete_column_ids: list[int] = list(duplicate_column_ids)
+                    for gen_table_column in submitted_columns:
                         col_id = getattr(gen_table_column, "id", None)
                         col_name = getattr(gen_table_column, "column_name", None)
                         if col_id and col_name and col_name in db_column_map:
@@ -860,8 +918,8 @@ class GenTableService:
         - **分系统根(package_name)**：
           - 选上级目录：继承上级目录所属 ``module_xxx``
           - 未选上级目录：使用你填写的包名（自动补齐 ``module_`` 前缀）
-        - **页面路由**：``/{module_xxx}/{module_name}/{business_path}``
-        - **组件路径**：``module_xxx/module_name/business_path/index``
+        - **页面路由**：``/{module_xxx}/{module_name}``（``business_name`` 只是可选备注，不参与路径）
+        - **组件路径**：``module_xxx/module_name/index``
         - **后端 HTTP 接口前缀**：由动态路由发现容器提供 ``/xxx``（``module_xxx``→去掉 ``module_``）
 
         参数:
@@ -1129,12 +1187,14 @@ class GenTableService:
         zip_buffer = io.BytesIO()
         file_count = 0
         failed_tables: list[str] = []
+        menu_sql_chunks: list[str] = []
         with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
             for table_name in valid_names:
                 try:
                     env = Jinja2TemplateUtil.get_env()
                     render_info = await self.__get_gen_render_info(table_name)
                     gen_tbl = render_info[3]
+                    menu_sql_text = build_menu_sql(gen_tbl, settings.DATABASE_TYPE)
                     for template_file, output_file in zip(render_info[0], render_info[1], strict=False):
                         render_content = await env.get_template(template_file).render_async(**render_info[2])
                         zip_file.writestr(output_file, render_content)
@@ -1148,11 +1208,16 @@ class GenTableService:
                             out_path = Jinja2TemplateUtil.get_file_name(template_file, sub_tbl)
                             zip_file.writestr(out_path, render_content)
                             file_count += 1
+                    if menu_sql_text:
+                        menu_sql_chunks.append(f"-- 表：{table_name}\n{menu_sql_text}")
                 except Exception as e:
                     logger.error(f"批量生成代码时处理表 {table_name} 出错: {e!s}")
                     failed_tables.append(table_name)
                     # 继续处理其他表，不中断整个过程
                     continue
+            if menu_sql_chunks:
+                zip_file.writestr("menu.sql", "\n".join(menu_sql_chunks))
+                file_count += 1
         zip_data = zip_buffer.getvalue()
         zip_buffer.close()
         if file_count == 0:
@@ -1184,6 +1249,8 @@ class GenTableService:
             # 预加载缺失时的兜底：直接按 table_id 读现有字段，避免重复同步时重复插入
             existing_columns = await GenTableColumnCRUD(self.auth, self.db).list_gen_table_column_crud(search={"table_id": table.id})
             table_columns = [GenTableColumnOutSchema.model_validate(column) for column in existing_columns]
+        # 历史脏数据去重：同名仍保留一条参与同步，其余重复行在本次同步中删除
+        table_columns, duplicate_column_ids = _dedupe_columns_by_name(list(table_columns))
         table_column_map = {column.column_name: column for column in table_columns}
         # 确保db_table_columns始终是列表类型，避免None值
         db_table_columns = await self._get_db_table_columns(table_name)
@@ -1243,6 +1310,7 @@ class GenTableService:
                     new_columns.append(column_data)
             del_columns = [column for column in table_columns if column.column_name not in db_table_column_names]
             delete_column_ids = [column.id for column in del_columns if hasattr(column, "id") and column.id]
+            delete_column_ids.extend(duplicate_column_ids)
 
             column_crud = GenTableColumnCRUD(self.auth, self.db)
             if update_columns:

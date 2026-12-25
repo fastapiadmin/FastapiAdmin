@@ -153,7 +153,7 @@ class GenTableSchema(BaseModel):
     module_name: str | None = Field(default=None, description="生成模块名")
     business_name: str | None = Field(
         default=None,
-        description=("功能子目录/路由段；导入时默认表名；同 module_name 下多表须不同。可含斜杠表示嵌套，参考 module_example：demo、demo/subdir、gen_demo。"),
+        description="可选业务备注（导入时默认表名）；不参与生成路径、菜单或权限计算。",
     )
     function_name: str | None = Field(default=None, description="生成功能名")
     sub_table_name: str | None = Field(default=None, description="关联子表的表名")
@@ -161,9 +161,9 @@ class GenTableSchema(BaseModel):
     parent_menu_id: int | None = Field(
         default=None,
         description=(
-            "写入本地须选目录类型。有值：侧栏 上级/短包名/功能/按钮，页面路由 /包名/业务名。"
-            "留空：侧栏 module_包名/功能/按钮，页面路由 /module_包名/业务名（与 plugin 一致）；"
-            "后端 HTTP 接口仍为 /短名（module_xxx→/xxx）。"
+            "写入本地须选目录类型。有值：侧栏 上级目录/模块目录（模块名）/功能菜单/按钮，页面路由 /包名/模块名。"
+            "留空：侧栏 模块目录（模块名）/功能菜单/按钮，页面路由 /包名/模块名；"
+            "后端 HTTP 接口为 /短名（module_xxx→/xxx）。business_name 不参与。"
         ),
     )
     description: str | None = Field(default=None, max_length=255, description="描述")

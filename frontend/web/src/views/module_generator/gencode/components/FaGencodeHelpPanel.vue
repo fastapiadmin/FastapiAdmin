@@ -20,13 +20,11 @@
       <p
         class="gencode-help-footnote mt-2.5 text-xs leading-relaxed text-(--el-text-color-secondary)"
       >
-        包名、模块名、业务名见下方表单（业务名对应 plugin 下功能目录，可与
+        包名、模块名、功能名决定生成目录、页面路由、接口路径与权限，可与
         <code>module_example</code>
         中
         <code>demo</code>
-        、
-        <code>demo/subdir</code>
-        、
+        和
         <code>gen_demo</code>
         对照）。权限为
         <code>包名:模块名:操作</code>
@@ -34,11 +32,11 @@
         <code>query</code>
         、
         <code>create</code>
-        ），与业务目录名无关。动态路由将
+        ）。动态路由将
         <code>module_xxx</code>
         映射为接口前缀
         <code>/xxx</code>
-        ，故页面 URL 与 API 前缀可以不同。仅「下载 ZIP」不会创建菜单。
+        ，故页面 URL（<code>/包名/模块名</code>）与接口路径（<code>/短包名/模块名</code>）可以不同。“业务名”仅作可选备注保存，不参与路径、菜单或权限生成。选择上级菜单时，包名按上级目录路由首段自动推断（<code>module_xxx</code>），手填包名不生效。仅「下载 ZIP」不会创建菜单，可执行包内 <code>menu.sql</code> 初始化菜单。
       </p>
     </ElCollapseItem>
   </ElCollapse>
@@ -59,15 +57,15 @@ const helpColumns: ColumnOption[] = [
 const rows = [
   {
     parent: "已选",
-    sidebar: "上级目录 → 短包名目录 → 功能菜单 → 按钮",
-    page: "/包名/业务名",
-    api: "/短包名/业务名",
+    sidebar: "上级目录 → 模块目录（模块名） → 功能菜单 → 按钮",
+    page: "/包名/模块名",
+    api: "/短包名/模块名",
   },
   {
     parent: "未选",
-    sidebar: "module_包名 → 功能菜单 → 按钮（与 plugin 目录一致）",
-    page: "/module_包名/业务名",
-    api: "/短包名/业务名",
+    sidebar: "模块目录（模块名） → 功能菜单 → 按钮",
+    page: "/包名/模块名",
+    api: "/短包名/模块名",
   },
 ];
 </script>
